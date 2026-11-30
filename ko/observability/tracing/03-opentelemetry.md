@@ -1,7 +1,7 @@
 # OpenTelemetry
 
 > **검토 기준**: Collector Contrib 0.160.0, Operator 0.158.0, 언어별 버전은 아래 참조
-> **마지막 업데이트**: 2026년 10월 26일
+> **마지막 업데이트**: 2026년 11월 30일
 
 ## 소개
 
@@ -1483,6 +1483,10 @@ Fan-out은 backend 사이의 원자적 전달이나 동일한 보존 결과를 �
 ### 2026년 10월 업데이트: Collector에서 AI 에이전트 텔레메트리 필터링
 
 [10월 22일 CNCF 글](https://www.cncf.io/blog/2026/10/22/filtering-and-reducing-ai-agent-telemetry-with-the-opentelemetry-collector/)은 AI 코딩 에이전트의 OpenTelemetry 네이티브 텔레메트리를 백엔드로 보내기 전에 Collector에서 가공하는 방법을 다룹니다. 글쓴이의 예시에서는 모든 콘텐츠 플래그를 켠 작은 Claude Code 작업 1회가 181개의 텔레메트리 레코드(JSON 289KB)를 만들었고, 대부분은 어떤 대시보드·알림·쿼리도 읽지 않는 프롬프트와 파일 내용 페이로드였습니다. 제안하는 접근은 먼저 답해야 할 질문(실행 횟수·비용·토큰 사용량·도구 호출 결과 같은 카운터와 짧은 속성)을 정한 뒤 나머지를 Collector 파이프라인에서 제거하는 것입니다. 수치는 한 명의 글쓴이가 하나의 에이전트·작업을 측정한 값이지 일반적인 용량 기준이 아니며, 어떤 필드를 제거해도 되는지는 각자의 쿼리와 보존 요구 사항에 따라 다릅니다.
+
+### 2026년 11월 업데이트: CloudWatch의 기본 OpenTelemetry 보강(enrichment)
+
+[2026년 11월 27일 발표](https://aws.amazon.com/about-aws/whats-new/2026/11/amazon-cloudwatch-opentelemetry-enrichment/)에 따르면 Amazon CloudWatch가 AWS 서비스 메트릭에 대한 **기본(basic) OpenTelemetry 보강을 추가 요금 없이** 제공합니다. AWS 서비스가 CloudWatch에 게시하는 메트릭(예: `InstanceId` 차원을 가진 EC2 `CPUUtilization`처럼 리소스를 식별하는 메트릭)을 ARN 등 리소스 속성이 붙은 OpenTelemetry 데이터 포인트로 변환해 PromQL로 쿼리할 수 있게 하며, CloudWatch OpenTelemetry 메트릭을 지원하는 모든 Region에서 기본 활성화됩니다. 더 넓은 보강이 필요하면 유료인 OTel Vended Metric Enrichment 수준으로 전환할 수 있고, 기존 CloudWatch API로도 메트릭은 계속 조회됩니다. 자체 계측·Collector 파이프라인을 대체하는 것이 아니라 AWS 관리형 메트릭을 OTel 모델로 노출하는 기능입니다.
 
 ## Best Practices
 

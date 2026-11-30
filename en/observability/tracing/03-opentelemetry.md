@@ -1,7 +1,7 @@
 # OpenTelemetry
 
 > **Review baseline**: Collector Contrib 0.160.0; Operator 0.158.0; language versions below
-> **Last Updated**: October 26, 2026
+> **Last Updated**: November 30, 2026
 
 ## Introduction
 
@@ -1479,6 +1479,10 @@ In the [September 30 CNCF post](https://www.cncf.io/blog/2026/09/30/from-40-seco
 ### October 2026 Update: Filtering AI Agent Telemetry in the Collector
 
 The [October 22 CNCF post](https://www.cncf.io/blog/2026/10/22/filtering-and-reducing-ai-agent-telemetry-with-the-opentelemetry-collector/) walks through shaping an AI coding agent's OpenTelemetry-native telemetry in the Collector before it reaches a backend. In the author's example, a single small Claude Code task with every content flag enabled produced 181 telemetry records (289 KB of JSON), most of it prompt and file-content payloads no dashboard, alert, or query reads. The suggested approach is to first fix the questions you need answered — counters and short attributes such as run counts, cost, token usage, and tool-call outcomes — and drop the rest in the Collector pipeline. The figures are one author's measurement of one agent and task, not a sizing guide; which fields are safe to drop depends on your own queries and retention requirements.
+
+### November 2026 Update: Basic OpenTelemetry Enrichment in CloudWatch
+
+Per the [November 27, 2026 announcement](https://aws.amazon.com/about-aws/whats-new/2026/11/amazon-cloudwatch-opentelemetry-enrichment/), Amazon CloudWatch adds **basic OpenTelemetry enrichment for AWS service metrics at no additional cost**. It turns the metrics AWS services publish to CloudWatch (those that identify a resource, such as EC2 `CPUUtilization` with an `InstanceId` dimension) into OpenTelemetry data points carrying resource attributes like the ARN, queryable with PromQL. Basic enrichment is enabled by default in all Regions where CloudWatch OpenTelemetry metrics are supported; a broader paid tier (OTel Vended Metric Enrichment) is available, and the metrics stay accessible through existing CloudWatch APIs. This exposes AWS-managed metrics in the OTel model — it does not replace your own instrumentation or Collector pipelines.
 
 ## Best Practices
 

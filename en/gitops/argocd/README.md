@@ -1,7 +1,7 @@
 # ArgoCD
 
 > **Review baseline**: Argo CD 3.5.2, Argo Rollouts 1.10.0; Argo CD manifest pins updated to patch 3.5.5 after release-note review (examples not re-run)
-> **Last Updated**: November 19, 2026
+> **Last Updated**: November 30, 2026
 
 ## Table of Contents
 - [What is ArgoCD?](#what-is-argocd)
@@ -234,6 +234,7 @@ This is the upstream test matrix recorded in the 3.5.5 repository. It differs fr
 - [3.6.0-rc4](https://github.com/argoproj/argo-cd/releases/tag/v3.6.0-rc4): latest release candidate of the 3.6 line, published 2026-10-22. Likewise not a production baseline.
 - 3.5.7: released 2026-11-02. A bug-fix patch release; v3.4.13 and v3.3.19 were published the same day. See the [release notes](https://github.com/argoproj/argo-cd/releases/tag/v3.5.7).
 - 3.6.0: released **2026-11-03**, the GA release of the 3.6 line (ApplicationSet progressive-sync metrics/conditions and forced-refresh annotations, configurable Dex storage and TLS settings, hibernate/rehydrate actions for CloudNativePG clusters, and more). The bug-fix patch v3.6.1 followed on 2026-11-04. This document's review baseline remains 3.5.x; read the [upgrade guidance and release notes](https://github.com/argoproj/argo-cd/releases/tag/v3.6.0) before moving a minor version.
+- 3.6.3: released 2026-11-24. A **security patch release** fixing seven advisories; the four HIGH issues are repository create with upsert overwriting existing repositories without the update permission (GHSA-mfgm-4p7x-3ccr), a single unauthenticated request crashing the API server (GHSA-w7rw-fg89-2cjf), stored XSS via the Helm chart home link (GHSA-rxm8-qc6h-3c8h), and the ApplicationSet delete API ignoring the allowed ApplicationSet namespaces (GHSA-rvmf-gjc9-wjgq). The same fixes were backported in v3.5.9/v3.4.15 the same day. **Potentially breaking**: Helm release names (`spec.source.helm.releaseName`) are now passed to Helm literally instead of being evaluated as templates and must be valid Helm release names; manifest generation fails for Applications that relied on template syntax. Review the [release notes](https://github.com/argoproj/argo-cd/releases/tag/v3.6.3) before upgrading.
 
 ### October 2026 Update: Argo CD 4.0 Visioning Begins
 

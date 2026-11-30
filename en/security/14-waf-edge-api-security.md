@@ -1,7 +1,7 @@
 # WAF, Edge and API Security with Origin Protection
 
 > **Review basis**: Official AWS WAF, CloudFront and ALB documentation. Features and inspection limits are distinguished by associated resource.
-> **Last Updated**: October 19, 2026
+> **Last Updated**: November 30, 2026
 
 The goal is to demonstrate that protected requests traverse WAF, that inspection limits and exceptions are understood, and that the application processes requests safely. Application, origin and operational criteria below are design proposals.
 
@@ -19,6 +19,14 @@ Distinguish VM-Series/FortiGate NGFW capabilities from separate Palo Alto/Fortin
 | Upload/gRPC/WebSocket | Supported path and application-specific handling | Coverage beyond the initial request and file processing |
 
 The ingress-nginx admission CVE involves a webhook reachable from the Pod network; test it separately from public-URL WAF coverage. [S01]
+
+### November 2026 Update: Simplified AWS WAF pricing
+
+Per the [November 23, 2026 announcement](https://aws.amazon.com/about-aws/whats-new/2026/11/aws-waf-introduces-simplified-pricing/), AWS WAF pricing is being simplified to follow what you protect instead of how you configure it (previously separate charges applied per web ACL, rule, rule group subscription and capacity tier). The new bill follows three dimensions: the resources you protect, the traffic WAF inspects, and the level of protection you apply; adding or changing rules no longer changes your rate. It takes effect on **February 1, 2027** across commercial Regions plus GovCloud and China Regions — the existing pricing model applies until then. Revisit any rule-count-based cost estimates after the cutover.
+
+### November 2026 Update: Automated discovery and protection for AI endpoints (LLM, MCP, A2A)
+
+Per the [November 23, 2026 announcement](https://aws.amazon.com/about-aws/whats-new/2026/11/waf-ai-endpoint-discovery-protection/), AWS WAF adds an **AI Security** managed rule group that protects LLM, MCP and A2A endpoints. It performs protocol recognition and compliance checks to block malformed MCP and A2A messages, and with content inspection enabled it calls Amazon Bedrock Guardrails to inspect prompts and responses (additional fees apply, and Bedrock charges separately for inspection calls). Discovery happens through the new [API Gateway API Portal](https://aws.amazon.com/about-aws/whats-new/2026/11/api-security-with-waf/), which recognizes AI endpoints automatically from traffic logs and service configuration; an undocumented public-facing MCP server appears as a shadow API. AI Security is available in US East (N. Virginia, Ohio), US West (Oregon), Europe (London, Stockholm) and Asia Pacific (Tokyo, Sydney). This adds an edge-level AI protocol inspection layer, distinct from the LLM tool permissions kept at the application layer in section 1.
 
 ## 2. Design origin protection with the request path
 

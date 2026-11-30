@@ -4,6 +4,125 @@
     "ko": {
       "entries": [
         {
+          "id": "baaf5d2039327227",
+          "period": "2026-W49",
+          "week": "2026-W49",
+          "documents": [
+            "gitops/argocd/README.md"
+          ],
+          "sources": [
+            "https://github.com/argoproj/argo-cd/releases/tag/v3.6.3"
+          ],
+          "title": "Argo CD v3.6.3/v3.5.9/v3.4.15 보안 패치 릴리스",
+          "summary": "Argo CD v3.6.3/v3.5.9/v3.4.15 보안 패치 릴리스(보안 권고 7건 수정, HIGH 4건: 인증 없는 요청 1건으로 API 서버 크래시, upsert를 통한 리포지터리 덮어쓰기, Helm 차트 home 링크 stored XSS, ApplicationSet delete API 네임스페이스 제한 우회; Helm release 이름을 템플릿으로 평가하지 않는 잠재적 breaking change 포함) 반영",
+          "topic": "gitops",
+          "category": "security"
+        },
+        {
+          "id": "c1a89c9c156e3fc8",
+          "period": "2026-W49",
+          "week": "2026-W49",
+          "documents": [
+            "core/01-cluster-architecture.md"
+          ],
+          "sources": [
+            "https://kubernetes.io/blog/2026/11/23/kubernetes-v1-38-sneak-peek/"
+          ],
+          "title": "Kubernetes v1.38 Sneak Peek 블로그",
+          "summary": "Kubernetes v1.38 Sneak Peek 블로그(CRI 기반 cgroup driver 결정·Pod 수준 리소스 swap 동작 등 breaking change 예고, Pod 수준 리소스·kuberc·DRA partitionable devices stable 승격 예정, EvictionRequest API Alpha, cgroup v1 지원 제거 진행) 반영",
+          "topic": "kubernetes",
+          "category": "breaking"
+        },
+        {
+          "id": "6414c7c37e00c2dd",
+          "period": "2026-W49",
+          "week": "2026-W49",
+          "documents": [
+            "core/01-cluster-architecture.md"
+          ],
+          "sources": [
+            "https://github.com/kubernetes/kubernetes/releases/tag/v1.37.3"
+          ],
+          "title": "Kubernetes v1.37.3/v1.36.7/v1.35.11 정기 버그 수정 패치 릴리스",
+          "summary": "Kubernetes v1.37.3/v1.36.7/v1.35.11 정기 버그 수정 패치 릴리스 반영",
+          "topic": "kubernetes",
+          "category": "release"
+        },
+        {
+          "id": "ca298820bbedfe82",
+          "period": "2026-W49",
+          "week": "2026-W49",
+          "documents": [
+            "networking/expert/09-edge-security-waf-ddos.md",
+            "security/14-waf-edge-api-security.md"
+          ],
+          "sources": [
+            "https://aws.amazon.com/about-aws/whats-new/2026/11/aws-waf-introduces-simplified-pricing/"
+          ],
+          "title": "AWS WAF 요금 단순화 발표",
+          "summary": "AWS WAF 요금 단순화 발표(2027-02-01부터 web ACL·규칙·rule group 구독·용량 티어별 과금 대신 보호 리소스·검사 트래픽·보호 수준 3개 축으로 산정) 반영",
+          "topic": "networking",
+          "category": "feature"
+        },
+        {
+          "id": "668da57b5493e812",
+          "period": "2026-W49",
+          "week": "2026-W49",
+          "documents": [
+            "security/14-waf-edge-api-security.md"
+          ],
+          "sources": [
+            "https://aws.amazon.com/about-aws/whats-new/2026/11/waf-ai-endpoint-discovery-protection/"
+          ],
+          "title": "AWS WAF의 LLM·MCP·A2A 엔드포인트 자동 검색·보호 발표",
+          "summary": "AWS WAF의 LLM·MCP·A2A 엔드포인트 자동 검색·보호 발표(AI Security managed rule group, Amazon Bedrock Guardrails 콘텐츠 검사, API Gateway API Portal 기반 shadow API 검색) 반영",
+          "topic": "security",
+          "category": "feature"
+        },
+        {
+          "id": "bf1d0a854da752a4",
+          "period": "2026-W49",
+          "week": "2026-W49",
+          "documents": [
+            "observability/tracing/03-opentelemetry.md"
+          ],
+          "sources": [
+            "https://aws.amazon.com/about-aws/whats-new/2026/11/amazon-cloudwatch-opentelemetry-enrichment/"
+          ],
+          "title": "Amazon CloudWatch의 AWS 서비스 메트릭 기본",
+          "summary": "Amazon CloudWatch의 AWS 서비스 메트릭 기본(basic) OpenTelemetry 보강 추가 요금 없이 제공(리소스 속성 부여, PromQL 쿼리, 기본 활성화) 반영",
+          "topic": "observability",
+          "category": "feature"
+        },
+        {
+          "id": "36eca880794bbcb1",
+          "period": "2026-W49",
+          "week": "2026-W49",
+          "documents": [
+            "service-mesh/linkerd/README.md"
+          ],
+          "sources": [
+            "https://github.com/linkerd/linkerd2/releases/tag/edge-26.11.3"
+          ],
+          "title": "Linkerd edge-26.11.3 릴리스",
+          "summary": "Linkerd edge-26.11.3 릴리스(destination 컨트롤러 federated endpoint·Server tombstone 수정, 어노테이션 포트 형식 경고, Go 1.26.11) 반영",
+          "topic": "mesh",
+          "category": "preview"
+        },
+        {
+          "id": "d00578d422ed4a02",
+          "period": "2026-W49",
+          "week": "2026-W49",
+          "documents": [],
+          "sources": [
+            "https://aws.amazon.com/about-aws/whats-new/2026/11/elastic-load-balancing-for-envoy-generally-available"
+          ],
+          "title": "Elastic Load Balancing for Envoy 정식 출시",
+          "summary": "Elastic Load Balancing for Envoy 정식 출시(GA): 오픈소스 Envoy 프록시를 전용 EC2 인스턴스에서 실행하는 새 로드 밸런서 유형으로, Envoy·OS의 CVE 패치를 자동 적용하고 Kubernetes ingress와 자체 관리 Envoy 마이그레이션에 적합, 14개 Region 제공",
+          "topic": "kubernetes",
+          "category": "release"
+        },
+        {
           "id": "8579b3b80563b5d4",
           "period": "2026-W47",
           "week": "2026-W47",
@@ -1767,10 +1886,129 @@
           "category": "breaking"
         }
       ],
-      "updated": "2026-11-21"
+      "updated": "2026-11-30"
     },
     "en": {
       "entries": [
+        {
+          "id": "baaf5d2039327227",
+          "period": "2026-W49",
+          "week": "2026-W49",
+          "documents": [
+            "gitops/argocd/README.md"
+          ],
+          "sources": [
+            "https://github.com/argoproj/argo-cd/releases/tag/v3.6.3"
+          ],
+          "title": "Argo CD v3.6.3/v3.5.9/v3.4.15 security patch releases",
+          "summary": "applied the Argo CD v3.6.3/v3.5.9/v3.4.15 security patch releases (seven advisories fixed, four HIGH: a single unauthenticated request crashing the API server, repository overwrite via create-with-upsert, stored XSS via the Helm chart home link, and the ApplicationSet delete API bypassing namespace restrictions; includes a potentially breaking change that stops evaluating Helm release names as templates)",
+          "topic": "gitops",
+          "category": "security"
+        },
+        {
+          "id": "c1a89c9c156e3fc8",
+          "period": "2026-W49",
+          "week": "2026-W49",
+          "documents": [
+            "core/01-cluster-architecture.md"
+          ],
+          "sources": [
+            "https://kubernetes.io/blog/2026/11/23/kubernetes-v1-38-sneak-peek/"
+          ],
+          "title": "Kubernetes v1.38 Sneak Peek blog post",
+          "summary": "applied the Kubernetes v1.38 Sneak Peek blog post (breaking changes previewed, including the CRI-driven cgroup driver decision and pod-level-resources swap behavior; pod-level resources, kuberc and DRA partitionable devices expected to graduate to stable; EvictionRequest API in Alpha; cgroup v1 support removal in progress)",
+          "topic": "kubernetes",
+          "category": "breaking"
+        },
+        {
+          "id": "6414c7c37e00c2dd",
+          "period": "2026-W49",
+          "week": "2026-W49",
+          "documents": [
+            "core/01-cluster-architecture.md"
+          ],
+          "sources": [
+            "https://github.com/kubernetes/kubernetes/releases/tag/v1.37.3"
+          ],
+          "title": "Kubernetes v1.37.3/v1.36.7/v1.35.11 routine bug-fix patch releases",
+          "summary": "applied the Kubernetes v1.37.3/v1.36.7/v1.35.11 routine bug-fix patch releases",
+          "topic": "kubernetes",
+          "category": "release"
+        },
+        {
+          "id": "ca298820bbedfe82",
+          "period": "2026-W49",
+          "week": "2026-W49",
+          "documents": [
+            "networking/expert/09-edge-security-waf-ddos.md",
+            "security/14-waf-edge-api-security.md"
+          ],
+          "sources": [
+            "https://aws.amazon.com/about-aws/whats-new/2026/11/aws-waf-introduces-simplified-pricing/"
+          ],
+          "title": "simplified AWS WAF pricing announcement",
+          "summary": "applied the simplified AWS WAF pricing announcement (from 2027-02-01 billing follows three dimensions — protected resources, inspected traffic and protection level — replacing per-web-ACL, per-rule, rule group subscription and capacity-tier charges)",
+          "topic": "networking",
+          "category": "feature"
+        },
+        {
+          "id": "668da57b5493e812",
+          "period": "2026-W49",
+          "week": "2026-W49",
+          "documents": [
+            "security/14-waf-edge-api-security.md"
+          ],
+          "sources": [
+            "https://aws.amazon.com/about-aws/whats-new/2026/11/waf-ai-endpoint-discovery-protection/"
+          ],
+          "title": "AWS WAF announcement of automated discovery and protection for LLM, MCP and A2A endpoints",
+          "summary": "applied the AWS WAF announcement of automated discovery and protection for LLM, MCP and A2A endpoints (AI Security managed rule group, content inspection via Amazon Bedrock Guardrails, shadow-API discovery through the API Gateway API Portal)",
+          "topic": "security",
+          "category": "feature"
+        },
+        {
+          "id": "bf1d0a854da752a4",
+          "period": "2026-W49",
+          "week": "2026-W49",
+          "documents": [
+            "observability/tracing/03-opentelemetry.md"
+          ],
+          "sources": [
+            "https://aws.amazon.com/about-aws/whats-new/2026/11/amazon-cloudwatch-opentelemetry-enrichment/"
+          ],
+          "title": "Amazon CloudWatch's basic OpenTelemetry enrichment for AWS service metrics at no additional cost",
+          "summary": "applied Amazon CloudWatch's basic OpenTelemetry enrichment for AWS service metrics at no additional cost (resource attributes added, PromQL queryable, enabled by default)",
+          "topic": "observability",
+          "category": "feature"
+        },
+        {
+          "id": "36eca880794bbcb1",
+          "period": "2026-W49",
+          "week": "2026-W49",
+          "documents": [
+            "service-mesh/linkerd/README.md"
+          ],
+          "sources": [
+            "https://github.com/linkerd/linkerd2/releases/tag/edge-26.11.3"
+          ],
+          "title": "Linkerd edge-26.11.3 release",
+          "summary": "applied the Linkerd edge-26.11.3 release (destination-controller fixes for federated endpoints and Server delete tombstones, warning for malformed annotation ports, Go 1.26.11)",
+          "topic": "mesh",
+          "category": "preview"
+        },
+        {
+          "id": "d00578d422ed4a02",
+          "period": "2026-W49",
+          "week": "2026-W49",
+          "documents": [],
+          "sources": [
+            "https://aws.amazon.com/about-aws/whats-new/2026/11/elastic-load-balancing-for-envoy-generally-available"
+          ],
+          "title": "Elastic Load Balancing for Envoy is now generally available",
+          "summary": "Elastic Load Balancing for Envoy is now generally available (GA): a new load balancer type running open-source Envoy proxies on dedicated EC2 instances, with automatic Envoy/OS CVE patching, suited to Kubernetes ingress and migrations from self-managed Envoy, available in 14 Regions",
+          "topic": "kubernetes",
+          "category": "release"
+        },
         {
           "id": "8579b3b80563b5d4",
           "period": "2026-W47",
@@ -3535,7 +3773,7 @@
           "category": "breaking"
         }
       ],
-      "updated": "2026-11-21"
+      "updated": "2026-11-30"
     }
   }
 }
