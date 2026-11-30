@@ -1,10 +1,14 @@
 # Linkerd
 
-> **Last Updated**: November 21, 2026 · Public CLI examples checked with edge-26.10.1
+> **Last Updated**: November 30, 2026 · Public CLI examples checked with edge-26.10.1
 
 The upstream project publishes edge artifacts; stable distributions and their support lifecycle come from vendors. Linkerd 2.20 is a feature milestone, not a universal version string for the downloaded CLI. Choose an exact distribution/release and check its Kubernetes and Gateway API compatibility. The current public example here is edge-26.10.1 (proxy v2.370.0), published October 5, 2026. Remote-credential exec-auth-provider acceptance in multicluster and retryable destination-IP conflict handling were fixed in edge-26.9.1. See the [release](https://github.com/linkerd/linkerd2/releases/tag/edge-26.10.1) and [release model](https://linkerd.io/releases/).
 
 The following entries preserve historical release context. The maximum Kubernetes version tested with edge-26.8.2 does not automatically extend a stable vendor distribution's support matrix.
+
+### November 2026 Update: edge-26.11.3
+
+The edge-26.11.3 release, published November 27, 2026, is a maintenance-flavored edge release. It carries two destination-controller fixes (keeping federated endpoints when a stream is torn down, and handling Server delete tombstones), adds a Kubernetes-level warning for malformed ports in annotations, moves the build to Go 1.26.11 and updates dependencies. See the [release notes](https://github.com/linkerd/linkerd2/releases/tag/edge-26.11.3) for details.
 
 ### October 2026 Update: edge-26.10.2
 

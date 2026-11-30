@@ -1,6 +1,6 @@
 # 09. Edge Security: WAF and DDoS Defense
 
-> **Last Updated**: November 19, 2026
+> **Last Updated**: November 30, 2026
 > **Lab boundary**: Desk exercise only. You write a count-mode rule plan on paper; this workbook creates no web ACL, distribution, Shield subscription, load balancer or Kubernetes object, and sends no attack or load traffic to any system.
 > **Verification status**: The AWS WAF, AWS Shield and Amazon CloudFront developer guides, the AWS WAF API reference, the AWS whitepaper on DDoS resiliency, RFC 4987 and the OWASP Top 10 2021 page were checked. No rule was deployed and no traffic was measured; the numbers in the exercise are a worked scenario, not observations.
 
@@ -123,6 +123,10 @@ Which client address to aggregate on along CloudFront → ALB → Ingress is cov
 **Capacity (WCU).** Web ACL capacity units measure the operating resources rules need; they do not change how traffic is inspected. Simple statements cost less than, for example, regex pattern sets or JSON body inspection. A rule group has an **immutable capacity** set at creation (maximum 5,000 WCU), and using a group in a web ACL costs that capacity, not its current content. A web ACL can use up to 5,000 WCU; the base price includes 1,500, and capacity above that has tiered extra fees. The `CheckCapacity` API returns the capacity of a rule list before you deploy it.
 
 **Propagation.** Changes take from a few seconds to a number of minutes to reach every location, so for a short time one location can apply the new action while another still applies the old one.
+
+### November 2026 Update: Simplified WAF pricing announced
+
+Per the [November 23, 2026 announcement](https://aws.amazon.com/about-aws/whats-new/2026/11/aws-waf-introduces-simplified-pricing/), from **February 1, 2027** AWS WAF pricing is simplified to three dimensions: the resources you protect, the traffic WAF inspects, and the level of protection you apply. The separate per-web-ACL, per-rule, rule group subscription and capacity-tier charges go away, and adding or changing rules no longer changes your rate. The pricing descriptions in this workbook (the fee list in the preparation note and the tiered fees above 1,500 WCU described above) reflect the current model, which applies until the cutover; recalculate any post-February-2027 cost estimates against the [new pricing page](https://aws.amazon.com/waf/pricing/).
 
 ## 6. AWS Shield Standard and Shield Advanced
 

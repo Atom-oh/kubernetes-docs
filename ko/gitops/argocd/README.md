@@ -1,7 +1,7 @@
 # ArgoCD
 
 > **검토 기준**: Argo CD 3.5.2, Argo Rollouts 1.10.0. Argo CD 매니페스트 고정 버전은 릴리스 노트 검토 후 패치 3.5.5로 갱신(예제 재실행 안 함)
-> **마지막 업데이트**: 2026년 11월 19일
+> **마지막 업데이트**: 2026년 11월 30일
 
 ## 목차
 
@@ -228,6 +228,7 @@ spec:
 - [3.6.0-rc4](https://github.com/argoproj/argo-cd/releases/tag/v3.6.0-rc4): 2026-10-22 공개된 3.6 라인의 최신 release candidate. 마찬가지로 프로덕션 기준 버전이 아닙니다.
 - 3.5.7: 2026-11-02 공개. 버그 수정 패치 릴리스이며, 같은 날 v3.4.13/v3.3.19가 함께 공개되었습니다. [릴리스 노트](https://github.com/argoproj/argo-cd/releases/tag/v3.5.7)를 확인하세요.
 - 3.6.0: **2026-11-03** 공개된 3.6 라인의 GA 릴리스입니다(ApplicationSet progressive sync 메트릭·조건 및 강제 refresh 어노테이션, Dex 스토리지·TLS 설정 구성, CloudNativePG 클러스터 hibernate/rehydrate 액션 등). 버그 수정 패치 v3.6.1이 2026-11-04 뒤이어 공개되었습니다. 이 문서의 검토 기준 버전은 여전히 3.5.x이므로, minor 버전을 올리기 전에 [업그레이드 안내와 릴리스 노트](https://github.com/argoproj/argo-cd/releases/tag/v3.6.0)를 확인하세요.
+- 3.6.3: 2026-11-24 공개. **보안 패치 릴리스**입니다. 보안 권고 7건을 수정했으며 HIGH 4건은 update 권한 없이 upsert로 기존 리포지터리를 덮어쓰는 문제(GHSA-mfgm-4p7x-3ccr), 인증되지 않은 요청 1건으로 API 서버가 크래시하는 문제(GHSA-w7rw-fg89-2cjf), Helm 차트 home 링크를 통한 stored XSS(GHSA-rxm8-qc6h-3c8h), 허용된 네임스페이스를 무시하는 ApplicationSet delete API(GHSA-rvmf-gjc9-wjgq)입니다. 같은 날 v3.5.9/v3.4.15에 동일 수정이 백포트되었습니다. **잠재적 breaking change**: Helm release 이름(`spec.source.helm.releaseName`)이 템플릿으로 평가되지 않고 그대로 Helm에 전달되므로 유효한 Helm release 이름이어야 하며, 템플릿 문법에 의존하던 Application은 매니페스트 생성이 실패합니다. [릴리스 노트](https://github.com/argoproj/argo-cd/releases/tag/v3.6.3)를 확인하고 업그레이드하세요.
 
 ### 2026년 10월 업데이트: Argo CD 4.0 비저닝 시작
 
