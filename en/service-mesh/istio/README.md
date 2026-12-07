@@ -1,8 +1,12 @@
 # Istio
 
-> **Last Updated**: November 16, 2026
+> **Last Updated**: December 7, 2026
 
 A practical guide for utilizing Istio Service Mesh on Amazon EKS.
+
+### December 2026 update: 1.32.1, 1.31.5 and 1.30.9 patch releases
+
+On December 2, 2026, patch releases shipped for all three supported branches: [1.32.1](https://istio.io/news/releases/1.32.x/announcing-1.32.1/), [1.31.5](https://istio.io/news/releases/1.31.x/announcing-1.31.5/) and [1.30.9](https://istio.io/news/releases/1.30.x/announcing-1.30.9/) — the first patch set since 1.32.0 went GA on November 9. Check each branch's release announcement for its fix list before upgrading; this guide's new-install commands and examples still target 1.31.
 
 ### November 2026 update: Istio 1.32.0 released
 

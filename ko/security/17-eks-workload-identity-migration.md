@@ -1,6 +1,6 @@
 # EKS 노드 IAM 권한을 IRSA와 Pod Identity로 이전하기
 
-> **마지막 업데이트**: 2026년 11월 21일
+> **마지막 업데이트**: 2026년 12월 7일
 
 애플리케이션의 S3 권한을 EC2 노드의 인스턴스 프로파일, 즉 노드 IAM 역할에 붙이면 그 노드에서 인스턴스 메타데이터 서비스(IMDS)에 접근할 수 있는 모든 Pod가 같은 권한을 씁니다. 결제 Pod 하나를 위해 추가한 권한이 같은 노드의 로그 수집기와 배치 Job에도 열립니다. CloudTrail에는 모두 노드 인스턴스 ID 세션으로만 남아서 어느 워크로드가 호출했는지 구분하기도 어렵습니다.
 
@@ -41,6 +41,10 @@ IMDS 응답 hop limit이 2 이상이면 hostNetwork를 쓰지 않는 일반 Pod�
 2. **역할과 association.** 역할의 신뢰 정책은 서비스 principal `pods.eks.amazonaws.com`에 `sts:AssumeRole`과 `sts:TagSession`을 허용합니다. 클러스터별 provider가 없으므로 같은 역할을 다른 클러스터에서 써도 신뢰 정책을 고치지 않습니다. 연결은 EKS API의 association(클러스터·namespace·ServiceAccount → 역할)으로 만들며 Kubernetes 객체에는 주석을 달지 않습니다.
 3. **Pod 생성 시 주입.** association이 있는 ServiceAccount의 새 Pod에 EKS가 `AWS_CONTAINER_CREDENTIALS_FULL_URI=http://169.254.170.23/v1/credentials`, `AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE`과 대상이 `pods.eks.amazonaws.com`인 projected 토큰을 넣습니다.
 4. **자격 증명 조회.** SDK가 토큰을 같은 노드의 에이전트로 보냅니다. 에이전트는 노드 역할의 `eks-auth:AssumeRoleForPodIdentity` 권한(`AmazonEKSWorkerNodePolicy`에 포함)으로 EKS Auth를 호출합니다. EKS Auth는 토큰과 association을 확인하고 역할을 맡아 `eks-cluster-arn`, `kubernetes-namespace`, `kubernetes-service-account` 같은 세션 태그를 붙인 자격 증명을 돌려줍니다. 노드 역할에 남는 것은 에이전트가 EKS Auth를 부를 권한뿐이고, 앱의 업무 권한은 Pod Identity 역할에 있습니다. [Pod Identity 동작 원리](https://docs.aws.amazon.com/eks/latest/userguide/pod-id-how-it-works.html)
+
+### 2026년 12월 업데이트: 에이전트·워크로드 아이덴티티(프리뷰)
+
+2026년 12월 1일 [Amazon EKS가 AWS IAM의 에이전트·워크로드 아이덴티티 지원을 프리뷰로 발표](https://aws.amazon.com/about-aws/whats-new/2026/12/eks-supports-iam-for-agents-preview/)했습니다. EKS Pod Identity를 기반으로 각 에이전트·워크로드가 자신만의 검증 가능한 IAM 아이덴티티를 갖게 되며, 이 아이덴티티는 워크로드가 어떤 역할을 사용하든 워크로드를 따라갑니다. 따라서 특정 워크로드 단위로 접근을 허용하고 AWS 안팎의 활동을 단일 아이덴티티로 감사할 수 있습니다. Pod가 AWS에서 무엇에 접근할 수 있는지는 여전히 IAM 역할이 통제하며, 프리뷰는 그 위에 워크로드 수준 아이덴티티를 더합니다. [IAM 쪽 발표](https://aws.amazon.com/about-aws/whats-new/2026/12/aws-iam-agent-workload-identity/)와 함께 공개된 프리뷰 기능이므로, 적용 범위·지원 리전·API 형태는 EKS 문서에서 확인한 뒤 활용하세요.
 
 ## IRSA와 Pod Identity 비교
 

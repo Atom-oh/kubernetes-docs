@@ -1,7 +1,7 @@
 # OpenTelemetry
 
 > **Review baseline**: Collector Contrib 0.160.0; Operator 0.158.0; language versions below
-> **Last Updated**: October 26, 2026
+> **Last Updated**: December 7, 2026
 
 ## Introduction
 
@@ -1479,6 +1479,10 @@ In the [September 30 CNCF post](https://www.cncf.io/blog/2026/09/30/from-40-seco
 ### October 2026 Update: Filtering AI Agent Telemetry in the Collector
 
 The [October 22 CNCF post](https://www.cncf.io/blog/2026/10/22/filtering-and-reducing-ai-agent-telemetry-with-the-opentelemetry-collector/) walks through shaping an AI coding agent's OpenTelemetry-native telemetry in the Collector before it reaches a backend. In the author's example, a single small Claude Code task with every content flag enabled produced 181 telemetry records (289 KB of JSON), most of it prompt and file-content payloads no dashboard, alert, or query reads. The suggested approach is to first fix the questions you need answered — counters and short attributes such as run counts, cost, token usage, and tool-call outcomes — and drop the rest in the Collector pipeline. The figures are one author's measurement of one agent and task, not a sizing guide; which fields are safe to drop depends on your own queries and retention requirements.
+
+### December 2026 Update: Scaling OTel Collectors and Measuring eBPF Overhead
+
+In a [December 2 CNCF post](https://www.cncf.io/blog/2026/12/02/lessons-from-production-scaling-opentelemetry-and-measuring-ebpf-overhead/), STCLab's SRE team reports production lessons from its OTel/LGTM platform. With gateway Collectors scaled behind one Service, replicas wrote the same cumulative counter series without a distinguishing label — `rate()` read the interleaving as resets and a service graph showed 6,801 req/s for an API actually serving about 26 — and span metrics generated after tail sampling reflected kept traces, not served traffic; they fixed both by splitting the gateway into two stages that route spans by trace ID and build metrics before sampling. They also instrumented an uninstrumentable daemon with OpenTelemetry eBPF Instrumentation (OBI), measuring roughly 1% of the workload's CPU limit in steady use, and stripped session tokens from captured query strings in the Collector. The numbers are that team's measurements, not general sizing guidance.
 
 ## Best Practices
 

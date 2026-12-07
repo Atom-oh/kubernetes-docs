@@ -1,7 +1,7 @@
 # OpenTelemetry
 
 > **검토 기준**: Collector Contrib 0.160.0, Operator 0.158.0, 언어별 버전은 아래 참조
-> **마지막 업데이트**: 2026년 10월 26일
+> **마지막 업데이트**: 2026년 12월 7일
 
 ## 소개
 
@@ -1483,6 +1483,10 @@ Fan-out은 backend 사이의 원자적 전달이나 동일한 보존 결과를 �
 ### 2026년 10월 업데이트: Collector에서 AI 에이전트 텔레메트리 필터링
 
 [10월 22일 CNCF 글](https://www.cncf.io/blog/2026/10/22/filtering-and-reducing-ai-agent-telemetry-with-the-opentelemetry-collector/)은 AI 코딩 에이전트의 OpenTelemetry 네이티브 텔레메트리를 백엔드로 보내기 전에 Collector에서 가공하는 방법을 다룹니다. 글쓴이의 예시에서는 모든 콘텐츠 플래그를 켠 작은 Claude Code 작업 1회가 181개의 텔레메트리 레코드(JSON 289KB)를 만들었고, 대부분은 어떤 대시보드·알림·쿼리도 읽지 않는 프롬프트와 파일 내용 페이로드였습니다. 제안하는 접근은 먼저 답해야 할 질문(실행 횟수·비용·토큰 사용량·도구 호출 결과 같은 카운터와 짧은 속성)을 정한 뒤 나머지를 Collector 파이프라인에서 제거하는 것입니다. 수치는 한 명의 글쓴이가 하나의 에이전트·작업을 측정한 값이지 일반적인 용량 기준이 아니며, 어떤 필드를 제거해도 되는지는 각자의 쿼리와 보존 요구 사항에 따라 다릅니다.
+
+### 2026년 12월 업데이트: OTel Collector 스케일링과 eBPF 오버헤드 측정
+
+[12월 2일 CNCF 글](https://www.cncf.io/blog/2026/12/02/lessons-from-production-scaling-opentelemetry-and-measuring-ebpf-overhead/)에서 STCLab SRE 팀은 OTel/LGTM 플랫폼의 운영 교훈을 공유합니다. 게이트웨이 Collector를 하나의 Service 뒤에서 스케일링하자 여러 replica가 구분 label 없이 같은 누적 카운터 시리즈를 기록해 `rate()`가 교차 기록을 reset으로 읽었고(실제 약 26 req/s인 API가 service graph에는 6,801 req/s로 표시), tail sampling 이후에 생성한 span metric은 실제 트래픽이 아니라 보존된 trace만 반영했습니다. 게이트웨이를 두 단계로 나눠 trace ID로 span을 라우팅하고 sampling 전에 metric을 만들어 두 문제를 해결했습니다. 또 계측 불가능한 데몬을 OpenTelemetry eBPF Instrumentation(OBI)으로 계측해 상시 구동 시 워크로드 CPU limit의 약 1% 오버헤드를 측정했고, 캡처된 쿼리 문자열의 세션 토큰은 Collector에서 제거했습니다. 수치는 해당 팀의 측정값이지 일반적인 용량 기준이 아닙니다.
 
 ## Best Practices
 

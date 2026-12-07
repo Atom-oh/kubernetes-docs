@@ -4,6 +4,153 @@
     "ko": {
       "entries": [
         {
+          "id": "f9c910b7ce29a395",
+          "period": "2026-W50",
+          "week": "2026-W50",
+          "documents": [
+            "eks/05-eks-security-pod-identity.md",
+            "security/17-eks-workload-identity-migration.md"
+          ],
+          "sources": [
+            "https://aws.amazon.com/about-aws/whats-new/2026/12/eks-supports-iam-for-agents-preview/"
+          ],
+          "title": "Amazon EKS의 AWS IAM 에이전트·워크로드 아이덴티티 지원 프리뷰 발표",
+          "summary": "Amazon EKS의 AWS IAM 에이전트·워크로드 아이덴티티 지원 프리뷰 발표(EKS Pod Identity 기반, 에이전트·워크로드가 사용하는 IAM 역할과 무관하게 따라가는 검증 가능한 아이덴티티 부여) 반영",
+          "topic": "eks",
+          "category": "feature"
+        },
+        {
+          "id": "f47f8114ad93f6d4",
+          "period": "2026-W50",
+          "week": "2026-W50",
+          "documents": [
+            "core/01-cluster-architecture.md"
+          ],
+          "sources": [
+            "https://github.com/kubernetes/kubernetes/releases/tag/v1.38.0-rc.0"
+          ],
+          "title": "Kubernetes v1.38.0-rc.0 프리릴리스",
+          "summary": "Kubernetes v1.38.0-rc.0 프리릴리스(첫 v1.38 릴리스 후보, GA는 예정대로 2026-12-16 목표, 같은 날 v1.39.0-alpha.0으로 다음 사이클 시작) 반영",
+          "topic": "kubernetes",
+          "category": "preview"
+        },
+        {
+          "id": "df6e5122fd9e299d",
+          "period": "2026-W50",
+          "week": "2026-W50",
+          "documents": [
+            "service-mesh/istio/README.md"
+          ],
+          "sources": [
+            "https://istio.io/news/releases/1.32.x/announcing-1.32.1/"
+          ],
+          "title": "Istio 1.32.1/1.31.5/1.30.9 패치 릴리스",
+          "summary": "Istio 1.32.1/1.31.5/1.30.9 패치 릴리스(1.32.0 GA 이후 첫 패치 세트) 반영",
+          "topic": "mesh",
+          "category": "release"
+        },
+        {
+          "id": "2903de32b826a9d7",
+          "period": "2026-W50",
+          "week": "2026-W50",
+          "documents": [
+            "gitops/argocd/README.md"
+          ],
+          "sources": [
+            "https://github.com/argoproj/argo-cd/releases/tag/v3.6.4"
+          ],
+          "title": "Argo CD v3.6.4/v3.5.10/v3.4.16 버그 수정 패치 릴리스",
+          "summary": "Argo CD v3.6.4/v3.5.10/v3.4.16 버그 수정 패치 릴리스(11월 하순의 보안 패치 세트 v3.6.3/v3.5.9/v3.4.15(7개 권고 수정)와 CVE-2026-77299 의존성 수정 v3.6.2의 후속) 반영",
+          "topic": "gitops",
+          "category": "security"
+        },
+        {
+          "id": "d07e356a2cb450bb",
+          "period": "2026-W50",
+          "week": "2026-W50",
+          "documents": [
+            "networking/cilium/README.md"
+          ],
+          "sources": [
+            "https://github.com/cilium/cilium/releases/tag/v1.21.0-pre.5"
+          ],
+          "title": "Cilium 1.21.0-pre.5 프리릴리스",
+          "summary": "Cilium 1.21.0-pre.5 프리릴리스(AWS ENI IPAM 모드에서 operator가 연결한 ENI의 ENA Express 지원, ClusterNetworkPolicy 지원 기본 활성화, alpha Network QoS API CRD, multi-pool IPAM 메트릭) 반영",
+          "topic": "networking",
+          "category": "release"
+        },
+        {
+          "id": "8bda7454bf2a8475",
+          "period": "2026-W50",
+          "week": "2026-W50",
+          "documents": [
+            "service-mesh/linkerd/README.md"
+          ],
+          "sources": [
+            "https://github.com/linkerd/linkerd2/releases/tag/edge-26.12.1"
+          ],
+          "title": "Linkerd edge-26.12.1 릴리스",
+          "summary": "Linkerd edge-26.12.1 릴리스(inject 패치 메타데이터 JSON 이스케이프 수정, 스트림 종료 시 federated endpoint 유지, Server 삭제 tombstone 처리, namespace의 beta native sidecar 어노테이션 상속, Go 1.26.11) 반영",
+          "topic": "mesh",
+          "category": "preview"
+        },
+        {
+          "id": "641803679dac8e18",
+          "period": "2026-W50",
+          "week": "2026-W50",
+          "documents": [
+            "observability/tracing/03-opentelemetry.md"
+          ],
+          "sources": [
+            "https://www.cncf.io/blog/2026/12/02/lessons-from-production-scaling-opentelemetry-and-measuring-ebpf-overhead/"
+          ],
+          "title": "OpenTelemetry 게이트웨이 Collector 스케일링의 운영 교훈",
+          "summary": "OpenTelemetry 게이트웨이 Collector 스케일링의 운영 교훈(누적 카운터·tail sampling 메트릭 함정)과 OpenTelemetry eBPF Instrumentation(OBI) 오버헤드 측정을 다룬 CNCF 블로그 반영",
+          "topic": "observability",
+          "category": "guide"
+        },
+        {
+          "id": "ae014c34ca88ee93",
+          "period": "2026-W50",
+          "week": "2026-W50",
+          "documents": [
+            "security/01-kyverno-policy-management.md"
+          ],
+          "sources": [
+            "https://www.cncf.io/blog/2026/11/30/from-runtime-alert-to-merge-request-an-ai-agent-that-mitigates-kubernetes-threats-with-falco-and-kyverno/"
+          ],
+          "title": "Falco 런타임 알림을 Kyverno 정책 초안으로 바꿔 사람이 검토할 merge request로 제안하는 AI 에이전트 아키텍처를 다룬 CNCF 블로그",
+          "summary": "Falco 런타임 알림을 Kyverno 정책 초안으로 바꿔 사람이 검토할 merge request로 제안하는 AI 에이전트 아키텍처를 다룬 CNCF 블로그 반영",
+          "topic": "security",
+          "category": "guide"
+        },
+        {
+          "id": "df02e5ee0bdff546",
+          "period": "2026-W50",
+          "week": "2026-W50",
+          "documents": [],
+          "sources": [
+            "https://kubernetes.io/blog/2026/12/01/using-psi-to-diagnose-kubernetes-resource-contention/"
+          ],
+          "title": "CPU 사용률을 넘어 PSI",
+          "summary": "CPU 사용률을 넘어 PSI(Pressure Stall Information)로 Kubernetes 리소스 경합을 진단하는 방법, Kubernetes 블로그",
+          "topic": "kubernetes",
+          "category": "guide"
+        },
+        {
+          "id": "b1c5353fa930a270",
+          "period": "2026-W50",
+          "week": "2026-W50",
+          "documents": [],
+          "sources": [
+            "https://www.cncf.io/blog/2026/12/04/cri-o-ended-support-for-container-level-restore/"
+          ],
+          "title": "CRI-O가 컨테이너 수준 restore 지원을 종료",
+          "summary": "CRI-O가 컨테이너 수준 restore 지원을 종료(취약점으로 다루지 않으며, checkpoint 생성은 계속 지원되고 Pod 수준 checkpoint/restore를 준비 중), CNCF 블로그",
+          "topic": "security",
+          "category": "security"
+        },
+        {
           "id": "8579b3b80563b5d4",
           "period": "2026-W47",
           "week": "2026-W47",
@@ -1767,10 +1914,157 @@
           "category": "breaking"
         }
       ],
-      "updated": "2026-11-21"
+      "updated": "2026-12-07"
     },
     "en": {
       "entries": [
+        {
+          "id": "f9c910b7ce29a395",
+          "period": "2026-W50",
+          "week": "2026-W50",
+          "documents": [
+            "eks/05-eks-security-pod-identity.md",
+            "security/17-eks-workload-identity-migration.md"
+          ],
+          "sources": [
+            "https://aws.amazon.com/about-aws/whats-new/2026/12/eks-supports-iam-for-agents-preview/"
+          ],
+          "title": "Amazon EKS preview of agent and workload identity from AWS IAM",
+          "summary": "applied the Amazon EKS preview of agent and workload identity from AWS IAM (built on EKS Pod Identity; each agent or workload gets a verifiable identity that stays with it regardless of the IAM role it uses)",
+          "topic": "eks",
+          "category": "feature"
+        },
+        {
+          "id": "f47f8114ad93f6d4",
+          "period": "2026-W50",
+          "week": "2026-W50",
+          "documents": [
+            "core/01-cluster-architecture.md"
+          ],
+          "sources": [
+            "https://github.com/kubernetes/kubernetes/releases/tag/v1.38.0-rc.0"
+          ],
+          "title": "Kubernetes v1.38.0-rc.0 pre-release",
+          "summary": "applied the Kubernetes v1.38.0-rc.0 pre-release (first v1.38 release candidate; GA stays targeted for 2026-12-16; v1.39.0-alpha.0 opened the next cycle the same day)",
+          "topic": "kubernetes",
+          "category": "preview"
+        },
+        {
+          "id": "df6e5122fd9e299d",
+          "period": "2026-W50",
+          "week": "2026-W50",
+          "documents": [
+            "service-mesh/istio/README.md"
+          ],
+          "sources": [
+            "https://istio.io/news/releases/1.32.x/announcing-1.32.1/"
+          ],
+          "title": "Istio 1.32.1/1.31.5/1.30.9 patch releases, the first patch set since the 1.32.0 GA",
+          "summary": "applied the Istio 1.32.1/1.31.5/1.30.9 patch releases, the first patch set since the 1.32.0 GA",
+          "topic": "mesh",
+          "category": "release"
+        },
+        {
+          "id": "2903de32b826a9d7",
+          "period": "2026-W50",
+          "week": "2026-W50",
+          "documents": [
+            "gitops/argocd/README.md"
+          ],
+          "sources": [
+            "https://github.com/argoproj/argo-cd/releases/tag/v3.6.4"
+          ],
+          "title": "Argo CD v3.6.4/v3.5.10/v3.4.16 bug-fix patch releases, which follow the late-November v3.6.3/v3.5.9/v3.4.15 security patch set",
+          "summary": "applied the Argo CD v3.6.4/v3.5.10/v3.4.16 bug-fix patch releases, which follow the late-November v3.6.3/v3.5.9/v3.4.15 security patch set (fixes for seven advisories) and the v3.6.2 dependency fix for CVE-2026-77299",
+          "topic": "gitops",
+          "category": "security"
+        },
+        {
+          "id": "d07e356a2cb450bb",
+          "period": "2026-W50",
+          "week": "2026-W50",
+          "documents": [
+            "networking/cilium/README.md"
+          ],
+          "sources": [
+            "https://github.com/cilium/cilium/releases/tag/v1.21.0-pre.5"
+          ],
+          "title": "Cilium 1.21.0-pre.5 prerelease",
+          "summary": "applied the Cilium 1.21.0-pre.5 prerelease (ENA Express for operator-attached ENIs in AWS ENI IPAM mode, ClusterNetworkPolicy support on by default, alpha Network QoS API CRDs, multi-pool IPAM metrics)",
+          "topic": "networking",
+          "category": "release"
+        },
+        {
+          "id": "8bda7454bf2a8475",
+          "period": "2026-W50",
+          "week": "2026-W50",
+          "documents": [
+            "service-mesh/linkerd/README.md"
+          ],
+          "sources": [
+            "https://github.com/linkerd/linkerd2/releases/tag/edge-26.12.1"
+          ],
+          "title": "Linkerd edge-26.12.1 release",
+          "summary": "applied the Linkerd edge-26.12.1 release (inject patch metadata JSON-escape fix, federated endpoints kept on stream teardown, Server delete tombstone handling, namespace-inherited beta native sidecar annotation, Go 1.26.11)",
+          "topic": "mesh",
+          "category": "preview"
+        },
+        {
+          "id": "641803679dac8e18",
+          "period": "2026-W50",
+          "week": "2026-W50",
+          "documents": [
+            "observability/tracing/03-opentelemetry.md"
+          ],
+          "sources": [
+            "https://www.cncf.io/blog/2026/12/02/lessons-from-production-scaling-opentelemetry-and-measuring-ebpf-overhead/"
+          ],
+          "title": "CNCF blog's production lessons on scaling OpenTelemetry gateway Collectors",
+          "summary": "applied the CNCF blog's production lessons on scaling OpenTelemetry gateway Collectors (cumulative-counter and tail-sampling metric pitfalls) and measuring OpenTelemetry eBPF Instrumentation (OBI) overhead",
+          "topic": "observability",
+          "category": "guide"
+        },
+        {
+          "id": "ae014c34ca88ee93",
+          "period": "2026-W50",
+          "week": "2026-W50",
+          "documents": [
+            "security/01-kyverno-policy-management.md"
+          ],
+          "sources": [
+            "https://www.cncf.io/blog/2026/11/30/from-runtime-alert-to-merge-request-an-ai-agent-that-mitigates-kubernetes-threats-with-falco-and-kyverno/"
+          ],
+          "title": "CNCF blog's AI-agent architecture that turns Falco runtime alerts into Kyverno policy drafts proposed as merge requests for human review",
+          "summary": "applied the CNCF blog's AI-agent architecture that turns Falco runtime alerts into Kyverno policy drafts proposed as merge requests for human review",
+          "topic": "security",
+          "category": "guide"
+        },
+        {
+          "id": "df02e5ee0bdff546",
+          "period": "2026-W50",
+          "week": "2026-W50",
+          "documents": [],
+          "sources": [
+            "https://kubernetes.io/blog/2026/12/01/using-psi-to-diagnose-kubernetes-resource-contention/"
+          ],
+          "title": "Using PSI",
+          "summary": "Using PSI (Pressure Stall Information) to diagnose Kubernetes resource contention beyond CPU utilization, Kubernetes blog",
+          "topic": "kubernetes",
+          "category": "guide"
+        },
+        {
+          "id": "b1c5353fa930a270",
+          "period": "2026-W50",
+          "week": "2026-W50",
+          "documents": [],
+          "sources": [
+            "https://www.cncf.io/blog/2026/12/04/cri-o-ended-support-for-container-level-restore/"
+          ],
+          "title": "CRI-O ended support for container-level restore",
+          "summary": "CRI-O ended support for container-level restore (not treated as a vulnerability; checkpoint creation stays supported and Pod-level checkpoint/restore is in progress), CNCF blog",
+          "topic": "security",
+          "category": "security"
+        },
         {
           "id": "8579b3b80563b5d4",
           "period": "2026-W47",
@@ -3535,7 +3829,7 @@
           "category": "breaking"
         }
       ],
-      "updated": "2026-11-21"
+      "updated": "2026-12-07"
     }
   }
 }
