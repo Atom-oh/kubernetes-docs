@@ -1,6 +1,6 @@
 # EKS Pod Identity
 
-> **마지막 업데이트**: 2026년 11월 21일
+> **마지막 업데이트**: 2026년 12월 7일
 
 이 문서는 [Amazon EKS 보안](./05-eks-security.md)의 "EKS Pod Identity" 절을 분리한 상세 페이지입니다. Pod Identity Agent와 자격 증명 흐름, 역할 신뢰와 association 준비, 교차 계정·캐시 고려 사항을 설정 참조로 정리합니다. IRSA와의 동작 비교, 운영 클러스터 이전 순서와 라이브 데모는 워크북 [EKS 노드 IAM 권한을 IRSA와 Pod Identity로 이전하기](../security/17-eks-workload-identity-migration.md)가 기준 문서이므로 이 페이지에서는 요약과 링크만 둡니다.
 
@@ -16,6 +16,10 @@
 ## Pod Identity 개요
 
 EKS Pod Identity는 SDK의 container credential provider와 EKS Auth를 통해 임시 AWS 자격 증명을 제공합니다. Association은 클러스터/네임스페이스/ServiceAccount와 IAM 역할의 매핑이며 ServiceAccount 생성·Kubernetes RBAC 권한 부여 기능은 아닙니다.
+
+### 2026년 12월 업데이트: 에이전트·워크로드 아이덴티티(프리뷰)
+
+2026년 12월 1일 [Amazon EKS가 AWS IAM의 에이전트·워크로드 아이덴티티 지원을 프리뷰로 발표](https://aws.amazon.com/about-aws/whats-new/2026/12/eks-supports-iam-for-agents-preview/)했습니다. EKS Pod Identity를 기반으로 각 에이전트·워크로드가 어떤 IAM 역할을 사용하든 워크로드를 따라가는 검증 가능한 아이덴티티를 갖게 되어, 워크로드 단위 접근 허용과 AWS 안팎의 단일 아이덴티티 감사가 가능해집니다. 이 페이지의 역할 기반 모델은 그대로이며 프리뷰는 그 위에 아이덴티티 계층을 더합니다. [워크북의 2026년 12월 업데이트](../security/17-eks-workload-identity-migration.md)를 참고하고, 프리뷰 기능이므로 적용 범위와 지원 리전은 EKS 문서에서 확인하세요.
 
 ## IRSA와 비교
 

@@ -1,6 +1,6 @@
 # EKS Pod Identity
 
-> **Last Updated**: November 21, 2026
+> **Last Updated**: December 7, 2026
 
 This page is the detailed split-out of the "EKS Pod Identity" section of [Amazon EKS Security](./05-eks-security.md). It is a setup reference for the Pod Identity Agent and credential flow, role trust and association preparation, and cross-account and cache considerations. The workbook [Migrate EKS node IAM permissions to IRSA and Pod Identity](../security/17-eks-workload-identity-migration.md) is the reference for the IRSA comparison, the production migration order and the live demo, so this page only summarizes and links to it.
 
@@ -16,6 +16,10 @@ This page is the detailed split-out of the "EKS Pod Identity" section of [Amazon
 ## What Pod Identity Provides
 
 EKS Pod Identity supplies temporary AWS credentials through the SDK’s container credential provider and EKS Auth. A Pod Identity association is a mapping of cluster/namespace/ServiceAccount to an IAM role; it neither creates the ServiceAccount nor grants Kubernetes RBAC permissions.
+
+### December 2026 Update: Agent and Workload Identity (Preview)
+
+On December 1, 2026, [Amazon EKS announced agent and workload identity support from AWS IAM, in preview](https://aws.amazon.com/about-aws/whats-new/2026/12/eks-supports-iam-for-agents-preview/): building on EKS Pod Identity, each agent or workload gets its own verifiable identity that stays with the workload regardless of which IAM role it uses, enabling workload-scoped grants and single-identity auditing both inside and outside AWS. The role-based model on this page is unchanged; the preview adds an identity layer on top of it. See the [workbook's December 2026 update](../security/17-eks-workload-identity-migration.md) and verify scope and Region support in the EKS documentation before adopting a preview feature.
 
 ## Comparison with IRSA
 
