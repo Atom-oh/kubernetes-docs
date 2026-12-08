@@ -1,7 +1,7 @@
 # 클러스터 아키텍처
 
 > **지원 버전**: Kubernetes 1.35, 1.36, 1.37
-> **마지막 업데이트**: 2026년 11월 21일
+> **마지막 업데이트**: 2026년 11월 30일
 
 버전 헤더는 업스트림 Kubernetes 기준입니다. Kubernetes 프로젝트는 최신 세 마이너 버전(1.35–1.37)의 릴리스 브랜치를 유지합니다. upstream 1.34는 유지 관리 모드로 **2026년 10월 27일** 지원 종료(EOL) 전까지 패치 릴리스를 계속 받으며, 이는 EKS의 AWS 지원 종료일과 별도입니다.
 
@@ -1568,6 +1568,20 @@ Kubernetes 클러스터 업그레이드는 새로운 기능, 보안 패치, 버�
 ### 2026년 11월 업데이트: v1.38.0-beta.0 공개
 
 [Kubernetes v1.38.0-beta.0](https://github.com/kubernetes/kubernetes/releases/tag/v1.38.0-beta.0)이 2026년 11월 6일 공개되었습니다(Go 1.27.3 빌드). v1.38 사이클의 첫 베타이며, [v1.38 릴리스 일정](https://www.kubernetes.dev/resources/release/)상 11월 중순 code freeze를 거쳐 v1.38.0 GA는 2026년 12월 16일로 예정되어 있습니다. 베타 태그는 테스트용 프리릴리스이며 프로덕션 버전이 아닙니다.
+
+### 2026년 11월 업데이트: v1.38 Sneak Peek
+
+2026년 11월 23일 Kubernetes 블로그에 [Kubernetes v1.38 Sneak Peek](https://kubernetes.io/blog/2026/11/23/kubernetes-v1-38-sneak-peek/)이 게시되었습니다. v1.38 릴리스 전의 계획 소개 글이므로 실제 릴리스에서 내용이 바뀔 수 있습니다. 주요 내용:
+
+- **Breaking change — cgroup driver**: v1.38 kubelet은 기본적으로 CRI를 통해 컨테이너 런타임이 권장하는 cgroup driver를 가져오며, 재시도 후에도 런타임에서 cgroup driver를 얻지 못하면 오류로 종료됩니다
+- **Breaking change — Pod 수준 리소스와 swap**: cgroup v2 Linux 노드에서 Pod 수준 리소스를 사용하는 파드는 swap 제한이 Pod 수준 설정 기준으로 적용되는 등 swap 동작이 바뀝니다
+- **Stable 승격 예정**: Pod 수준 리소스(Pod 단위 CPU·메모리·hugepages 요청/제한), kubectl 사용자 설정 파일 kuberc, DRA partitionable devices
+- **신규(Alpha)**: EvictionRequest API — PDB를 대체하지 않으면서 애플리케이션과 컨트롤러가 축출을 조율할 수 있는 API
+- **진행 중**: cgroup v1 지원 제거 작업과 웹훅 virtual resources, kubectl WebSocket 옵트아웃 환경 변수 제거 등 사용 중단·제거 항목
+
+### 2026년 11월 업데이트: v1.37.3 등 정기 패치 릴리스
+
+2026년 11월 25일 지원 중인 전체 마이너 버전에 대한 패치 릴리스 [v1.37.3](https://github.com/kubernetes/kubernetes/releases/tag/v1.37.3), v1.36.7, v1.35.11이 공개되었습니다. 정기 버그 수정 패치 릴리스이며, 업그레이드 전 각 라인의 CHANGELOG에서 변경 사항을 확인하세요.
 
 ### 업그레이드 전략
 

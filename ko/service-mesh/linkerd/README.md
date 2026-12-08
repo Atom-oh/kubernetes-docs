@@ -1,10 +1,14 @@
 # Linkerd
 
-> **마지막 업데이트**: 2026년 11월 21일 · 공개 CLI 예제 검증: edge-26.10.1
+> **마지막 업데이트**: 2026년 11월 30일 · 공개 CLI 예제 검증: edge-26.10.1
 
 Upstream 프로젝트는 edge 산출물을 배포하며 stable 배포판과 지원 수명 주기는 vendor가 제공합니다. Linkerd 2.20은 기능 milestone이지 내려받은 CLI의 보편적인 버전 문자열이 아닙니다. 정확한 배포판·릴리스를 고르고 Kubernetes·Gateway API 호환성을 확인하세요. 여기의 공개 예시는 2026년 10월 5일 게시된 edge-26.10.1(proxy v2.370.0)입니다. Multicluster 원격 credential의 exec auth provider 수용 문제와 목적지 IP 충돌의 retry 가능 오류 처리는 edge-26.9.1에서 수정되었습니다. [릴리스](https://github.com/linkerd/linkerd2/releases/tag/edge-26.10.1)와 [배포 모델](https://linkerd.io/releases/)을 참고하세요.
 
 아래는 과거 릴리스 맥락을 보존한 기록입니다. Edge-26.8.2의 테스트 Kubernetes 상한이 stable vendor 배포판의 지원 범위를 자동 확대하지는 않습니다.
+
+### 2026년 11월 업데이트: edge-26.11.3
+
+2026년 11월 27일 공개된 edge-26.11.3 릴리스는 유지 보수 성격의 edge 릴리스입니다. destination 컨트롤러 수정 2건(스트림이 끊길 때 federated endpoint를 유지, Server 삭제 tombstone 처리), 어노테이션의 잘못된 포트 형식에 대한 Kubernetes 수준 경고 추가, Go 1.26.11 빌드 전환과 의존성 업데이트가 포함되었습니다. 자세한 내용은 [릴리스 노트](https://github.com/linkerd/linkerd2/releases/tag/edge-26.11.3)를 참고하세요.
 
 ### 2026년 10월 업데이트: edge-26.10.2
 

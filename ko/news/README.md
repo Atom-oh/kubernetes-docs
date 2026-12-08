@@ -1,5 +1,5 @@
 # 소식
-> **마지막 업데이트**: 2026년 11월 21일
+> **마지막 업데이트**: 2026년 11월 30일
 
 Kubernetes, Amazon EKS와 CNCF 소식에 따른 문서 변경 이력입니다. GitHub Actions는 매주 월요일 09:00 KST에 갱신안을 만들고 품질 검사를 통과하면 PR을 엽니다. 실제 사이트에는 PR 검토·머지와 배포가 완료된 뒤 반영됩니다.
 
@@ -12,6 +12,14 @@ Kubernetes, Amazon EKS와 CNCF 소식에 따른 문서 변경 이력입니다. G
 
 ## 갱신 로그
 
+- 2026-W49: [gitops/argocd/README.md](../gitops/argocd/README.md) — Argo CD v3.6.3/v3.5.9/v3.4.15 보안 패치 릴리스(보안 권고 7건 수정, HIGH 4건: 인증 없는 요청 1건으로 API 서버 크래시, upsert를 통한 리포지터리 덮어쓰기, Helm 차트 home 링크 stored XSS, ApplicationSet delete API 네임스페이스 제한 우회; Helm release 이름을 템플릿으로 평가하지 않는 잠재적 breaking change 포함) 반영 ([원문](https://github.com/argoproj/argo-cd/releases/tag/v3.6.3))
+- 2026-W49: [core/01-cluster-architecture.md](../core/01-cluster-architecture.md) — Kubernetes v1.38 Sneak Peek 블로그(CRI 기반 cgroup driver 결정·Pod 수준 리소스 swap 동작 등 breaking change 예고, Pod 수준 리소스·kuberc·DRA partitionable devices stable 승격 예정, EvictionRequest API Alpha, cgroup v1 지원 제거 진행) 반영 ([원문](https://kubernetes.io/blog/2026/11/23/kubernetes-v1-38-sneak-peek/))
+- 2026-W49: [core/01-cluster-architecture.md](../core/01-cluster-architecture.md) — Kubernetes v1.37.3/v1.36.7/v1.35.11 정기 버그 수정 패치 릴리스 반영 ([원문](https://github.com/kubernetes/kubernetes/releases/tag/v1.37.3))
+- 2026-W49: [security/14-waf-edge-api-security.md](../security/14-waf-edge-api-security.md) · [networking/expert/09-edge-security-waf-ddos.md](../networking/expert/09-edge-security-waf-ddos.md) — AWS WAF 요금 단순화 발표(2027-02-01부터 web ACL·규칙·rule group 구독·용량 티어별 과금 대신 보호 리소스·검사 트래픽·보호 수준 3개 축으로 산정) 반영 ([원문](https://aws.amazon.com/about-aws/whats-new/2026/11/aws-waf-introduces-simplified-pricing/))
+- 2026-W49: [security/14-waf-edge-api-security.md](../security/14-waf-edge-api-security.md) — AWS WAF의 LLM·MCP·A2A 엔드포인트 자동 검색·보호 발표(AI Security managed rule group, Amazon Bedrock Guardrails 콘텐츠 검사, API Gateway API Portal 기반 shadow API 검색) 반영 ([원문](https://aws.amazon.com/about-aws/whats-new/2026/11/waf-ai-endpoint-discovery-protection/))
+- 2026-W49: [observability/tracing/03-opentelemetry.md](../observability/tracing/03-opentelemetry.md) — Amazon CloudWatch의 AWS 서비스 메트릭 기본(basic) OpenTelemetry 보강 추가 요금 없이 제공(리소스 속성 부여, PromQL 쿼리, 기본 활성화) 반영 ([원문](https://aws.amazon.com/about-aws/whats-new/2026/11/amazon-cloudwatch-opentelemetry-enrichment/))
+- 2026-W49: [service-mesh/linkerd/README.md](../service-mesh/linkerd/README.md) — Linkerd edge-26.11.3 릴리스(destination 컨트롤러 federated endpoint·Server tombstone 수정, 어노테이션 포트 형식 경고, Go 1.26.11) 반영 ([원문](https://github.com/linkerd/linkerd2/releases/tag/edge-26.11.3))
+- 2026-W49: 매칭 문서 없음 — Elastic Load Balancing for Envoy 정식 출시(GA): 오픈소스 Envoy 프록시를 전용 EC2 인스턴스에서 실행하는 새 로드 밸런서 유형으로, Envoy·OS의 CVE 패치를 자동 적용하고 Kubernetes ingress와 자체 관리 Envoy 마이그레이션에 적합, 14개 Region 제공 ([원문](https://aws.amazon.com/about-aws/whats-new/2026/11/elastic-load-balancing-for-envoy-generally-available))
 - 2026-W47: [service-mesh/istio/README.md](../service-mesh/istio/README.md) — Istio 1.32.0 정식(GA) 릴리스 반영(같은 주 1.31.4/1.30.8 패치 릴리스 포함) ([원문](https://istio.io/latest/news/releases/1.32.x/announcing-1.32/))
 - 2026-W47: [eks-auto-mode/README.md](../eks-auto-mode/README.md) · [autoscaling/02-karpenter.md](../autoscaling/02-karpenter.md) — EKS Auto Mode·Karpenter의 NVIDIA GPU·EFA용 Dynamic Resource Allocation(DRA) 지원 발표(Karpenter는 전 Kubernetes 버전, Auto Mode는 1.36 이상) 반영 ([원문](https://aws.amazon.com/about-aws/whats-new/2026/11/amazon-eks-auto-mode-karpenter-dra/))
 - 2026-W47: [eks-auto-mode/README.md](../eks-auto-mode/README.md) — EKS Auto Mode의 Pod용 보안 그룹(security groups for Pods) 지원 발표(노드 풀 분리 없이 Pod 단위 네트워크 분리) 반영 ([원문](https://aws.amazon.com/about-aws/whats-new/2026/11/amazon-eks-auto-mode-security-groups-for-pods/))

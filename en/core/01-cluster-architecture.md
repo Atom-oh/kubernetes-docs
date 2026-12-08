@@ -1,7 +1,7 @@
 # Cluster Architecture
 
 > **Supported Versions**: Kubernetes 1.35, 1.36, 1.37
-> **Last Updated**: November 21, 2026
+> **Last Updated**: November 30, 2026
 
 The version header refers to upstream Kubernetes. The project maintains release branches for the three most recent minor releases (1.35–1.37). Upstream 1.34 is in maintenance mode and still receives patch releases until its end of life on **October 27, 2026**, separately from its AWS support end date on EKS.
 
@@ -1571,6 +1571,20 @@ On October 28, 2026, patch releases shipped for every supported minor version: [
 ### November 2026 Update: v1.38.0-beta.0 Published
 
 [Kubernetes v1.38.0-beta.0](https://github.com/kubernetes/kubernetes/releases/tag/v1.38.0-beta.0) was published on November 6, 2026 (built with Go 1.27.3), the first beta of the v1.38 cycle. Per the [v1.38 release schedule](https://www.kubernetes.dev/resources/release/), code freeze follows in mid-November and v1.38.0 GA is targeted for December 16, 2026. A beta tag is a pre-release for testing, not a production version.
+
+### November 2026 Update: v1.38 Sneak Peek
+
+On November 23, 2026 the Kubernetes blog published the [Kubernetes v1.38 Sneak Peek](https://kubernetes.io/blog/2026/11/23/kubernetes-v1-38-sneak-peek/). It previews plans for the v1.38 release, which may change before the actual release. Highlights:
+
+- **Breaking change — cgroup driver**: the v1.38 kubelet defaults to obtaining the recommended cgroup driver from the container runtime via the CRI, and exits with an error if it cannot get the cgroup driver from the runtime even after retrying
+- **Breaking change — Pod-level resources and swap**: on cgroup v2 Linux nodes, swap behavior changes for Pods that use pod-level resources; swap limits start applying based on the Pod's pod-level settings
+- **Graduating to stable**: Pod-level resources (CPU, memory and hugepages requests/limits for a Pod as a whole), the kuberc kubectl preferences file, and DRA partitionable devices
+- **New (Alpha)**: the EvictionRequest API — a more coordinated way for applications and controllers to handle evictions, without replacing PDBs
+- **Ongoing**: the removal of cgroup v1 support and webhook virtual resources, plus deprecations/removals such as the kubectl WebSocket opt-out environment variables
+
+### November 2026 Update: v1.37.3 and Companion Patch Releases
+
+On November 25, 2026 patch releases for all supported minor versions were published: [v1.37.3](https://github.com/kubernetes/kubernetes/releases/tag/v1.37.3), v1.36.7 and v1.35.11. These are routine bug-fix patch releases; review each line's CHANGELOG before upgrading.
 
 ### Upgrade Strategies
 
