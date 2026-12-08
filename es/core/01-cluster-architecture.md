@@ -1,21 +1,21 @@
 # Arquitectura del clúster
 
 > **Versiones compatibles**: Kubernetes 1.35, 1.36, 1.37
-> **Última actualización**: 21 de noviembre de 2026
+> **Última actualización**: 30 de noviembre de 2026
 
-El encabezado de versión se refiere a Kubernetes upstream. El proyecto mantiene ramas de lanzamiento para las tres versiones menores más recientes (1.35–1.37). Kubernetes upstream 1.34 está en modo de mantenimiento y sigue recibiendo versiones de parches hasta el final de su vida útil, el **27 de octubre de 2026**, una fecha distinta de la de fin del soporte de AWS en EKS.
+El encabezado de versiones se refiere a Kubernetes upstream. El proyecto mantiene ramas de lanzamiento para las tres versiones menores más recientes (1.35–1.37). Kubernetes upstream 1.34 está en modo de mantenimiento y sigue recibiendo versiones de parches hasta su fin de vida, el **27 de octubre de 2026**, independientemente de la fecha en que finalice el soporte de AWS en EKS.
 
-A fecha del 12 de octubre de 2026, el soporte estándar de EKS cubre las versiones 1.34–1.37; EKS 1.37 estuvo disponible a partir del 1 de octubre de 2026. Consulta el [estado de las versiones de Kubernetes](https://kubernetes.io/releases/) y el [ciclo de vida de EKS](https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions.html) antes de elegir una versión.
+Al 12 de octubre de 2026, el soporte estándar de EKS cubre las versiones 1.34–1.37; EKS 1.37 estuvo disponible el 1 de octubre de 2026. Antes de elegir una versión, consulta el [estado de las versiones de Kubernetes](https://kubernetes.io/releases/) y el [ciclo de vida de EKS](https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions.html).
 
-Los comandos de los componentes que aparecen a continuación ilustran clústeres autogestionados; EKS administra su plano de control. Las etiquetas de imágenes y los ID de infraestructura son ejemplos: elige imágenes compatibles y mantenidas, y sustituye los marcadores de posición antes de usarlos.
+Los comandos de componentes que aparecen a continuación ilustran clústeres autogestionados; EKS administra su plano de control. Las etiquetas de imagen y los ID de infraestructura son ejemplos: elige imágenes compatibles y mantenidas, y sustituye los marcadores de posición antes de usarlos.
 
 ## Configuración del entorno de laboratorio
 
-Para practicar los conceptos de este documento, necesitas las siguientes herramientas y el siguiente entorno:
+Para practicar los conceptos de este documento, necesitas las siguientes herramientas y entorno:
 
 ### Herramientas necesarias
-- kubectl con una diferencia de una versión menor como máximo respecto del servidor de API
-- Un clúster de Kubernetes en funcionamiento (EKS, minikube, kind, etc.)
+- kubectl con una diferencia máxima de una versión menor respecto al servidor de API
+- Un clúster de Kubernetes funcional (EKS, minikube, kind, etc.)
 
 ### Configuración del entorno de desarrollo local
 
@@ -36,9 +36,9 @@ kubectl get pods -n kube-system
 
 ## Descripción general de la arquitectura del clúster
 
-> **Concepto básico**: Un clúster de Kubernetes consta del plano de control y de nodos de trabajo, cada uno compuesto por varios componentes que desempeñan funciones específicas.
+> **Concepto básico**: Un clúster de Kubernetes consta del plano de control y los nodos de trabajo, cada uno compuesto por varios componentes que cumplen funciones específicas.
 
-Un clúster de Kubernetes consta de un conjunto de nodos (máquinas virtuales o físicas) donde se ejecutan aplicaciones en contenedores. En términos generales, el clúster se divide en el plano de control y los nodos de trabajo.
+Un clúster de Kubernetes consta de un conjunto de nodos (máquinas virtuales o físicas) que ejecutan aplicaciones en contenedores. El clúster se divide, a grandes rasgos, en el plano de control y los nodos de trabajo.
 
 ### Diagrama de la arquitectura del clúster
 
@@ -47,38 +47,38 @@ Un clúster de Kubernetes consta de un conjunto de nodos (máquinas virtuales o 
 [🔍 Ver el diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-core-01-cluster-architecture-0.html)
 
 **Componentes del plano de control**:
-- **kube-apiserver**: Interfaz que expone la API de Kubernetes
-- **etcd**: Almacén de pares clave-valor donde se guarda el estado de la API de Kubernetes
-- **kube-scheduler**: Selecciona los nodos donde se ejecutarán los Pods recién creados
-- **kube-controller-manager**: Ejecuta controladores que administran el estado del clúster
-- **cloud-controller-manager**: Interactúa con las API de los proveedores de nube
+- **kube-apiserver**: interfaz que expone la API de Kubernetes
+- **etcd**: almacén de clave-valor que guarda el estado de la API de Kubernetes
+- **kube-scheduler**: selecciona los nodos donde se ejecutarán los pods recién creados
+- **kube-controller-manager**: ejecuta controladores que administran el estado del clúster
+- **cloud-controller-manager**: interactúa con las API del proveedor de servicios en la nube
 
-**Componentes de los nodos de trabajo**:
-- **kubelet**: Agente que se ejecuta en cada nodo y administra la ejecución de contenedores
-- **kube-proxy**: Mantiene las reglas de red y reenvía conexiones
-- **Entorno de ejecución de contenedores**: Ejecuta contenedores (containerd, CRI-O, etc.)
+**Componentes del nodo de trabajo**:
+- **kubelet**: agente que se ejecuta en cada nodo y administra la ejecución de contenedores
+- **kube-proxy**: mantiene las reglas de red y reenvía conexiones
+- **Entorno de ejecución de contenedores**: ejecuta contenedores (containerd, CRI-O, etc.)
 
 ## Componentes del plano de control
 
-El plano de control actúa como el «cerebro» del clúster de Kubernetes y administra y controla su estado general. Por lo general, sus componentes se ejecutan en máquinas dedicadas y pueden replicarse en varias instancias para ofrecer alta disponibilidad.
+El plano de control actúa como el «cerebro» del clúster de Kubernetes: administra y controla el estado general del clúster. Por lo general, los componentes del plano de control se ejecutan en máquinas dedicadas y pueden replicarse en varias instancias para lograr alta disponibilidad.
 
 ### Detalles de los componentes del plano de control
 
 | Componente | Funciones principales | Destinos de comunicación | Configuración de alta disponibilidad |
 |-----------|---------------|----------------------|--------------------------------|
-| **kube-apiserver** | - Proporciona la API de Kubernetes<br>- Autenticación y autorización<br>- Procesamiento de solicitudes de API | - Todos los componentes<br>- etcd | Escalado horizontal con varias instancias |
-| **etcd** | - Almacena los datos del clúster<br>- Almacén distribuido de pares clave-valor<br>- Garantiza la coherencia | - kube-apiserver | Clúster de varios nodos |
-| **kube-scheduler** | - Decisiones sobre la ubicación de los Pods<br>- Evalúa los recursos de los nodos<br>- Aplica afinidad y antiafinidad | - kube-apiserver | Configuración activo-en espera |
-| **kube-controller-manager** | - Controlador de nodos<br>- Controlador de replicación<br>- Controlador de Endpoint<br>- Controlador de ServiceAccount | - kube-apiserver | Configuración activo-en espera |
-| **cloud-controller-manager** | - Integración con el proveedor de nube<br>- Ciclo de vida de los nodos<br>- Enrutamiento y balanceo de carga | - kube-apiserver<br>- API de nube | Configuración activo-en espera |
+| **kube-apiserver** | - Proporciona la API de Kubernetes<br>- Autenticación y autorización<br>- Procesamiento de solicitudes a la API | - Todos los componentes<br>- etcd | Escalado horizontal con varias instancias |
+| **etcd** | - Almacena datos del clúster<br>- Almacén distribuido de clave-valor<br>- Garantiza la coherencia | - kube-apiserver | Clúster multinodo |
+| **kube-scheduler** | - Decisiones sobre la ubicación de los Pod<br>- Evalúa los recursos de los nodos<br>- Aplica afinidad y antiafinidad | - kube-apiserver | Configuración activa-en espera |
+| **kube-controller-manager** | - Controlador de nodos<br>- Controlador de replicación<br>- Controlador de Endpoint<br>- Controlador de cuentas de servicio | - kube-apiserver | Configuración activa-en espera |
+| **cloud-controller-manager** | - Integración con el proveedor de servicios en la nube<br>- Ciclo de vida de los nodos<br>- Enrutamiento y balanceo de carga | - kube-apiserver<br>- API de la nube | Configuración activa-en espera |
 
 ### Flujo de comunicación del plano de control
 
-1. Un usuario o controlador envía una solicitud a kube-apiserver
+1. El usuario o un controlador envía una solicitud a kube-apiserver
 2. kube-apiserver realiza la autenticación, la autorización y la admisión
 3. kube-apiserver lee y escribe datos en etcd
 4. Los controladores y el scheduler observan el estado del clúster a través de kube-apiserver
-5. kubelet informa del estado del nodo a kube-apiserver
+5. kubelet informa el estado del nodo a kube-apiserver
 
 ### kube-apiserver
 
@@ -89,9 +89,9 @@ kube-apiserver es la interfaz del plano de control que expone la API de Kubernet
 - Autenticación y autorización
 - Validación y procesamiento de solicitudes
 - Comunicación con etcd
-- Escalabilidad horizontal (puede escalar a varias instancias)
+- Escalado horizontal (puede ampliarse a varias instancias)
 
-**Indicadores principales y opciones de configuración**:
+**Indicadores y opciones de configuración principales**:
 ```bash
 # Basic configuration example
 kube-apiserver \
@@ -117,20 +117,20 @@ kube-apiserver \
 
 **Seguridad del servidor de API**:
 - Comunicación segura mediante certificados TLS
-- Compatibilidad con varios métodos de autenticación (certificados X.509, tokens de ServiceAccount, OIDC, webhooks, etc.)
+- Admite varios métodos de autenticación (certificados X.509, tokens de ServiceAccount, OIDC, webhooks, etc.)
 - Administración de permisos mediante RBAC (control de acceso basado en roles)
 - Validación y modificación de solicitudes mediante controladores de admisión
 
 ### etcd
 
-etcd es un almacén de pares clave-valor coherente y de alta disponibilidad que guarda el estado de la API de Kubernetes. Actúa como la «fuente de verdad» de Kubernetes.
+etcd es un almacén de clave-valor coherente y de alta disponibilidad que guarda el estado de la API de Kubernetes. Actúa como la «fuente de verdad» de Kubernetes.
 
 **Características principales**:
 - Sistema distribuido
-- Coherencia sólida (utiliza el algoritmo de consenso Raft)
+- Coherencia sólida (usa el algoritmo de consenso Raft)
 - Alta disponibilidad (se puede configurar con varios nodos)
 - Almacenamiento seguro de datos
-- Funcionalidad de observación para supervisar cambios
+- Funcionalidad de observación para supervisar los cambios
 
 **Configuración del clúster de etcd**:
 ```bash
@@ -175,44 +175,44 @@ etcdutl snapshot restore snapshot.db \
 ```
 
 **Optimización del rendimiento de etcd**:
-- Optimización de la E/S de disco (se recomienda SSD)
+- Optimización de E/S de disco (se recomienda SSD)
 - Asignación adecuada de memoria
 - Compactación y desfragmentación periódicas
-- Número adecuado de nodos etcd según el tamaño del clúster (normalmente 3 o 5)
+- Número adecuado de nodos de etcd según el tamaño del clúster (normalmente 3 o 5)
 
-#### Actualización de julio de 2026: se lanzó etcd v3.7.0
+#### Actualización de julio de 2026: se publica etcd v3.7.0
 
-El 8 de julio de 2026, SIG etcd lanzó etcd v3.7.0. Novedades destacadas:
+El 8 de julio de 2026, SIG etcd publicó etcd v3.7.0. Estos son algunos aspectos destacados:
 
-- **RangeStream**: transmite los resultados de rangos grandes en fragmentos en lugar de almacenar toda la respuesta en la memoria (una función solicitada desde hace tiempo)
-- **Mejoras de rendimiento**: solicitudes de rango optimizadas que solo devuelven claves; leases más rápidas y fiables
+- **RangeStream**: transmite los resultados de rangos grandes en fragmentos en lugar de almacenar en búfer toda la respuesta en la memoria (una función solicitada desde hace mucho tiempo)
+- **Mejoras de rendimiento**: solicitudes de rangos optimizadas que solo devuelven claves, concesiones más rápidas y fiables
 - Elimina los últimos vestigios de v2store heredado y completa una importante renovación de protobuf
-- Incluye versiones actualizadas de las dependencias principales bbolt v1.5.0 y raft v3.7.0
+- Incluye versiones actualizadas de dependencias principales: bbolt v1.5.0 y raft v3.7.0
 
-Para obtener más información, consulta el [anuncio oficial](https://kubernetes.io/blog/2026/07/08/announcing-etcd-3.7/) y el [registro de cambios de etcd v3.7](https://github.com/etcd-io/etcd/blob/main/CHANGELOG/CHANGELOG-3.7.md).
+Consulta el [anuncio oficial](https://kubernetes.io/blog/2026/07/08/announcing-etcd-3.7/) y el [registro de cambios de etcd v3.7](https://github.com/etcd-io/etcd/blob/main/CHANGELOG/CHANGELOG-3.7.md) para obtener más detalles.
 
 #### Actualización de noviembre de 2026: etcd de 24 GB en el plano de control aprovisionado de Amazon EKS
 
-En los servicios administrados, la capacidad de etcd también depende del nivel de servicio. El 11 de noviembre de 2026, AWS anunció que los niveles 4XL y 8XL de Amazon EKS Provisioned Control Plane ahora ofrecen una **base de datos etcd de 24 GB**, frente a los 16 GB anteriores. Cuando la base de datos etcd se llena, ya no es posible agregar ni modificar objetos en el clúster, por lo que esta capacidad adicional ayuda con las cargas de trabajo que crean y actualizan muchos objetos, como el entrenamiento y la inferencia de IA/ML a gran escala, el procesamiento por lotes y las canalizaciones de CI/CD. La base de datos más grande se aplica al elegir el nivel 4XL u 8XL en EKS 1.34 o versiones posteriores; los clústeres existentes de esos niveles la reciben automáticamente sin necesidad de realizar ninguna acción, y está disponible en todas las regiones comerciales de AWS donde se ofrece Provisioned Control Plane. Consulta el [anuncio](https://aws.amazon.com/about-aws/whats-new/2026/11/amazon-eks-provisioned-control-plane-larger-etcd-database/) para obtener más información.
+En los servicios administrados, la capacidad de etcd también depende del nivel del servicio. El 11 de noviembre de 2026, AWS anunció que los niveles 4XL y 8XL de Amazon EKS Provisioned Control Plane ahora proporcionan una **base de datos de etcd de 24 GB**, frente a los 16 GB anteriores. Cuando la base de datos de etcd se llena, ya no se pueden agregar ni modificar objetos en el clúster, por lo que el espacio adicional ayuda a las cargas de trabajo que crean y actualizan muchos objetos, como el entrenamiento y la inferencia de IA/ML a gran escala, el procesamiento por lotes y las canalizaciones de CI/CD. La base de datos de mayor tamaño se aplica al elegir el nivel 4XL u 8XL en EKS 1.34 o posterior; los clústeres existentes en esos niveles la reciben automáticamente, sin que sea necesario realizar ninguna acción, y está disponible en todas las regiones comerciales de AWS donde se ofrece Provisioned Control Plane. Consulta el [anuncio](https://aws.amazon.com/about-aws/whats-new/2026/11/amazon-eks-provisioned-control-plane-larger-etcd-database/) para obtener más detalles.
 
 ### kube-scheduler
 
-kube-scheduler es el componente del plano de control que selecciona los nodos donde se ejecutarán los Pods recién creados.
+kube-scheduler es el componente del plano de control que selecciona los nodos donde se ejecutarán los pods recién creados.
 
 **Proceso de planificación**:
-1. **Filtrado**: Identificación de los nodos que pueden ejecutar el Pod
+1. **Filtrado**: identificar los nodos que pueden ejecutar el pod
    - Requisitos de recursos (CPU, memoria)
-   - Selectores de nodo y afinidad de nodo
+   - Selectores de nodos y afinidad de nodos
    - Taints y tolerations
    - Restricciones de volúmenes
 
-2. **Puntuación**: Asignación de puntuaciones a los nodos adecuados
+2. **Puntuación**: asignar puntuaciones a los nodos adecuados
    - Utilización de recursos
-   - Afinidad y antiafinidad entre Pods
+   - Afinidad y antiafinidad entre pods
    - Localidad de los datos
    - Balanceo de carga entre nodos
 
-3. **Vinculación**: Asignación del Pod al nodo óptimo
+3. **Vinculación**: asignar el pod al nodo óptimo
 
 **Configuración del scheduler**:
 ```bash
@@ -226,7 +226,7 @@ kube-scheduler \
 **Perfiles y plugins del scheduler**:
 - Perfiles predeterminados del scheduler
 - Perfiles personalizados del scheduler
-- Puntos de extensión del scheduler (filtrado, puntuación, vinculación, etc.)
+- Puntos de extensión del scheduler (filter, score, bind, etc.)
 - Compatibilidad con varios schedulers
 
 **Política de planificación**:
@@ -253,17 +253,17 @@ profiles:
 kube-controller-manager es el componente del plano de control que ejecuta varios procesos de controladores. Cada controlador administra un aspecto específico del clúster.
 
 **Controladores principales**:
-- **Controlador de nodos**: Supervisa el estado de los nodos y responde a sus cambios
-- **Controlador de replicación**: Mantiene el número de réplicas de Pods
-- **Controlador de EndpointSlice**: Realiza el seguimiento de los backends de Service en EndpointSlices
-- **Controladores de ServiceAccount y Token**: Crean ServiceAccounts predeterminados y mantienen los Secrets de tokens heredados solicitados explícitamente; los Pods actuales usan tokens TokenRequest de corta duración
-- **Controlador de Job**: Administra tareas de una sola ejecución
-- **Controlador de CronJob**: Administra tareas programadas
-- **Controlador de DaemonSet**: Garantiza que determinados Pods se ejecuten en todos los nodos
-- **Controlador de StatefulSet**: Administra aplicaciones con estado
-- **Controlador de PV**: Administra volúmenes persistentes
-- **Controlador de Namespace**: Administra el ciclo de vida de los espacios de nombres
-- **Recolector de elementos no utilizados**: Limpia objetos huérfanos
+- **Controlador de nodos**: supervisa y responde al estado de los nodos
+- **Controlador de replicación**: mantiene la cantidad de réplicas de pods
+- **Controlador de EndpointSlice**: realiza el seguimiento de los backends de Service en EndpointSlices
+- **Controladores de ServiceAccount y de tokens**: crean ServiceAccounts predeterminados y mantienen los Secrets de tokens heredados solicitados explícitamente; los Pods actuales usan tokens TokenRequest de corta duración
+- **Controlador de Job**: administra tareas que se ejecutan una sola vez
+- **Controlador de CronJob**: administra tareas programadas
+- **Controlador de DaemonSet**: garantiza que determinados pods se ejecuten en todos los nodos
+- **Controlador de StatefulSet**: administra aplicaciones con estado
+- **Controlador de PV**: administra volúmenes persistentes
+- **Controlador de Namespace**: administra el ciclo de vida de los namespaces
+- **Recolector de basura**: limpia los objetos huérfanos
 
 **Configuración de Controller Manager**:
 ```bash
@@ -282,21 +282,21 @@ kube-controller-manager \
 **Funcionamiento de los controladores**:
 1. Los controladores observan continuamente el estado del clúster a través del servidor de API
 2. Detectan las diferencias entre el estado actual y el deseado
-3. Realizan operaciones para conciliar esas diferencias
-4. Informan de los cambios de estado al servidor de API
+3. Realizan operaciones para conciliar las diferencias
+4. Informan los cambios de estado al servidor de API
 
 ### cloud-controller-manager
 
-cloud-controller-manager es el componente del plano de control que contiene la lógica de control específica de la nube. Esto permite separar el núcleo de Kubernetes de las API de los proveedores de nube.
+cloud-controller-manager es el componente del plano de control que contiene lógica de control específica para la nube. Esto permite separar el núcleo de Kubernetes de las API de los proveedores de servicios en la nube.
 
 **Controladores principales**:
-- **Controlador de nodos**: Comprueba el estado de los nodos mediante la API del proveedor de nube
-- **Controlador de rutas**: Configura rutas en entornos de nube
-- **Controlador de Service**: Crea, actualiza y elimina balanceadores de carga de la nube
+- **Controlador de nodos**: comprueba el estado de los nodos mediante la API del proveedor de servicios en la nube
+- **Controlador de rutas**: configura las rutas en entornos de nube
+- **Controlador de Service**: crea, actualiza y elimina balanceadores de carga de la nube
 
-El aprovisionamiento y la conexión del almacenamiento en la nube se realizan mediante controladores CSI; kubelet y los plugins CSI de nodo se encargan de los montajes. Estas tareas no son responsabilidad de cloud-controller-manager.
+El aprovisionamiento y la conexión del almacenamiento en la nube usan controladores CSI; kubelet y los plugins CSI de nodo se encargan de los montajes. Estas tareas no son responsabilidad de cloud-controller-manager.
 
-**Implementaciones para proveedores de nube**:
+**Implementaciones de proveedores de servicios en la nube**:
 - AWS Cloud Controller Manager
 - Azure Cloud Controller Manager
 - GCP Cloud Controller Manager
@@ -314,24 +314,24 @@ cloud-controller-manager \
 ```
 
 **Ventajas de Cloud Controller Manager**:
-- Separa el código específico de cada proveedor de nube del núcleo de Kubernetes
-- Los proveedores de nube pueden desarrollar sus propias funciones de forma independiente
-- Permite agregar funciones de nube sin modificar el núcleo de Kubernetes
+- Separación del código específico de los proveedores de servicios en la nube y el núcleo de Kubernetes
+- Los proveedores de servicios en la nube pueden desarrollar sus propias funciones de forma independiente
+- Se pueden agregar funciones de nube sin cambiar el núcleo de Kubernetes
 
 ## Componentes de los nodos
 
-Los nodos son las máquinas de trabajo del clúster de Kubernetes donde se ejecutan las aplicaciones en contenedores. El plano de control administra cada nodo, que consta de varios componentes.
+Los nodos son máquinas de trabajo del clúster de Kubernetes que ejecutan aplicaciones en contenedores. El plano de control administra cada nodo, que consta de varios componentes.
 
 ### kubelet
 
-kubelet es un agente que se ejecuta en cada nodo y administra los contenedores dentro de los Pods. kubelet recibe PodSpecs por distintos mecanismos y garantiza que los contenedores se ejecuten correctamente según esas especificaciones.
+kubelet es un agente que se ejecuta en cada nodo y administra los contenedores dentro de los pods. kubelet recibe PodSpecs mediante varios mecanismos y garantiza que los contenedores se ejecuten correctamente conforme a esas especificaciones.
 
 **Funciones principales**:
-- Ejecuta contenedores según PodSpec
-- Supervisa e informa del estado de los contenedores
+- Ejecuta contenedores según el PodSpec
+- Supervisa e informa el estado de los contenedores
 - Administra el ciclo de vida de los contenedores
 - Administra los montajes de volúmenes
-- Informa del estado del nodo
+- Informa el estado de los nodos
 - Realiza comprobaciones de estado de los contenedores
 
 **Configuración de kubelet**:
@@ -374,8 +374,8 @@ healthzBindAddress: 127.0.0.1
 healthzPort: 10248
 ```
 
-**Pods estáticos**: El manifiesto siguiente es un fragmento, no una instalación completa del plano de control; también requiere redes del host, certificados, montajes y la configuración completa del servidor de API.
-kubelet puede ejecutar Pods estáticos que administra directamente sin pasar por el servidor de API. Esto se utiliza principalmente para ejecutar componentes del plano de control.
+**Pods estáticos**: El manifiesto de abajo es un fragmento, no una instalación completa del plano de control; también requiere redes del host, certificados, montajes y la configuración completa del servidor de API.
+kubelet puede ejecutar pods estáticos que administra directamente, sin pasar por el servidor de API. Esto se usa principalmente para ejecutar componentes del plano de control.
 
 ```yaml
 # /etc/kubernetes/manifests/kube-apiserver.yaml
@@ -399,18 +399,18 @@ spec:
 kube-proxy es un proxy de red que se ejecuta en cada nodo e implementa el concepto de Service de Kubernetes. Mantiene reglas de red en los nodos y reenvía conexiones.
 
 **Funciones principales**:
-- Mantiene reglas de red para las IP y los puertos de Service
+- Mantiene las reglas de red para las IP y los puertos de Service
 - Reenvía conexiones
 - Implementa el balanceo de carga
-- Admite el descubrimiento de Service
+- Admite el descubrimiento de servicios
 
 **Modos de funcionamiento**:
-1. **iptables**: Modo predeterminado de Linux; instala reglas de procesamiento de paquetes en el kernel
-2. **nftables**: Estable desde v1.33; comprueba la compatibilidad del kernel y de CNI
-3. **IPVS**: Modo heredado de Linux, obsoleto desde v1.35; migra a una alternativa compatible
-4. **kernelspace**: Modo de Windows
+1. **iptables**: modo predeterminado en Linux; instala reglas de procesamiento de paquetes en el kernel
+2. **nftables**: estable desde v1.33; comprueba la compatibilidad del kernel y de CNI
+3. **IPVS**: modo heredado de Linux, obsoleto desde v1.35; migra a una alternativa compatible
+4. **kernelspace**: modo de Windows
 
-Se eliminó el antiguo modo `userspace`. Algunas implementaciones de red sustituyen por completo a kube-proxy.
+El antiguo modo `userspace` se eliminó. Algunas implementaciones de red sustituyen por completo a kube-proxy.
 
 **Configuración de kube-proxy**:
 ```bash
@@ -455,31 +455,31 @@ ipvs:
 mode: "iptables"
 ```
 
-**Comparación de los modos IPVS e iptables**:
+**Comparación entre los modos IPVS e iptables**:
 
 | Característica | Modo iptables | Modo IPVS |
 |----------------|---------------|-----------|
-| Rendimiento | El rendimiento se degrada cuando hay muchos Services | Mejor rendimiento en clústeres grandes |
+| Rendimiento | Se degrada cuando hay muchos servicios | Mejor rendimiento en clústeres grandes |
 | Algoritmos de balanceo de carga | Selección aleatoria del backend de forma predeterminada | Admite varios algoritmos (rr, lc, dh, sh, sed, nq) |
 | Implementación | Cadenas de filtrado de paquetes de red | Basada en tablas hash |
-| Requisitos del kernel | Módulos predeterminados del kernel | Se requiere el módulo IPVS del kernel |
+| Requisitos del kernel | Módulos predeterminados del kernel | Requiere el módulo IPVS del kernel |
 
 ### Entorno de ejecución de contenedores
 
-Un entorno de ejecución de contenedores es un software que ejecuta contenedores. Kubernetes admite varios entornos de ejecución mediante Container Runtime Interface (CRI).
+Un entorno de ejecución de contenedores es un software que ejecuta contenedores. Kubernetes admite varios entornos de ejecución de contenedores a través de Container Runtime Interface (CRI).
 
 **Principales entornos de ejecución de contenedores**:
-1. **containerd**: Entorno de ejecución de contenedores ligero (actualmente, el más utilizado)
-2. **CRI-O**: Entorno de ejecución ligero diseñado específicamente para Kubernetes
-3. **Docker Engine**: Requiere un adaptador CRI externo, como cri-dockerd; dockershim, que estaba integrado, se eliminó en v1.24. Las imágenes OCI creadas con Docker siguen funcionando con containerd/CRI-O.
+1. **containerd**: entorno de ejecución de contenedores ligero (actualmente el más utilizado)
+2. **CRI-O**: entorno de ejecución ligero diseñado específicamente para Kubernetes
+3. **Docker Engine**: requiere un adaptador CRI externo, como cri-dockerd; el dockershim integrado se eliminó en v1.24. Las imágenes OCI creadas con Docker siguen funcionando con containerd/CRI-O.
 
-**Estructura por capas del entorno de ejecución de contenedores**:
+**Estructura de las capas del entorno de ejecución de contenedores**:
 
-![Diagrama de arquitectura por capas que muestra cómo Kubernetes invoca Container Runtime Interface, que delega en containerd o CRI-O, respaldados cada uno por un entorno de ejecución de bajo nivel (runc o crun).](../.gitbook/assets/en-core-01-cluster-architecture-1.png)
+![Diagrama de arquitectura por capas que muestra cómo Kubernetes llama a Container Runtime Interface, que delega en containerd o CRI-O, cada uno respaldado por un entorno de ejecución de bajo nivel (runc o crun).](../.gitbook/assets/en-core-01-cluster-architecture-1.png)
 
 [🔍 Ver el diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-core-01-cluster-architecture-1.html)
 
-**Ejemplo de configuración de containerd 1.x** (2.x utiliza distintos ID de plugins; genera los valores predeterminados correspondientes a la versión instalada):
+**Ejemplo de configuración de containerd 1.x** (2.x usa identificadores de plugins distintos; genera los valores predeterminados para la versión instalada):
 ```toml
 # /etc/containerd/config.toml
 version = 2
@@ -517,24 +517,24 @@ pause_image = "registry.k8s.io/pause:3.10"
 
 ### Componentes complementarios
 
-Los componentes complementarios amplían las funciones de los clústeres de Kubernetes. Algunos componentes complementarios importantes son:
+Los complementos son componentes adicionales que amplían la funcionalidad de los clústeres de Kubernetes. Algunos complementos importantes son:
 
-1. **Plugins de red CNI**: Implementan la red de los Pods
+1. **Plugins de red CNI**: implementan la red de los pods
    - Calico, Cilium, Flannel, etc.
 
-2. **DNS**: Proporciona el servicio DNS dentro del clúster
+2. **DNS**: proporciona un servicio DNS dentro del clúster
    - CoreDNS (predeterminado)
 
-3. **Dashboard**: Proporciona una interfaz de usuario basada en la web
+3. **Panel**: proporciona una interfaz de usuario web
    - Headlamp (Kubernetes Dashboard está archivado)
 
-4. **Ingress Controller**: Administra el enrutamiento HTTP/HTTPS
+4. **Ingress Controller**: administra el enrutamiento HTTP/HTTPS
    - Traefik, HAProxy, etc.
 
-5. **Metrics Server**: Recopila métricas de uso de recursos
+5. **Metrics Server**: recopila métricas de uso de recursos
    - Metrics Server
 
-6. **Registro y supervisión**: Recopilación de registros y supervisión
+6. **Registro y supervisión**: recopilación de registros y supervisión
    - Prometheus, Grafana, Elasticsearch, Fluentd, Kibana, etc.
 
 **Ejemplo de configuración de CoreDNS**:
@@ -609,11 +609,11 @@ data:
 
 ## Rutas de comunicación del clúster
 
-En un clúster de Kubernetes, los distintos componentes se comunican entre sí. Comprender estas rutas de comunicación es importante para diseñar y proteger el clúster, así como para solucionar problemas.
+En un clúster de Kubernetes se produce comunicación entre varios componentes. Comprender estas rutas de comunicación es importante para el diseño, la seguridad y la resolución de problemas del clúster.
 
 ### Comunicación interna del plano de control
 
-![Diagrama de arquitectura que muestra cómo el scheduler, el controller manager y el cloud controller manager se comunican con kube-apiserver, que a su vez lee y escribe el estado del clúster en etcd mediante gRPC.](../.gitbook/assets/en-core-01-cluster-architecture-2.png)
+![Diagrama de arquitectura que muestra cómo el scheduler, el administrador de controladores y cloud controller manager llaman a kube-apiserver, que a su vez lee y escribe el estado del clúster en etcd mediante gRPC.](../.gitbook/assets/en-core-01-cluster-architecture-2.png)
 
 [🔍 Ver el diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-core-01-cluster-architecture-2.html)
 
@@ -622,92 +622,92 @@ La comunicación entre los componentes del plano de control es la siguiente:
 1. **kube-apiserver y etcd**: kube-apiserver se comunica con etcd para almacenar y recuperar el estado del clúster.
    - Protocolo: gRPC
    - Puerto: 2379/TCP
-   - Seguridad: Autenticación basada en certificados TLS
+   - Seguridad: autenticación basada en certificados TLS
 
-2. **kube-scheduler y kube-apiserver**: kube-scheduler se comunica con kube-apiserver para planificar los Pods.
+2. **kube-scheduler y kube-apiserver**: kube-scheduler se comunica con kube-apiserver para planificar los pods.
    - Protocolo: HTTPS
    - Puerto: 6443/TCP (kube-apiserver)
-   - Seguridad: Autenticación basada en certificados TLS
+   - Seguridad: autenticación basada en certificados TLS
 
-3. **kube-controller-manager y kube-apiserver**: Los controladores se comunican con kube-apiserver para observar y modificar el estado del clúster.
+3. **kube-controller-manager y kube-apiserver**: los controladores se comunican con kube-apiserver para observar y modificar el estado del clúster.
    - Protocolo: HTTPS
    - Puerto: 6443/TCP (kube-apiserver)
-   - Seguridad: Autenticación basada en certificados TLS
+   - Seguridad: autenticación basada en certificados TLS
 
-4. **cloud-controller-manager y kube-apiserver**: El controlador de nube se comunica con kube-apiserver para observar el estado del clúster y administrar recursos de nube.
+4. **cloud-controller-manager y kube-apiserver**: el controlador de la nube se comunica con kube-apiserver para observar el estado del clúster y administrar los recursos de la nube.
    - Protocolo: HTTPS
    - Puerto: 6443/TCP (kube-apiserver)
-   - Seguridad: Autenticación basada en certificados TLS
+   - Seguridad: autenticación basada en certificados TLS
 
 ### Comunicación entre el plano de control y los nodos
 
-![kubelet y kube-proxy observan el servidor de API; por separado, el servidor de API invoca kubelet para obtener registros, ejecutar comandos y reenviar puertos.](../.gitbook/assets/en-core-01-cluster-architecture-3.png)
+![kubelet y kube-proxy observan el servidor de API; el servidor de API llama por separado a kubelet para obtener registros, ejecutar comandos y reenviar puertos.](../.gitbook/assets/en-core-01-cluster-architecture-3.png)
 
 [🔍 Ver el diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-core-01-cluster-architecture-3.html)
 
 La comunicación entre el plano de control y los nodos es la siguiente:
 
-1. **kube-apiserver → kubelet**: El servidor de API invoca la API de kubelet para obtener registros, ejecutar comandos o adjuntarse a contenedores y reenviar puertos.
+1. **kube-apiserver → kubelet**: el servidor de API llama a la API de kubelet para obtener registros, ejecutar comandos o adjuntarse, y reenviar puertos.
    - Protocolo: HTTPS
    - Puerto: 10250/TCP (kubelet)
-   - Seguridad: Autenticación basada en certificados TLS
+   - Seguridad: autenticación basada en certificados TLS
 
-2. **kubelet y kube-apiserver**: kubelet se comunica con kube-apiserver para observar los PodSpecs asignados, registrar el nodo e informar del estado y los eventos del nodo y de los Pods.
+2. **kubelet y kube-apiserver**: kubelet se comunica con kube-apiserver para observar los PodSpecs asignados, registrar el nodo e informar el estado y los eventos del nodo y de los Pods.
    - Protocolo: HTTPS
    - Puerto: 6443/TCP (kube-apiserver)
-   - Seguridad: Autenticación basada en certificados TLS
+   - Seguridad: autenticación basada en certificados TLS
 
 3. **kube-proxy y kube-apiserver**: kube-proxy se comunica con kube-apiserver para recuperar información de Service.
    - Protocolo: HTTPS
    - Puerto: 6443/TCP (kube-apiserver)
-   - Seguridad: Autenticación basada en certificados TLS
+   - Seguridad: autenticación basada en certificados TLS
 
 ### Comunicación entre nodos
 
-![Diagrama de arquitectura que muestra Pods en dos nodos comunicándose directamente entre sí mediante la red CNI, sin NAT, y destaca un flujo entre nodos desde un Pod del nodo A hasta un Pod del nodo B.](../.gitbook/assets/en-core-01-cluster-architecture-4.png)
+![Diagrama de arquitectura que muestra cómo los pods de dos nodos se comunican directamente entre sí a través de la red CNI, sin NAT; se resalta un flujo entre nodos, desde un pod del nodo A hasta un pod del nodo B.](../.gitbook/assets/en-core-01-cluster-architecture-4.png)
 
 [🔍 Ver el diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-core-01-cluster-architecture-4.html)
 
 La comunicación entre nodos es la siguiente:
 
-1. **Comunicación entre Pods**: Los Pods se comunican entre sí a través de la red que proporcionan los plugins CNI.
-   - Protocolo: Depende de la aplicación (TCP, UDP, etc.)
-   - Puerto: Depende de la aplicación
-   - Seguridad: Se puede controlar mediante políticas de red
+1. **Comunicación entre pods**: los pods se comunican entre sí a través de la red proporcionada por los plugins CNI.
+   - Protocolo: depende de la aplicación (TCP, UDP, etc.)
+   - Puerto: depende de la aplicación
+   - Seguridad: se puede controlar mediante políticas de red
 
-2. **Comunicación entre Pods de distintos nodos**: El plugin CNI se encarga de la comunicación entre Pods de nodos distintos.
-   - Protocolo: Depende de la aplicación (TCP, UDP, etc.)
-   - Puerto: Depende de la aplicación
-   - Seguridad: Se puede controlar mediante políticas de red
+2. **Comunicación entre pods de distintos nodos**: la comunicación entre pods de diferentes nodos se gestiona mediante el plugin CNI.
+   - Protocolo: depende de la aplicación (TCP, UDP, etc.)
+   - Puerto: depende de la aplicación
+   - Seguridad: se puede controlar mediante políticas de red
 
 ### Comunicación externa
 
-![Diagrama de arquitectura que muestra a un cliente externo accediendo directamente a kube-apiserver para administrar el clúster, y enviando tráfico de aplicaciones a través de un Service o Ingress hasta un Pod.](../.gitbook/assets/en-core-01-cluster-architecture-5.png)
+![Diagrama de arquitectura que muestra a un cliente externo accediendo directamente a kube-apiserver para administrar el clúster y dirigiendo el tráfico de la aplicación a través de un Service o Ingress hasta un pod.](../.gitbook/assets/en-core-01-cluster-architecture-5.png)
 
 [🔍 Ver el diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-core-01-cluster-architecture-5.html)
 
 La comunicación con entidades externas es la siguiente:
 
-1. **Cliente y kube-apiserver**: Los usuarios y los sistemas externos interactúan con el clúster a través de kube-apiserver.
+1. **Cliente y kube-apiserver**: los usuarios y los sistemas externos interactúan con el clúster mediante kube-apiserver.
    - Protocolo: HTTPS
    - Puerto: 6443/TCP (kube-apiserver)
-   - Seguridad: Certificados TLS, tokens, autenticación de usuarios, etc.
+   - Seguridad: certificados TLS, tokens, autenticación de usuarios, etc.
 
-2. **Tráfico externo y Services**: El tráfico externo accede a las aplicaciones del clúster mediante Services NodePort, LoadBalancer o Ingress.
+2. **Tráfico externo y Services**: el tráfico externo accede a las aplicaciones del clúster mediante Services NodePort, LoadBalancer o Ingress.
    - Protocolo: HTTP, HTTPS, TCP, UDP, etc.
-   - Puerto: Depende de la configuración de Service
-   - Seguridad: Depende del Ingress Controller y de la configuración de Service
+   - Puerto: depende de la configuración de Service
+   - Seguridad: depende de la configuración de Ingress Controller y de Service
 
 ### Seguridad de las comunicaciones
 
-La seguridad de las comunicaciones dentro de un clúster de Kubernetes se implementa mediante los siguientes métodos:
+La seguridad de la comunicación dentro de un clúster de Kubernetes se implementa mediante los siguientes métodos:
 
-1. **Certificados TLS**: Toda la comunicación entre los componentes del plano de control se cifra con certificados TLS.
-2. **Autenticación y autorización**: Todas las solicitudes al servidor de API pasan por procesos de autenticación y autorización.
-3. **Políticas de red**: La comunicación entre Pods se puede restringir mediante políticas de red.
-4. **Secrets cifrados**: Los Secrets almacenados en etcd se pueden cifrar.
+1. **Certificados TLS**: toda la comunicación entre los componentes del plano de control se cifra con certificados TLS.
+2. **Autenticación y autorización**: todas las solicitudes al servidor de API pasan por procesos de autenticación y autorización.
+3. **Políticas de red**: la comunicación entre pods se puede restringir mediante políticas de red.
+4. **Secrets cifrados**: los Secrets almacenados en etcd se pueden cifrar.
 
-**Ejemplo de cifrado de datos de API en reposo** (configura el servidor de API con `--encryption-provider-config`; vuelve a escribir los Secrets existentes para cifrarlos):
+**Ejemplo de cifrado de datos de la API en reposo** (configura el servidor de API con `--encryption-provider-config`; vuelve a escribir los Secrets existentes para cifrarlos):
 ```yaml
 apiVersion: apiserver.config.k8s.io/v1
 kind: EncryptionConfiguration
@@ -724,15 +724,15 @@ resources:
 
 ### Configuración de un clúster de alta disponibilidad
 
-Los clústeres de Kubernetes de alta disponibilidad (HA) están diseñados para eliminar puntos únicos de fallo y seguir funcionando sin interrupciones del servicio.
+Los clústeres de Kubernetes de alta disponibilidad (HA) están diseñados para eliminar puntos únicos de fallo y continuar funcionando sin interrupciones del servicio.
 
 ### Alta disponibilidad del plano de control
 
 La alta disponibilidad del plano de control se implementa mediante los siguientes métodos:
 
-1. **Varios nodos del plano de control**: Normalmente se implementan 3 o 5 nodos del plano de control para ofrecer redundancia
-2. **Clúster de etcd**: Se implementa un clúster formado por varias instancias de etcd (normalmente 3 o 5)
-3. **Balanceador de carga**: Se coloca un balanceador de carga delante de los servidores de API para distribuir el tráfico
+1. **Varios nodos del plano de control**: normalmente se implementan 3 o 5 nodos del plano de control para aportar redundancia
+2. **Clúster de etcd**: se implementa un clúster compuesto por varias instancias de etcd (normalmente 3 o 5)
+3. **Balanceador de carga**: se coloca un balanceador de carga delante de los servidores de API para distribuir el tráfico
 
 **Arquitectura de alta disponibilidad del plano de control**:
 
@@ -742,7 +742,7 @@ La alta disponibilidad del plano de control se implementa mediante los siguiente
 
 **Configuración del clúster de etcd**:
 
-![Diagrama de arquitectura que muestra tres nodos etcd en una malla completa, donde el líder replica las escrituras en ambos seguidores mediante el consenso Raft y los seguidores intercambian votos para elegir al líder.](../.gitbook/assets/en-core-01-cluster-architecture-7.png)
+![Diagrama de arquitectura que muestra tres nodos de etcd en una malla completa: el líder replica las escrituras en ambos seguidores mediante el consenso Raft y los seguidores intercambian votos para elegir al líder.](../.gitbook/assets/en-core-01-cluster-architecture-7.png)
 
 [🔍 Ver el diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-core-01-cluster-architecture-7.html)
 
@@ -750,14 +750,14 @@ La alta disponibilidad del plano de control se implementa mediante los siguiente
 
 La alta disponibilidad de los nodos de trabajo se implementa mediante los siguientes métodos:
 
-1. **Varios nodos de trabajo**: Distribuir las cargas de trabajo entre varios nodos de trabajo
-2. **Recuperación automática de nodos**: Utilizar las funciones de recuperación automática del proveedor de nube
-3. **Escalado automático**: Escalar los nodos automáticamente mediante el autoscaler del clúster
-4. **Varias zonas de disponibilidad**: Distribuir los nodos entre varias zonas de disponibilidad
+1. **Varios nodos de trabajo**: distribuir las cargas de trabajo entre varios nodos de trabajo
+2. **Recuperación automática de nodos**: aprovechar las funciones de recuperación automática del proveedor de servicios en la nube
+3. **Escalado automático**: escalar automáticamente los nodos mediante Cluster Autoscaler
+4. **Varias zonas de disponibilidad**: implementar nodos en varias zonas de disponibilidad
 
-**Implementación distribuida de los nodos de trabajo**:
+**Implementación distribuida de nodos de trabajo**:
 
-![Diagrama de arquitectura que muestra nodos de trabajo distribuidos de dos en dos entre tres zonas de disponibilidad para aislar los fallos.](../.gitbook/assets/en-core-01-cluster-architecture-8.png)
+![Diagrama de arquitectura que muestra los nodos de trabajo distribuidos de dos en dos en cada una de tres zonas de disponibilidad, para aislar los fallos.](../.gitbook/assets/en-core-01-cluster-architecture-8.png)
 
 [🔍 Ver el diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-core-01-cluster-architecture-8.html)
 
@@ -765,12 +765,12 @@ La alta disponibilidad de los nodos de trabajo se implementa mediante los siguie
 
 La alta disponibilidad de las aplicaciones se implementa mediante los siguientes métodos:
 
-1. **ReplicaSet/Deployment**: Ejecutar varias réplicas de Pods
-2. **Reglas de distribución de Pods**: Distribuir los Pods entre varios nodos mediante antiafinidad de Pods
-3. **PodDisruptionBudget**: Garantizar una disponibilidad mínima durante las interrupciones planificadas
-4. **Service y balanceo de carga**: Distribuir el tráfico entre varios Pods
+1. **ReplicaSet/Deployment**: ejecutar varias réplicas de pods
+2. **Reglas de distribución de pods**: distribuir pods entre varios nodos mediante antiafinidad de pods
+3. **PodDisruptionBudget**: garantizar una disponibilidad mínima durante las interrupciones planificadas
+4. **Service y balanceo de carga**: distribuir el tráfico entre varios pods
 
-**Ejemplo de antiafinidad de Pods**:
+**Ejemplo de antiafinidad de pods**:
 ```yaml
 apiVersion: apps/v1
 kind: Deployment
@@ -816,14 +816,14 @@ spec:
 
 ### Estrategia de recuperación ante desastres
 
-Las estrategias de recuperación ante desastres para clústeres de Kubernetes se implementan mediante los siguientes métodos:
+Las estrategias de recuperación ante desastres para los clústeres de Kubernetes se implementan mediante los siguientes métodos:
 
-1. **Copia de seguridad y recuperación de etcd**: Establecer procedimientos periódicos para la copia de seguridad y la recuperación de los datos de etcd
-2. **Implementación en varias regiones**: Implementar clústeres en varias regiones
-3. **Federación de clústeres**: Administrar varios clústeres mediante una federación
-4. **Copia de seguridad continua**: Realizar copias de seguridad continuas de los datos de las aplicaciones
+1. **Copia de seguridad y recuperación de etcd**: establecer procedimientos periódicos para hacer copias de seguridad y recuperar los datos de etcd
+2. **Implementación multirregional**: implementar clústeres en varias regiones
+3. **Federación de clústeres**: administrar varios clústeres mediante una federación
+4. **Copias de seguridad continuas**: hacer copias de seguridad continuas de los datos de las aplicaciones
 
-**Ejemplo de script de copia de seguridad de etcd**:
+**Ejemplo de script para hacer copias de seguridad de etcd**:
 ```bash
 #!/bin/bash
 ETCDCTL_API=3 etcdctl snapshot save /backup/etcd-snapshot-$(date +%Y%m%d-%H%M%S).db \
@@ -835,47 +835,47 @@ ETCDCTL_API=3 etcdctl snapshot save /backup/etcd-snapshot-$(date +%Y%m%d-%H%M%S)
 
 **Procedimiento de recuperación de etcd (clústeres autogestionados)**:
 
-1. Valida la instantánea con `etcdutl snapshot status`. Restáurala en un nuevo directorio de datos con una versión compatible de `etcdutl`, como se muestra arriba.
-2. Antes de cambiar los directorios de datos, detén todas las instancias del servidor de API y los procesos de etcd afectados siguiendo el runbook del clúster. Detener kubelet por sí solo no detiene los contenedores de Pods estáticos que ya están en ejecución.
-3. Para una recuperación de varios miembros, restaura la misma instantánea en cada miembro con un nombre y una URL de par únicos, y la membresía completa e idéntica de `--initial-cluster`. El ejemplo de un solo miembro anterior no es una receta de recuperación de alta disponibilidad.
-4. Utiliza `--bump-revision` y `--mark-compacted` para las cachés watch de Kubernetes; elige un incremento que supere las revisiones posteriores a la instantánea (el valor mostrado es solo un ejemplo).
-5. Actualiza el hostPath del Pod estático de etcd para que apunte al directorio restaurado, reinicia etcd y verifica el cuórum y el estado; luego reinicia los servidores de API y los controladores. Conserva los datos originales y la copia de seguridad hasta que termine la verificación.
+1. Valida la instantánea con `etcdutl snapshot status`. Restáurala en un directorio de datos nuevo mediante una versión compatible de `etcdutl`, como se muestra arriba.
+2. Antes de cambiar los directorios de datos, detén todas las instancias del servidor de API y los procesos de etcd afectados conforme al runbook del clúster. Detener kubelet por sí solo no detiene los contenedores de Pod estáticos existentes.
+3. Para una recuperación con varios miembros, restaura la misma instantánea en cada miembro con un nombre y una URL de par únicos, y la misma membresía completa en `--initial-cluster`. El ejemplo de un solo miembro que aparece arriba no es una receta de recuperación HA.
+4. Usa `--bump-revision` y `--mark-compacted` para las cachés de observación de Kubernetes; elige un incremento que supere las revisiones posteriores a la instantánea (el valor mostrado es un ejemplo).
+5. Actualiza el hostPath del Pod estático de etcd para que apunte al directorio restaurado, reinicia etcd, verifica el quórum y el estado, y luego reinicia los servidores de API y los controladores. Conserva los datos originales y la copia de seguridad hasta que termine la verificación.
 
-Sigue la [guía de recuperación de etcd](https://etcd.io/docs/v3.6/op-guide/recovery/). Los usuarios de EKS no administran ni restauran directamente etcd del plano de control administrado.
+Sigue la [guía de recuperación de etcd](https://etcd.io/docs/v3.6/op-guide/recovery/). Los usuarios de EKS no operan ni restauran directamente etcd del plano de control administrado.
 
 ## Redes del clúster
 
-Las redes de Kubernetes permiten la comunicación entre Pods, Services y el mundo exterior. El modelo de red de Kubernetes presupone que cada Pod tiene una dirección IP única y puede comunicarse con todos los demás Pods sin NAT.
+Las redes de Kubernetes permiten la comunicación entre pods, Services y el mundo exterior. El modelo de red de Kubernetes supone que cada pod tiene una dirección IP única y puede comunicarse con cualquier otro pod sin NAT.
 
 ### Modelo de red
 
 El modelo de red de Kubernetes tiene los siguientes requisitos:
 
-1. **Comunicación entre Pods**: Todos los Pods deben poder comunicarse entre sí sin NAT
-2. **Comunicación entre nodos y Pods**: Los agentes del nodo deben poder comunicarse con los Pods de ese nodo
-3. **Comunicación entre Pods y el exterior**: La conectividad externa depende del enrutamiento, de NAT cuando sea necesario y de las políticas de seguridad y salida; no es un requisito que todos los Pods puedan acceder a Internet
+1. **Comunicación entre pods**: todos los pods deben poder comunicarse con los demás pods sin NAT
+2. **Comunicación entre nodos y pods**: los agentes de los nodos deben poder comunicarse con los Pods de ese nodo
+3. **Comunicación entre pods y el exterior**: la conectividad externa depende del enrutamiento, del uso de NAT cuando sea necesario y de las políticas de seguridad y salida; no es un requisito que todos los Pods puedan acceder a Internet
 
 ### CNI (Container Network Interface)
 
-CNI es una interfaz estándar para implementar redes en Kubernetes. Hay varios plugins CNI, cada uno con características y propiedades de rendimiento distintas.
+CNI es una interfaz estándar para implementar redes en Kubernetes. Hay varios plugins CNI, cada uno con distintas funciones y características de rendimiento.
 
 **Principales plugins CNI**:
 
-1. **Calico**: Redes basadas en BGP y compatibilidad con políticas de red
-   - Características: Alto rendimiento, políticas de red, cifrado y compatibilidad con eBPF
-   - Casos de uso: Clústeres grandes y entornos con especial énfasis en la seguridad
+1. **Calico**: redes basadas en BGP y compatibilidad con políticas de red
+   - Características: alto rendimiento, políticas de red, cifrado y compatibilidad con eBPF
+   - Casos de uso: clústeres grandes y entornos que priorizan la seguridad
 
-2. **Cilium**: Redes y seguridad basadas en eBPF
-   - Características: Políticas de seguridad L3-L7, alto rendimiento y observabilidad
-   - Casos de uso: Microservicios y entornos con especial énfasis en la seguridad
+2. **Cilium**: redes y seguridad basadas en eBPF
+   - Características: políticas de seguridad L3-L7, alto rendimiento y observabilidad
+   - Casos de uso: microservicios y entornos que priorizan la seguridad
 
-3. **Flannel**: Red superpuesta sencilla
-   - Características: Configuración sencilla y diseño ligero
-   - Casos de uso: Clústeres pequeños y entornos de desarrollo
+3. **Flannel**: red superpuesta sencilla
+   - Características: configuración sencilla y ligereza
+   - Casos de uso: clústeres pequeños y entornos de desarrollo
 
-4. **Weave Net (histórico)**: El proyecto se archivó en junio de 2024; evalúa alternativas mantenidas para las nuevas implementaciones.
+4. **Weave Net (histórico)**: el proyecto se archivó en junio de 2024; para nuevas implementaciones, evalúa alternativas mantenidas.
 
-**Ejemplo de configuración de CNI (Calico)**:
+**Ejemplo de configuración CNI (Calico)**:
 ```yaml
 apiVersion: v1
 kind: ConfigMap
@@ -916,13 +916,13 @@ data:
 
 ### Redes de Service
 
-Los Services de Kubernetes proporcionan endpoints estables para un conjunto de Pods. Hay varios tipos de Service, como ClusterIP, NodePort, LoadBalancer y ExternalName.
+Los Services de Kubernetes proporcionan puntos de conexión estables para un conjunto de pods. Hay varios tipos de Service, incluidos ClusterIP, NodePort, LoadBalancer y ExternalName.
 
 **Componentes de las redes de Service**:
 
-1. **ClusterIP**: IP virtual a la que solo se puede acceder desde dentro del clúster
-2. **kube-proxy**: Enruta el tráfico dirigido a las IP de Service hacia los Pods
-3. **CoreDNS**: Servicio DNS para el descubrimiento de Service
+1. **ClusterIP**: IP virtual accesible solo dentro del clúster
+2. **kube-proxy**: enruta a los pods el tráfico dirigido a las IP de Service
+3. **CoreDNS**: servicio DNS para el descubrimiento de servicios
 
 **Flujo de red de Service**:
 ```
@@ -946,20 +946,20 @@ spec:
 
 ### Redes de Ingress
 
-Ingress administra el enrutamiento HTTP y HTTPS desde fuera del clúster hacia los Services de dentro del clúster. Los Ingress Controller implementan los recursos Ingress.
+Ingress administra el enrutamiento HTTP y HTTPS desde fuera del clúster hacia los Services dentro de este. Los Ingress Controllers implementan los recursos de Ingress.
 
-**Principales Ingress Controller**:
-1. **Ingress/Gateway Controller mantenidos**: Comprueba el ciclo de vida del controlador y su compatibilidad con Gateway API
-2. **AWS Load Balancer Controller**: Aprovisiona ALB para Ingress
-3. **Traefik**: Enrutador perimetral nativo de la nube
+**Principales Ingress Controllers**:
+1. **Ingress Controllers/Gateway mantenidos**: comprueba el ciclo de vida del controlador y la compatibilidad con Gateway API
+2. **AWS Load Balancer Controller**: aprovisiona ALB para Ingress
+3. **Traefik**: router perimetral nativo de la nube
 4. **HAProxy Ingress**: Ingress Controller basado en HAProxy
 
-**Flujo de red de Ingress**:
+**Flujo de redes de Ingress**:
 ```
 Client -> Ingress Controller -> Service -> Pod
 ```
 
-La comunidad retiró ingress-nginx en marzo de 2026; consulta el [aviso de retirada](https://kubernetes.io/blog/2025/11/11/ingress-nginx-retirement/). Este ejemplo requiere que haya un controlador Traefik instalado con una IngressClass denominada `traefik`; `/app` se reenvía sin modificaciones.
+ingress-nginx de la comunidad se retiró en marzo de 2026; consulta el [aviso de retirada](https://kubernetes.io/blog/2025/11/11/ingress-nginx-retirement/). Este ejemplo requiere un controlador Traefik instalado con una IngressClass llamada `traefik`; `/app` se reenvía sin cambios.
 
 **Ejemplo de Ingress**:
 ```yaml
@@ -984,7 +984,7 @@ spec:
 
 ### Políticas de red
 
-Las políticas de red permiten controlar la comunicación entre Pods. De forma predeterminada, todos los Pods pueden comunicarse entre sí, pero las políticas de red permiten restringir esa comunicación.
+Las políticas de red permiten controlar la comunicación entre pods. De forma predeterminada, todos los pods pueden comunicarse entre sí, pero las políticas de red pueden restringir esa comunicación.
 
 **Ejemplo de política de red**:
 ```yaml
@@ -1017,15 +1017,15 @@ spec:
       port: 9090
 ```
 
-### Solución de problemas de red
+### Resolución de problemas de red
 
-Herramientas y comandos comunes para solucionar problemas de red en Kubernetes:
+Herramientas y comandos habituales para resolver problemas de redes de Kubernetes:
 
-1. **ping, traceroute**: Pruebas básicas de conectividad de red
-2. **tcpdump**: Captura y análisis de paquetes de red
-3. **netstat, ss**: Comprobar el estado de las conexiones de red
-4. **nslookup, dig**: Pruebas de consultas DNS
-5. **kubectl exec**: Ejecutar comandos de red dentro de los Pods
+1. **ping, traceroute**: pruebas básicas de conectividad de red
+2. **tcpdump**: captura y análisis de paquetes de red
+3. **netstat, ss**: comprobar el estado de las conexiones de red
+4. **nslookup, dig**: pruebas de búsqueda DNS
+5. **kubectl exec**: ejecutar comandos de red dentro de los pods
 
 **Ejemplo de depuración de red**:
 ```bash
@@ -1044,21 +1044,21 @@ kubectl get endpointslices -l kubernetes.io/service-name=<service-name>
 
 ## Almacenamiento del clúster
 
-El almacenamiento de Kubernetes proporciona persistencia de datos para aplicaciones en contenedores. Kubernetes ofrece varias opciones y abstracciones de almacenamiento para ayudar a las aplicaciones a utilizarlo de forma eficiente.
+El almacenamiento de Kubernetes proporciona persistencia de datos para las aplicaciones en contenedores. Kubernetes ofrece varias opciones y abstracciones de almacenamiento para ayudar a las aplicaciones a utilizar el almacenamiento de forma eficiente.
 
 ### Arquitectura de almacenamiento
 
 La arquitectura de almacenamiento de Kubernetes consta de los siguientes componentes:
 
-1. **Volúmenes**: Directorios que se pueden montar en contenedores dentro de los Pods
-2. **Persistent Volumes (PV)**: Recursos de almacenamiento del clúster
-3. **Persistent Volume Claims (PVC)**: Solicitudes de almacenamiento de los usuarios
-4. **Storage Classes**: Definen las «clases» o los tipos de almacenamiento
-5. **CSI (Container Storage Interface)**: Interfaz estándar con los sistemas de almacenamiento
+1. **Volúmenes**: directorios que se pueden montar en contenedores dentro de los pods
+2. **Persistent Volumes (PV)**: recursos de almacenamiento del clúster
+3. **Persistent Volume Claims (PVC)**: solicitudes de almacenamiento de los usuarios
+4. **Storage Classes**: definen las «clases» o los tipos de almacenamiento
+5. **CSI (Container Storage Interface)**: interfaz estándar con los sistemas de almacenamiento
 
 **Flujo de la arquitectura de almacenamiento**:
 
-![Diagrama de arquitectura que muestra cómo el montaje de volumen de un Pod se resuelve mediante un PVC y un PV hasta llegar al backend de almacenamiento real a través de un controlador CSI.](../.gitbook/assets/en-core-01-cluster-architecture-9.png)
+![Diagrama de arquitectura que muestra cómo el montaje de volumen de un pod se resuelve a través de un PVC y un PV hasta el backend de almacenamiento real mediante un controlador CSI.](../.gitbook/assets/en-core-01-cluster-architecture-9.png)
 
 [🔍 Ver el diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-core-01-cluster-architecture-9.html)
 
@@ -1067,15 +1067,15 @@ La arquitectura de almacenamiento de Kubernetes consta de los siguientes compone
 Kubernetes admite varios tipos de volúmenes:
 
 1. **Volúmenes efímeros**:
-   - **emptyDir**: Empieza como un directorio vacío y se elimina cuando se elimina el Pod
-   - **configMap**: Monta un ConfigMap como volumen
-   - **secret**: Monta un Secret como volumen
-   - **downwardAPI**: Expone información del Pod y de los contenedores como archivos
+   - **emptyDir**: comienza como un directorio vacío y se elimina cuando se elimina el pod
+   - **configMap**: monta ConfigMap como volumen
+   - **secret**: monta Secret como volumen
+   - **downwardAPI**: expone información del pod y del contenedor como archivos
 
 2. **Volúmenes persistentes**:
-   - **Almacenamiento en bloques de nube mediante CSI**: AWS EBS, Azure Disk y GCE Persistent Disk; sus implementaciones heredadas integradas en el árbol de código se han eliminado
-   - **nfs**: Volúmenes NFS
-   - **csi**: Volúmenes mediante controladores CSI
+   - **Almacenamiento en bloques en la nube mediante CSI**: AWS EBS, Azure Disk y GCE Persistent Disk; sus implementaciones heredadas integradas en el árbol de código se han eliminado
+   - **nfs**: volúmenes NFS
+   - **csi**: volúmenes mediante controladores CSI
 
 **Ejemplo de volumen**:
 ```yaml
@@ -1100,7 +1100,7 @@ spec:
 
 Los Persistent Volumes (PV) son recursos de almacenamiento del clúster que aprovisionan los administradores o que se aprovisionan dinámicamente mediante Storage Classes. Los Persistent Volume Claims (PVC) son solicitudes de almacenamiento de los usuarios.
 
-Instala primero el controlador CSI de EBS con los permisos de IAM necesarios. Para el PV estático siguiente, sustituye el ID del volumen y la zona por los de un volumen EBS existente y su zona real. EBS no se puede montar en Fargate; EKS Auto Mode utiliza `ebs.csi.eks.amazonaws.com` en su lugar.
+Primero, instala el controlador EBS CSI con los permisos de IAM necesarios. Para el PV estático de abajo, sustituye el ID del volumen y la zona por los de un volumen EBS existente y su zona real. EBS no se puede montar en Fargate; EKS Auto Mode usa `ebs.csi.eks.amazonaws.com` en su lugar.
 
 **Ejemplo de Persistent Volume**:
 ```yaml
@@ -1145,7 +1145,7 @@ spec:
 
 ### Storage Classes
 
-Las Storage Classes describen las «clases» de almacenamiento que ofrecen los administradores. Permiten aprovisionar PV de forma dinámica cuando se solicitan PVC.
+Las Storage Classes describen las «clases» de almacenamiento que proporcionan los administradores. Permiten aprovisionar PV de forma dinámica cuando se solicitan PVC.
 
 **Ejemplo de Storage Class**:
 ```yaml
@@ -1165,11 +1165,11 @@ volumeBindingMode: WaitForFirstConsumer
 
 ### CSI (Container Storage Interface)
 
-CSI proporciona una interfaz estándar entre Kubernetes y los sistemas de almacenamiento. Gracias a CSI, los proveedores de almacenamiento pueden desarrollar sus propios controladores sin modificar el código de Kubernetes.
+CSI proporciona una interfaz estándar entre Kubernetes y los sistemas de almacenamiento. Mediante CSI, los proveedores de almacenamiento pueden desarrollar sus propios controladores de almacenamiento sin modificar el código de Kubernetes.
 
 **Arquitectura de CSI**:
 
-![Diagrama de arquitectura que muestra cómo Kubernetes invoca Container Storage Interface, que delega en un controlador CSI del proveedor para aprovisionar el sistema de almacenamiento subyacente.](../.gitbook/assets/en-core-01-cluster-architecture-10.png)
+![Diagrama de arquitectura que muestra cómo Kubernetes llama a Container Storage Interface, que delega en un controlador CSI del proveedor para aprovisionar el sistema de almacenamiento subyacente.](../.gitbook/assets/en-core-01-cluster-architecture-10.png)
 
 [🔍 Ver el diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-core-01-cluster-architecture-10.html)
 
@@ -1187,31 +1187,31 @@ parameters:
 volumeBindingMode: WaitForFirstConsumer
 ```
 
-### Prácticas recomendadas de almacenamiento
+### Prácticas recomendadas para el almacenamiento
 
-Prácticas recomendadas para utilizar el almacenamiento de Kubernetes:
+Prácticas recomendadas para usar el almacenamiento de Kubernetes:
 
-1. **Elegir el tipo de almacenamiento adecuado**: Seleccionar un tipo de almacenamiento que se adapte a las características de la carga de trabajo
-2. **Utilizar el aprovisionamiento dinámico**: Aprovechar el aprovisionamiento dinámico mediante Storage Classes
-3. **Elegir los modos de acceso adecuados**: Seleccionar modos de acceso que se adapten a los requisitos de la carga de trabajo
-4. **Establecer solicitudes y límites de recursos**: Solicitar una capacidad de almacenamiento adecuada
-5. **Establecer una estrategia de copia de seguridad y recuperación**: Preparar estrategias de copia de seguridad y recuperación para los datos críticos
-6. **Supervisar el almacenamiento**: Supervisar el uso y el rendimiento del almacenamiento
+1. **Elegir el tipo de almacenamiento adecuado**: selecciona un tipo de almacenamiento que se adapte a las características de la carga de trabajo
+2. **Usar el aprovisionamiento dinámico**: utiliza el aprovisionamiento dinámico mediante Storage Classes
+3. **Elegir los modos de acceso adecuados**: selecciona modos de acceso que se ajusten a los requisitos de la carga de trabajo
+4. **Establecer solicitudes y límites de recursos**: solicita una capacidad de almacenamiento adecuada
+5. **Establecer una estrategia de copia de seguridad y recuperación**: prepara estrategias de copia de seguridad y recuperación para los datos críticos
+6. **Supervisar el almacenamiento**: supervisa el uso y el rendimiento del almacenamiento
 
 ## Escalabilidad del clúster
 
-La escalabilidad de un clúster de Kubernetes se refiere a su capacidad para gestionar cargas y requisitos crecientes. Se puede implementar mediante escalado horizontal (añadir capacidad) y vertical (aumentar la capacidad).
+La escalabilidad de un clúster de Kubernetes se refiere a su capacidad para gestionar cargas y requisitos crecientes. Se puede implementar mediante escalado horizontal (ampliar) y vertical (aumentar la capacidad).
 
 ### Límites de tamaño del clúster
 
-La [guía de upstream para clústeres grandes](https://kubernetes.io/docs/setup/best-practices/cluster-large/) describe un rango de soporte probado: 5.000 nodos, 150.000 Pods en total, 300.000 contenedores en total y 110 Pods por nodo. Estos criterios se aplican conjuntamente; no son límites universales estrictos de la API. No existe un límite general de 20 contenedores por Pod. La capacidad de Service también depende del rango de direcciones y del plano de datos. Los límites y las cuotas de red de la nube pueden ser inferiores.
+La [guía de upstream para clústeres grandes](https://kubernetes.io/docs/setup/best-practices/cluster-large/) describe un ámbito de compatibilidad probado: 5000 nodos, 150 000 Pods en total, 300 000 contenedores en total y 110 Pods por nodo. Estos criterios se aplican conjuntamente; no son límites universales estrictos de la API. No existe un límite general de 20 contenedores por Pod. La capacidad de Service también depende del rango de direcciones y del plano de datos. Los límites y las cuotas de redes en la nube pueden ser menores.
 
 ### Escalado horizontal
 
-El escalado horizontal aumenta la capacidad del clúster al agregar nodos.
+El escalado horizontal aumenta la capacidad del clúster añadiendo más nodos.
 
 **Escalado automático de nodos**:
-Kubernetes Cluster Autoscaler ajusta automáticamente el número de nodos según los requisitos de las cargas de trabajo.
+Kubernetes Cluster Autoscaler ajusta automáticamente la cantidad de nodos según los requisitos de las cargas de trabajo.
 
 ```yaml
 # AWS Auto Scaling Group tags example
@@ -1220,7 +1220,7 @@ tags:
   k8s.io/cluster-autoscaler/my-cluster: "owned"
 ```
 
-**Fragmento de implementación de Cluster Autoscaler (ejemplo de clúster v1.36)**: Selecciona una versión con los parches aplicables que coincida con la versión menor del clúster. Proporciona el ServiceAccount, RBAC de Kubernetes y un rol de IAM dedicado; este fragmento no es una instalación completa.
+**Fragmento de implementación de Cluster Autoscaler (ejemplo de clúster v1.36)**: selecciona una versión con parches que coincida con la versión menor del clúster. Proporciona la ServiceAccount, Kubernetes RBAC y un rol de IAM dedicado; este fragmento no es una instalación completa.
 ```yaml
 apiVersion: apps/v1
 kind: Deployment
@@ -1248,7 +1248,7 @@ spec:
 ```
 
 **Karpenter**:
-Karpenter es una nueva herramienta de escalado automático de nodos desarrollada por AWS que ofrece un aprovisionamiento de nodos más rápido y eficiente.
+Karpenter es una nueva herramienta de escalado automático de nodos desarrollada por AWS que aprovisiona nodos con mayor rapidez y eficiencia.
 
 ```yaml
 apiVersion: karpenter.sh/v1
@@ -1288,10 +1288,10 @@ spec:
 
 ### Escalado vertical
 
-El escalado vertical de las cargas de trabajo ajusta las solicitudes de CPU y memoria de los Pods. VPA no cambia el tamaño del nodo subyacente; la capacidad adicional del nodo debe aprovisionarse por separado.
+El escalado vertical de las cargas de trabajo ajusta las solicitudes de CPU y memoria de los Pods. VPA no redimensiona el nodo subyacente; la capacidad adicional del nodo debe aprovisionarse por separado.
 
 **Vertical Pod Autoscaler (VPA)**:
-VPA ajusta automáticamente las solicitudes de CPU y memoria de los Pods.
+VPA ajusta automáticamente las solicitudes de CPU y memoria de los pods.
 
 ```yaml
 apiVersion: autoscaling.k8s.io/v1
@@ -1318,10 +1318,10 @@ spec:
 
 ### Escalado de aplicaciones
 
-El escalado a nivel de aplicación se implementa ajustando el número de réplicas de Pods.
+El escalado a nivel de aplicación se implementa ajustando la cantidad de réplicas de pods.
 
 **Horizontal Pod Autoscaler (HPA)**:
-HPA ajusta automáticamente el número de réplicas de Pods según la utilización de CPU o las métricas personalizadas.
+HPA ajusta automáticamente la cantidad de réplicas de pods según el uso de CPU o las métricas personalizadas.
 
 ```yaml
 apiVersion: autoscaling/v2
@@ -1345,7 +1345,7 @@ spec:
 ```
 
 **KEDA (Kubernetes Event-driven Autoscaling)**:
-KEDA proporciona escalado automático basado en eventos y permite escalar según distintas fuentes de eventos.
+KEDA proporciona escalado automático basado en eventos y permite escalar según diversas fuentes de eventos.
 
 ```yaml
 apiVersion: keda.sh/v1alpha1
@@ -1366,30 +1366,30 @@ spec:
       lagThreshold: "10"
 ```
 
-### Prácticas recomendadas de escalabilidad
+### Prácticas recomendadas para la escalabilidad
 
 Prácticas recomendadas para la escalabilidad de clústeres de Kubernetes:
 
-1. **Establecer solicitudes y límites de recursos**: Establecer solicitudes y límites de recursos adecuados para todos los Pods
-2. **Estrategia de grupos de nodos**: Configurar varios grupos de nodos para distintas características de las cargas de trabajo
-3. **Configurar el escalado automático**: Configurar correctamente Cluster Autoscaler, HPA y VPA
-4. **Ubicar los Pods de forma eficiente**: Aprovechar la afinidad de nodo y la afinidad y antiafinidad de Pods
-5. **Supervisar el clúster**: Supervisar continuamente el uso de recursos y el rendimiento
-6. **Pruebas de carga**: Realizar pruebas de carga periódicas para validar las estrategias de escalado
+1. **Establecer solicitudes y límites de recursos**: establece solicitudes y límites de recursos adecuados para todos los pods
+2. **Estrategia de grupos de nodos**: configura varios grupos de nodos para distintas características de las cargas de trabajo
+3. **Configurar el escalado automático**: configura correctamente Cluster Autoscaler, HPA y VPA
+4. **Ubicación eficiente de los pods**: aprovecha la afinidad de nodos y la afinidad y antiafinidad de pods
+5. **Supervisión del clúster**: supervisa continuamente el uso de recursos y el rendimiento
+6. **Pruebas de carga**: realiza pruebas de carga periódicas para validar las estrategias de escalado
 
 ## Seguridad del clúster
 
-La seguridad de un clúster de Kubernetes debe implementarse en varias capas. Esto incluye autenticación, autorización, políticas de red, seguridad de Pods y otros aspectos.
+La seguridad de los clústeres de Kubernetes debe implementarse en varias capas. Esto incluye autenticación, autorización, políticas de red, seguridad de los pods y mucho más.
 
 ### Autenticación
 
 Métodos para autenticar el acceso al servidor de API de Kubernetes:
 
-1. **Certificados X.509**: Autenticación mediante certificados de cliente TLS
-2. **Tokens de ServiceAccount**: Tokens para acceder al servidor de API desde los Pods
-3. **OpenID Connect (OIDC)**: Autenticación mediante proveedores externos de identidad
-4. **Autenticación mediante tokens de webhook**: Autenticación mediante servicios externos
-5. **Proxy de autenticación**: Autenticación mediante proxies de autenticación
+1. **Certificados X.509**: autenticación mediante certificados de cliente TLS
+2. **Tokens de ServiceAccount**: tokens para acceder al servidor de API desde los pods
+3. **OpenID Connect (OIDC)**: autenticación mediante proveedores de identidad externos
+4. **Autenticación de tokens mediante webhook**: autenticación mediante servicios externos de autenticación
+5. **Proxy de autenticación**: autenticación mediante proxies de autenticación
 
 **Ejemplo de kubeconfig**:
 ```yaml
@@ -1417,10 +1417,10 @@ current-context: my-context
 
 Métodos para controlar las acciones de los usuarios autenticados:
 
-1. **RBAC (control de acceso basado en roles)**: Control de acceso basado en roles
-2. **ABAC (control de acceso basado en atributos)**: Control de acceso basado en atributos
-3. **Autorización de nodos**: Autorización especial para los nodos
-4. **Autorización mediante webhook**: Autorización a través de servicios externos
+1. **RBAC (control de acceso basado en roles)**: control de acceso basado en roles
+2. **ABAC (control de acceso basado en atributos)**: control de acceso basado en atributos
+3. **Autorización de nodos**: autorización especial para los nodos
+4. **Autorización mediante webhook**: autorización a través de servicios externos
 
 **Ejemplo de RBAC**:
 ```yaml
@@ -1455,9 +1455,9 @@ roleRef:
 
 Métodos para proteger el tráfico de red dentro del clúster:
 
-1. **Políticas de red**: Controlan la comunicación entre Pods
-2. **Comunicación cifrada**: Cifrado de las comunicaciones mediante TLS
-3. **Service mesh**: Seguridad de red avanzada mediante Istio, Linkerd, etc.
+1. **Políticas de red**: controlar la comunicación entre pods
+2. **Comunicación cifrada**: cifrar la comunicación mediante TLS
+3. **Service Mesh**: seguridad de red avanzada mediante Istio, Linkerd, etc.
 
 **Ejemplo de política de red**:
 ```yaml
@@ -1472,16 +1472,16 @@ spec:
   - Egress
 ```
 
-### Seguridad de Pods
+### Seguridad de los pods
 
-Implementación de seguridad a nivel de Pod:
+Implementación de seguridad a nivel de pod:
 
-1. **Contexto de seguridad de Pod**: Configuración de seguridad a nivel de Pod y contenedor
-2. **Estándares de seguridad de Pods**: Definen los requisitos de seguridad de los Pods
-3. **Perfiles seccomp**: Restricciones de llamadas al sistema
-4. **AppArmor/SELinux**: Control de acceso obligatorio
+1. **Contexto de seguridad del pod**: configuración de seguridad a nivel de pod y contenedor
+2. **Estándares de seguridad de los pods**: definen los requisitos de seguridad de los pods
+3. **Perfiles seccomp**: restricciones de llamadas al sistema
+4. **AppArmor/SELinux**: control de acceso obligatorio
 
-**Ejemplo de contexto de seguridad de Pod**:
+**Ejemplo de contexto de seguridad del pod**:
 ```yaml
 apiVersion: v1
 kind: Pod
@@ -1504,13 +1504,13 @@ spec:
 
 ### Administración de Secrets
 
-Métodos para administrar información confidencial de forma segura:
+Métodos para administrar de forma segura la información confidencial:
 
-1. **Secrets de Kubernetes**: Utilizar los recursos básicos de tipo Secret
-2. **Cifrado de etcd**: Cifrar los Secrets almacenados en etcd
-3. **Administración externa de Secrets**: Utilizar HashiCorp Vault, AWS Secrets Manager, etc.
+1. **Secrets de Kubernetes**: usar recursos básicos de Secret
+2. **etcd cifrado**: cifrar los Secrets almacenados en etcd
+3. **Administración externa de Secrets**: aprovechar HashiCorp Vault, AWS Secrets Manager, etc.
 
-**Ejemplo de configuración de cifrado de etcd**:
+**Ejemplo de configuración de etcd cifrado**:
 ```yaml
 apiVersion: apiserver.config.k8s.io/v1
 kind: EncryptionConfiguration
@@ -1529,136 +1529,150 @@ resources:
 
 Prácticas recomendadas para la seguridad de los clústeres de Kubernetes:
 
-1. **Principio de privilegio mínimo**: Otorgar solo los privilegios mínimos necesarios
-2. **Actualizaciones periódicas**: Actualizar periódicamente el clúster y sus componentes
-3. **Aislamiento de red**: Restringir la comunicación entre Pods mediante políticas de red
-4. **Seguridad de las imágenes**: Utilizar solo imágenes de confianza e implementar análisis de vulnerabilidades
-5. **Registro de auditoría**: Habilitar registros de auditoría de la actividad del clúster
-6. **Referencias de seguridad**: Cumplir estándares de seguridad como las referencias de CIS
+1. **Principio de privilegio mínimo**: concede solo los privilegios mínimos necesarios
+2. **Actualizaciones periódicas**: actualiza periódicamente el clúster y sus componentes
+3. **Aislamiento de red**: restringe la comunicación entre pods mediante políticas de red
+4. **Seguridad de las imágenes**: usa únicamente imágenes de confianza e implementa análisis de vulnerabilidades
+5. **Registro de auditoría**: habilita los registros de auditoría de la actividad del clúster
+6. **Referencias de seguridad**: cumple los estándares de seguridad, como las referencias de CIS
 
 ## Actualizaciones del clúster
 
-Las actualizaciones de los clústeres de Kubernetes son necesarias para aplicar nuevas funciones, parches de seguridad y correcciones de errores. Deben planificarse y ejecutarse con cuidado.
+Las actualizaciones de los clústeres de Kubernetes son necesarias para aplicar nuevas funciones, parches de seguridad y correcciones de errores. Deben planificarse y ejecutarse cuidadosamente.
 
-### Actualización de agosto de 2026: lanzamiento de Kubernetes v1.37 «Garhwal»
+### Actualización de agosto de 2026: publicación de Kubernetes v1.37 «Garhwal»
 
-[Kubernetes v1.37 «Garhwal»](https://kubernetes.io/blog/2026/08/26/kubernetes-v1-37-release/) se lanzó según lo previsto el 26 de agosto de 2026. La versión incluye 67 mejoras: 16 pasaron a Estable, 23 pasaron a Beta, 27 entraron en Alfa y 1 es una obsolescencia o eliminación. Novedades destacadas:
+[Kubernetes v1.37 «Garhwal»](https://kubernetes.io/blog/2026/08/26/kubernetes-v1-37-release/) se publicó según lo previsto el 26 de agosto de 2026. La versión incluye 67 mejoras: 16 pasaron a Estable, 23 pasaron a Beta, 27 ingresaron como Alfa y 1 corresponde a una obsolescencia o eliminación. Estos son algunos aspectos destacados:
 
-- **Los certificados de Pod y ClusterTrustBundles pasan a Estable**: la función PodCertificate, que emite y rota automáticamente certificados X.509 para las cargas de trabajo como alternativa a los tokens de ServiceAccount, y el recurso ClusterTrustBundle para distribuir anclas de confianza ya son funciones estándar ([publicación detallada](https://kubernetes.io/blog/2026/08/28/kubernetes-v1-37-pod-certificates-and-cluster-trust-bundles/))
-- **La API de métricas (metrics.k8s.io) alcanza la disponibilidad general (GA)**: la API de métricas de recursos utilizada por `kubectl top` y HPA pasó a estable ([publicación detallada](https://kubernetes.io/blog/2026/08/27/kubernetes-v1-37-metrics-api-ga/))
-- También pasan a **Estable** varias funciones de DRA (asignación dinámica de recursos), la inicialización resiliente de watchcache y otras; a **Beta**, el escalado de HPA a cero, la configuración de control de admisión basada en manifiestos y otras; a **Alfa**, la creación de puntos de control y la restauración a nivel de Pod, entre otras
-- **Obsolescencias**: kube-dns y `kubectl run --filename/-f` quedan obsoletos; el modo `ipvs` de kube-proxy, obsoleto desde v1.35, ahora tiene prevista su desactivación predeterminada en v1.40 y su eliminación en v1.43 ([KEP-5495](https://kep.k8s.io/5495)); además, los Pods estáticos ya no pueden hacer referencia a Secrets ni ConfigMaps. También sigue avanzando la eliminación de la compatibilidad con cgroup v1.
+- **Pod certificates y ClusterTrustBundles pasan a Estable**: la función PodCertificate, que emite y rota automáticamente certificados X.509 para cargas de trabajo como alternativa a los tokens de ServiceAccount, y el recurso ClusterTrustBundle, que distribuye anclas de confianza, ahora son funciones estándar ([artículo detallado](https://kubernetes.io/blog/2026/08/28/kubernetes-v1-37-pod-certificates-and-cluster-trust-bundles/))
+- **Metrics API (metrics.k8s.io) alcanza disponibilidad general (GA)**: la API de métricas de recursos que utilizan `kubectl top` y HPA pasó a ser estable ([artículo detallado](https://kubernetes.io/blog/2026/08/27/kubernetes-v1-37-metrics-api-ga/))
+- También pasan a **Estable** varias funciones de DRA (Dynamic Resource Allocation), la inicialización resiliente de watchcache y otras / **Beta**: escalado de HPA a cero, configuración de control de admisión basada en manifiestos y otras / **Alfa**: puntos de control y restauración a nivel de pod, entre otras
+- **Obsolescencias**: kube-dns y `kubectl run --filename/-f` quedan obsoletos; el modo `ipvs` de kube-proxy, obsoleto desde v1.35, ahora tiene programada su desactivación predeterminada en v1.40 y su eliminación en v1.43 ([KEP-5495](https://kep.k8s.io/5495)); los Pods estáticos ya no pueden hacer referencia a Secrets ni ConfigMaps. También continúa avanzando la eliminación de la compatibilidad con cgroup v1.
 
 Antes de actualizar, asegúrate de revisar las obsolescencias y eliminaciones en las [notas oficiales de la versión](https://github.com/kubernetes/kubernetes/blob/master/CHANGELOG/CHANGELOG-1.37.md).
 
-### Actualización de septiembre de 2026: v1.37.1 y otras versiones periódicas de parches
+### Actualización de septiembre de 2026: v1.37.1 y otras versiones rutinarias de parches
 
-El 23 de septiembre de 2026 se publicaron versiones de parches para todas las versiones menores compatibles: [v1.37.1](https://github.com/kubernetes/kubernetes/releases/tag/v1.37.1), v1.36.5, v1.35.9 y v1.34.12. v1.37.1 es una versión rutinaria de corrección de errores: actualiza la compilación a Go 1.26.8 y corrige, entre otros problemas, un error por el que una DeviceTaintRule sin `spec.deviceSelector` impedía planificar todos los dispositivos DRA, así como un pánico que podía terminar kube-proxy de Windows (winkernel) al enumerar un balanceador de carga HNS sin asignaciones de puertos.
+El 23 de septiembre de 2026 se publicaron versiones de parches para todas las versiones menores compatibles: [v1.37.1](https://github.com/kubernetes/kubernetes/releases/tag/v1.37.1), v1.36.5, v1.35.9 y v1.34.12. v1.37.1 es una versión rutinaria de corrección de errores: actualiza la compilación a Go 1.26.8 y corrige, entre otros problemas, un error por el que un DeviceTaintRule sin `spec.deviceSelector` hacía que todos los dispositivos DRA fueran imposibles de planificar, y un panic que podía terminar kube-proxy de Windows (winkernel) al enumerar un balanceador de carga HNS sin asignaciones de puertos.
 
-Esa misma semana también se publicó la entrada de análisis detallado de v1.37 [Seguimiento de la última vez que se utilizó un PersistentVolumeClaim (Beta)](https://kubernetes.io/blog/2026/09/21/kubernetes-v1-37-pvc-last-used-time/): la puerta de función `PersistentVolumeClaimUnusedSinceTime` pasó a Beta (habilitada de forma predeterminada), por lo que el controlador de protección de PVC ahora agrega una condición `Unused` a cada PVC. Esto permite identificar PVC huérfanos a los que no hace referencia ningún Pod en ejecución, sin herramientas personalizadas.
-### Actualización de septiembre de 2026: análisis detallado de las funciones de v1.37
+Esa semana también se publicó el artículo detallado de v1.37 [Seguimiento de cuándo se usó por última vez un PersistentVolumeClaim (Beta)](https://kubernetes.io/blog/2026/09/21/kubernetes-v1-37-pvc-last-used-time/): la puerta de función `PersistentVolumeClaimUnusedSinceTime` pasó a Beta (habilitada de forma predeterminada), por lo que el controlador de protección de PVC ahora agrega una condición `Unused` a cada PVC. Esto permite identificar los PVC huérfanos que no están referenciados por ningún pod en ejecución sin usar herramientas personalizadas.
+### Actualización de septiembre de 2026: análisis detallados de funciones de v1.37
 
-Entre el 14 y el 16 de septiembre de 2026, el blog de Kubernetes publicó una serie de artículos de análisis detallado sobre las funciones de v1.37:
+Entre el 14 y el 16 de septiembre de 2026, el blog de Kubernetes publicó una serie de artículos detallados sobre las funciones de v1.37:
 
-- **[Memory QoS pasa a Beta](https://kubernetes.io/blog/2026/09/14/kubernetes-v1-37-memory-qos-graduates-to-beta/)**: la puerta de función `MemoryQoS` ahora está en Beta y habilitada de forma predeterminada en kubelet v1.37. En los nodos Linux que ejecutan cgroup v2, utiliza el controlador de memoria para orientar mejor al kernel sobre cómo tratar la memoria de los contenedores. La configuración predeterminada de kubelet no escribe valores para `memory.high`/`memory.min`/`memory.low`, por lo que nada cambia hasta que se establecen explícitamente campos como `memoryThrottlingFactor`.
-- **[Los administradores de recursos a nivel de Pod pasan a Beta](https://kubernetes.io/blog/2026/09/15/kubernetes-v1-37-pod-level-resource-managers-beta/)** (deshabilitados de forma predeterminada): Topology Manager, CPU Manager y Memory Manager de kubelet ahora pueden utilizar directamente declaraciones de recursos a nivel de Pod (`.spec.resources`) para la ubicación alineada con NUMA. Esto habilita la asignación híbrida: núcleos exclusivos para contenedores principales y sidecars ligeros que comparten un grupo aislado para el Pod.
-- **[Refuerzo de la seguridad del almacenamiento de contenedores](https://kubernetes.io/blog/2026/09/16/kubernetes-v1-37-hardening-container-storage/)**: los nuevos modos de permisos de `emptyDir` y las opciones de montaje bind (`noexec`, `nosuid`, `nodev`) permiten aplicar políticas de seguridad, como prohibir la ejecución de binarios arbitrarios desde volúmenes en los que se puede escribir, directamente en Kubernetes y sin soluciones alternativas.
+- **[Memory QoS pasa a Beta](https://kubernetes.io/blog/2026/09/14/kubernetes-v1-37-memory-qos-graduates-to-beta/)**: la puerta de función `MemoryQoS` ahora está en Beta y habilitada de forma predeterminada en kubelets v1.37. En los nodos Linux que ejecutan cgroup v2, usa el controlador de memoria para orientar mejor al kernel sobre cómo tratar la memoria de los contenedores. La configuración predeterminada de kubelet no escribe valores `memory.high`/`memory.min`/`memory.low`, por lo que nada cambia hasta que se establecen explícitamente campos como `memoryThrottlingFactor`.
+- **[Los administradores de recursos a nivel de Pod pasan a Beta](https://kubernetes.io/blog/2026/09/15/kubernetes-v1-37-pod-level-resource-managers-beta/)** (deshabilitados de forma predeterminada): Topology Manager, CPU Manager y Memory Manager de kubelet ahora pueden usar directamente declaraciones de recursos a nivel de Pod (`.spec.resources`) para ubicar cargas alineadas con NUMA. Esto permite una asignación híbrida: núcleos exclusivos para los contenedores principales mientras los sidecars ligeros comparten un grupo aislado por pod.
+- **[Refuerzo de la seguridad del almacenamiento de contenedores](https://kubernetes.io/blog/2026/09/16/kubernetes-v1-37-hardening-container-storage/)**: los nuevos modos de permisos de `emptyDir` y las opciones de montaje bind (`noexec`, `nosuid`, `nodev`) permiten aplicar políticas de seguridad, como prohibir la ejecución de binarios arbitrarios desde volúmenes con permisos de escritura, directamente en Kubernetes y sin soluciones alternativas.
 
-### Actualización de octubre de 2026: v1.37.2 y otras versiones periódicas de parches
+### Actualización de octubre de 2026: v1.37.2 y otras versiones rutinarias de parches
 
-El 28 de octubre de 2026 se publicaron versiones de parches para todas las versiones menores compatibles: [v1.37.2](https://github.com/kubernetes/kubernetes/releases/tag/v1.37.2), v1.36.6, v1.35.10 y v1.34.13. v1.37.2 actualiza la compilación a Go 1.26.10, que ya no confía en los certificados de CA intermedia de eMudhra comprometidos, y corrige, entre otros problemas, los taints de dispositivo `NoExecute` (DeviceTaintRule) que no desalojaban Pods que utilizaban recursos extendidos respaldados por DRA; un Job recreado con el mismo nombre que otro eliminado recientemente que podía quedar sin conciliar; y una regresión de 1.36 por la que kube-proxy intentaba reducir un sysctl `nf_conntrack_max` que ya tenía un valor suficientemente alto. kube-apiserver ahora también acepta hasta 16384 valores de encabezado de solicitud, lo que evita rechazos HTTP 431 para usuarios suplantados o con proxy que tengan aproximadamente 500 grupos o más. v1.34.13 es el último parche de la línea 1.34, que llegó al final de su vida útil (EOL) el 27 de octubre de 2026.
+El 28 de octubre de 2026 se publicaron versiones de parches para todas las versiones menores compatibles: [v1.37.2](https://github.com/kubernetes/kubernetes/releases/tag/v1.37.2), v1.36.6, v1.35.10 y v1.34.13. v1.37.2 actualiza la compilación a Go 1.26.10, que ya no confía en los certificados de CA intermedia comprometidos de eMudhra, y corrige, entre otros problemas, los taints de dispositivo `NoExecute` (DeviceTaintRule) que no desalojaban los pods que usaban recursos extendidos respaldados por DRA; un Job recreado con el mismo nombre que otro Job eliminado recientemente que podía quedarse sin conciliar; y una regresión de 1.36 en la que kube-proxy intentaba reducir un valor sysctl `nf_conntrack_max` que ya era suficientemente alto. Además, kube-apiserver ahora acepta hasta 16 384 valores de encabezado de solicitud, lo que evita rechazos HTTP 431 para usuarios suplantados o con proxy que tienen aproximadamente 500 grupos o más. v1.34.13 es el último parche de la línea 1.34, que llegó al fin de vida (EOL) el 27 de octubre de 2026.
 
 ### Actualización de noviembre de 2026: publicación de v1.38.0-beta.0
 
-[Kubernetes v1.38.0-beta.0](https://github.com/kubernetes/kubernetes/releases/tag/v1.38.0-beta.0) se publicó el 6 de noviembre de 2026 (compilado con Go 1.27.3) y es la primera versión beta del ciclo v1.38. Según el [calendario de lanzamientos de v1.38](https://www.kubernetes.dev/resources/release/), la congelación del código tendrá lugar a mediados de noviembre y la disponibilidad general de v1.38.0 está prevista para el 16 de diciembre de 2026. Una etiqueta beta es una versión preliminar para pruebas, no una versión de producción.
+[Kubernetes v1.38.0-beta.0](https://github.com/kubernetes/kubernetes/releases/tag/v1.38.0-beta.0) se publicó el 6 de noviembre de 2026 (compilado con Go 1.27.3) y es la primera versión beta del ciclo v1.38. Según el [calendario de lanzamientos de v1.38](https://www.kubernetes.dev/resources/release/), la congelación del código tendrá lugar a mediados de noviembre y el lanzamiento GA de v1.38.0 está previsto para el 16 de diciembre de 2026. Una etiqueta beta es una versión preliminar para realizar pruebas, no una versión de producción.
+
+### Actualización de noviembre de 2026: adelanto de v1.38
+
+El 23 de noviembre de 2026, el blog de Kubernetes publicó el [adelanto de Kubernetes v1.38](https://kubernetes.io/blog/2026/11/23/kubernetes-v1-38-sneak-peek/). Presenta planes para la versión v1.38, que pueden cambiar antes de su publicación. Estos son algunos aspectos destacados:
+
+- **Cambio incompatible — controlador de cgroup**: kubelet v1.38 usa de forma predeterminada el valor recomendado del controlador de cgroup que obtiene del entorno de ejecución de contenedores mediante CRI, y termina con un error si, incluso después de reintentarlo, no puede obtener el controlador de cgroup del entorno de ejecución
+- **Cambio incompatible — recursos a nivel de Pod y swap**: en los nodos Linux con cgroup v2, cambia el comportamiento de swap para los Pods que usan recursos a nivel de Pod; los límites de swap empiezan a aplicarse según la configuración a nivel de Pod
+- **Pasan a estable**: recursos a nivel de Pod (solicitudes y límites de CPU, memoria y hugepages para el Pod en su conjunto), el archivo de preferencias kuberc de kubectl y los dispositivos particionables de DRA
+- **Nueva función (Alfa)**: la API EvictionRequest, una forma más coordinada para que las aplicaciones y los controladores gestionen desalojos, sin sustituir a los PDB
+- **En curso**: la eliminación de la compatibilidad con cgroup v1 y de los recursos virtuales de webhook, además de obsolescencias y eliminaciones como las variables de entorno para desactivar WebSocket de kubectl
+
+### Actualización de noviembre de 2026: v1.37.3 y versiones de parches complementarias
+
+El 25 de noviembre de 2026 se publicaron versiones de parches para todas las versiones menores compatibles: [v1.37.3](https://github.com/kubernetes/kubernetes/releases/tag/v1.37.3), v1.36.7 y v1.35.11. Son versiones rutinarias de parches para corregir errores; consulta el CHANGELOG de cada línea antes de actualizar.
 
 ### Estrategias de actualización
 
 Estrategias para actualizar clústeres de Kubernetes:
 
-1. **Actualización azul/verde**: Crear por separado un clúster con la nueva versión y migrar las cargas de trabajo
-2. **Actualización in situ**: Actualizar directamente el clúster existente
-3. **Actualización canary**: Actualizar primero solo algunos nodos para validar el proceso
+1. **Actualización Blue/Green**: crear por separado un clúster con la nueva versión y migrar las cargas de trabajo
+2. **Actualización in situ**: actualizar directamente el clúster existente
+3. **Actualización canary**: actualizar primero solo algunos nodos para validar
 
 ### Orden de actualización
 
 Orden habitual para actualizar clústeres de Kubernetes:
 
 1. **Actualización del plano de control**: kube-apiserver, kube-controller-manager, kube-scheduler, etcd
-2. **Actualización de DNS y CNI**: CoreDNS, plugins CNI y otros componentes complementarios importantes
-3. **Actualización de los nodos de trabajo**: Actualización secuencial de los nodos de trabajo
+2. **Actualización de DNS y CNI**: CoreDNS, plugins CNI y otros complementos principales
+3. **Actualización de los nodos de trabajo**: actualización secuencial de los nodos de trabajo
 
 **Secuencia de actualización con kubeadm**:
 
-Sigue la [guía de actualización de kubeadm específica de la versión](https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-upgrade/) y configura el repositorio de paquetes `pkgs.k8s.io` de la versión menor de destino. Actualiza solo una versión menor cada vez.
+Sigue la [guía de actualización de kubeadm específica de la versión](https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-upgrade/) y configura el repositorio de paquetes `pkgs.k8s.io` correspondiente a la versión menor de destino. Actualiza solo una versión menor a la vez.
 
-1. Haz una copia de seguridad de etcd y verifica la compatibilidad de los componentes complementarios. Actualiza `kubeadm` en el primer nodo del plano de control, ejecuta `kubeadm upgrade plan` y luego `kubeadm upgrade apply <target-version>`.
-2. En los nodos adicionales del plano de control, actualiza `kubeadm` y ejecuta `kubeadm upgrade node`.
-3. Drena cada nodo antes de actualizar su kubelet; actualiza los paquetes kubelet/kubectl al parche elegido, vuelve a cargar systemd, reinicia kubelet, verifica que el nodo esté listo y desactiva el cordón.
-4. En los nodos de trabajo, actualiza `kubeadm`, ejecuta `kubeadm upgrade node` y, a continuación, realiza la secuencia de drenaje, actualización de kubelet y eliminación del cordón. kubelet no debe tener una versión más reciente que la del servidor de API.
+1. Haz una copia de seguridad de etcd y verifica la compatibilidad de los complementos. Actualiza `kubeadm` en el primer nodo del plano de control, ejecuta `kubeadm upgrade plan` y después `kubeadm upgrade apply <target-version>`.
+2. En los demás nodos del plano de control, actualiza `kubeadm` y ejecuta `kubeadm upgrade node`.
+3. Drena cada nodo antes de actualizar kubelet; actualiza los paquetes kubelet/kubectl a la versión de parche elegida, vuelve a cargar systemd, reinicia kubelet, verifica que el nodo esté listo y quita la marca de no programable.
+4. En los nodos de trabajo, actualiza `kubeadm`, ejecuta `kubeadm upgrade node` y luego sigue la secuencia de drenado, actualización de kubelet y habilitación para la programación. No actualices kubelet a una versión posterior a la del servidor de API.
 
-### Consideraciones para las actualizaciones
+### Consideraciones para la actualización
 
-Aspectos que se deben tener en cuenta al actualizar clústeres de Kubernetes:
+Consideraciones al actualizar clústeres de Kubernetes:
 
-1. **Cambios en la API**: Comprobar los cambios de API en las nuevas versiones
-2. **Puertas de funciones**: Comprobar las nuevas puertas de funciones y los cambios en sus valores predeterminados
-3. **Dependencias**: Comprobar la compatibilidad de los componentes dependientes, como CNI y CSI
-4. **Tiempo de inactividad**: Planificar el tiempo de inactividad previsto durante las actualizaciones
-5. **Plan de reversión**: Establecer un plan de reversión por si surgen problemas
+1. **Cambios en la API**: comprueba los cambios de la API en las nuevas versiones
+2. **Puertas de función**: comprueba las nuevas puertas de función y los cambios en los valores predeterminados
+3. **Dependencias**: comprueba la compatibilidad de los componentes dependientes, como CNI y CSI
+4. **Tiempo de inactividad**: planifica el tiempo de inactividad previsto durante las actualizaciones
+5. **Plan de reversión**: establece un plan de reversión en caso de que surjan problemas
 
 ### Prácticas recomendadas para las actualizaciones
 
 Prácticas recomendadas para actualizar clústeres de Kubernetes:
 
-1. **Probar primero en un entorno de pruebas**: Validar el proceso en un entorno de pruebas antes de actualizar producción
-2. **Actualización gradual**: Actualizar una versión menor cada vez
-3. **Copia de seguridad**: Hacer una copia de seguridad de los datos de etcd antes de la actualización
-4. **Documentación**: Documentar los procedimientos y los resultados de la actualización
-5. **Supervisión**: Supervisar el estado del clúster durante la actualización y después de ella
-6. **Ventana de actualización**: Realizar las actualizaciones durante períodos de poco tráfico
+1. **Probar primero en un entorno de pruebas**: valida la actualización en un entorno de pruebas antes de aplicarla en producción
+2. **Actualización gradual**: actualiza una versión menor a la vez
+3. **Copia de seguridad**: haz una copia de seguridad de los datos de etcd antes de actualizar
+4. **Documentación**: documenta los procedimientos y resultados de la actualización
+5. **Supervisión**: supervisa el estado del clúster durante y después de la actualización
+6. **Ventana de actualización**: realiza las actualizaciones durante periodos de poco tráfico
 
 ## Arquitectura de clústeres de Amazon EKS
 
-Amazon EKS (Elastic Kubernetes Service) es un servicio de Kubernetes administrado que ofrece AWS. EKS proporciona todas las funciones básicas de Kubernetes y, además, se integra con los servicios de AWS y facilita la administración.
+Amazon EKS (Elastic Kubernetes Service) es un servicio de Kubernetes administrado proporcionado por AWS. EKS ofrece todas las funciones básicas de Kubernetes y, además, integración con los servicios de AWS y una administración más sencilla.
 
 ### Descripción general de la arquitectura de EKS
 
 Los clústeres de EKS constan de los siguientes componentes:
 
-1. **Plano de control de EKS**: Plano de control de Kubernetes administrado por AWS
-2. **Nodos de EKS**: Nodos de trabajo administrados por los usuarios (instancias EC2)
-3. **Grupos de nodos administrados de EKS**: Grupos de nodos administrados por AWS
-4. **Perfiles de Fargate de EKS**: Entorno sin servidor para ejecutar contenedores
+1. **Plano de control de EKS**: plano de control de Kubernetes administrado por AWS
+2. **Nodos de EKS**: nodos de trabajo administrados por los usuarios (instancias EC2)
+3. **Grupos de nodos administrados de EKS**: grupos de nodos administrados por AWS
+4. **Perfiles de Fargate de EKS**: entorno sin servidor para ejecutar contenedores
 5. **VPC y subredes**: VPC y subredes para las redes del clúster
 
 **Diagrama de la arquitectura de EKS**:
 
-![Diagrama de arquitectura que muestra AWS Cloud alojando un plano de control de EKS administrado, nodos de trabajo operados por el cliente y los servicios de AWS y las redes de VPC de los que depende el clúster.](../.gitbook/assets/en-core-01-cluster-architecture-11.png)
+![Diagrama de arquitectura que muestra una nube de AWS con un plano de control de EKS administrado, nodos de trabajo operados por el cliente y los servicios de AWS y las redes de VPC que el clúster necesita.](../.gitbook/assets/en-core-01-cluster-architecture-11.png)
 
 [🔍 Ver el diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-core-01-cluster-architecture-11.html)
 
 ### Plano de control de EKS
 
-AWS administra el plano de control de EKS, que ofrece alta disponibilidad en varias zonas de disponibilidad.
+AWS administra el plano de control de EKS y proporciona alta disponibilidad en varias zonas de disponibilidad.
 
 **Características principales**:
 1. **Servicio administrado**: AWS administra el mantenimiento y las actualizaciones del plano de control
-2. **Alta disponibilidad**: Se implementa en varias zonas de disponibilidad
-3. **Escalado automático**: Escala automáticamente según la carga
-4. **Seguridad**: Se integra con los servicios de seguridad de AWS
+2. **Alta disponibilidad**: se implementa en varias zonas de disponibilidad
+3. **Escalado automático**: escala automáticamente según la carga
+4. **Seguridad**: se integra con los servicios de seguridad de AWS
 
 ### Tipos de nodos de EKS
 
 EKS admite varios tipos de nodos:
 
-1. **Nodos autogestionados**: Los usuarios administran directamente las instancias EC2
+1. **Nodos autogestionados**: los usuarios administran directamente las instancias EC2
 2. **Grupos de nodos administrados**: AWS administra el ciclo de vida de los nodos
-3. **Fargate**: Entorno sin servidor para ejecutar contenedores
-4. **EKS Auto Mode**: AWS administra los recursos de cómputo y la infraestructura integrada
-5. **Nodos híbridos de EKS**: Nodos locales administrados por el cliente
+3. **Fargate**: entorno sin servidor para ejecutar contenedores
+4. **EKS Auto Mode**: AWS administra la capacidad de cómputo y la infraestructura integrada
+5. **Nodos híbridos de EKS**: nodos locales administrados por el cliente
 
-Bottlerocket es un sistema operativo para nodos, no un tipo independiente de administración de recursos de cómputo.
+Bottlerocket es un sistema operativo de nodo, no un tipo independiente de administración de capacidad de cómputo.
 
 **Ejemplo de grupo de nodos administrado**:
 ```yaml
@@ -1685,10 +1699,10 @@ managedNodeGroups:
 
 Las redes de EKS se basan en Amazon VPC e incluyen los siguientes componentes:
 
-1. **Plugin VPC CNI**: Integración con las redes de AWS VPC
-2. **Grupos de seguridad**: Seguridad de red a nivel de nodo y de Pod
-3. **Integración con balanceadores de carga**: Integración con ELB, ALB y NLB
-4. **Endpoints de VPC**: Comunicación privada con los servicios de AWS
+1. **Plugin VPC CNI**: integración con las redes de AWS VPC
+2. **Grupos de seguridad**: seguridad de red a nivel de nodo y de pod
+3. **Integración con balanceadores de carga**: integración con ELB, ALB y NLB
+4. **Endpoints de VPC**: comunicación privada con los servicios de AWS
 
 **Ejemplo de configuración del complemento VPC CNI** (valores de configuración JSON, no un ConfigMap):
 
@@ -1702,18 +1716,18 @@ Las redes de EKS se basan en Amazon VPC e incluyen los siguientes componentes:
 }
 ```
 
-Combina estos valores con la configuración del complemento instalado y valida su Schema antes de actualizarlo. La compatibilidad con Pod ENI utiliza la variable de entorno `ENABLE_POD_ENI` y, además, requiere nodos compatibles, permisos de IAM y un SecurityGroupPolicy; una clave de ConfigMap por sí sola no habilita esta función. Consulta la [configuración de políticas de red](https://docs.aws.amazon.com/eks/latest/userguide/cni-network-policy-configure.html).
+Combina estos valores con la configuración del complemento instalado y valida su esquema antes de actualizarlo. La compatibilidad con Pod ENI usa la variable de entorno `ENABLE_POD_ENI` y también requiere nodos compatibles, permisos de IAM y un SecurityGroupPolicy; una clave de ConfigMap por sí sola no la habilita. Consulta la [configuración de políticas de red](https://docs.aws.amazon.com/eks/latest/userguide/cni-network-policy-configure.html).
 
 ### Almacenamiento de EKS
 
 EKS se integra con varios servicios de almacenamiento de AWS:
 
-1. **Controlador CSI de EBS**: Administración de volúmenes de Amazon EBS
-2. **Controlador CSI de EFS**: Administración de sistemas de archivos de Amazon EFS
-3. **Controlador CSI de FSx for Lustre**: Administración de sistemas de archivos de FSx for Lustre
-4. **S3**: Almacenamiento de objetos
+1. **Controlador EBS CSI**: administración de volúmenes de Amazon EBS
+2. **Controlador EFS CSI**: administración de sistemas de archivos de Amazon EFS
+3. **Controlador FSx for Lustre CSI**: administración de sistemas de archivos de FSx for Lustre
+4. **S3**: almacenamiento de objetos
 
-**Ejemplo del controlador CSI de EBS**:
+**Ejemplo de controlador EBS CSI**:
 ```yaml
 apiVersion: storage.k8s.io/v1
 kind: StorageClass
@@ -1730,13 +1744,13 @@ volumeBindingMode: WaitForFirstConsumer
 
 EKS se integra con los servicios de seguridad de AWS para proporcionar una seguridad sólida:
 
-1. **Integración con IAM**: Integración de AWS IAM y RBAC de Kubernetes
-2. **Seguridad de VPC**: Grupos de seguridad de VPC y listas de control de acceso a la red
-3. **AWS KMS**: Integración con KMS para cifrar Secrets
-4. **AWS WAF**: Integración con un firewall de aplicaciones web
-5. **AWS Shield**: Protección contra ataques DDoS
+1. **Integración con IAM**: integración de AWS IAM y Kubernetes RBAC
+2. **Seguridad de VPC**: grupos de seguridad y ACL de red de VPC
+3. **AWS KMS**: integración con KMS para cifrar Secrets
+4. **AWS WAF**: integración con un firewall de aplicaciones web
+5. **AWS Shield**: protección contra DDoS
 
-**Ejemplo de ServiceAccount de rol de IAM**:
+**Ejemplo de ServiceAccount con rol de IAM**:
 ```yaml
 apiVersion: v1
 kind: ServiceAccount
@@ -1751,10 +1765,10 @@ metadata:
 
 EKS se integra con los servicios de supervisión y registro de AWS:
 
-1. **CloudWatch Container Insights**: Supervisión de contenedores
-2. **CloudWatch Logs**: Recopilación y análisis de registros
-3. **X-Ray**: Seguimiento distribuido
-4. **Prometheus y Grafana**: Integración de herramientas de supervisión de código abierto
+1. **CloudWatch Container Insights**: supervisión de contenedores
+2. **CloudWatch Logs**: recopilación y análisis de registros
+3. **X-Ray**: seguimiento distribuido
+4. **Prometheus y Grafana**: integración con herramientas de supervisión de código abierto
 
 **Ejemplo de CloudWatch Container Insights**:
 ```yaml
@@ -1787,13 +1801,13 @@ spec:
 
 Métodos para optimizar los costes de los clústeres de EKS:
 
-1. **Instancias Spot**: Aprovechar las instancias Spot, que son rentables
-2. **Fargate**: Reducir los costes de recursos inactivos mediante la ejecución de contenedores sin servidor
-3. **Escalado automático**: Optimizar los recursos mediante el autoscaler del clúster
-4. **Procesadores Graviton**: Aprovechar las instancias Graviton basadas en ARM
-5. **Optimización de las solicitudes de recursos**: Establecer solicitudes y límites de recursos adecuados
+1. **Instancias Spot**: aprovechar las instancias Spot, que son económicas
+2. **Fargate**: reducir los costes de recursos inactivos mediante la ejecución de contenedores sin servidor
+3. **Escalado automático**: optimizar los recursos mediante Cluster Autoscaler
+4. **Procesadores Graviton**: aprovechar las instancias Graviton basadas en ARM
+5. **Optimización de solicitudes de recursos**: establecer solicitudes y límites de recursos adecuados
 
-**Ejemplo de grupo de nodos con instancias Spot**:
+**Ejemplo de grupo de nodos de instancias Spot**:
 ```yaml
 apiVersion: eksctl.io/v1alpha5
 kind: ClusterConfig
@@ -1811,31 +1825,31 @@ managedNodeGroups:
 
 ## Más información
 
-Para profundizar en la arquitectura del clúster que se aborda en este documento, consulta los siguientes temas:
+Para profundizar en la arquitectura del clúster descrita en este documento, consulta los siguientes temas:
 
 - [Introducción a Kubernetes](../basics/04-kubernetes-introduction.md) - Conceptos básicos e historia de Kubernetes
 - [Pods y cargas de trabajo](./02-pods-and-workloads.md) - Administración de las cargas de trabajo que se ejecutan en el clúster
 - [Services y redes](./03-services-networking.md) - Configuración de redes dentro del clúster
-- [Planificación, prioridad y desalojo](./08-scheduling-preemption-eviction.md) - Cómo se asignan los Pods a los nodos
-- [Administración del clúster](./09-cluster-administration.md) - Operación y administración del clúster
+- [Planificación, prioridad y desalojo](./08-scheduling-preemption-eviction.md) - Cómo se ubican los pods en los nodos
+- [Administración de clústeres](./09-cluster-administration.md) - Operación y administración de clústeres
 - [Introducción a EKS](../eks/01-eks-introduction.md) - Descripción general del servicio Amazon EKS
 - [Creación de clústeres de EKS](../eks/02-eks-cluster-creation-part1.md) - Cómo crear clústeres de EKS
 
 ### Aprendizaje práctico y avanzado
 
-- [Tutoriales oficiales de Kubernetes](https://kubernetes.io/docs/tutorials/) - Aprendizaje mediante ejercicios prácticos
-- [Kubernetes The Hard Way](https://github.com/kelseyhightower/kubernetes-the-hard-way) - Creación manual de un clúster de Kubernetes
+- [Tutoriales oficiales de Kubernetes](https://kubernetes.io/docs/tutorials/) - Aprender mediante la práctica
+- [Kubernetes The Hard Way](https://github.com/kelseyhightower/kubernetes-the-hard-way) - Crear manualmente un clúster de Kubernetes
 - [Redes con Cilium](../networking/cilium/01-introduction.md) - Funciones avanzadas de redes y seguridad
 
 ## Conclusión
 
-En este documento, hemos examinado la arquitectura de los clústeres de Kubernetes, sus componentes principales y la forma en que trabajan conjuntamente. También hemos abordado aspectos importantes como las redes, el almacenamiento, la escalabilidad, la seguridad y las actualizaciones del clúster, así como la arquitectura de los clústeres de Amazon EKS.
+En este documento hemos examinado la arquitectura de los clústeres de Kubernetes, sus componentes principales y la forma en que trabajan en conjunto. También hemos tratado aspectos importantes como las redes, el almacenamiento, la escalabilidad, la seguridad y las actualizaciones del clúster, además de la arquitectura de los clústeres de Amazon EKS.
 
-Comprender la arquitectura de los clústeres de Kubernetes es fundamental para diseñarlos, implementarlos y operarlos de forma eficaz. Con estos conocimientos, puedes crear entornos de Kubernetes estables, escalables y con una seguridad reforzada.
+Comprender la arquitectura de los clústeres de Kubernetes es la base para diseñar, implementar y operar clústeres de manera eficaz. Con estos conocimientos, puedes crear entornos de Kubernetes estables, escalables y con mayor seguridad.
 
 ## Cuestionario
 
-Para comprobar lo que has aprendido en este capítulo, prueba el [cuestionario sobre la arquitectura del clúster](../quizzes/core/01-cluster-architecture-quiz.md).
+Para comprobar lo que has aprendido en este capítulo, intenta responder el [cuestionario sobre la arquitectura del clúster](../quizzes/core/01-cluster-architecture-quiz.md).
 
 ## Referencias
 

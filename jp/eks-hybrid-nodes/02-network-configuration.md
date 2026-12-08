@@ -1,23 +1,23 @@
-# ネットワーク設定
+# ネットワーク構成
 
-> **サポート対象バージョン**: EKS 1.36 の例。AWS が管理する Cilium 1.18.3-0 を参照バージョンとし、互換性のあるホスト/カーネルが必要です
-> **最終更新**: 2026年10月18日
+> **サポート対象バージョン**: EKS 1.36 の例。AWS が保守する Cilium 1.18.3-0 を参照。互換性のあるホスト／カーネルが必要
+> **最終更新日**: 2026年10月18日
 
-ルーティング、DNS、TLS、認証情報、アプリケーショントラフィックはそれぞれ個別に検証してください。これらの例は、モック化した Terraform provider を含むローカルのスキーマとフィクスチャで確認したものであり、AWS リソース、ルーター、ファイアウォール、稼働中の cluster は一切変更していません。図は AWS の概念に基づくこのリポジトリ独自の説明図であり、この構成に対する AWS 公式の検証結果ではありません。
+ルーティング、DNS、TLS、認証情報、アプリケーションのトラフィックは、それぞれ個別に検証してください。これらの例は、モックした Terraform プロバイダーを含むローカルのスキーマとフィクスチャを使って確認しており、AWS リソース、ルーター、ファイアウォール、稼働中のクラスターには変更を加えていません。図はAWSの概念に基づくリポジトリ内の図解であり、この構成がAWSによって検証されたことを示すものではありません。
 
-![Hybrid の前提条件と双方向ルーティング。](../.gitbook/assets/en-eks-hybrid-nodes-prereq-0.png)
+![ハイブリッドノードの前提条件と双方向ルーティング。](../.gitbook/assets/en-eks-hybrid-nodes-prereq-0.png)
 
-[🔍 インタラクティブ図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-eks-hybrid-nodes-prereq-0.html)
+[🔍 インタラクティブな図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-eks-hybrid-nodes-prereq-0.html)
 
-**セキュリティチーム向けの補足資料:** [Hybrid Nodes のネットワーク分離レビュー](11-network-separation-security.md)では、control plane からオンプレミスへの新たな接続、endpoint の種類、権限とデータの境界、レビュー用の証跡について説明しています。プライベート接続だけではコンプライアンスは満たされません。
+**セキュリティチーム向け資料:** [ハイブリッドノードのネットワーク分離レビュー](11-network-separation-security.md)では、新たに必要となるコントロールプレーンからオンプレミスへの接続、エンドポイントの種類、権限とデータの境界、レビュー証跡について説明します。プライベート接続だけでコンプライアンスが確立するわけではありません。
 
 ## ネットワークアーキテクチャの概要
 
-control plane から hybrid node へのトラフィックと、プライベートな Kubernetes API トラフィックは cluster VPC のネットワーク経路を使用します。パブリック API endpoint に対する kubelet のトラフィックは、代わりに設定されたパブリック経路を使用します。「すべてのトラフィックは常に VPC の ENI を通過する」という説明は的が広すぎました。Direct Connect の public VIF、プライベート接続、パブリックインターネット経路はそれぞれ別個の選択肢です。
+コントロールプレーン→ハイブリッドノードのトラフィックと、プライベートな Kubernetes API トラフィックは、クラスターの VPC ネットワーク経路を使用します。パブリック API エンドポイントへの kubelet トラフィックは、代わりに設定済みのパブリック経路を使用します。そのため、「すべてのトラフィックが常に VPC ENI を経由する」という説明は広すぎました。Direct Connect のパブリック VIF、プライベート接続、パブリックインターネット経路は、それぞれ異なる選択肢です。
 
-EKS control plane の ENI/IP は変わる可能性があります。共有 VPC 内のすべての `Amazon EKS*` ENI をこの cluster のものとみなすのではなく、実際の cluster の所有関係と承認済みの control plane subnet 範囲を確認してください。
+EKS コントロールプレーンの ENI/IP は変更される場合があります。共有 VPC 内の `Amazon EKS*` ENI をすべてこのクラスターのものとみなすのではなく、実際のクラスターの所有関係と承認済みのコントロールプレーンのサブネット範囲を確認してください。
 
-読み取り専用の診断を行う前に、アカウントと Kubernetes context を固定します。
+読み取り専用の診断を行う前に、アカウントと Kubernetes コンテキストを固定してください。
 
 ```bash
 set -euo pipefail
@@ -48,57 +48,57 @@ printf 'Private diagnostics: %s\n' "$WORK_DIR"
 
 ## CIDR 範囲の要件
 
-リモートの node/Pod ネットワークには、VPC および Kubernetes Service CIDR とは別の、重複しない IPv4 の **RFC1918 または CGNAT** アドレスを使用します。各リモート種別ごとに最大 15 個の CIDR がサポートされます。現行の EKS では、API ワークフローを通じて既存 cluster に対するリモートネットワーク設定が可能です。作成時のみの設定ではありません。
+VPC および Kubernetes Service の CIDR とは別に、重複しない IPv4 **RFC1918 または CGNAT** のリモートノード／Pod ネットワークを使用してください。リモートネットワークは種類ごとに最大15個の CIDR をサポートします。現行の EKS では、API ワークフローを通じて既存クラスターのリモートネットワーク構成がサポートされており、クラスター作成時に限られるものではありません。
 
-| ネットワークの挙動 | 意味 |
+| ネットワークの動作 | 意味 |
 |------------------|---------|
-| ルーティング可能な Pod IP | 承認済みのルートにより、クラウド/control plane 側のクライアントが Pod IP への接続を開始できます |
-| マスカレードされた egress | SNAT は Pod 側から開始した接続の戻り経路を提供できますが、新しい inbound 接続を自動的に許可するものではありません |
-| ルーティング不可能な Pod ネットワーク | クラウドから Pod への直接トラフィックには別のサポート経路が必要です。一般的な設計ではクラウドホスト型の webhook/API service を使用してください |
+| ルーティング可能な Pod IP | 承認済みのルートにより、クラウド／コントロールプレーンのクライアントから Pod IP への接続を開始できます |
+| マスカレードされた送信トラフィック | SNAT によって Pod が開始した接続の戻り経路を用意できますが、新しいインバウンド接続が自動的に許可されるわけではありません |
+| ルーティング不可能な Pod ネットワーク | クラウド→Pod の直接通信には、別のサポート対象経路が必要です。一般的な設計では、クラウド上でホストする Webhook/API Service を使用します |
 
-ルーティング不可能であることは、Pod が AWS API 呼び出しを一切開始できないという意味ではありません。hybrid/クラウド間の Pod 直接通信や hybrid でホストする webhook を使う場合は、実際の Pod ルートを用意してください。Gateway/proxy を使う代替案には別の要件があります。
+ルーティング不可能であっても、Pod が AWS API を一切呼び出せないという意味ではありません。ハイブリッド／クラウド Pod 間の直接通信や、ハイブリッド環境でホストする Webhook には、実際の Pod ルートを設定してください。ゲートウェイ／プロキシを使う代替構成には、それぞれ別の要件があります。
 
 ## 必要なファイアウォールポート
 
-| フロー | プロトコル / ポート |
+| 通信の流れ | プロトコル／ポート |
 |------|-----------------|
-| Node/Pod → Kubernetes API | 実際の cluster endpoint への TCP443 |
-| control plane の ENI → kubelet | kubelet の認証/認可を伴う TCP10250 |
-| control plane → webhook または集約 API の Pod | 汎用的な「8443+」の範囲ではなく、設定された TCP ポート |
+| Node/Pod → Kubernetes API | 実際のクラスターエンドポイントへの TCP443 |
+| コントロールプレーン ENI → kubelet | kubelet の認証／認可を伴う TCP10250 |
+| コントロールプレーン → Webhook または集約 API Pod | 設定済みの TCP ポート。「8443+」のような汎用範囲ではありません |
 | DNS クライアント ↔ 実際のリゾルバー | UDP/TCP53 とステートフルな戻りトラフィック |
 | 参加ノード間の Cilium VXLAN | UDP8472 |
-| Cilium Geneve（設計上選択され、かつサポートされる場合のみ） | UDP6081 |
-| Cilium のヘルスチェック | TCP4240 と、必要な ICMP/health endpoint への到達性 |
-| BGP node ↔ ルーター | 設定された active/passive ピアに対する TCP179 |
-| VPN gateway のトランスポート | UDP500/4500 と該当する IPsec トランスポート要件 |
-| アプリケーション / AWS 認証情報およびレジストリサービス | 実際の宛先とポートのみ |
+| Cilium Geneve（設計上選択され、サポートされる場合のみ） | UDP6081 |
+| Cilium ヘルスチェック | TCP4240 と、必要な ICMP／ヘルスエンドポイントへの到達性 |
+| BGP ノード↔ルーター | 設定済みのアクティブ／パッシブピアに対する TCP179 |
+| VPN ゲートウェイのトランスポート | UDP500/4500 と、該当する IPsec トランスポート要件 |
+| アプリケーション／AWS 認証情報およびレジストリ Service | 実際の宛先とポートのみ |
 
-ネットワーク管理者は、既存ルールとコネクショントラッキングを維持しながらファイアウォールルールを変更してください。通信に必要な IP アドレス、CIDR、ポートだけを許可します。`10.0.0.0/8` 全体を許可する INPUT ルールや、送信元と宛先を制限しない DNS/VXLAN ルールは避けてください。設定を永続化する前に、ルールセット全体を無差別に保存せず、保存対象を確認してください。
+ネットワーク管理者は、既存のルールとコネクショントラッキングを維持しながらファイアウォールルールを変更してください。通信に必要な IP アドレス、CIDR、ポートだけを許可します。`10.0.0.0/8` 全体を許可する INPUT ルールや、送信元と宛先を制限しない DNS/VXLAN ルールは避けてください。変更を永続化する前に、ルールセット全体を無差別に保存するのではなく、保存対象のルールを確認してください。
 
-kubelet API には、認証と認可を有効にした TCP `10250` を使用します。未認証でアクセスできる従来の読み取り専用 kubelet ポート TCP `10255` は開放しないでください。
+kubelet API には、認証と認可を有効にした TCP `10250` を使用してください。認証なしのアクセスを許可する、旧式の読み取り専用 kubelet ポートである TCP `10255` は開放しないでください。
 
-## AWS endpoint へのアクセス
+## AWS エンドポイントへのアクセス
 
-**EKS 管理 API の PrivateLink endpoint は、Kubernetes API server の endpoint ではありません。**
+**EKS 管理 API の PrivateLink エンドポイントは、Kubernetes API サーバーのエンドポイントではありません。**
 
-| `com.amazonaws.<region>.*` のサービスサフィックス | 用途 / 必要になる場面 |
+| `com.amazonaws.<region>.*` のサービスサフィックス | 目的／必要となる場合 |
 |------------------------------------------------|-----------------------|
 | `eks` | DescribeCluster などの AWS EKS 管理 API 呼び出し |
 | `eks-auth` | EKS Pod Identity を使用する場合 |
-| `ecr.api`, `ecr.dkr` | プライベートな ECR API/レジストリ。イメージレイヤーには S3 へのアクセスも必要です |
-| `s3` | プライベートな S3 アクセス。オンプレミスからは VPC gateway endpoint を直接利用できません |
-| `ssm`, 該当する SSM メッセージング系サービス | SSM の認証情報/管理機能 |
-| `rolesanywhere` | IAM Roles Anywhere をプロバイダーとして使用する場合の認証情報 |
-| `sts` | 実際のクライアントによる STS/IRSA/AssumeRole 呼び出し。ローカルでの EKS トークン署名自体はクライアントの STS ネットワークリクエストではありません |
-| `logs`, `monitoring`, その他選択したサービス | 選択したエージェント/ワークロードがそれらを呼び出す場合のみ |
-| `oidc-eks` | 現行の EKS OIDC discovery/JWKS 用 PrivateLink サービス（利用可能なリージョンで） |
-| `eks-proxy` | AWS コンソールのリソース表示用。公開されたアプリケーション向け SDK/API ではありません |
+| `ecr.api`, `ecr.dkr` | プライベート ECR API／レジストリ。イメージレイヤーには S3 アクセスも必要 |
+| `s3` | プライベート S3 アクセス。オンプレミスから VPC ゲートウェイエンドポイントを直接使用することはできません |
+| `ssm`、該当する SSM メッセージング Service | SSM の認証情報／管理機能 |
+| `rolesanywhere` | そのプロバイダーを使用する場合の IAM Roles Anywhere 認証情報 |
+| `sts` | 実際のクライアントによる STS/IRSA/AssumeRole 呼び出し。EKS トークンのローカル署名自体は、クライアントからの STS ネットワークリクエストではありません |
+| `logs`、`monitoring`、その他の選択した Service | 選択したエージェント／ワークロードが呼び出す場合のみ |
+| `oidc-eks` | 利用可能な場合の、現行 EKS OIDC discovery/JWKS PrivateLink Service |
+| `eks-proxy` | AWS コンソールのリソース表示用。パブリックなアプリケーション SDK/API ではありません |
 
-対象リージョンでサービスが利用可能かを確認してください。プライベートな ECR endpoint によって、**public ECR**、CloudFront、任意のパッケージリポジトリがプライベートになるわけではありません。たとえば public ECR にある AWS の Cilium OCI チャートには、承認済みで到達可能な配布経路またはミラーが必要です。
+対象リージョンで Service が利用可能か確認してください。プライベート ECR エンドポイントを設置しても、**パブリック ECR**、CloudFront、任意のパッケージリポジトリがプライベートになるわけではありません。たとえば、パブリック ECR にある AWS Cilium OCI Chart には、承認済みで到達可能な配布経路、またはミラーが必要です。
 
-OIDC discovery/JWKS は匿名で公開される公開鍵情報です。`oidc-eks` はデフォルトのフルアクセス endpoint policy のみを受け付けます。到達性は SG/ルーティングで制御し、role の認可は IAM 信頼ポリシーの `aud`/`sub` 条件で制御してください。STS は IRSA トークンを AWS 内部で検証するため、この VPC endpoint とは無関係です。
+OIDC discovery/JWKS は匿名で取得できる公開鍵情報です。`oidc-eks` が受け付けるのはデフォルトのフルアクセスエンドポイントポリシーのみです。到達性には SG／ルーティングを使用し、ロールの認可には IAM trust の `aud`/`sub` 条件を使用してください。STS は、この VPC エンドポイントとは独立して、AWS 内部で IRSA トークンを検証します。
 
-Roles Anywhere の CreateSession 向け endpoint policy では、評価が証明書認証より先に行われるため、principal は `*` にする必要があります。ドキュメントに従い、承認済みの trust anchor リソースとサポートされる証明書の条件で制限してください。これら異なるサービス間で、汎用的な endpoint policy を1つ流用してはいけません。endpoint policy は endpoint のトラフィックをフィルタリングするものであり、IAM/role の信頼関係を置き換えるものでも、パブリックなサービス endpoint を全体的に無効化するものでもありません。
+Roles Anywhere の CreateSession エンドポイントポリシーでは、証明書認証より前に評価されるため、プリンシパルは `*` でなければなりません。ドキュメントに記載されたとおり、承認済みの trust anchor リソースと、サポートされる証明書条件で制限してください。これらの異なる Service に、汎用のエンドポイントポリシーを使い回さないでください。エンドポイントポリシーはエンドポイントのトラフィックをフィルタリングするものであり、IAM／ロールの trust を置き換えたり、Service のパブリックエンドポイントを全体的に無効化したりするものではありません。
 
 ```bash
 check_account
@@ -110,19 +110,19 @@ aws ec2 describe-vpc-endpoints --region "$AWS_REGION" \
       subnets:.SubnetIds,groups:.Groups,dnsEntries:.DnsEntries}]'
 ```
 
-### S3 のプライベート DNS とアーティファクト配布
+### S3 のプライベート DNS とアーティファクトの配布
 
-S3 の **interface endpoint はプライベート DNS をサポートします**。inbound Resolver 限定のオプションを使うと、オンプレミスからのクエリは interface endpoint 経由になり、VPC 内のトラフィックは必須の S3 gateway endpoint を使用します。このオプションを有効にしている間は gateway endpoint を維持してください。あるいはオプションを解除して、対象となるすべての S3 トラフィックに interface endpoint を使用することもできます。
+S3 の**インターフェイスエンドポイントはプライベート DNS をサポートします**。インバウンド Resolver のみを対象とするオプションを有効にすると、オンプレミスからのクエリはインターフェイスエンドポイント経由となり、VPC 内のトラフィックには必要な S3 ゲートウェイエンドポイントが使われます。このオプションが有効な間は、そのゲートウェイエンドポイントを維持してください。別の方法として、このオプションを解除し、対象となるすべての S3 トラフィックにインターフェイスエンドポイントを使用できます。
 
-プライベート DNS は TLS の書き換えではありません。`hybrid-assets.eks.amazonaws.com` を S3 endpoint にマッピングする PHZ/CNAME を作っても、S3 が CloudFront ホスト名の証明書やオブジェクト/Host のルーティング動作を得るわけではありません。そのようなミラーを動かすために TLS 検証を無効化してはいけません。サポートされているアーティファクト準備/クライアント設定の経路、独自のホスト名と証明書を持つ承認済みミラー、または検証済みイメージへの依存関係のプリインストールを使用してください。
+プライベート DNS は TLS の書き換えではありません。PHZ/CNAME で `hybrid-assets.eks.amazonaws.com` を S3 エンドポイントにマッピングしても、S3 に CloudFront ホスト名の証明書やオブジェクト／Host のルーティング動作が与えられるわけではありません。このようなミラーを動作させるために TLS 検証を無効にしないでください。サポート対象のアーティファクト準備／クライアント構成経路、独自のホスト名／証明書を備えた承認済みミラー、または検証済みイメージへの依存関係の事前インストールを使用してください。
 
-## VPC プライベート endpoint（インターネット制限環境での接続） {#vpc-private-endpoints-air-gap-private-connectivity}
+## VPC プライベートエンドポイント（インターネット接続を制限した接続性） {#vpc-private-endpoints-air-gap-private-connectivity}
 
-ここでの「エアギャップ」とは、インターネットアクセスを制限しつつ必要な AWS 接続は確保した状態を意味し、完全に切り離された cluster ではありません。
+ここでいう「エアギャップ」とは、必要な AWS 接続性を保ちながらインターネットアクセスを制限することであり、切断されたクラスターを意味するものではありません。
 
-以下の完全な Terraform の例は、既存の VPC、endpoint 用 subnet、TGW を使用します。VPN/DX の回線、TGW アタッチメント、オンプレミス側のルート、EKS のプライベート DNS 設定は作成しません。VPC の DNS サポート/ホスト名の有効化と、実際に異なる AZ であることを確認してください。subnet ID が2つ異なるだけでは AZ 分散の証明にはなりません。
+以下の Terraform 完全例では、既存の VPC、エンドポイントサブネット、TGW を使用します。VPN/DX 回線、TGW アタッチメント、オンプレミスのルート、EKS プライベート DNS 構成は作成しません。VPC の DNS support/hostnames と、実際に異なる AZ を確認してください。サブネット ID が2つ異なるだけでは、AZ が異なることの証明にはなりません。
 
-置き換えを計画する前に、元のインフラストラクチャ所有者を通じて既存リソースを import/引き継いでください。デフォルトの endpoint セットは SSM を例示したものです。選択したプロバイダー/ワークロードに合わせて変更してください。endpoint と Resolver の ENI には課金が発生します。provider のアカウントガードと範囲を絞った ingress は意図的なものです。応答トラフィックは SG のステートフルな追跡を利用します。
+リソースを置き換える計画を立てる前に、元のインフラストラクチャ所有者と連携し、既存リソースをインポート／引き継いでください。デフォルトのエンドポイントセットは SSM を例示しています。選択したプロバイダー／ワークロードに合わせて変更してください。エンドポイントと Resolver ENI には料金が発生します。プロバイダーのアカウントガードと範囲を限定したインバウンドルールは意図的なものです。応答トラフィックにはステートフルな SG トラッキングが使用されます。
 
 ```hcl
 terraform {
@@ -418,11 +418,11 @@ resource "aws_route" "hybrid" {
 }
 ```
 
-S3 gateway への依存関係は明示的に指定しています。`remote_ipv4_cidrs` には node/Pod ネットワークだけでなく、必要なオンプレミスの DNS/service 範囲も含めてください。例に挙げた DNS サーバー `192.168.1.10/11` には、承認済みの `192.168.1.0/24` ルートまたは対応するホストルートが必要です。VGW の戻りルートには `transit_gateway_id` ではなく `gateway_id` を使用してください。TGW の ID を VGW/gateway のフィールドに設定したり、両方のターゲットを同時に設定してはいけません。VPC のルートだけでは TGW/VPN/オンプレミスのルーティングは成立しません。
+S3 ゲートウェイへの依存関係は明示されています。ノード／Pod ネットワークだけでなく、必要なオンプレミスの DNS／Service 範囲も `remote_ipv4_cidrs` に含めてください。例にある DNS サーバー `192.168.1.10/11` には、承認済みの `192.168.1.0/24` ルート、または対応するホストルートが必要です。VGW の戻りルートでは、`transit_gateway_id` ではなく `gateway_id` を使用してください。TGW ID を VGW／ゲートウェイのフィールドに指定したり、両方のターゲットを設定したりしないでください。VPC ルートだけでは、TGW/VPN/オンプレミスのルーティングは確立しません。
 
-## DNS 設定
+## DNS 構成
 
-オンプレミスのリゾルバーは、選択した AWS/サービス名や実際の cluster endpoint 名を Route 53 Resolver の inbound IP に条件付きで転送できます。実際の endpoint に対して返されたアドレスを使用してください。`amazonaws.com` を広く転送すると無関係なサービスにも影響し得るため、ゾーンは意図的に選択し、転送ループを避けてください。
+オンプレミスのリゾルバーでは、選択した AWS／Service の名前と実際のクラスターエンドポイント名を、Route 53 Resolver のインバウンド IP に条件付き転送できます。実際のエンドポイントから返されたアドレスを使用してください。`amazonaws.com` 全体を転送すると、無関係な Service に影響する可能性があります。転送するゾーンを慎重に選び、転送ループを避けてください。
 
 ```text
 // Example service zones only. Replace these Resolver IPs with actual outputs.
@@ -438,11 +438,11 @@ zone "s3.ap-northeast-2.amazonaws.com" {
 };
 ```
 
-この BIND のフラグメントが対象とするのは記載したサービスゾーンのみで、Kubernetes API のホスト名を自動的に含むわけではありません。検証済みのサービス一覧から、実際の cluster endpoint の DNS 名/サフィックスとその他の必要な名前を追加してください。オンプレミスのゾーンは Resolver の outbound ルールで処理します。そのゾーンは選択した DNS サーバー上で権威があり到達可能である必要があり、同じループへ転送し返してはいけません。
+この BIND フラグメントが対象とするのは、ここに示した Service ゾーンのみです。Kubernetes API のホスト名は自動的には対象になりません。検証済み Service インベントリから、実際のクラスターエンドポイントの DNS 名／サフィックスと、その他の必要な名前を追加してください。Resolver のアウトバウンドルールはオンプレミスのゾーンを処理します。そのゾーンは選択した DNS サーバー上で権威を持つか、到達可能でなければならず、同じループに転送してはなりません。
 
-### CoreDNS のカスタムドメイン設定
+### CoreDNS のカスタムドメイン構成
 
-選択した設計で CoreDNS から直接転送する場合は、レビュー済みの server ブロックを既存の Corefile にマージしてください。管理対象の ConfigMap 全体を上書きしてはいけません。
+選択した設計で CoreDNS から直接転送する場合は、レビュー済みのサーバーブロックを既存の Corefile にマージしてください。管理対象の ConfigMap 全体を上書きしないでください。
 
 ```text
 # Fragment to merge through the CoreDNS configuration owner.
@@ -455,9 +455,9 @@ corp.example.internal:53 {
 }
 ```
 
-既存の Kubernetes ゾーン、health/readiness、reload の動作は維持してください。実際の resolver ファイルと systemd-resolved/stub の構成を確認してください。DNS サーバーを自分自身へ転送するとループする可能性があります。あるゾーンについては、適切な VPC 転送経路か明示的な CoreDNS 転送のいずれかを選び、矛盾する経路を重ねないようにしてください。
+既存の Kubernetes ゾーン、health/readiness、reload の動作を維持してください。実際のリゾルバーファイルと systemd-resolved／スタブの構成を確認してください。DNS サーバーから自身に転送するとループする可能性があります。あるゾーンについては、適切な VPC 転送経路か明示的な CoreDNS 転送のいずれかを選び、相反する経路を重ねないでください。
 
-EKS のマネージド add-on では、**インストール済みバージョンの**設定スキーマを取得し、無関係な既存設定を保持したまま、提案する値の全体を検証してください。
+管理対象 EKS アドオンでは、**インストール済みバージョン**の構成スキーマを取得し、既存の無関係な設定を維持したうえで、提案する値全体を検証してください。
 
 ```bash
 check_account
@@ -485,13 +485,13 @@ print("Configuration matches the fetched schema; rollout and DNS behavior are no
 PY
 ```
 
-これはローカルでのスキーマ検証であり、ロールアウトではありません。設定を適用する前に、マネージド add-on/GitOps の管理主体、オートスケーリング、復旧手順について調整してください。
+これはローカルでのスキーマ検証であり、ロールアウトではありません。構成を適用する前に、管理対象アドオン／GitOps の管理責任、自動スケーリング、復旧方法を調整してください。
 
 ### CoreDNS の配置とローカリティ
 
-AWS は、混在 cluster においてクラウドノードに少なくとも1つ、hybrid node に少なくとも1つの CoreDNS replica を配置することを推奨しています。ロケーションごとに2つという構成は可用性のための選択肢になり得ますが、replica 4つは普遍的な最小値でも保証でもありません。
+AWS は、混在クラスターではクラウドノードとハイブリッドノードのそれぞれに CoreDNS レプリカを少なくとも1つ配置することを推奨しています。場所ごとに2つ配置するのは耐障害性のための選択肢ですが、レプリカ4つが普遍的な最小要件でも保証でもありません。
 
-DNS を担わせるすべてのノードで、実際のゾーンラベルを確認してください。hybrid node には `onprem-dc1` のような、所有者が定義した `topology.kubernetes.io/zone` の値が必要です。compute-type のラベルは自動的にそのゾーンや taint になるわけではありません。無関係な affinity/tolerations を削除せずに、配置の設定をマージしてください。
+DNS ノードとして対象とするすべてのノードで、実際のゾーンラベルを確認してください。ハイブリッドノードには、`onprem-dc1` など、所有者が定義した `topology.kubernetes.io/zone` の値が必要です。コンピュートタイプのラベルが自動的にそのゾーンになるわけではなく、taint でもありません。無関係な affinity/tolerations を削除せずに、配置の優先設定をマージしてください。
 
 ```json
 {
@@ -526,9 +526,9 @@ DNS を担わせるすべてのノードで、実際のゾーンラベルを確�
 }
 ```
 
-ソフトな affinity/spread は優先設定にすぎず、2+2 の分散や bootstrap の成功を保証するものではありません。また、配置だけではクライアントがローカルの DNS replica を選ぶとも限りません。
+ソフトな affinity／分散設定は優先設定であり、2+2 の配置やブートストラップの成功を保証するものではありません。また、配置だけでは、クライアントがローカルの DNS レプリカを選択することも保証されません。
 
-AWS がドキュメント化している Service Traffic Distribution の例では `PreferClose` を使用します。Cilium では、サポートされている `loadBalancer.serviceTopology` の設定を行い、所有者を通じて対象エージェントをロールアウトしてから、この機能に依存してください。実際のデータプレーン/バージョンと、正常なローカル endpoint を確認してください。
+AWS の文書にある Service Traffic Distribution の例では `PreferClose` を使用しています。Cilium では、サポート対象の `loadBalancer.serviceTopology` 設定を構成し、これに依存する前に、管理者を通じて影響を受けるエージェントをローリング更新してください。実際のデータプレーン／バージョンと、正常なローカルエンドポイントを確認してください。
 
 ```json
 {
@@ -552,79 +552,79 @@ kubectl --context "$KUBE_CONTEXT" --request-timeout=15s -n kube-system \
        ready:([.status.conditions[]?|select(.type=="Ready")|.status]|first // "NotReported")}]'
 ```
 
-実際の Service IP、EndpointSlice のゾーン/hints、Pod の readiness を確認してください。`10.100.0.10` は特定の Service CIDR における例であり、普遍的な cluster DNS アドレスではありません。ローカルの replica があっても、切断された EKS cluster が完全に独立した DNS/control plane になるわけではありません。
+実際の Service IP、EndpointSlice のゾーン／ヒント、Pod の readiness を確認してください。`10.100.0.10` は特定の Service CIDR における例であり、すべてのクラスターに共通する DNS アドレスではありません。ローカルレプリカがあっても、切断された EKS クラスターが完全に独立した DNS／コントロールプレーンを持つことにはなりません。
 
 ## トラフィックフローのパターン
 
-図では説明用のアドレスと簡略化した処理段階を使用しています。実際の Service データプレーンが kube-proxy の iptables なのか、nftables/IPVS なのか、Cilium の eBPF 置き換えなのかを確認してください。
+図では説明用のアドレスと簡略化した処理段階を使っています。実際の Service データプレーンが kube-proxy の iptables、nftables/IPVS、それとも Cilium の eBPF 置き換えのどれかを確認してください。
 
-### パターン 1: Kubelet → EKS control plane
+### パターン1: Kubelet → EKS コントロールプレーン
 
-kubelet は設定された Kubernetes API endpoint を解決して接続します。プライベートアクセスとパブリックアクセスでは経路が異なり、いずれも EKS 管理用の PrivateLink endpoint と混同してはいけません。
+kubelet は、設定済みの Kubernetes API エンドポイントを名前解決して接続します。プライベートアクセスとパブリックアクセスでは経路が異なります。どちらも EKS 管理用の PrivateLink エンドポイントと混同しないでください。
 
-![パブリック/プライベート endpoint 構成に応じた kubelet API のアクセス経路。](../.gitbook/assets/en-eks-hybrid-nodes-02-network-configuration-10.png)
+![パブリック／プライベートエンドポイント構成における kubelet API のアクセス経路。](../.gitbook/assets/en-eks-hybrid-nodes-02-network-configuration-10.png)
 
-[🔍 インタラクティブ図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-eks-hybrid-nodes-02-network-configuration-10.html)
+[🔍 インタラクティブな図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-eks-hybrid-nodes-02-network-configuration-10.html)
 
-### パターン 2: EKS control plane → Kubelet
+### パターン2: EKS コントロールプレーン → Kubelet
 
-control plane は、報告されたルーティング可能なノードアドレスへ TCP10250 で接続します。この経路は logs、exec、port-forward を支えるもので、逆方向のルーティング、ファイアウォールの許可、kubelet の認証が必要です。
+コントロールプレーンは、報告されたルーティング可能なノードアドレスに TCP10250 で接続します。この経路は logs、exec、port-forward をサポートし、戻りルーティング、ファイアウォールの許可、kubelet の認証が必要です。
 
-![TCP10250 を使ってルーティング可能な kubelet アドレスへ接続する control plane。](../.gitbook/assets/en-eks-hybrid-nodes-02-network-configuration-11.png)
+![ルーティング可能な kubelet アドレスへの TCP10250 によるコントロールプレーン接続。](../.gitbook/assets/en-eks-hybrid-nodes-02-network-configuration-11.png)
 
-[🔍 インタラクティブ図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-eks-hybrid-nodes-02-network-configuration-11.html)
+[🔍 インタラクティブな図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-eks-hybrid-nodes-02-network-configuration-11.html)
 
-### パターン 3: Pod → EKS control plane
+### パターン3: Pod → EKS コントロールプレーン
 
-Kubernetes Service IP を使用する Pod では、選択した API endpoint への Service 変換が必要です。egress の SNAT が適用される場合、応答はノードのアドレス宛てになり、コネクショントラッキングが変換を戻します。SNAT がない場合は、Pod のアドレスに対する戻りルートが必要です。
+Kubernetes Service IP を使う Pod では、選択された API エンドポイントへの Service 変換が必要です。送信 SNAT が適用される場合、応答の宛先はノードアドレスとなり、コネクショントラッキングによって変換が元に戻されます。SNAT がなければ、Pod アドレスへの戻りルートが必要です。
 
-![Service 変換と任意の SNAT の論理的な効果。図の順序は普遍的な hook 順序ではありません。](../.gitbook/assets/en-eks-hybrid-nodes-02-network-configuration-12.png)
+![論理的な Service 変換と SNAT の任意の効果。図示した順序は、すべてのフック順序に当てはまるものではありません。](../.gitbook/assets/en-eks-hybrid-nodes-02-network-configuration-12.png)
 
-[🔍 インタラクティブ図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-eks-hybrid-nodes-02-network-configuration-12.html)
+[🔍 インタラクティブな図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-eks-hybrid-nodes-02-network-configuration-12.html)
 
-図にある SNAT が DNAT より先という番号付けは、普遍的な hook の順序ではありません。iptables の経路では通常、Service の DNAT がルーティングと該当する POSTROUTING の SNAT より先に行われます。eBPF の経路では異なります。結論を出す前に、実際のパケット/接続の状態をキャプチャしてください。
+図の SNAT-before-DNAT という番号付けは、すべてのフック順序に当てはまるものではありません。iptables の経路では、通常 Service DNAT の後にルーティングが行われ、該当する場合は POSTROUTING SNAT が続きます。eBPF の経路は異なります。結論を出す前に、実際のパケット／接続状態を取得してください。
 
-### パターン 4: EKS control plane → Pod（webhook）
+### パターン4: EKS コントロールプレーン → Pod（Webhook）
 
-API server が、選択した webhook Pod の IP/ポートに到達できる必要があります。設定されたポートを使用してください。従来の「8443+」という凡例は有効なポート範囲要件ではありません。
+API サーバーから、選択された Webhook Pod の IP／ポートに到達できる必要があります。設定済みのポートを使用してください。以前の「8443+」という凡例は、有効なポート範囲の要件ではありません。
 
-![webhook Pod への control plane 経路。実際に設定された TCP ポートとデータプレーンを使用してください。](../.gitbook/assets/en-eks-hybrid-nodes-02-network-configuration-13.png)
+![Webhook Pod へのコントロールプレーン経路。実際に設定された TCP ポートとデータプレーンを使用してください。](../.gitbook/assets/en-eks-hybrid-nodes-02-network-configuration-13.png)
 
-[🔍 インタラクティブ図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-eks-hybrid-nodes-02-network-configuration-13.html)
+[🔍 インタラクティブな図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-eks-hybrid-nodes-02-network-configuration-13.html)
 
-### パターン 5: hybrid node 上の Pod ↔ Pod
+### パターン5: ハイブリッドノード上の Pod ↔ Pod
 
-サポートされている VXLAN overlay では、宛先ノードへの到達に**外側のノード IP** を使用します。カプセル化されたパケットを運ぶだけであれば、underlay に内側の宛先 Pod CIDR へのルートは不要です。
+サポート対象の VXLAN オーバーレイでは、宛先ノードには**外側のノード IP**を使って到達します。カプセル化されたパケットを運ぶだけであれば、アンダーレイに内側の宛先 Pod CIDR へのルートは必要ありません。
 
-![VXLAN による Pod 通信。外側の転送にはノード IP を使います。古い Pod CIDR 転送ラベルは修正が必要です。](../.gitbook/assets/en-eks-hybrid-nodes-02-network-configuration-14.png)
+![VXLAN による Pod 通信。外側の転送ではノード IP を使います。以前の Pod-CIDR 転送ラベルは修正が必要です。](../.gitbook/assets/en-eks-hybrid-nodes-02-network-configuration-14.png)
 
-[🔍 インタラクティブ図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-eks-hybrid-nodes-02-network-configuration-14.html)
+[🔍 インタラクティブな図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-eks-hybrid-nodes-02-network-configuration-14.html)
 
-図中、カプセル化後に `10.85.x.0/24` を使う転送のラベルは、古い簡略表現として読む必要があります。外側のパケットは `10.80.0.x` へルーティングされます。同一の L2 セグメント上のノードは、ルーターを経由せずに直接通信できる場合があります。
+カプセル化後に `10.85.x.0/24` を使用する図の転送ラベルは、以前の簡略表現として読み替える必要があります。外側のパケットは `10.80.0.x` にルーティングされます。同一 L2 セグメント上のノードは、ルーターホップを経ずに直接通信できる場合があります。
 
-VXLAN は内側の Ethernet フレームを UDP でカプセル化します。IPv4 で追加のカプセル化がない例では、50 バイトのオーバーヘッドにより MTU を 1500→1450 に調整する説明が成り立ちます。追加のトンネリングがあるとこの計算は変わります。Cilium の VXLAN は UDP8472 を使用し、標準的な VXLAN では一般に 4789 が使われます。Geneve は UDP6081 を使用します。現行の Cilium のトンネル設定は VXLAN/Geneve を区別します。IP-in-IP は、古い `--tunnel` の助言で選択されるような相互に置き換え可能なデフォルト overlay ではありません。
+VXLAN は UDP を使用して内側の Ethernet フレームをカプセル化します。追加のカプセル化がない IPv4 の例では、オーバーヘッドが50バイトあるため、MTU を1500から1450に調整します。トンネリングが追加されると計算は変わります。Cilium VXLAN は UDP8472 を使用し、一般的な VXLAN は通常4789を使用します。Geneve は UDP6081 を使用します。現行の Cilium トンネル構成では VXLAN と Geneve を区別します。IP-in-IP は、以前の `--tunnel` の説明で選択された、相互に置き換え可能なデフォルトのオーバーレイではありません。
 
-VNI フィールドは 24 ビットで、Cilium はカプセル化のメタデータにセキュリティ identity を載せることができます。これは暗号によるテナント分離ではありません。ネットワークポリシーと実際の identity 伝搬は別のものとして扱ってください。
+VNI フィールドは24ビットです。Cilium はカプセル化メタデータにセキュリティ ID を含めることができます。これは暗号学的なテナント分離ではありません。ネットワークポリシーと実際の ID 伝播は、それぞれ別に扱ってください。
 
-### パターン 6: クラウドの Pod ↔ hybrid の Pod
+### パターン6: クラウド Pod ↔ ハイブリッド Pod
 
-Pod IP 間の直接トラフィックには、VPC、WAN、オンプレミスにわたる該当 Pod のルートが必要です。Service 変換が必要になるのは、リクエストが実際に Service の VIP を宛先としている場合だけです。
+Pod IP を直接宛先とするトラフィックには、VPC、WAN、オンプレミスをまたぐ該当 Pod ルートが必要です。Service 変換が必要なのは、実際にリクエストの宛先が Service VIP である場合だけです。
 
-![クラウドから hybrid への Pod ルーティング。Pod IP 宛ての直接通信に kube-proxy の Service 変換は不要です。](../.gitbook/assets/en-eks-hybrid-nodes-02-network-configuration-15.png)
+![クラウドからハイブリッドへの Pod 直接ルーティング。Pod IP を直接宛先とする場合、kube-proxy による Service 変換は不要です。](../.gitbook/assets/en-eks-hybrid-nodes-02-network-configuration-15.png)
 
-[🔍 インタラクティブ図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-eks-hybrid-nodes-02-network-configuration-15.html)
+[🔍 インタラクティブな図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-eks-hybrid-nodes-02-network-configuration-15.html)
 
-図中の kube-proxy/iptables のブロックはデータプレーンに依存します。Pod IP 宛ての直接パケットが本質的に kube-proxy の DNAT を必要とするわけではありません。
+図にある kube-proxy／iptables のブロックはデータプレーンによって異なります。Pod IP を直接宛先とするパケットに、kube-proxy による DNAT が本質的に必要なわけではありません。
 
 ### kube-proxy と kubelet の詳細
 
-kube-proxy の **iptables モード**では、一般的なチェーンの経路は次のようになります。
+kube-proxy の**iptables モード**でよくあるチェーンの経路は次のとおりです。
 
 ```text
 KUBE-SERVICES → KUBE-SVC-* → KUBE-SEP-* → endpoint DNAT
 ```
 
-同じ重みの適格な endpoint が3つあり、affinity/ローカリティのポリシーによる上書きがない場合、条件付き確率は 1/3、次に残りのパケットの 1/2、そして残り、というかたちでほぼ均等な選択になります。これは説明用の例であり、キャプチャした出力でも、すべてのデータプレーンのルール構造でもありません。
+等しい重みの対象エンドポイントが3つあり、これを上書きする affinity／ローカリティポリシーがない場合、条件付き確率で最初に1/3、次に残りのパケットの1/2、最後に残りを選ぶことで、概ね均等な選択になります。これは説明用の例であり、取得した実際の出力でも、すべてのデータプレーンに共通するルール構造でもありません。
 
 ```text
 # KUBE-SERVICES chain (nat table)
@@ -641,54 +641,54 @@ KUBE-SERVICES → KUBE-SVC-* → KUBE-SEP-* → endpoint DNAT
 -A KUBE-SEP-CCCCCC -p tcp -j DNAT --to-destination 10.85.1.20:8080
 ```
 
-| セキュアな kubelet endpoint | 用途 |
+| セキュアな kubelet エンドポイント | 目的 |
 |------------------------|---------|
-| `/pods` | Pod の情報 |
-| `/exec/{namespace}/{pod}/{container}` | container の exec ストリーム |
-| `/containerLogs/{namespace}/{pod}/{container}` | container のログ。以前の `/logs/...` パスではありません |
-| `/metrics`, `/healthz` | 認可済みのメトリクス/ヘルス endpoint |
+| `/pods` | Pod 情報 |
+| `/exec/{namespace}/{pod}/{container}` | コンテナ exec ストリーム |
+| `/containerLogs/{namespace}/{pod}/{container}` | コンテナログ。以前の `/logs/...` パスではありません |
+| `/metrics`, `/healthz` | 認可されたメトリクス／ヘルスエンドポイント |
 
-サポートされている API server 経由の診断手段と適切な認可を使用してください。ノードの実際の `status.addresses` が重要です。ホスト名や無関係なオブジェクトの先頭アドレスで代用してはいけません。
+サポート対象の API サーバー経由の診断と、適切な認可を使用してください。重要なのはノードの実際の `status.addresses` です。無関係なオブジェクトのホスト名や最初のアドレスで代用しないでください。
 
-## CNI 設計の選択: Cilium 単独か、VPC CNI との混在か
+## CNI 設計の選択: Cilium のみ、または VPC CNI との混在
 
-VPC CNI は hybrid node と互換性がないため、**hybrid node では常に Cilium（または Calico）を実行します。** したがって「Cilium 単独か、VPC CNI との混在か」という問いは、実際には**クラウドノードがあるか、ある場合にどの CNI を実行するか**ということです。
+VPC CNI はハイブリッドノードと互換性がありません。**この比較では、現行の CNI ガイドで説明されている AWS 保守ビルドの Cilium をハイブリッドノードで使用することを前提とします**。既存の Calico インストールについては、その現在のサポート状況と運用責任を別途確認してください。したがって、「Cilium のみか、VPC CNI との混在か」という問いは、実際には**クラスターにクラウドノードがあるか、ある場合はどの CNI を実行するか**ということです。
 
-| 観点 | ① hybrid のみ（Cilium 単独） | ② 混在モード（クラウドでは VPC CNI、hybrid では Cilium） | ③ クラウドノードでも Cilium |
+| 基準 | ① ハイブリッドのみのクラスター（Cilium のみ） | ② 混在モード（クラウドでは VPC CNI、ハイブリッドでは Cilium） | ③ クラウドノードでも Cilium を使用 |
 |---|---|---|---|
-| AWS のサポート | サポート対象（hybrid node 上の Cilium） | サポート対象。AWS が推奨する混在モードの設計 | クラウド側はサポート対象外。AWS は AWS クラウド内のノードで動作する Cilium をサポートしていません |
-| webhook の配置 | hybrid node 上で動作します。control plane は Pod IP に接続するため、オンプレミスの Pod CIDR を BGP または静的ルートで到達可能にする必要があります | クラウドノード上で動作します。オンプレミスの Pod CIDR をルーティング可能にする必要はありません | クラウド側の Cilium の IPAM とルーティングに依存するため、自身で検証が必要です |
-| クラウドからオンプレミスの Pod への通信 | 該当なし | ルーティング可能なオンプレミスの Pod CIDR、または[Hybrid Nodes ゲートウェイ](10-hybrid-nodes-gateway.md) | トンネルまたはルーティングを独自に設計します。Hybrid Nodes ゲートウェイは、ゲートウェイノードを含むクラウドノードで VPC CNI（または Auto Mode の組み込みネットワーク）を必要とするため、利用できません |
-| バースティングと Auto Mode | クラウド側のキャパシティなしでは利用できません | Karpenter でクラウドノードを追加できます。Auto Mode は組み込みネットワークを使用します | Auto Mode はその CNI を置き換えられません。Karpenter ノード上の Cilium も利用者自身による運用が必要です |
-| ポリシーと可観測性 | CNI は1つです（NetworkPolicy、Cilium ポリシー、Hubble） | 各 CNI が標準の Kubernetes NetworkPolicy を適用します。Cilium 固有のポリシーと Hubble は hybrid 側だけで利用できます | CNI は1つですが、クラウド側のインシデント対応とアップグレードは利用者またはベンダーの責任です |
+| AWS サポート | サポート対象（ハイブリッドノード上の Cilium） | サポート対象。AWS が推奨する混在モード設計 | クラウド側はサポート対象外。AWS Cloud 上のノードで動作する Cilium は AWS のサポート対象ではありません |
+| Webhook の配置 | ハイブリッドノード上で実行します。コントロールプレーンは Pod IP に接続するため、オンプレミスの Pod CIDR は BGP または静的ルートでルーティング可能でなければなりません | クラウドノード上で実行します。オンプレミスの Pod CIDR をルーティング可能にする必要はありません | クラウド側の Cilium の IPAM とルーティングによって異なります。自身で検証する必要があります |
+| クラウドからオンプレミス Pod へのトラフィック | 該当なし | ルーティング可能なオンプレミスの Pod CIDR、または[ハイブリッドノードゲートウェイ](10-hybrid-nodes-gateway.md) | トンネルまたはルーティングを独自に設計してください。ハイブリッドノードゲートウェイでは、ゲートウェイノードを含むクラウドノードで VPC CNI（または Auto Mode の組み込みネットワーキング）が必要なため、使用できません |
+| バースティングと Auto Mode | クラウドの容量なしでは不可能 | Karpenter でクラウドノードを追加できます。Auto Mode は組み込みネットワーキングを使用します | Auto Mode で CNI を置き換えることはできません。Karpenter ノード上の Cilium も自己運用となります |
+| ポリシーと可観測性 | 1つの CNI（NetworkPolicy、Cilium ポリシー、Hubble）で、ポリシー適用を構成します | CNI ごとに NetworkPolicy の適用を個別に構成して検証します。VPC CNI の適用は、サポート対象の EC2 Linux ノードで有効にする必要があります。NetworkPolicy オブジェクトだけでは適用は有効になりません。Cilium 固有のポリシーと Hubble はハイブリッド側でのみ利用できます | ポリシー適用を構成した1つの CNI ですが、クラウド側のインシデント対応とアップグレードは自組織またはベンダーの責任です |
 
-選択の目安:
+選び方:
 
-- **クラウドノードがある場合: ②。** 混在設計は AWS のサポート範囲です。webhook をクラウドに配置し、バースティングと Hybrid Nodes ゲートウェイを利用します。混在モードでは、CoreDNS replica を各側に少なくとも1つ配置してください。control plane または VPC から hybrid Pod IP への到達が必要な機能（ALB/NLB の IP ターゲット、Metrics Server、AMP の収集）には、ルーティング可能なオンプレミスの Pod CIDR が必要です（[混在モードの webhook 運用](08-operations.md#mixed-mode-webhook-operations)）。
-- **オンプレミスのみの場合: ①。** CNI を1つにできてシンプルですが、webhook は hybrid node 上で動作するため、[ルーティング可能な Pod CIDR](#routable-pod-cidr-configuration) が必要です。
-- **③は慎重に検討してください。** クラウドノード上の Cilium は AWS のサポート範囲外で、Hybrid Nodes ゲートウェイと Auto Mode は利用できません。単一 CNI の利点がこれらの制約を上回り、ベンダーのサポート契約がある場合に限って検討してください。
+- **クラウドノードがある: ②**。混在設計は AWS のサポート範囲内です。Webhook はクラウド上で実行し、バースティングとハイブリッドノードゲートウェイを利用します。混在モードでは、CoreDNS レプリカを各側に少なくとも1つ実行してください。コントロールプレーンまたは VPC からハイブリッド Pod IP に到達する必要がある機能（ALB/NLB の IP ターゲット、Metrics Server、AMP の収集）には、ルーティング可能なオンプレミス Pod CIDR が必要です（[混在モードでの Webhook 運用](08-operations.md#mixed-mode-webhook-operations)）。
+- **オンプレミスのみ: ①**。CNI が1つだけなのでシンプルですが、Webhook はハイブリッドノードで実行するため、[ルーティング可能な Pod CIDR](#routable-pod-cidr-configuration) が必要です。
+- **③は慎重に検討してください**。クラウドノード上の Cilium は AWS のサポート対象外であり、ハイブリッドノードゲートウェイと Auto Mode は使用できません。単一 CNI の利点がこれらの制約を上回り、ベンダーのサポート契約がある場合に限り検討してください。
 
 参考資料:
+- [ハイブリッドノード用 CNI の構成](https://docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-cni.html)
+- [Kubernetes ネットワークポリシーによる Pod トラフィックの制限](https://docs.aws.amazon.com/eks/latest/userguide/cni-network-policy.html)
+- [ハイブリッドノード用 Webhook の構成: 混在モードクラスターでの考慮事項](https://docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-webhooks.html)
+- [EKS ハイブリッドノードゲートウェイの使用開始](https://docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-gateway-getting-started.html)
 
-- [hybrid node 向けの CNI 設定](https://docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-cni.html)
-- [hybrid node の webhook 設定: 混在モードクラスターの考慮事項](https://docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-webhooks.html)
-- [EKS Hybrid Nodes ゲートウェイの利用開始](https://docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-gateway-getting-started.html)
+## ルーティング可能な Pod CIDR の構成
 
-## ルーティング可能な Pod CIDR の設定 {#routable-pod-cidr-configuration}
+![リモート Pod CIDR とオンプレミスルーターの例。](../.gitbook/assets/en-eks-hybrid-nodes-02-network-configuration-0.png)
 
-![リモート Pod CIDR とオンプレミスルーターの構成例。](../.gitbook/assets/en-eks-hybrid-nodes-02-network-configuration-0.png)
+[🔍 インタラクティブな図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-eks-hybrid-nodes-02-network-configuration-0.html)
 
-[🔍 インタラクティブ図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-eks-hybrid-nodes-02-network-configuration-0.html)
+### オプション1: BGP（推奨）
 
-### オプション 1: BGP（推奨）
+![Pod プレフィックスの BGP 広告の例。](../.gitbook/assets/en-eks-hybrid-nodes-02-network-configuration-1.png)
 
-![BGP による Pod prefix アドバタイズの例。](../.gitbook/assets/en-eks-hybrid-nodes-02-network-configuration-1.png)
+[🔍 インタラクティブな図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-eks-hybrid-nodes-02-network-configuration-1.html)
 
-[🔍 インタラクティブ図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-eks-hybrid-nodes-02-network-configuration-1.html)
+AWS の専用 CNI サポートページには、AWS 保守の Cilium 1.17/1.18 ビルドが記載されています。ここでの参照バージョンは、互換性のあるカーネル／OS 上の 1.18.3-0 です。upstream の 1.19 に安易に置き換えないでください。他の AWS ページでは、Calico BGP と、そのまま掲載されている例にも言及されています。それは Calico プロジェクトが非推奨になった証拠ではありません。既存のデプロイメントに対するサポート範囲を確認してください。
 
-AWS の CNI サポート専用ページには、AWS が管理する Cilium 1.17/1.18 のビルドが記載されています。ここでの参照バージョンは互換性のあるカーネル/OS 上の 1.18.3-0 です。upstream の 1.19 に無検証で置き換えないでください。AWS の他のページには Calico BGP とその例が引き続き記載されています。それは Calico プロジェクトが非推奨であることの根拠にはなりません。既存のデプロイについてはサポート範囲を確認してください。
-
-**既存の固定された Cilium リリース**の所有者を通じて BGP を有効化し、values をマージして operator/agent のロールアウトを確認してください。
+**既存の固定された Cilium リリース**の管理者を通じて BGP を有効化し、値をマージしたうえで Operator/Agent のロールアウトを確認してください。
 
 ```yaml
 bgpControlPlane:
@@ -697,9 +697,9 @@ operator:
   rollOutPods: true
 ```
 
-AWS 形式の `v2alpha1` API は、レビュー対象の Cilium 1.18.3 の CRD で引き続き提供されており、同じ CRD は `v2` も提供します。この例を使うためだけに CRD を置き換える必要はありません。Cilium 1.19 以降では `cilium.io/v2` の BGP CRD を使用してください。`v2alpha1` の BGP CRD は非推奨となり、従来の `CiliumBGPPeeringPolicy` は 1.19 で削除されています。
+レビュー対象の 1.18.3 CRD では、AWS 形式の `v2alpha1` API が引き続き提供されており（`v2` も提供されています）、この例を使うためだけに CRD を置き換える必要はありません。Cilium 1.19 以降では、代わりに `cilium.io/v2` BGP CRD を使用してください（`v2alpha1` BGP CRD は非推奨です）。また、旧式の `CiliumBGPPeeringPolicy` は 1.19 で削除されました。
 
-以下では hybrid node を選択し、ピアの advertisement セレクターを advertisement のラベルに紐づけ、それらの Pod CIDR のみをアドバタイズします。
+次の設定では、ハイブリッドノードを選択し、ピアの広告セレクターを広告ラベルに結び付け、そのノードの Pod CIDR のみを広告します。
 
 ```yaml
 apiVersion: cilium.io/v2alpha1
@@ -751,9 +751,9 @@ spec:
   - advertisementType: PodCIDR
 ```
 
-この例は、選択したノードが意図したピアリングトポロジーでルーター `10.80.1.1` に到達できることを前提としています。ラック/ループバックが異なる場合は、重複しない個別のセレクターとレビュー済みの multihop 設定が必要になることがあります。TCP179、ASN、認証、ルートフィルター、ネゴシエートされたタイマー、graceful restart 時の stale route の挙動については、ネットワーク所有者のレビューが必要です。
+この例では、選択したノードが想定するピアリングトポロジーでルーター `10.80.1.1` に到達できることを前提としています。ラックやループバックが異なる場合は、個別の重複しないセレクターと、レビュー済みのマルチホップ設定が必要になることがあります。TCP179、ASN、認証、ルートフィルター、ネゴシエートされたタイマー、graceful restart 中の古いルートの動作について、ネットワーク所有者のレビューが必要です。
 
-BGP セッションが確立しただけでは、意図した prefix がアドバタイズされ、受け入れられ、ルーターの転送テーブルにインストールされたことの証明にはなりません。Cilium の BGP control plane は到達性をアドバタイズするものであり、カーネル/underlay のルーティングすべてを置き換えるものではありません。
+BGP セッションが確立しただけでは、意図したプレフィックスが広告され、受け入れられ、ルーターの転送テーブルに登録されたことの証明にはなりません。Cilium BGP コントロールプレーンは到達性を広告しますが、カーネル／アンダーレイのすべてのルーティングを置き換えるものではありません。
 
 ```bash
 cilium --context "$KUBE_CONTEXT" bgp peers
@@ -763,13 +763,13 @@ kubectl --context "$KUBE_CONTEXT" --request-timeout=15s \
   jq '[.items[]|{kind,name:.metadata.name,status:.status}]'
 ```
 
-#### ASN とルーターの設定
+#### ASN とルーター構成
 
-RFC6996 のプライベート範囲は **64512〜65534** と **4200000000〜4294967294** です。従来の「16 ビットの範囲のみ」という一律のルールは誤りでした。1〜64511 のすべての値を自由に使えるパブリック ASN として説明してはいけません。パブリック/予約済み/ドキュメント用の割り当てにはそれぞれ独自のルールがあります。
+RFC6996 のプライベート範囲は **64512–65534** と **4200000000–4294967294** です。以前の「16ビット範囲のみ」という包括的なルールは誤りでした。1–64511 のすべての値を自由に使えるパブリック ASN と表現しないでください。パブリック／予約済み／文書用の割り当てには、それぞれ独自の規則があります。
 
-既存の、調整済みのネットワーク ASN を使用してください。これらの例では `localASN=65001` が Cilium ノードを、`peerASN=65000` がそのオンプレミスルーターを表します。TGW の ASN は上流の別の関係です。TGW が存在するだけで Cilium が自動的に TGW とピアリングすることはありません。Site-to-Site VPN の BGP は、設定された VPN/customer gateway の経路上で終端します。TGW Connect はさらに別のトランスポート/設計です。
+既存の、調整済みのネットワーク ASN を使用してください。以下の例では、`localASN=65001` は Cilium ノードを、`peerASN=65000` はそのオンプレミスルーターを表します。TGW の ASN は別の上流との関係です。TGW が存在するだけで Cilium が自動的にピアリングするわけではありません。Site-to-Site VPN の BGP は、設定された VPN／customer gateway 経路で終端します。TGW Connect は、それとは別のトランスポート／設計です。
 
-以下のベンダー別フラグメントは説明用の出発点であり、実機で検証した設定ではありません。プラットフォーム/バージョン固有の import/export prefix フィルター、上限、復旧手順とともに、ルーターの所有者を通じてマージしてください。稼働中のルーターのグローバル ASN を無闇に変更しないでください。
+以下のベンダー別フラグメントは、デバイスでテスト済みの構成ではなく、説明用の出発点です。プラットフォーム／バージョン固有のインポート／エクスポート用プレフィックスフィルター、制限、復旧手順を含めて、ルーター管理者を通じてマージしてください。稼働中のルーターのグローバル ASN を無差別に変更しないでください。
 
 **Cisco IOS / IOS-XE**
 
@@ -827,7 +827,7 @@ add name=hybrid-node-001 instance=hybrid remote.address=10.80.1.10 remote.as=650
 # Review input/output filters and routing before enabling the connection.
 ```
 
-**FRRouting (FRR), 参照バージョン 10.7.1**
+**FRRouting (FRR)、参照バージョン10.7.1**
 
 ```text
 ip prefix-list HYBRID_PODS seq 10 permit 10.85.0.0/16 ge 25 le 25
@@ -845,17 +845,17 @@ router bgp 65000
  exit-address-family
 ```
 
-RouterOS 7.20 以降では BGP インスタンスを明示的に定義します。FRR の従来のデフォルトでは eBGP のポリシーが必須で、フィルターがないまま確立したセッションは `(Policy)` と表示され、ルートを交換しないことがあります。FRR の例では、レビュー済みの `/25` の Pod ブロックのみを受け入れ、Cilium へはルートをエクスポートしません。実際の IPAM 設計と上流のルーティングに合わせてフィルターを調整してください。
+RouterOS 7.20+ では BGP インスタンスが明示的に定義されています。FRR の従来のデフォルトでは eBGP ポリシーが必須です。フィルターがないままセッションが確立すると、`(Policy)` と表示され、ルートが交換されない場合があります。FRR の例では、レビュー済みの `/25` Pod ブロックだけを受け入れ、Cilium にはルートを一切エクスポートしません。実際の IPAM 設計と上流ルーティングに合わせてフィルターを調整してください。
 
-### オプション 2: 静的ルート
+### オプション2: 静的ルート
 
-![静的な Pod prefix ルートの例。観測した状態から現在の next hop を求めます。](../.gitbook/assets/en-eks-hybrid-nodes-02-network-configuration-2.png)
+![静的な Pod プレフィックスルートの例。現在の状態から次ホップを割り出してください。](../.gitbook/assets/en-eks-hybrid-nodes-02-network-configuration-2.png)
 
-[🔍 インタラクティブ図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-eks-hybrid-nodes-02-network-configuration-2.html)
+[🔍 インタラクティブな図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-eks-hybrid-nodes-02-network-configuration-2.html)
 
-Cilium の **cluster-pool IPAM** では、割り当て済みの `CiliumNode.spec.ipam.podCIDRs` をすべて読み取ってください。割り当てがノードの登録順に従うとは限りません。`/16` は幾何学的には 512 個の `/25` ブロックを含み、各 `/25` は 128 アドレスを持ちますが、これは 512 ノードのサポートや、ノードあたり 128 個の利用可能なアプリケーション Pod IP を保証するものではありません。予約アドレス、ノード/CNI による使用、kubelet やリソースの上限も影響します。
+Cilium の**cluster-pool IPAM** では、割り当て済みの `CiliumNode.spec.ipam.podCIDRs` をすべて確認してください。割り当てがノード登録順に行われるとは限りません。幾何学的には `/16` に `/25` ブロックが512個含まれ、各 `/25` には128個のアドレスがあります。しかし、サポート対象ノードが512台であることや、各ノードでアプリケーション用 Pod IP が128個使えることを保証するものではありません。予約済みアドレス、ノード／CNI の使用量、kubelet／リソース上限も関係します。
 
-これはレビュー済みの新規プールに対する Cilium の Helm values のフラグメントであり、kubelet 全体の `podCIDR` 設定ではありません。移行の近道として、既存の割り当て済み CIDR やブロックサイズを変更してはいけません。
+これはレビュー済みの新しいプール向けの Cilium Helm 値フラグメントであり、kubelet 全体の `podCIDR` 設定ではありません。移行の近道として、既存の割り当て済み CIDR やブロックサイズを変更しないでください。
 
 ```yaml
 ipam:
@@ -866,7 +866,7 @@ ipam:
     clusterPoolIPv4MaskSize: 25
 ```
 
-`.addresses[0]` を next hop として使わないでください。Cilium 内部のアドレスである可能性があります。以下は IPv4 の InternalIP を Kubernetes の Node と相互チェックし、すべての Pod prefix を承認済みのリモート範囲に対して検証し、重複や状態の欠落を拒否して、実行可能なシェルではなく **JSON の候補**を生成します。
+次ホップとして `.addresses[0]` を使わないでください。これは Cilium 内部アドレスである可能性があります。次の例では、Kubernetes Node の IPv4 InternalIP との照合、承認済みのリモート範囲に対するすべての Pod プレフィックスの検証、重複／状態欠落の検出を行い、実行可能なシェルスクリプトではなく**JSON の候補**を生成します。
 
 ```bash
 kubectl --context "$KUBE_CONTEXT" --request-timeout=15s get nodes \
@@ -923,9 +923,9 @@ print(json.dumps(rows, indent=2))
 PY
 ```
 
-これは cluster-pool IPAM に対するある時点の計画であり、ノード identity のアトミックなリースでも、ルーティングコントローラーでもありません。変更前に再検証してください。Calico の BlockAffinity は別のモデルです。このジェネレーターを無検証で再利用せず、その状態、borrowing/pool の挙動、実際のルートを確認してください。
+これは cluster-pool IPAM 向けのある時点の計画であり、ノード ID をアトミックにリースするものでも、ルーティングコントローラーでもありません。変更前に再検証してください。Calico BlockAffinity は別のモデルです。この生成スクリプトをそのまま再利用するのではなく、その状態、借用／プールの動作、実際のルートを確認してください。
 
-所有者のレビュー後、手動でのルーター設定の記述は次のようになります。
+管理者のレビュー後、手動のルーター構文は次のようになります。
 
 ```text
 # Illustrative syntax after validating the route plan on the intended router:
@@ -937,21 +937,21 @@ ip route 10.85.0.0 255.255.255.128 10.80.1.10 name hybrid-node-001-pods
 ip route 10.85.0.0/25 10.80.1.10
 ```
 
-変更は実際のネットワークマネージャー/デバイス設定を通じて永続化してください。`up ip route ...` の行は ifupdown のスタンザに属するもので、単独の Bash スクリプトに置くものではなく、最近のすべての Linux ネットワークマネージャーで通用するものでもありません。静的ルートにはドリフト/障害の追跡が必要です。元の「1〜5 ノード」というしきい値は計画上の目安であり、技術的な上限ではありませんでした。
+実際のネットワークマネージャー／デバイス構成を通じて変更を永続化してください。`up ip route ...` の行は ifupdown のスタンザに記述するものであり、単独の Bash スクリプトに記述するものでも、すべての現代的な Linux ネットワークマネージャーに共通するものでもありません。静的ルートには、ドリフト／障害の追跡が必要です。以前の「1～5ノード」という閾値は計画上の目安であり、技術的な制限ではありません。
 
-### オプション 3: ARP プロキシ
+### オプション3: ARP プロキシ
 
-AWS は proxy ARP を L2 における選択肢の一つとして説明しています。これには適切な on-link の近隣探索の挙動と、専用に設定された CNI/ホスト側の実装が必要です。汎用的な Cilium を有効化するだけでは、この経路が使える状態であることの証明にはなりません。
+AWS は、プロキシ ARP を可能な L2 アプローチとして説明しています。この方法には、適切なオンリンクの近隣検出動作と、明示的に構成された CNI／ホスト実装が必要です。Cilium を一般的に有効化しただけでは、この経路の準備が整った証明にはなりません。
 
-![検証済みの L2/on-link 設計における proxy ARP の概念。上流ルートも必要です。](../.gitbook/assets/en-eks-hybrid-nodes-02-network-configuration-3.png)
+![検証済みの L2／オンリンク設計におけるプロキシ ARP の概念図。上流ルートは引き続き必要です。](../.gitbook/assets/en-eks-hybrid-nodes-02-network-configuration-3.png)
 
-[🔍 インタラクティブ図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-eks-hybrid-nodes-02-network-configuration-3.html)
+[🔍 インタラクティブな図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-eks-hybrid-nodes-02-network-configuration-3.html)
 
-ARP のブロードキャストは TGW/VPN/DX の Layer 3 ルーティングを越えません。このオプションによって VPC/WAN の戻りルート要件がなくなるわけではありません。BGP/静的ルートの設計を置き換える前に、実際の L2 の挙動とフェイルオーバーを検証してください。
+ARP ブロードキャストは TGW/VPN/DX のレイヤー3ルーティングを通過しません。このオプションでも、VPC/WAN の戻りルート要件はなくなりません。BGP／静的ルート設計を置き換える前に、実際の L2 動作とフェイルオーバーを検証してください。
 
 ## ネットワークポリシー
 
-ポリシーの効果は、セレクション、方向、適用するデータプレーンに依存します。Kubernetes NetworkPolicy の allow は加算的で、別の一致するポリシーがトラフィックを許可し得ます。Cilium の明示的な deny と L7 の挙動は個別に評価する必要があります。以下の例は管理された namespace で試すべき代替案であり、あらゆる allow ルールを重ねればより厳格になると期待するための指示ではありません。
+ポリシーの動作は、選択対象、方向、適用するデータプレーンによって異なります。Kubernetes NetworkPolicy の許可ルールは加算的です。別の一致ポリシーがトラフィックを許可する場合があります。Cilium の明示的な拒否と L7 の動作には、それぞれ個別の評価が必要です。以下の例は、制御された namespace でテストする代替案です。すべての許可ルールを重ねれば厳格な動作になる、という指示ではありません。
 
 ### Kubernetes NetworkPolicy
 
@@ -977,7 +977,7 @@ spec:
       port: 9080
 ```
 
-これは `reviews` への ingress を選択し、同じ namespace 内で一致する `productpage` の Pod からの TCP9080 を許可します。すべての Pod/方向を分離したり、他のすべてのポリシーを上書きするものではありません。
+これは `reviews` への Ingress を選択し、同じ namespace 内で一致する `productpage` Pod からの TCP9080 を許可します。すべての Pod／方向を分離するものでも、他のすべてのポリシーを上書きするものでもありません。
 
 ### CiliumNetworkPolicy と L7
 
@@ -1026,11 +1026,11 @@ spec:
           path: /api/v1/.*
 ```
 
-この HTTP ルールは、制限のない L4 の allow に対する代替案であり、その上に自動的に重なる制限ではありません。実際のアプリケーションのパスを使用してください。HTTP の検査には適切な可視性が必要で、暗号化された mesh/TLS のトラフィックが自動的に検査可能になるわけではありません。
+HTTP ルールは、無制限の L4 許可ルールに自動的に制限を追加するものではなく、その代替です。実際のアプリケーションパスを使用してください。HTTP 検査には適切な可視性が必要です。暗号化されたメッシュ／TLS トラフィックを自動的に検査できるわけではありません。
 
-### DNS ベースの egress
+### DNS ベースの送信トラフィック
 
-別途用意した `external-api-client` の例では、**Cilium が identity を認識する CoreDNS Pod** への DNS と、観測された API アドレスへの HTTPS を許可します。
+独立した `external-api-client` の例では、**Cilium が識別した CoreDNS Pod** 経由の DNS と、観測された API アドレスへの HTTPS を許可します。
 
 ```yaml
 apiVersion: cilium.io/v2
@@ -1062,11 +1062,11 @@ spec:
         protocol: TCP
 ```
 
-実際のリゾルバー/identity の構成を確認してください。NodeLocal DNS、ホストの DNS、Cilium 管理外の endpoint では、サポートされる別のルールが必要になることがあります。FQDN の IP 観測はリモート API の認証ではありません。DNS のキャッシュと共有アドレスを考慮してください。また、Cilium 固有の L7/FQDN 機能は、AWS が挙げているデフォルトの Kubernetes NetworkPolicy のサポート範囲を超えています。
+実際のリゾルバー／ID 構成を確認してください。NodeLocal DNS、ホスト DNS、または Cilium が管理していないエンドポイントには、別のサポート対象ルールが必要になる場合があります。FQDN の IP 観測はリモート API の認証ではありません。DNS キャッシュと共有アドレスを考慮してください。Cilium 固有の L7/FQDN 機能は、AWS が示すデフォルトの Kubernetes NetworkPolicy サポート範囲を超えています。
 
-## webhook の設定
+## Webhook の構成
 
-一般的な直接ルーティングの設計では、control plane が webhook Pod の IP に到達できる必要があります。適切な Pod の戻り経路がない場合は、適切な場所に配置したクラウドホスト型のコンポーネントを使用してください。gateway/proxy を使う代替設計は個別に検証してください。
+一般的な直接ルーティング設計では、コントロールプレーンから Webhook Pod IP に到達できる必要があります。適切な Pod 戻り経路がない場合は、適切な場所にクラウドホスト型コンポーネントを配置してください。代替のゲートウェイ／プロキシ設計は個別に検証してください。
 
 ```yaml
 affinity:
@@ -1080,9 +1080,9 @@ affinity:
           - hybrid
 ```
 
-これは Pod テンプレートの affinity のフラグメントであり、完全な Deployment ではありません。`NotIn hybrid` の条件は、一致する正常なクラウド側のキャパシティや、その他すべてのスケジューリング制約が満たされることの証明にはなりません。
+これは Pod テンプレートの affinity フラグメントであり、完全な Deployment ではありません。`NotIn hybrid` 条件だけでは、一致する正常なクラウド容量や、その他すべてのスケジューリング制約が存在する証拠にはなりません。
 
-AWS Load Balancer Controller、CloudWatch/ADOT の operator、cert-manager には webhook の配置要件があります。これらの operator とノード側のコレクターを区別してください。**Metrics Server は集約 API service であり、admission webhook ではありません**が、それでも control plane から Pod への到達性が必要です。Pod の phase だけでなく、実際の API 呼び出しと webhook をテストしてください。
+AWS Load Balancer Controller、CloudWatch/ADOT Operator、cert-manager には Webhook の配置要件があります。これらの Operator と、ノードコレクターを区別してください。**Metrics Server は集約 API Service であり、Admission Webhook ではありません**が、コントロールプレーンから Pod への到達性は依然として必要です。Pod の phase だけでなく、実際の API 呼び出しと Webhook をテストしてください。
 
 ## 読み取り専用の接続診断
 
@@ -1102,7 +1102,7 @@ curl --silent --show-error --connect-timeout 5 --max-time 15 \
 cat "$WORK_DIR/api-timing.json"
 ```
 
-cluster の CA とホスト名が検証を通る必要があります。HTTP401/403 の応答は、認可が不足している一方で TLS endpoint には到達できていることを示し得ますが、アプリケーションのヘルスチェックの成功ではありません。curl のタイミングフィールドは累積の各フェーズであり、純粋な RTT の測定値ではありません。ICMP ping に応答がないことは、EKS API が停止している証明にはなりません。
+クラスター CA とホスト名は検証に成功する必要があります。HTTP401/403 応答は、TLS エンドポイントに到達できる一方で認可が不足していることを示す場合がありますが、アプリケーションのヘルスチェックが成功したことを意味するものではありません。curl のタイミングフィールドは累積された各段階の時間であり、純粋な RTT の測定値ではありません。ICMP ping に応答がないだけでは、EKS API が停止している証拠にはなりません。
 
 ### VPN の状態とメトリクス
 
@@ -1137,29 +1137,29 @@ aws cloudwatch get-metric-statistics --region "$AWS_REGION" \
 jq '{label:.Label,datapoints:(.Datapoints|sort_by(.Timestamp))}' "$WORK_DIR/vpn-metric-result.json"
 ```
 
-`available` は VPN リソースの状態であり、トンネルの健全性ではありません。TunnelState は UP/静的または ESTABLISHED/BGP のとき 1、それ以外の状態では 0 になります。集計値は小数になり得ます。データがないことと DOWN は区別し、両方のトンネル、ルート、実際のワークロードの挙動を確認してください。このクエリは customer gateway の設定や pre-shared key を出力しないようにしています。
+`available` は VPN リソースの状態であり、トンネルの健全性ではありません。TunnelState は UP/static または ESTABLISHED/BGP の場合に1、それ以外では0です。集計値が小数になる場合があります。データが存在しない状態と DOWN を区別し、両方のトンネル、ルート、実際のワークロード動作を確認してください。このクエリでは customer gateway の構成や事前共有鍵を出力しません。
 
-AWS の一般的な接続推奨は、帯域幅 100 Mbps、RTT 200 ms 以下です。VPN または Direct Connect を選ぶ際は、回線の公称帯域幅に加えて、実際の往復遅延、パケット損失、フェイルオーバー経路、ワークロードの応答時間を評価してください。
+AWS が一般に推奨する接続性の目安は、**帯域幅100 Mbps、RTT 200ms 以下**です。VPN と Direct Connect を選択する際は、回線の公称帯域幅に加えて、実際の往復遅延、パケット損失、フェイルオーバー経路、ワークロードの応答時間を評価してください。
 
 ## 参考資料
 
 - [ハイブリッドネットワーキング](https://docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-networking.html)
-- [EKS PrivateLink: 管理、OIDC、コンソール向けエンドポイント](https://docs.aws.amazon.com/eks/latest/userguide/vpc-interface-endpoints.html)
+- [EKS PrivateLink: 管理、OIDC、コンソールのエンドポイント](https://docs.aws.amazon.com/eks/latest/userguide/vpc-interface-endpoints.html)
 - [S3 インターフェイスエンドポイントとプライベート DNS](https://docs.aws.amazon.com/AmazonS3/latest/userguide/privatelink-interface-endpoints.html)
 - [Roles Anywhere のエンドポイントポリシー](https://docs.aws.amazon.com/rolesanywhere/latest/userguide/vpc-interface-endpoints.html)
-- [hybrid node 向けの現行 CNI サポート](https://docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-cni.html)
-- [AWS の hybrid node 向け BGP 手順](https://docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-cilium-bgp.html)
-- [混在モードの DNS と webhook](https://docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-webhooks.html)
-- [hybrid node のルーティング概念](https://docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-concepts-kubernetes.html)
-- [hybrid node のトラフィックフロー参照](https://docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-concepts-traffic-flows.html)
-- [Cilium 1.18.3 のルーティング仕様](https://github.com/cilium/cilium/blob/v1.18.3/Documentation/network/concepts/routing.rst)
-- [Cilium 1.18.3 の DNS ポリシー仕様](https://github.com/cilium/cilium/blob/v1.18.3/Documentation/security/dns.rst)
-- [RFC6996 のプライベート ASN](https://www.rfc-editor.org/rfc/rfc6996.html)
-- [RouterOS の BGP リファレンス](https://help.mikrotik.com/docs/spaces/ROS/pages/328220/BGP)
-- [FRR 10.7.1 の BGP リファレンス](https://github.com/FRRouting/frr/blob/frr-10.7.1/doc/user/bgp.rst)
+- [現行のハイブリッド CNI サポート](https://docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-cni.html)
+- [AWS のハイブリッド BGP 手順](https://docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-cilium-bgp.html)
+- [混在モードの DNS と Webhook](https://docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-webhooks.html)
+- [ハイブリッドルーティングの概念](https://docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-concepts-kubernetes.html)
+- [ハイブリッドトラフィックフローのリファレンス](https://docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-concepts-traffic-flows.html)
+- [Cilium 1.18.3 のルーティングソース](https://github.com/cilium/cilium/blob/v1.18.3/Documentation/network/concepts/routing.rst)
+- [Cilium 1.18.3 の DNS ポリシーソース](https://github.com/cilium/cilium/blob/v1.18.3/Documentation/security/dns.rst)
+- [RFC6996 プライベート ASN](https://www.rfc-editor.org/rfc/rfc6996.html)
+- [RouterOS BGP リファレンス](https://help.mikrotik.com/docs/spaces/ROS/pages/328220/BGP)
+- [FRR 10.7.1 BGP リファレンスソース](https://github.com/FRRouting/frr/blob/frr-10.7.1/doc/user/bgp.rst)
 - [VPN メトリクス](https://docs.aws.amazon.com/vpn/latest/s2svpn/monitoring-cloudwatch-vpn.html)
-- [Kubernetes 1.36.5 kubelet サーバーのソース](https://github.com/kubernetes/kubernetes/blob/v1.36.5/pkg/kubelet/server/server.go)
-- [Kubernetes NetworkPolicy の仕様](https://kubernetes.io/docs/concepts/services-networking/network-policies/)
+- [Kubernetes 1.36.5 kubelet サーバーソース](https://github.com/kubernetes/kubernetes/blob/v1.36.5/pkg/kubelet/server/server.go)
+- [Kubernetes NetworkPolicy のセマンティクス](https://kubernetes.io/docs/concepts/services-networking/network-policies/)
 
 
-< [前へ: 前提条件](01-prerequisites.md) | [目次](./README.md) | [次へ: インターネット制限環境のセットアップ](03-airgap-setup.md) >
+< [前へ: 前提条件](01-prerequisites.md) | [目次](./README.md) | [次へ: インターネット接続を制限した環境のセットアップ](03-airgap-setup.md) >
