@@ -312,6 +312,7 @@ const config = defineConfig({
       })
   },
   head: [
+    ['script', { defer: '', src: 'https://www.atomai.click/assets/rum.js', referrerpolicy: 'no-referrer' }],
     // The same build is also published on GitHub Pages (www.atomai.click). Send those visitors to
     // docs.atomai.click on the same path; canonical and sitemap URLs already point there.
     ['script', {}, `if(location.hostname==='www.atomai.click'){location.replace('https://docs.atomai.click'+location.pathname+location.search+location.hash)}`],
