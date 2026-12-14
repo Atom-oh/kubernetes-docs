@@ -1,10 +1,14 @@
 # Linkerd
 
-> **Last Updated**: November 30, 2026 · Public CLI examples checked with edge-26.10.1
+> **Last Updated**: December 14, 2026 · Public CLI examples checked with edge-26.10.1
 
 The upstream project publishes edge artifacts; stable distributions and their support lifecycle come from vendors. Linkerd 2.20 is a feature milestone, not a universal version string for the downloaded CLI. Choose an exact distribution/release and check its Kubernetes and Gateway API compatibility. The current public example here is edge-26.10.1 (proxy v2.370.0), published October 5, 2026. Remote-credential exec-auth-provider acceptance in multicluster and retryable destination-IP conflict handling were fixed in edge-26.9.1. See the [release](https://github.com/linkerd/linkerd2/releases/tag/edge-26.10.1) and [release model](https://linkerd.io/releases/).
 
 The following entries preserve historical release context. The maximum Kubernetes version tested with edge-26.8.2 does not automatically extend a stable vendor distribution's support matrix.
+
+### December 2026 Update: Federated Anchors Simplify Multicluster Trust
+
+On December 10, 2026 the CNCF blog published [Federated anchors: Simplifying Linkerd multicluster trust and certificate rotation](https://www.cncf.io/blog/2026/12/10/federated-anchors-simplifying-linkerd-multicluster-trust-and-certificate-rotation/). The usual multicluster model — one shared trust anchor with a per-cluster identity issuer — forces every cluster's copy of the trust bundle to be kept in sync whenever the anchor rotates. The post proposes the federated anchors pattern, exploiting the fact that the identity issuer Secret is also a bundle that can hold multiple certificates: each cluster gets its own cluster anchor and its own identity issuer, and each cluster adds its cluster anchor in front of its identity issuer. Trust anchor rotation then follows the single-cluster rotation procedure without touching every cluster. It is an operational-pattern write-up, not a new release or feature flag.
 
 ### November 2026 Update: edge-26.11.3
 

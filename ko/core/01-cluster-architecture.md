@@ -1,7 +1,7 @@
 # 클러스터 아키텍처
 
 > **지원 버전**: Kubernetes 1.35, 1.36, 1.37
-> **마지막 업데이트**: 2026년 11월 30일
+> **마지막 업데이트**: 2026년 12월 14일
 
 버전 헤더는 업스트림 Kubernetes 기준입니다. Kubernetes 프로젝트는 최신 세 마이너 버전(1.35–1.37)의 릴리스 브랜치를 유지합니다. upstream 1.34는 유지 관리 모드로 **2026년 10월 27일** 지원 종료(EOL) 전까지 패치 릴리스를 계속 받으며, 이는 EKS의 AWS 지원 종료일과 별도입니다.
 
@@ -1582,6 +1582,14 @@ Kubernetes 클러스터 업그레이드는 새로운 기능, 보안 패치, 버�
 ### 2026년 11월 업데이트: v1.37.3 등 정기 패치 릴리스
 
 2026년 11월 25일 지원 중인 전체 마이너 버전에 대한 패치 릴리스 [v1.37.3](https://github.com/kubernetes/kubernetes/releases/tag/v1.37.3), v1.36.7, v1.35.11이 공개되었습니다. 정기 버그 수정 패치 릴리스이며, 업그레이드 전 각 라인의 CHANGELOG에서 변경 사항을 확인하세요.
+
+### 2026년 12월 업데이트: v1.37.4 등 정기 패치 릴리스
+
+2026년 12월 9일 지원 중인 전체 마이너 버전에 대한 패치 릴리스 [v1.37.4](https://github.com/kubernetes/kubernetes/releases/tag/v1.37.4), v1.36.8, v1.35.12가 공개되었습니다. v1.37.4는 CVE-2026-78663, CVE-2026-78661, CVE-2026-97045 등을 해결하는 golang.org/x/net·golang.org/x/text 의존성 업데이트(보안 패치)와 함께, 파싱된 client-go JSONPath 템플릿을 여러 goroutine에서 평가해도 안전하게 만드는 수정, 같은 파드에서 admin access가 있는 ResourceClaim이 뒤따르는 일반 ResourceClaim의 디바이스를 막던 1.34 이래의 DRA 버그 수정, 외부 컨트롤러가 등록한 노드를 kubelet이 Pod admission 전에 먼저 조정(reconcile)해 파드가 잘못 거부되지 않도록 하는 수정 등을 포함합니다.
+
+### 2026년 12월 업데이트: v1.38.0-rc.1 공개
+
+[Kubernetes v1.38.0-rc.1](https://github.com/kubernetes/kubernetes/releases/tag/v1.38.0-rc.1)이 2026년 12월 10일 공개되었습니다. v1.38 라인의 release candidate이며, [v1.38 릴리스 일정](https://www.kubernetes.dev/resources/release/)상 v1.38.0 GA는 2026년 12월 16일로 예정되어 있습니다. RC 태그는 테스트용 프리릴리스이며 프로덕션 버전이 아닙니다.
 
 ### 업그레이드 전략
 

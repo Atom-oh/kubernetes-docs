@@ -1,7 +1,7 @@
 # WAF·엣지·API 보안과 origin 우회 차단
 
 > **검토 기준**: AWS WAF·CloudFront·ALB 공식 문서. 기능·검사 한도는 연결 리소스별로 구분합니다.
-> **마지막 업데이트**: 2026년 11월 30일
+> **마지막 업데이트**: 2026년 12월 14일
 
 이 장의 목표는 “WAF가 있다”를 “보호 대상 요청이 WAF를 통과하고, 검사 범위와 예외를 알며, 앱까지 안전하게 처리된다”로 바꾸는 것입니다. 앱·origin·운영 검증 항목은 이 가이드의 설계 제안입니다.
 
@@ -60,6 +60,10 @@ CloudFront VPC origins는 지원되는 VPC 내 private subnet origin으로 전�
 #### 2026년 10월 업데이트: VPC origin dual-stack 지원
 
 [2026년 10월 15일 발표](https://aws.amazon.com/about-aws/whats-new/2026/10/cloudfront-vpc-origin-dualstack/)에 따르면 CloudFront VPC origin이 dual-stack을 지원합니다. 이전에는 VPC origin 연결이 IPv4 전용이어서 IPv6를 쓰려면 origin을 public subnet으로 옮기는 트레이드오프가 있었지만, 이제 private subnet origin을 유지한 채 IPv6 트래픽을 전달하도록 구성할 수 있습니다. VPC origin을 지원하는 상용 Region에서 제공되며, dual-stack 전환 시에도 위의 origin 우회 경로 점검은 그대로 필요합니다.
+
+#### 2026년 12월 업데이트: TLS listener NLB 지원
+
+[2026년 12월 10일 발표](https://aws.amazon.com/about-aws/whats-new/2026/12/amazon-cloudfront-vpc-origins-nlb-tls/)로 CloudFront VPC origin이 TLS listener가 있는 NLB를 지원합니다. 이전에는 VPC origin이 TCP listener NLB만 지원해, NLB에서 TLS를 종료하려면 NLB를 public subnet에 두고 security group·ACL 등으로 접근을 직접 제한해야 했습니다. 이제 TLS listener NLB를 private subnet에 유지한 채 CloudFront를 유일한 진입점으로 만들 수 있으며, 인증서 관리와 복호화는 백엔드 대상 대신 NLB가 담당합니다. VPC origin을 지원하는 전체 상용 Region에서 추가 요금 없이 제공됩니다.
 
 어느 선택이든 별도 공인 Service·NodePort·관리 endpoint가 같은 앱을 노출하는지 확인합니다. private origin이라는 명칭만으로 모든 진입 경로 검토를 끝내지 않습니다.
 

@@ -1,7 +1,7 @@
 # Karpenter
 
 > **지원 버전**: Karpenter 1.14 LTS(예제: 1.14.1); Kubernetes/EKS는 호환성 표와 공급자 지원 범위로 선택하세요.
-> **마지막 업데이트**: 2026년 11월 16일
+> **마지막 업데이트**: 2026년 12월 14일
 
 ## 목차
 - [소개](#소개)
@@ -374,6 +374,14 @@ AWS는 2026년 7월 22일 발표에서 Karpenter/EKS Auto Mode의 EFA 인터페�
 ### 2026년 11월 업데이트: v1.15.2 패치 릴리스
 
 2026년 11월 12일 공개된 [v1.15.2](https://github.com/aws/karpenter-provider-aws/releases/tag/v1.15.2)는 DRA 인스턴스 타입 메타데이터만 갱신하는 패치입니다. alpha 기능 게이트 `settings.awsFeatureGates.draNVIDIAGPU`·`settings.awsFeatureGates.draEFA`(또는 `settings.enableDRA`)를 켜지 않았다면 동작 변화가 없습니다. `g7`·`g7e`의 NVIDIA GPU DRA 메타데이터와 기존 GPU 인스턴스의 GPU 메모리 속성이 추가·갱신되었고, fractional-GPU인 `g6f`·`gr6f`는 NVIDIA DRA 메타데이터에서 제외되어 `gpu.nvidia.com` 클레임에 선택되지 않습니다. EFA DRA 메타데이터는 29개에서 302개 인스턴스 타입으로 확대되었으며, 새로 추가된 항목은 `dra.net/pciDevice`·`dra.net/pciVendor`·`dra.net/rdma`만 설정합니다. 소스 빌드에는 Go 1.26.11 이상이 필요합니다.
+
+### 2026년 12월 업데이트: v1.15.4 및 LTS 패치 릴리스
+
+2026년 12월 7일 지원 중인 세 라인의 패치 릴리스가 공개되었습니다: [v1.15.4](https://github.com/aws/karpenter-provider-aws/releases/tag/v1.15.4), 1.14 LTS 라인의 [v1.14.5](https://github.com/aws/karpenter-provider-aws/releases/tag/v1.14.5), 1.9 LTS 라인의 [v1.9.5](https://github.com/aws/karpenter-provider-aws/releases/tag/v1.9.5)입니다. 세 릴리스의 공통 수정은 Karpenter 컨트롤러가 **자신이 생성한 시작 템플릿(launch template)에서만 노드를 시작하도록 제한**하는 버그 수정이며, 각 라인의 업스트림 `sigs.k8s.io/karpenter` 버전 갱신이 함께 포함되었습니다.
+
+### 2026년 12월 업데이트: Kueue CapacityBuffer admission check
+
+2026년 12월 8일 Kubernetes 블로그에 [Kueue Now Works with Karpenter: Capacity-Aware Admission with CapacityBuffers](https://kubernetes.io/blog/2026/12/08/kueue-karpenter-capacitybuffers/)가 게시되었습니다. Karpenter는 ProvisioningRequest를 구현하지 않아 Kueue가 Karpenter에 용량을 요청하고 기다릴 방법이 없었는데, Kueue v0.21의 alpha CapacityBuffer admission check가 이 간극을 메웁니다. Kueue가 워크로드 파드 모양에 맞는 CapacityBuffer를 만들면 Karpenter가 필요한 노드를 추가해 자리를 확보하고, 버퍼에 자리가 생겼다고 보고된 뒤에야 Kueue가 워크로드를 admit합니다. Karpenter v1.14 이상에서 alpha `CapacityBuffer` 지원을 켜야 하며(7월 업데이트 참고, 기본 비활성화), admission check 자체도 alpha라 문서에 제약이 정리되어 있습니다.
 
 ## 노드 클래스
 

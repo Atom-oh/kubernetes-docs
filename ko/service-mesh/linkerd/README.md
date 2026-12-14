@@ -1,10 +1,14 @@
 # Linkerd
 
-> **마지막 업데이트**: 2026년 11월 30일 · 공개 CLI 예제 검증: edge-26.10.1
+> **마지막 업데이트**: 2026년 12월 14일 · 공개 CLI 예제 검증: edge-26.10.1
 
 Upstream 프로젝트는 edge 산출물을 배포하며 stable 배포판과 지원 수명 주기는 vendor가 제공합니다. Linkerd 2.20은 기능 milestone이지 내려받은 CLI의 보편적인 버전 문자열이 아닙니다. 정확한 배포판·릴리스를 고르고 Kubernetes·Gateway API 호환성을 확인하세요. 여기의 공개 예시는 2026년 10월 5일 게시된 edge-26.10.1(proxy v2.370.0)입니다. Multicluster 원격 credential의 exec auth provider 수용 문제와 목적지 IP 충돌의 retry 가능 오류 처리는 edge-26.9.1에서 수정되었습니다. [릴리스](https://github.com/linkerd/linkerd2/releases/tag/edge-26.10.1)와 [배포 모델](https://linkerd.io/releases/)을 참고하세요.
 
 아래는 과거 릴리스 맥락을 보존한 기록입니다. Edge-26.8.2의 테스트 Kubernetes 상한이 stable vendor 배포판의 지원 범위를 자동 확대하지는 않습니다.
+
+### 2026년 12월 업데이트: Federated anchors로 멀티클러스터 신뢰 단순화
+
+2026년 12월 10일 CNCF 블로그에 [Linkerd 멀티클러스터 신뢰와 인증서 로테이션을 단순화하는 federated anchors 글](https://www.cncf.io/blog/2026/12/10/federated-anchors-simplifying-linkerd-multicluster-trust-and-certificate-rotation/)이 게시되었습니다. 공유 trust anchor 하나에 클러스터별 identity issuer를 두는 기존 멀티클러스터 모델은 anchor 로테이션 때 모든 클러스터의 trust bundle 사본을 동기화해야 합니다. 이 글은 identity issuer Secret도 인증서 여러 개를 담는 번들이라는 점을 이용해, 클러스터마다 자체 cluster anchor와 identity issuer를 두고 각 클러스터가 자기 identity issuer 앞에 cluster anchor를 추가하는 federated anchors 패턴을 제안합니다. 이렇게 하면 trust anchor 로테이션을 모든 클러스터를 건드리지 않고 단일 클러스터 로테이션 절차로 수행할 수 있습니다. 운영 패턴 소개 글이며 새 릴리스나 기능 플래그가 아닙니다.
 
 ### 2026년 11월 업데이트: edge-26.11.3
 

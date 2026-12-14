@@ -1,6 +1,6 @@
 # 07. WAN과 하이브리드 연결 설계
 
-> **마지막 업데이트**: 2026년 11월 19일
+> **마지막 업데이트**: 2026년 12월 14일
 > **실습 경계**: 설계 검토(desk check)만 수행합니다. 이 워크북은 회선, VPN, Direct Connect, Transit Gateway를 만들지 않습니다.
 > **검증 상태**: AWS Direct Connect·Site-to-Site VPN·Transit Gateway 사용자 가이드와 RFC를 확인했으며, 집필 중 실제 연결을 **구성하거나 측정하지 않았습니다**.
 
@@ -173,6 +173,10 @@ AWS는 같은 VPC 경로를 DX(허용 prefix)와 VPN(TGW 라우트 테이블의 
 | VPN의 DPD | 30초 이상으로 지정, 타임아웃 동작 `Clear`·`None`·`Restart` | VPN 사용자 가이드 |
 
 BFD가 장애를 감지하면 BGP 이웃 관계가 hold time 만료를 기다리지 않고 빠르게 내려갑니다. RFC 5880에 따라 BFD 감지 시간은 상대가 알린 배수와 협상된 간격의 곱이므로, 300 ms × 3이면 약 0.9초입니다. 하지만 **감지 시간이 곧 복구 시간은 아닙니다.** 복구 시간은 감지, 경로 철회와 전파, 양쪽 라우터의 FIB 반영, 반대 방향 전환을 합친 값이며, 뒤의 항목들은 AWS가 고정 값을 공개하지 않습니다. 설계 문서에는 감지 값을 문서 근거로, 나머지는 **측정 전 가정**으로 표시합니다. 워크북 02의 측정 원칙(조작 시각, 첫 변화, FIB 변화, 지속 회복 기준)을 그대로 씁니다.
+
+### 2026년 12월 업데이트: 유지 관리 신호 BGP community
+
+[2026년 12월 9일 발표](https://aws.amazon.com/about-aws/whats-new/2026/12/direct-connect-maintenance-bgp/)로 Direct Connect가 유지 관리에 들어가는 endpoint의 경로에 BGP community 두 개를 붙입니다: `7224:2200`과 RFC 8326 GRACEFUL_SHUTDOWN well-known community(`65535:0`). 경로가 철회되기 전에 트래픽을 미리 전환할 수 있는 명시적 신호입니다. 기존의 유지 관리 전 AS_PATH prepend도 계속 적용되지만, 고객 네트워크가 자체적으로 다양한 길이의 prepend를 쓰는 경우 prepend만으로는 트래픽이 옮겨 가지 않을 수 있었습니다. 고객 라우터에서 이 community를 매칭해 해당 경로의 선호도를 낮추는 정책을 두면, 위의 장애 조치 설계를 계획된 유지 관리에도 적용할 수 있습니다.
 
 ## 7. 터널을 지나는 MTU와 MSS
 

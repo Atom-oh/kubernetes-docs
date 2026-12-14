@@ -1,7 +1,7 @@
 # Karpenter
 
 > **Supported Versions**: Karpenter 1.14 LTS (examples: 1.14.1); select Kubernetes/EKS versions using the compatibility and provider support tables.
-> **Last Updated**: November 16, 2026
+> **Last Updated**: December 14, 2026
 
 ## Table of Contents
 - [Introduction](#introduction)
@@ -374,6 +374,14 @@ On November 9, 2026, AWS announced Kubernetes Dynamic Resource Allocation (DRA) 
 ### November 2026 Update: v1.15.2 Patch Release
 
 [v1.15.2](https://github.com/aws/karpenter-provider-aws/releases/tag/v1.15.2), published November 12, 2026, only updates the DRA instance type metadata; it changes nothing unless the alpha `settings.awsFeatureGates.draNVIDIAGPU` or `settings.awsFeatureGates.draEFA` gate (or `settings.enableDRA`) is enabled. It adds NVIDIA GPU DRA metadata for `g7` and `g7e` and updates GPU memory attributes for existing GPU instance types, while the fractional-GPU `g6f` and `gr6f` types no longer carry NVIDIA DRA metadata, so Karpenter won't choose them for `gpu.nvidia.com` claims. EFA DRA metadata now covers 302 instance types, up from 29; the newly added entries only set `dra.net/pciDevice`, `dra.net/pciVendor` and `dra.net/rdma`. Building from source now needs Go 1.26.11 or later.
+
+### December 2026 Update: v1.15.4 and LTS Patch Releases
+
+On December 7, 2026 patch releases shipped across the three supported lines: [v1.15.4](https://github.com/aws/karpenter-provider-aws/releases/tag/v1.15.4), [v1.14.5](https://github.com/aws/karpenter-provider-aws/releases/tag/v1.14.5) on the 1.14 LTS line and [v1.9.5](https://github.com/aws/karpenter-provider-aws/releases/tag/v1.9.5) on the 1.9 LTS line. The fix common to all three restricts the Karpenter controller to **launching nodes only from launch templates it created itself**; each line also bumps its upstream `sigs.k8s.io/karpenter` version.
+
+### December 2026 Update: Kueue CapacityBuffer Admission Check
+
+On December 8, 2026 the Kubernetes blog published [Kueue Now Works with Karpenter: Capacity-Aware Admission with CapacityBuffers](https://kubernetes.io/blog/2026/12/08/kueue-karpenter-capacitybuffers/). Karpenter does not implement ProvisioningRequest, so Kueue had no way to ask Karpenter for capacity and wait for it; the alpha CapacityBuffer admission check in Kueue v0.21 closes that gap. Kueue creates a CapacityBuffer matching the workload's Pod shape, Karpenter makes room for those Pods (adding nodes if needed), and only after the buffer reports room does Kueue admit the workload. It requires Karpenter v1.14 or later with its alpha `CapacityBuffer` support enabled (see the July update; disabled by default), and the admission check itself is alpha with documented limitations.
 
 ## Node Classes
 

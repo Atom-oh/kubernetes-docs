@@ -1,6 +1,6 @@
 # 07. WAN and Hybrid Connectivity Design
 
-> **Last Updated**: November 19, 2026
+> **Last Updated**: December 14, 2026
 > **Lab boundary**: Design review (desk check) only. This workbook does not create circuits, VPNs, Direct Connect connections or Transit Gateways.
 > **Verification status**: AWS Direct Connect, Site-to-Site VPN and Transit Gateway user guides and the cited RFCs were checked; no connection was **configured or measured** while writing this chapter.
 
@@ -173,6 +173,10 @@ AWS advertises the same VPC route over DX (the allowed prefixes) and over VPN (t
 | VPN DPD | 30 seconds or higher; timeout action `Clear`, `None` or `Restart` | VPN user guide |
 
 When BFD detects a failure, the BGP neighbor relationship is torn down quickly instead of waiting for the hold time to expire. Under RFC 5880, BFD detection time is the remote multiplier times the negotiated interval, so 300 ms × 3 is about 0.9 seconds. But **detection time is not recovery time.** Recovery adds route withdrawal and propagation, FIB programming on both routers and the reverse-direction switch, and AWS publishes no fixed values for those. In a design document, cite the detection values and label the rest **assumptions until measured**, using workbook 02's measurement points (action time, first change, FIB change, sustained recovery).
+
+### December 2026 Update: Maintenance signaling BGP communities
+
+Per the [December 9, 2026 announcement](https://aws.amazon.com/about-aws/whats-new/2026/12/direct-connect-maintenance-bgp/), Direct Connect now attaches two BGP communities to routes from endpoints under maintenance: `7224:2200` and the RFC 8326 GRACEFUL_SHUTDOWN well-known community (`65535:0`). This is an explicit trigger to fail traffic over before routes are withdrawn. The existing pre-maintenance AS_PATH prepend continues, but prepending alone was not always sufficient to shift traffic — particularly when customers use AS-path prepending at varying lengths in their own networks. A policy on your router that matches these communities and lowers the preference of those routes extends the failover design above to planned maintenance.
 
 ## 7. MTU and MSS across tunnels
 
