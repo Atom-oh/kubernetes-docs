@@ -21,7 +21,7 @@
 
 막히는 항목은 [입문 종합 실습](../beginner/08-container-cloud-capstone.md)으로 돌아가 확인합니다. 호스트 도구가 없으면 [게스트 도구 준비](../beginner/README.md#guest-tools)를 먼저 마칩니다.
 
-## 아홉 개의 워크북 {#course-map}
+## 열한 개의 워크북 {#course-map}
 
 각 행은 **읽기 → 실험 또는 설계 검증 → 증거 기록 → 해설 퀴즈** 순서입니다. 외부 강의는 읽을 범위를 제공하고, 이 워크북은 자신의 결과를 평가하는 방법을 제공합니다.
 
@@ -36,6 +36,8 @@
 | 7 | [WAN과 하이브리드 연결 설계](07-wan-hybrid-connectivity.md) · [퀴즈](../../quizzes/networking/expert/07-wan-hybrid-connectivity-quiz.md) | 양방향 경로 예측, 링크 장애 시 전환 규칙·소요 시간·축소되는 대역폭과 MTU 근거 |
 | 8 | [CDN과 엣지 전송 설계](08-cdn-edge-delivery.md) · [퀴즈](../../quizzes/networking/expert/08-cdn-edge-delivery-quiz.md) | 응답 헤더로 설명하는 응답 위치, 오리진이 CloudFront로만 접근되는 엣지-오리진 경로 |
 | 9 | [엣지 보안: WAF와 DDoS 방어](09-edge-security-waf-ddos.md) · [퀴즈](../../quizzes/networking/expert/09-edge-security-waf-ddos-quiz.md) | 공격 계층별 차단 위치, count 모드로 시작하고 롤백 조건을 갖춘 WAF 규칙 계획 |
+| 10 | [L3 스위치와 L4 스위치: 포워딩 하드웨어와 로드 밸런싱](10-l3-l4-switching-load-balancing.md) · [퀴즈](../../quizzes/networking/expert/10-l3-l4-switching-load-balancing-quiz.md) | 하드웨어 조회 과정(SVI, FIB, adjacency 재작성) 풀이, 인라인 NAT(목적지 변환)·one-arm SNAT·DSR의 패킷 헤더, 온프레미스 L4 스위치 이중화 쌍에서 internal NLB/ALB로 옮기는 VIP 이전 시트 |
+| 11 | [WAF 규칙 엔지니어링: 규칙 해부, OWASP CRS, AWS WAF 튜닝](11-waf-rule-engineering.md) · [퀴즈](../../quizzes/networking/expert/11-waf-rule-engineering-quiz.md) | 오탐 하나에 대한 가장 좁은 예외(CRS와 AWS WAF 형식), 회귀 테스트 요청 묶음, 차단 전환 기준 |
 
 기존 설명서도 연결합니다. [프로토콜 기초](../../basics/06-network-fundamentals-part1.md), [커널 네트워킹](../../kernel/02-network-stack.md), [Calico BGP](../calico/04-bgp-deep-dive.md), [Cilium](../cilium/README.md), [VPC CNI](../01-vpc-cni.md)는 필요한 개념을 찾아볼 심화 자료입니다.
 

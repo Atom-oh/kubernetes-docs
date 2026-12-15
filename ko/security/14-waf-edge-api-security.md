@@ -1,7 +1,7 @@
 # WAF·엣지·API 보안과 origin 우회 차단
 
 > **검토 기준**: AWS WAF·CloudFront·ALB 공식 문서. 기능·검사 한도는 연결 리소스별로 구분합니다.
-> **마지막 업데이트**: 2026년 10월 19일
+> **마지막 업데이트**: 2026년 12월 15일
 
 이 장의 목표는 “WAF가 있다”를 “보호 대상 요청이 WAF를 통과하고, 검사 범위와 예외를 알며, 앱까지 안전하게 처리된다”로 바꾸는 것입니다. 앱·origin·운영 검증 항목은 이 가이드의 설계 제안입니다.
 
@@ -19,6 +19,14 @@ Palo Alto VM-Series와 FortiGate의 NGFW 기능, Palo Alto·Fortinet의 별도 W
 | 업로드·gRPC·WebSocket | 지원 경로와 앱 처리별 검증 | 초기 요청 이후 메시지·파일 처리 범위 |
 
 ingress-nginx admission CVE는 Pod 네트워크에서 접근하는 webhook 경로를 다루므로, 공개 URL의 WAF 검증과 별도로 시험해야 합니다. [S01]
+
+### 2026년 11월 업데이트: AWS WAF 요금 단순화
+
+[2026년 11월 23일 발표](https://aws.amazon.com/about-aws/whats-new/2026/11/aws-waf-introduces-simplified-pricing/)에 따르면 AWS WAF 요금이 구성(web ACL·rule·rule group 구독·capacity 티어별 과금)이 아니라 보호 대상 기준으로 단순화됩니다. 새 요금은 보호하는 리소스, WAF가 검사하는 트래픽, 적용하는 보호 수준의 세 가지 축으로 산정되며 규칙을 추가·변경해도 단가가 바뀌지 않습니다. **2027년 2월 1일부터** 전체 상용 Region과 GovCloud·중국 Region 등에 적용되므로, 그 전까지는 기존 요금 체계가 유지됩니다. 규칙 수를 기준으로 한 비용 추정은 적용 시점 이후 다시 검토하세요.
+
+### 2026년 11월 업데이트: AI 엔드포인트(LLM·MCP·A2A) 자동 검색·보호
+
+[2026년 11월 23일 발표](https://aws.amazon.com/about-aws/whats-new/2026/11/waf-ai-endpoint-discovery-protection/)에 따라 AWS WAF에 **AI Security** managed rule group이 추가되었습니다. LLM·MCP·A2A 엔드포인트를 보호하며, 프로토콜 인식과 적합성 검사로 잘못된 형식의 MCP·A2A 메시지를 차단하고, content inspection을 활성화하면 Amazon Bedrock Guardrails를 호출해 프롬프트·응답 내용을 검사합니다(추가 요금과 별도의 Bedrock 과금 발생). AI 엔드포인트 검색은 새 [API Gateway API Portal](https://aws.amazon.com/about-aws/whats-new/2026/11/api-security-with-waf/)이 트래픽 로그·서비스 구성에서 자동 수행하며, 문서화되지 않은 공개 MCP 서버는 shadow API로 표시됩니다. AI Security는 미국 동부(버지니아 북부·오하이오)·미국 서부(오레곤)·유럽(런던·스톡홀름)·아시아 태평양(도쿄·시드니) Region에서 제공됩니다. 1절에서 앱 계층 검증으로 둔 LLM 도구 권한과는 별개로, 엣지에서의 AI 프로토콜 검사 계층이 추가된 것입니다.
 
 ## 2. 보호 경로와 origin을 함께 설계한다
 
@@ -72,11 +80,12 @@ Managed Rules 선택·업데이트도 변경 관리 대상입니다. AWS managed
 
 | 연결 리소스 | AWS WAF body 검사 크기 |
 |---|---|
-| ALB, AppSync | 고정 8 KB |
-| CloudFront, API Gateway, Cognito, App Runner, Verified Access, Bedrock AgentCore Gateway | 기본 16 KB, 지원 설정으로 최대 64 KB |
+| AppSync | 고정 8 KB |
+| ALB | 기본 8 KB, 16·32·48·64 KB로 설정 가능 |
+| CloudFront, API Gateway, Cognito, App Runner, Verified Access, Bedrock AgentCore Gateway, Elastic Load Balancing for Envoy | 기본 16 KB, 32·48·64 KB로 설정 가능 |
 | gRPC 요청 | AWS 문서는 body 검사 규칙이 적용되지 않는다고 명시 |
 
-이 표는 body 검사 크기이며 업로드 허용 크기나 전체 요청 크기와 다릅니다. 크기를 늘릴 때 비용·리소스 지원을 확인합니다. 일부 managed rule의 자체 크기 조건은 Web ACL의 검사 크기 변경과 별도로 평가해야 합니다. [S11]
+이 표는 body 검사 크기이며 업로드 허용 크기나 전체 요청 크기와 다릅니다. 크기를 늘릴 때 비용·리소스 지원을 확인합니다. 리소스 유형의 기본값보다 큰 body를 검사하면 AWS WAF 추가 요금이 붙습니다. 일부 managed rule의 자체 크기 조건은 Web ACL의 검사 크기 변경과 별도로 평가해야 합니다. [S11]
 
 검사 가능한 부분보다 body·headers·cookies가 크면 해당 rule statement의 oversize handling이 중요합니다. [S12]
 

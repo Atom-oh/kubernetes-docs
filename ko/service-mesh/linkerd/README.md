@@ -10,6 +10,10 @@ Upstream 프로젝트는 edge 산출물을 배포하며 stable 배포판과 지�
 
 2026년 12월 4일 공개된 edge-26.12.1 릴리스에는 inject 패치 메타데이터 값의 JSON 이스케이프 수정, destination 스트림이 끊길 때 federated endpoint를 유지하는 수정, destination 컨트롤러의 Server 삭제 tombstone 처리, namespace의 beta native sidecar 어노테이션을 주입 시 상속하는 수정, Go 1.26.11 빌드 전환이 포함되었습니다. 자세한 내용은 [릴리스 노트](https://github.com/linkerd/linkerd2/releases/tag/edge-26.12.1)를 참고하세요.
 
+### 2026년 11월 업데이트: edge-26.11.3
+
+2026년 11월 27일 공개된 edge-26.11.3 릴리스는 유지 보수 성격의 edge 릴리스입니다. destination 컨트롤러 수정 2건(스트림이 끊길 때 federated endpoint를 유지, Server 삭제 tombstone 처리), 어노테이션의 잘못된 포트 형식에 대한 Kubernetes 수준 경고 추가, Go 1.26.11 빌드 전환과 의존성 업데이트가 포함되었습니다. 자세한 내용은 [릴리스 노트](https://github.com/linkerd/linkerd2/releases/tag/edge-26.11.3)를 참고하세요.
+
 ### 2026년 10월 업데이트: edge-26.10.2
 
 2026년 10월 29일 공개된 edge-26.10.2 릴리스에는 GOAWAY를 피하기 위해 policy 컨트롤러의 gRPC HTTP/2 연결 윈도우를 키우는 수정, tap API 서버에 접속하는 클라이언트가 TLS를 제공하도록 보장하는 수정, proxy v2.372.0, Go 1.26.9 빌드 전환, proxy-init v2.4.11·cni-plugin v1.7.1 업그레이드가 포함되었습니다. 자세한 내용은 [릴리스 노트](https://github.com/linkerd/linkerd2/releases/tag/edge-26.10.2)를 참고하세요.

@@ -10,6 +10,10 @@ The following entries preserve historical release context. The maximum Kubernete
 
 The edge-26.12.1 release, published December 4, 2026, fixes JSON escaping of inject patch metadata values, keeps federated endpoints when a destination stream is torn down, handles Server delete tombstones in the destination controller, makes injection inherit the beta native-sidecar annotation from the namespace, and moves the build to Go 1.26.11. See the [release notes](https://github.com/linkerd/linkerd2/releases/tag/edge-26.12.1) for details.
 
+### November 2026 Update: edge-26.11.3
+
+The edge-26.11.3 release, published November 27, 2026, is a maintenance-flavored edge release. It carries two destination-controller fixes (keeping federated endpoints when a stream is torn down, and handling Server delete tombstones), adds a Kubernetes-level warning for malformed ports in annotations, moves the build to Go 1.26.11 and updates dependencies. See the [release notes](https://github.com/linkerd/linkerd2/releases/tag/edge-26.11.3) for details.
+
 ### October 2026 Update: edge-26.10.2
 
 The edge-26.10.2 release, published October 29, 2026, raises the policy controller's gRPC HTTP/2 connection window to avoid GOAWAYs, ensures clients connecting to the tap API server provide TLS, ships proxy v2.372.0, moves the build to Go 1.26.9, and upgrades proxy-init to v2.4.11 and the CNI plugin to v1.7.1. See the [release notes](https://github.com/linkerd/linkerd2/releases/tag/edge-26.10.2) for details.

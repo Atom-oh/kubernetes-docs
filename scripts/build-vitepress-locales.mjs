@@ -23,6 +23,7 @@ import { publishedLocales, translatedLocales } from '../.vitepress/site-scope.mj
 import { generateLlmsFiles } from './generate-llms-txt.mjs'
 import { normalizeArchmapFontsInDirectory } from './lib/archmap-fonts.mjs'
 import { normalizeArchmapResponsiveLayoutsInDirectory } from './lib/archmap-responsive.mjs'
+import { redirectStub } from './lib/redirect-stub.mjs'
 import { normalizeArchmapMotionInDirectory } from './lib/archmap-motion.mjs'
 
 const scriptPath = fileURLToPath(import.meta.url)
@@ -177,17 +178,7 @@ const SITE_ROOT = 'https://docs.atomai.click/kubernetes-docs/'
 // static hosts have no server-side redirects, hence stubs.
 export const FALLBACK_LOCALES = translatedLocales
 
-export function redirectStub(target) {
-  return [
-    '<!doctype html>',
-    '<html lang="en"><head><meta charset="utf-8">',
-    `<meta http-equiv="refresh" content="0; url=${target}">`,
-    `<link rel="canonical" href="${target}">`,
-    '<title>Redirecting…</title></head>',
-    `<body><a href="${target}">${target}</a></body></html>`,
-    ''
-  ].join('\n')
-}
+export { redirectStub }
 
 export async function listHtmlFiles(directory, prefix = '') {
   const files = []

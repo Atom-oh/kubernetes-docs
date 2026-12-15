@@ -86,6 +86,9 @@ jobs:
           name: docs-site
           path: docs-site
       - run: mkdir -p site && tar -xf docs-site/docs-site.tar -C site
+      # S3 has no /a -> /a/ redirect: give every directory a sibling a.html stub that sends
+      # /a to /a/ (the edge function maps /a to a.html). docs.atomai.click only.
+      - run: node scripts/dir-redirect-stubs.mjs site
       - uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: arn:aws:iam::180294183052:role/kubernetes-docs-github-deploy
