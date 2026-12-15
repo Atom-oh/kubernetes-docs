@@ -1,7 +1,7 @@
 # OpenTelemetry
 
 > **Review baseline**: Collector Contrib 0.160.0; Operator 0.158.0; language versions below
-> **Last Updated**: November 30, 2026
+> **Last Updated**: December 7, 2026
 
 ## Introduction
 
@@ -1483,6 +1483,10 @@ The [October 22 CNCF post](https://www.cncf.io/blog/2026/10/22/filtering-and-red
 ### November 2026 Update: Basic OpenTelemetry Enrichment in CloudWatch
 
 Per the [November 27, 2026 announcement](https://aws.amazon.com/about-aws/whats-new/2026/11/amazon-cloudwatch-opentelemetry-enrichment/), Amazon CloudWatch adds **basic OpenTelemetry enrichment for AWS service metrics at no additional cost**. It turns the metrics AWS services publish to CloudWatch (those that identify a resource, such as EC2 `CPUUtilization` with an `InstanceId` dimension) into OpenTelemetry data points carrying resource attributes like the ARN, queryable with PromQL. Basic enrichment is enabled by default in all Regions where CloudWatch OpenTelemetry metrics are supported; a broader paid tier (OTel Vended Metric Enrichment) is available, and the metrics stay accessible through existing CloudWatch APIs. This exposes AWS-managed metrics in the OTel model — it does not replace your own instrumentation or Collector pipelines.
+
+### December 2026 Update: Scaling OTel Collectors and Measuring eBPF Overhead
+
+In a [December 2 CNCF post](https://www.cncf.io/blog/2026/12/02/lessons-from-production-scaling-opentelemetry-and-measuring-ebpf-overhead/), STCLab's SRE team reports production lessons from its OTel/LGTM platform. With gateway Collectors scaled behind one Service, replicas wrote the same cumulative counter series without a distinguishing label — `rate()` read the interleaving as resets and a service graph showed 6,801 req/s for an API actually serving about 26 — and span metrics generated after tail sampling reflected kept traces, not served traffic; they fixed both by splitting the gateway into two stages that route spans by trace ID and build metrics before sampling. They also instrumented an uninstrumentable daemon with OpenTelemetry eBPF Instrumentation (OBI), measuring roughly 1% of the workload's CPU limit in steady use, and stripped session tokens from captured query strings in the Collector. The numbers are that team's measurements, not general sizing guidance.
 
 ## Best Practices
 

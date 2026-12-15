@@ -1,5 +1,5 @@
 # 소식
-> **마지막 업데이트**: 2026년 11월 30일
+> **마지막 업데이트**: 2026년 12월 7일
 
 Kubernetes, Amazon EKS와 CNCF 소식에 따른 문서 변경 이력입니다. GitHub Actions는 매주 월요일 09:00 KST에 갱신안을 만들고 품질 검사를 통과하면 PR을 엽니다. 실제 사이트에는 PR 검토·머지와 배포가 완료된 뒤 반영됩니다.
 
@@ -12,6 +12,16 @@ Kubernetes, Amazon EKS와 CNCF 소식에 따른 문서 변경 이력입니다. G
 
 ## 갱신 로그
 
+- 2026-W50: [security/17-eks-workload-identity-migration.md](../security/17-eks-workload-identity-migration.md) · [eks/05-eks-security-pod-identity.md](../eks/05-eks-security-pod-identity.md) — Amazon EKS의 AWS IAM 에이전트·워크로드 아이덴티티 지원 프리뷰 발표(EKS Pod Identity 기반, 에이전트·워크로드가 사용하는 IAM 역할과 무관하게 따라가는 검증 가능한 아이덴티티 부여) 반영 ([원문](https://aws.amazon.com/about-aws/whats-new/2026/12/eks-supports-iam-for-agents-preview/))
+- 2026-W50: [core/01-cluster-architecture.md](../core/01-cluster-architecture.md) — Kubernetes v1.38.0-rc.0 프리릴리스(첫 v1.38 릴리스 후보, GA는 예정대로 2026-12-16 목표, 같은 날 v1.39.0-alpha.0으로 다음 사이클 시작) 반영 ([원문](https://github.com/kubernetes/kubernetes/releases/tag/v1.38.0-rc.0))
+- 2026-W50: [service-mesh/istio/README.md](../service-mesh/istio/README.md) — Istio 1.32.1/1.31.5/1.30.9 패치 릴리스(1.32.0 GA 이후 첫 패치 세트) 반영 ([원문](https://istio.io/news/releases/1.32.x/announcing-1.32.1/))
+- 2026-W50: [gitops/argocd/README.md](../gitops/argocd/README.md) — Argo CD v3.6.4/v3.5.10/v3.4.16 버그 수정 패치 릴리스(11월 하순의 보안 패치 세트 v3.6.3/v3.5.9/v3.4.15(7개 권고 수정)와 CVE-2026-77299 의존성 수정 v3.6.2의 후속) 반영 ([원문](https://github.com/argoproj/argo-cd/releases/tag/v3.6.4))
+- 2026-W50: [networking/cilium/README.md](../networking/cilium/README.md) — Cilium 1.21.0-pre.5 프리릴리스(AWS ENI IPAM 모드에서 operator가 연결한 ENI의 ENA Express 지원, ClusterNetworkPolicy 지원 기본 활성화, alpha Network QoS API CRD, multi-pool IPAM 메트릭) 반영 ([원문](https://github.com/cilium/cilium/releases/tag/v1.21.0-pre.5))
+- 2026-W50: [service-mesh/linkerd/README.md](../service-mesh/linkerd/README.md) — Linkerd edge-26.12.1 릴리스(inject 패치 메타데이터 JSON 이스케이프 수정, 스트림 종료 시 federated endpoint 유지, Server 삭제 tombstone 처리, namespace의 beta native sidecar 어노테이션 상속, Go 1.26.11) 반영 ([원문](https://github.com/linkerd/linkerd2/releases/tag/edge-26.12.1))
+- 2026-W50: [observability/tracing/03-opentelemetry.md](../observability/tracing/03-opentelemetry.md) — OpenTelemetry 게이트웨이 Collector 스케일링의 운영 교훈(누적 카운터·tail sampling 메트릭 함정)과 OpenTelemetry eBPF Instrumentation(OBI) 오버헤드 측정을 다룬 CNCF 블로그 반영 ([원문](https://www.cncf.io/blog/2026/12/02/lessons-from-production-scaling-opentelemetry-and-measuring-ebpf-overhead/))
+- 2026-W50: [security/01-kyverno-policy-management.md](../security/01-kyverno-policy-management.md) — Falco 런타임 알림을 Kyverno 정책 초안으로 바꿔 사람이 검토할 merge request로 제안하는 AI 에이전트 아키텍처를 다룬 CNCF 블로그 반영 ([원문](https://www.cncf.io/blog/2026/11/30/from-runtime-alert-to-merge-request-an-ai-agent-that-mitigates-kubernetes-threats-with-falco-and-kyverno/))
+- 2026-W50: 매칭 문서 없음 — CPU 사용률을 넘어 PSI(Pressure Stall Information)로 Kubernetes 리소스 경합을 진단하는 방법, Kubernetes 블로그 ([원문](https://kubernetes.io/blog/2026/12/01/using-psi-to-diagnose-kubernetes-resource-contention/))
+- 2026-W50: 매칭 문서 없음 — CRI-O가 컨테이너 수준 restore 지원을 종료(취약점으로 다루지 않으며, checkpoint 생성은 계속 지원되고 Pod 수준 checkpoint/restore를 준비 중), CNCF 블로그 ([원문](https://www.cncf.io/blog/2026/12/04/cri-o-ended-support-for-container-level-restore/))
 - 2026-W49: [gitops/argocd/README.md](../gitops/argocd/README.md) — Argo CD v3.6.3/v3.5.9/v3.4.15 보안 패치 릴리스(보안 권고 7건 수정, HIGH 4건: 인증 없는 요청 1건으로 API 서버 크래시, upsert를 통한 리포지터리 덮어쓰기, Helm 차트 home 링크 stored XSS, ApplicationSet delete API 네임스페이스 제한 우회; Helm release 이름을 템플릿으로 평가하지 않는 잠재적 breaking change 포함) 반영 ([원문](https://github.com/argoproj/argo-cd/releases/tag/v3.6.3))
 - 2026-W49: [core/01-cluster-architecture.md](../core/01-cluster-architecture.md) — Kubernetes v1.38 Sneak Peek 블로그(CRI 기반 cgroup driver 결정·Pod 수준 리소스 swap 동작 등 breaking change 예고, Pod 수준 리소스·kuberc·DRA partitionable devices stable 승격 예정, EvictionRequest API Alpha, cgroup v1 지원 제거 진행) 반영 ([원문](https://kubernetes.io/blog/2026/11/23/kubernetes-v1-38-sneak-peek/))
 - 2026-W49: [core/01-cluster-architecture.md](../core/01-cluster-architecture.md) — Kubernetes v1.37.3/v1.36.7/v1.35.11 정기 버그 수정 패치 릴리스 반영 ([원문](https://github.com/kubernetes/kubernetes/releases/tag/v1.37.3))

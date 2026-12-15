@@ -1,7 +1,7 @@
 # Kyverno를 사용한 정책 관리
 
 > **검토 기준**: Kyverno/CLI 1.19.1, Helm chart 3.9.1. 현재 release 문서가 명시한 테스트 범위는 Kubernetes 1.33–1.35이며, chart의 더 넓은 설치 조건이 호환성 보장은 아닙니다.
-> **마지막 업데이트**: 2026년 10월 19일
+> **마지막 업데이트**: 2026년 12월 7일
 
 Kyverno는 Kubernetes 정책을 평가하고 명시적으로 구성한 mutation·generation·deletion을 수행합니다. 다음 예제는 실제 CLI와 배포된 schema/chart로 로컬 검증했습니다. 실제 cluster 설치·admission·network isolation·cleanup·AWS 연동은 실행하지 않았습니다.
 
@@ -43,6 +43,10 @@ Validating policy는 기존 위반 리소스를 삭제하거나 복구하지 않
 ### 2026년 10월 업데이트: admission을 넘어서는 런타임 적용
 
 [10월 15일 CNCF 글](https://www.cncf.io/blog/2026/10/15/extending-kubernetes-policy-enforcement-to-runtime-security-for-ai-workloads/)에서 Kyverno를 만든 Nirmata는 admission control이 "spec이 올바른가"만 답할 뿐 실행 중 워크로드가 선언과 다르게 동작하는 경우(기동 후 2차 페이로드 다운로드, 승인되지 않은 목적지로의 통신 등)를 다루지 못한다는 한계를 설명하고, eBPF와 Linux Security Module(LSM)로 커널 수준에서 정책을 적용하는 오픈 소스 구현 **Nirmata Runtime for Kyverno**를 소개합니다. AI 에이전트처럼 비결정적인 워크로드의 런타임 보안을 겨냥한 접근입니다. 이 장의 admission·background 정책과는 별개의 구성 요소·권한이며, 글은 벤더(Nirmata) 관점의 소개이므로 도입 전 기능 범위와 커널·플랫폼 요구사항을 직접 확인하세요.
+
+### 2026년 11월 업데이트: Falco·Kyverno로 런타임 알림을 merge request로
+
+[11월 30일 CNCF 글](https://www.cncf.io/blog/2026/11/30/from-runtime-alert-to-merge-request-an-ai-agent-that-mitigates-kubernetes-threats-with-falco-and-kyverno/)은 Falco 런타임 알림을 완화 조치 제안으로 바꾸는 AI 에이전트를 소개합니다. Falco가 실행 중인 워크로드의 의심 행위를 감지하면 에이전트가 대응하는 Kyverno 정책 초안을 만들어 직접 적용하는 대신 사람이 검토할 merge request를 엽니다. 커뮤니티 저자의 아키텍처 소개 글이며 Kyverno 기능이 아닙니다. 이 장의 admission·background 정책은 이 구성과 무관하게 동일하게 동작하며, 생성된 정책도 손으로 작성한 정책과 같은 검토·테스트가 필요합니다.
 
 ## Kyverno 설치
 

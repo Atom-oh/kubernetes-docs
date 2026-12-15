@@ -1,7 +1,7 @@
 # Cluster Architecture
 
 > **Supported Versions**: Kubernetes 1.35, 1.36, 1.37
-> **Last Updated**: November 30, 2026
+> **Last Updated**: December 7, 2026
 
 The version header refers to upstream Kubernetes. The project maintains release branches for the three most recent minor releases (1.35–1.37). Upstream 1.34 is in maintenance mode and still receives patch releases until its end of life on **October 27, 2026**, separately from its AWS support end date on EKS.
 
@@ -1585,6 +1585,10 @@ On November 23, 2026 the Kubernetes blog published the [Kubernetes v1.38 Sneak P
 ### November 2026 Update: v1.37.3 and Companion Patch Releases
 
 On November 25, 2026 patch releases for all supported minor versions were published: [v1.37.3](https://github.com/kubernetes/kubernetes/releases/tag/v1.37.3), v1.36.7 and v1.35.11. These are routine bug-fix patch releases; review each line's CHANGELOG before upgrading.
+
+### December 2026 Update: v1.38.0-rc.0 Published
+
+[Kubernetes v1.38.0-rc.0](https://github.com/kubernetes/kubernetes/releases/tag/v1.38.0-rc.0), the first release candidate of the v1.38 cycle, was published on December 4, 2026, keeping v1.38.0 GA on track for December 16, 2026. The same day, v1.39.0-alpha.0 opened the v1.39 development cycle. A release candidate is still a pre-release for testing, not a production version.
 
 ### Upgrade Strategies
 

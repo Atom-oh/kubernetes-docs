@@ -1,7 +1,7 @@
 # OpenTelemetry
 
 > **검토 기준**: Collector Contrib 0.160.0, Operator 0.158.0, 언어별 버전은 아래 참조
-> **마지막 업데이트**: 2026년 11월 30일
+> **마지막 업데이트**: 2026년 12월 7일
 
 ## 소개
 
@@ -1487,6 +1487,10 @@ Fan-out은 backend 사이의 원자적 전달이나 동일한 보존 결과를 �
 ### 2026년 11월 업데이트: CloudWatch의 기본 OpenTelemetry 보강(enrichment)
 
 [2026년 11월 27일 발표](https://aws.amazon.com/about-aws/whats-new/2026/11/amazon-cloudwatch-opentelemetry-enrichment/)에 따르면 Amazon CloudWatch가 AWS 서비스 메트릭에 대한 **기본(basic) OpenTelemetry 보강을 추가 요금 없이** 제공합니다. AWS 서비스가 CloudWatch에 게시하는 메트릭(예: `InstanceId` 차원을 가진 EC2 `CPUUtilization`처럼 리소스를 식별하는 메트릭)을 ARN 등 리소스 속성이 붙은 OpenTelemetry 데이터 포인트로 변환해 PromQL로 쿼리할 수 있게 하며, CloudWatch OpenTelemetry 메트릭을 지원하는 모든 Region에서 기본 활성화됩니다. 더 넓은 보강이 필요하면 유료인 OTel Vended Metric Enrichment 수준으로 전환할 수 있고, 기존 CloudWatch API로도 메트릭은 계속 조회됩니다. 자체 계측·Collector 파이프라인을 대체하는 것이 아니라 AWS 관리형 메트릭을 OTel 모델로 노출하는 기능입니다.
+
+### 2026년 12월 업데이트: OTel Collector 스케일링과 eBPF 오버헤드 측정
+
+[12월 2일 CNCF 글](https://www.cncf.io/blog/2026/12/02/lessons-from-production-scaling-opentelemetry-and-measuring-ebpf-overhead/)에서 STCLab SRE 팀은 OTel/LGTM 플랫폼의 운영 교훈을 공유합니다. 게이트웨이 Collector를 하나의 Service 뒤에서 스케일링하자 여러 replica가 구분 label 없이 같은 누적 카운터 시리즈를 기록해 `rate()`가 교차 기록을 reset으로 읽었고(실제 약 26 req/s인 API가 service graph에는 6,801 req/s로 표시), tail sampling 이후에 생성한 span metric은 실제 트래픽이 아니라 보존된 trace만 반영했습니다. 게이트웨이를 두 단계로 나눠 trace ID로 span을 라우팅하고 sampling 전에 metric을 만들어 두 문제를 해결했습니다. 또 계측 불가능한 데몬을 OpenTelemetry eBPF Instrumentation(OBI)으로 계측해 상시 구동 시 워크로드 CPU limit의 약 1% 오버헤드를 측정했고, 캡처된 쿼리 문자열의 세션 토큰은 Collector에서 제거했습니다. 수치는 해당 팀의 측정값이지 일반적인 용량 기준이 아닙니다.
 
 ## Best Practices
 
