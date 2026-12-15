@@ -10,6 +10,10 @@ The following entries preserve historical release context. The maximum Kubernete
 
 On December 10, 2026 the CNCF blog published [Federated anchors: Simplifying Linkerd multicluster trust and certificate rotation](https://www.cncf.io/blog/2026/12/10/federated-anchors-simplifying-linkerd-multicluster-trust-and-certificate-rotation/). The usual multicluster model — one shared trust anchor with a per-cluster identity issuer — forces every cluster's copy of the trust bundle to be kept in sync whenever the anchor rotates. The post proposes the federated anchors pattern, exploiting the fact that the identity issuer Secret is also a bundle that can hold multiple certificates: each cluster gets its own cluster anchor and its own identity issuer, and each cluster adds its cluster anchor in front of its identity issuer. Trust anchor rotation then follows the single-cluster rotation procedure without touching every cluster. It is an operational-pattern write-up, not a new release or feature flag.
 
+### December 2026 Update: edge-26.12.1
+
+The edge-26.12.1 release, published December 4, 2026, fixes JSON escaping of inject patch metadata values, keeps federated endpoints when a destination stream is torn down, handles Server delete tombstones in the destination controller, makes injection inherit the beta native-sidecar annotation from the namespace, and moves the build to Go 1.26.11. See the [release notes](https://github.com/linkerd/linkerd2/releases/tag/edge-26.12.1) for details.
+
 ### November 2026 Update: edge-26.11.3
 
 The edge-26.11.3 release, published November 27, 2026, is a maintenance-flavored edge release. It carries two destination-controller fixes (keeping federated endpoints when a stream is torn down, and handling Server delete tombstones), adds a Kubernetes-level warning for malformed ports in annotations, moves the build to Go 1.26.11 and updates dependencies. See the [release notes](https://github.com/linkerd/linkerd2/releases/tag/edge-26.11.3) for details.

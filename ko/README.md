@@ -130,6 +130,8 @@
    - [7. WAN과 하이브리드 연결 설계](./networking/expert/07-wan-hybrid-connectivity.md) | [퀴즈](./quizzes/networking/expert/07-wan-hybrid-connectivity-quiz.md)
    - [8. CDN과 엣지 전송 설계](./networking/expert/08-cdn-edge-delivery.md) | [퀴즈](./quizzes/networking/expert/08-cdn-edge-delivery-quiz.md)
    - [9. 엣지 보안: WAF와 DDoS 방어](./networking/expert/09-edge-security-waf-ddos.md) | [퀴즈](./quizzes/networking/expert/09-edge-security-waf-ddos-quiz.md)
+   - [10. L3 스위치와 L4 스위치: 포워딩 하드웨어와 로드 밸런싱](./networking/expert/10-l3-l4-switching-load-balancing.md) | [퀴즈](./quizzes/networking/expert/10-l3-l4-switching-load-balancing-quiz.md)
+   - [11. WAF 규칙 엔지니어링: 규칙 해부, OWASP CRS, AWS WAF 튜닝](./networking/expert/11-waf-rule-engineering.md) | [퀴즈](./quizzes/networking/expert/11-waf-rule-engineering-quiz.md)
 3. [Kubernetes 네트워킹 개요](./networking/README.md) | [퀴즈](./quizzes/networking/00-networking-overview-quiz.md)
 4. [네트워크 기초: 프로토콜 25개](./basics/06-network-fundamentals-part1.md)
    - [Part 1: 계층 모델과 링크·라우팅](./basics/06-network-fundamentals-part1.md) | [퀴즈](./quizzes/basics/06-network-fundamentals-part1-quiz.md)
@@ -171,8 +173,9 @@
 9. [VPC Lattice](./networking/02-vpc-lattice.md) | [퀴즈](./quizzes/networking/02-vpc-lattice-quiz.md)
 10. [AWS Load Balancer Controller](./networking/03-aws-lb-controller.md) | [퀴즈](./quizzes/networking/03-aws-lb-controller-quiz.md)
 11. [Gateway API](./networking/04-gateway-api.md) | [퀴즈](./quizzes/networking/04-gateway-api-quiz.md)
-12. [Cross-Org VPC 연결](./networking/05-cross-org-vpc-connectivity.md) | [퀴즈](./quizzes/networking/05-cross-org-vpc-connectivity-quiz.md)
-13. [Pod 네트워크 실측 벤치마크](./networking/06-pod-network-benchmark.md) | [퀴즈](./quizzes/networking/06-pod-network-benchmark-quiz.md)
+12. [ELB for Envoy](./networking/08-elb-for-envoy.md) | [퀴즈](./quizzes/networking/08-elb-for-envoy-quiz.md)
+13. [Cross-Org VPC 연결](./networking/05-cross-org-vpc-connectivity.md) | [퀴즈](./quizzes/networking/05-cross-org-vpc-connectivity-quiz.md)
+14. [Pod 네트워크 실측 벤치마크](./networking/06-pod-network-benchmark.md) | [퀴즈](./quizzes/networking/06-pod-network-benchmark-quiz.md)
 
 ### Service Mesh
 1. [Istio](./service-mesh/istio/README.md) | [퀴즈](./quizzes/service-mesh/02-istio-quiz.md)

@@ -1583,6 +1583,10 @@ Kubernetes 클러스터 업그레이드는 새로운 기능, 보안 패치, 버�
 
 2026년 11월 25일 지원 중인 전체 마이너 버전에 대한 패치 릴리스 [v1.37.3](https://github.com/kubernetes/kubernetes/releases/tag/v1.37.3), v1.36.7, v1.35.11이 공개되었습니다. 정기 버그 수정 패치 릴리스이며, 업그레이드 전 각 라인의 CHANGELOG에서 변경 사항을 확인하세요.
 
+### 2026년 12월 업데이트: v1.38.0-rc.0 공개
+
+v1.38 사이클의 첫 릴리스 후보(release candidate) [Kubernetes v1.38.0-rc.0](https://github.com/kubernetes/kubernetes/releases/tag/v1.38.0-rc.0)이 2026년 12월 4일 공개되었으며, v1.38.0 GA는 예정대로 2026년 12월 16일을 목표로 합니다. 같은 날 v1.39.0-alpha.0이 공개되어 v1.39 개발 사이클이 시작되었습니다. 릴리스 후보 역시 테스트용 프리릴리스이며 프로덕션 버전이 아닙니다.
+
 ### 2026년 12월 업데이트: v1.37.4 등 정기 패치 릴리스
 
 2026년 12월 9일 지원 중인 전체 마이너 버전에 대한 패치 릴리스 [v1.37.4](https://github.com/kubernetes/kubernetes/releases/tag/v1.37.4), v1.36.8, v1.35.12가 공개되었습니다. v1.37.4는 CVE-2026-78663, CVE-2026-78661, CVE-2026-97045 등을 해결하는 golang.org/x/net·golang.org/x/text 의존성 업데이트(보안 패치)와 함께, 파싱된 client-go JSONPath 템플릿을 여러 goroutine에서 평가해도 안전하게 만드는 수정, 같은 파드에서 admin access가 있는 ResourceClaim이 뒤따르는 일반 ResourceClaim의 디바이스를 막던 1.34 이래의 DRA 버그 수정, 외부 컨트롤러가 등록한 노드를 kubelet이 Pod admission 전에 먼저 조정(reconcile)해 파드가 잘못 거부되지 않도록 하는 수정 등을 포함합니다.

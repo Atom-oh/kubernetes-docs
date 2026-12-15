@@ -1586,6 +1586,10 @@ On November 23, 2026 the Kubernetes blog published the [Kubernetes v1.38 Sneak P
 
 On November 25, 2026 patch releases for all supported minor versions were published: [v1.37.3](https://github.com/kubernetes/kubernetes/releases/tag/v1.37.3), v1.36.7 and v1.35.11. These are routine bug-fix patch releases; review each line's CHANGELOG before upgrading.
 
+### December 2026 Update: v1.38.0-rc.0 Published
+
+[Kubernetes v1.38.0-rc.0](https://github.com/kubernetes/kubernetes/releases/tag/v1.38.0-rc.0), the first release candidate of the v1.38 cycle, was published on December 4, 2026, keeping v1.38.0 GA on track for December 16, 2026. The same day, v1.39.0-alpha.0 opened the v1.39 development cycle. A release candidate is still a pre-release for testing, not a production version.
+
 ### December 2026 Update: v1.37.4 and Companion Patch Releases
 
 On December 9, 2026 patch releases for all supported minor versions were published: [v1.37.4](https://github.com/kubernetes/kubernetes/releases/tag/v1.37.4), v1.36.8 and v1.35.12. v1.37.4 carries security-motivated dependency updates to golang.org/x/net and golang.org/x/text addressing CVE-2026-78663, CVE-2026-78661 and CVE-2026-97045, plus bug fixes including making a parsed client-go JSONPath template safe to evaluate from multiple goroutines, a DRA bug present since 1.34 where a ResourceClaim with admin access blocked the device of a later claim without admin access in the same pod, and the kubelet reconciling externally registered nodes before Pod admission so pods are not falsely rejected.

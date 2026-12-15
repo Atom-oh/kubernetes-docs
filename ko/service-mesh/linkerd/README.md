@@ -10,6 +10,10 @@ Upstream 프로젝트는 edge 산출물을 배포하며 stable 배포판과 지�
 
 2026년 12월 10일 CNCF 블로그에 [Linkerd 멀티클러스터 신뢰와 인증서 로테이션을 단순화하는 federated anchors 글](https://www.cncf.io/blog/2026/12/10/federated-anchors-simplifying-linkerd-multicluster-trust-and-certificate-rotation/)이 게시되었습니다. 공유 trust anchor 하나에 클러스터별 identity issuer를 두는 기존 멀티클러스터 모델은 anchor 로테이션 때 모든 클러스터의 trust bundle 사본을 동기화해야 합니다. 이 글은 identity issuer Secret도 인증서 여러 개를 담는 번들이라는 점을 이용해, 클러스터마다 자체 cluster anchor와 identity issuer를 두고 각 클러스터가 자기 identity issuer 앞에 cluster anchor를 추가하는 federated anchors 패턴을 제안합니다. 이렇게 하면 trust anchor 로테이션을 모든 클러스터를 건드리지 않고 단일 클러스터 로테이션 절차로 수행할 수 있습니다. 운영 패턴 소개 글이며 새 릴리스나 기능 플래그가 아닙니다.
 
+### 2026년 12월 업데이트: edge-26.12.1
+
+2026년 12월 4일 공개된 edge-26.12.1 릴리스에는 inject 패치 메타데이터 값의 JSON 이스케이프 수정, destination 스트림이 끊길 때 federated endpoint를 유지하는 수정, destination 컨트롤러의 Server 삭제 tombstone 처리, namespace의 beta native sidecar 어노테이션을 주입 시 상속하는 수정, Go 1.26.11 빌드 전환이 포함되었습니다. 자세한 내용은 [릴리스 노트](https://github.com/linkerd/linkerd2/releases/tag/edge-26.12.1)를 참고하세요.
+
 ### 2026년 11월 업데이트: edge-26.11.3
 
 2026년 11월 27일 공개된 edge-26.11.3 릴리스는 유지 보수 성격의 edge 릴리스입니다. destination 컨트롤러 수정 2건(스트림이 끊길 때 federated endpoint를 유지, Server 삭제 tombstone 처리), 어노테이션의 잘못된 포트 형식에 대한 Kubernetes 수준 경고 추가, Go 1.26.11 빌드 전환과 의존성 업데이트가 포함되었습니다. 자세한 내용은 [릴리스 노트](https://github.com/linkerd/linkerd2/releases/tag/edge-26.11.3)를 참고하세요.

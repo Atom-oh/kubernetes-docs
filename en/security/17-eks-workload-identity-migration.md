@@ -1,6 +1,6 @@
 # Migrate EKS node IAM permissions to IRSA and Pod Identity
 
-> **Last Updated**: November 21, 2026
+> **Last Updated**: December 7, 2026
 
 When an application's S3 permission is attached to the EC2 node's instance profile — the node IAM role — every Pod on that node that can reach the instance metadata service (IMDS) gets the same permission. A grant added for one payments Pod also opens to the log shipper and the batch Jobs on the node. CloudTrail records all of them as the same node instance session, so you cannot tell which workload made a call.
 
@@ -41,6 +41,10 @@ With an IMDS response hop limit of 2 or more, an ordinary Pod without host netwo
 2. **Role and association.** The role trusts the service principal `pods.eks.amazonaws.com` for `sts:AssumeRole` and `sts:TagSession`. There is no per-cluster provider, so the same role works in another cluster without a trust policy change. The binding is an association in the EKS API (cluster, namespace, ServiceAccount → role); no Kubernetes object is annotated.
 3. **Injection at Pod creation.** For a ServiceAccount with an association, EKS injects `AWS_CONTAINER_CREDENTIALS_FULL_URI=http://169.254.170.23/v1/credentials`, `AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE` and a projected token for the audience `pods.eks.amazonaws.com` into new Pods.
 4. **Credential lookup.** The SDK sends the token to the agent on its node. The agent calls EKS Auth with the node role's `eks-auth:AssumeRoleForPodIdentity` permission (part of `AmazonEKSWorkerNodePolicy`). EKS Auth validates the token and the association, assumes the role and returns credentials with session tags such as `eks-cluster-arn`, `kubernetes-namespace` and `kubernetes-service-account`. The node role keeps only the permission the agent needs to call EKS Auth; the application's business permission lives on the Pod Identity role. [How Pod Identity works](https://docs.aws.amazon.com/eks/latest/userguide/pod-id-how-it-works.html)
+
+### December 2026 update: agent and workload identity (Preview)
+
+On December 1, 2026, [Amazon EKS announced support for agent and workload identity from AWS IAM, in preview](https://aws.amazon.com/about-aws/whats-new/2026/12/eks-supports-iam-for-agents-preview/). Building on EKS Pod Identity, each agent or workload gets its own verifiable IAM identity that stays with the workload regardless of which role it uses, so access can be granted to a specific workload and its activity audited against a single identity both inside and outside AWS. An IAM role still controls what a Pod can access; the preview adds the workload-level identity on top. This is a preview feature announced alongside [IAM's matching announcement](https://aws.amazon.com/about-aws/whats-new/2026/12/aws-iam-agent-workload-identity/) — verify its scope, supported Regions and API shape in the EKS documentation before building on it.
 
 ## IRSA and Pod Identity compared
 

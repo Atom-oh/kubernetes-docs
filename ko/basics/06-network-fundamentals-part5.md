@@ -276,6 +276,8 @@ RFC 3022는 Basic NAT와 NAPT를 "전통적 NAT"로 정의합니다. 세션은 �
 
 ---
 
+<a id="cloud-mapping"></a>
+
 ## 7. 클라우드에서는
 
 [Part 4](./06-network-fundamentals-part4.md)는 전통적 개념과 AWS의 대응을 넓게 비교했습니다. 이 표는 이 문서에서 다룬 **장비와 결정**에 한정해 무엇이 같고 무엇이 다른지 정리합니다.

@@ -21,7 +21,7 @@ Proceed to chapter 1 when you can explain and reproduce the following:
 
 Use the [beginner capstone](../beginner/08-container-cloud-capstone.md) to revisit missing skills. Complete [guest tool preparation](../beginner/README.md#guest-tools) when a host command is unavailable.
 
-## Nine workbooks {#course-map}
+## Eleven workbooks {#course-map}
 
 Each row follows **reading → experiment or design validation → evidence → explained quiz**. External courses supply reading scope; these workbooks supply a way to assess your own results.
 
@@ -36,6 +36,8 @@ Each row follows **reading → experiment or design validation → evidence → 
 | 7 | [WAN and hybrid connectivity design](07-wan-hybrid-connectivity.md) · [Quiz](../../quizzes/networking/expert/07-wan-hybrid-connectivity-quiz.md) | Predicted path in each direction, failover rule, time and what shrinks (bandwidth, MTU) when a link fails |
 | 8 | [CDN and edge delivery design](08-cdn-edge-delivery.md) · [Quiz](../../quizzes/networking/expert/08-cdn-edge-delivery-quiz.md) | Where a request is answered, explained from response headers, and an edge-to-origin path reachable only through CloudFront |
 | 9 | [Edge security: WAF and DDoS defense](09-edge-security-waf-ddos.md) · [Quiz](../../quizzes/networking/expert/09-edge-security-waf-ddos-quiz.md) | Where each attack layer is stopped, and a count-mode WAF rule plan with a rollback trigger |
+| 10 | [L3 and L4 switches: forwarding hardware and load balancing](10-l3-l4-switching-load-balancing.md) · [Quiz](../../quizzes/networking/expert/10-l3-l4-switching-load-balancing-quiz.md) | A worked hardware lookup (SVI, FIB, adjacency rewrite), packet headers for inline (destination) NAT, one-arm SNAT and DSR, and a VIP migration sheet from an on-premises L4 switch pair to an internal NLB or ALB |
+| 11 | [WAF rule engineering: rule anatomy, OWASP CRS and AWS WAF tuning](11-waf-rule-engineering.md) · [Quiz](../../quizzes/networking/expert/11-waf-rule-engineering-quiz.md) | The narrowest exclusion for a false positive in CRS and AWS WAF form, a regression test corpus and promotion criteria |
 
 Existing references remain useful: [protocol foundations](../../basics/06-network-fundamentals-part1.md), [kernel networking](../../kernel/02-network-stack.md), [Calico BGP](../calico/04-bgp-deep-dive.md), [Cilium](../cilium/README.md), and [VPC CNI](../01-vpc-cni.md).
 
