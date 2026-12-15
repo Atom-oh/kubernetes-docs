@@ -1,8 +1,8 @@
 # 07. WAN과 하이브리드 연결 설계
 
-> **마지막 업데이트**: 2026년 12월 14일
+> **마지막 업데이트**: 2026년 12월 15일
 > **실습 경계**: 설계 검토(desk check)만 수행합니다. 이 워크북은 회선, VPN, Direct Connect, Transit Gateway를 만들지 않습니다.
-> **검증 상태**: AWS Direct Connect·Site-to-Site VPN·Transit Gateway 사용자 가이드와 RFC를 확인했으며, 집필 중 실제 연결을 **구성하거나 측정하지 않았습니다**.
+> **검증 상태**: AWS Direct Connect·Site-to-Site VPN·Transit Gateway 사용자 가이드와 RFC를 확인했으며, 집필 중 실제 연결을 **구성하거나 측정하지 않았습니다**. 2026년 12월 업데이트는 Transit Gateway 정책 테이블·1:1 NAT·네트워크 기능 attachment 페이지와 Site-to-Site VPN 데이터 보호 페이지를 읽고 썼습니다. AWS Interconnect, Cloud WAN, Multipath Resilience, Route 53 항목은 What's New 게시물만 근거로 요약했으므로, 게시물에 없는 한도와 동작은 검증되지 않았습니다.
 
 이 워크북의 목표는 온프레미스 사이트와 AWS 리전을 잇는 경로를 **방향별로 예측**하고, 링크 하나가 끊겼을 때 어떤 규칙이 다음 경로를 고르는지, 얼마나 걸리는지, 무엇이 작아지는지(대역, MTU)를 근거와 함께 설명하는 것입니다.
 
@@ -55,6 +55,18 @@ AWS 쪽에서 SD-WAN 장비를 VPC에 두고 Transit Gateway와 BGP로 연결할
 
 **실무 포인트:** "VPN 터널이 두 개이니 이중화가 끝났다"고 보고하지 않습니다. 두 터널은 AWS 쪽 엔드포인트의 이중화이며, 고객 게이트웨이 장비 하나와 인터넷 회선 하나를 공유한다면 그 둘이 단일 장애점입니다. 고객 쪽 장비나 회선을 이중화하려면 고객 게이트웨이를 하나 더 두고 VPN 연결을 하나 더 만듭니다.
 
+### 2026년 12월 업데이트: 양자 내성(post-quantum) 키 교환
+
+[2026년 11월 19일 발표](https://aws.amazon.com/about-aws/whats-new/2026/11/site-to-site-vpn-post-quantum/)로 Site-to-Site VPN 터널이 양자 내성 키 교환 방식을 쓸 수 있게 되었습니다. `CreateVpnConnection`과 `ModifyVpnTunnelOptions` API의 터널 옵션으로 구성하며, 추가 요금이 없고 Site-to-Site VPN을 제공하는 모든 상용 리전과 AWS GovCloud (US) 리전에서 쓸 수 있습니다.
+
+[VPN 데이터 보호 페이지](https://docs.aws.amazon.com/vpn/latest/s2svpn/data-protection.html)가 설명하는 방식은 다음과 같습니다.
+
+- **IKEv2 터널에만** 적용됩니다. 최초 Diffie-Hellman 교환 뒤에 RFC 9370이 정의한 추가 키 교환 라운드를 최대 7개까지 더할 수 있습니다.
+- ML-KEM(NIST FIPS 203)을 쓰는 라운드가 있으면 터널 키를 Diffie-Hellman 교환과 ML-KEM 교환 **양쪽**에서 함께 도출합니다(하이브리드 키 교환).
+- 켜려면 phase 1과 phase 2에 추가 키 교환 라운드를 넣고 방식 35(ML-KEM-512), 36(ML-KEM-768), 37(ML-KEM-1024) 중 하나를 허용합니다. 이 옵션을 구성하기 전까지 기존 터널은 바뀌지 않습니다.
+
+**설계 영향:** 고객 게이트웨이가 RFC 9370과 고른 방식을 지원해야 합니다. 라운드를 `required`로 지정했는데 장비가 지원하지 않으면 **터널이 수립되지 않습니다**. 6절의 장애 조치 설계에서는 백업 경로가 소리 없이 사라지는 셈이므로, 터널이나 연결을 하나씩 바꾸고 변경 뒤 두 터널의 `TunnelState`를 확인합니다. IKEv1 터널은 이 기능의 대상이 아니므로 현재 설정을 유지합니다.
+
 ## 4. Direct Connect
 
 **정의:** Direct Connect는 고객 네트워크를 표준 Ethernet 광 케이블로 Direct Connect 로케이션의 AWS 라우터에 연결하고, 그 위에 **가상 인터페이스(VIF)** 를 만들어 VPC나 AWS 공개 서비스에 도달하는 서비스입니다. 인터넷 서비스 제공자를 경로에서 거치지 않습니다. 고객 장비는 802.1Q VLAN, BGP, BGP MD5 인증을 지원해야 합니다.
@@ -95,13 +107,33 @@ LAG는 **용량**을 늘리지만 같은 장비·같은 로케이션에서 끝�
 
 **MACsec:** 일부 로케이션의 10, 100, 400 Gbps **전용** 연결에서 지원하며, 1 Gbps 전용 연결과 호스티드 연결에서는 지원하지 않습니다. 홉 단위 L2 암호화이므로 고객 장비가 AWS 장비와 직접 L2 인접해야 하고, 중간의 last-mile 구간이 L2에 투명해야 합니다. 256비트 키만 지원하며, 100·400 Gbps에서는 확장 패킷 번호(XPN)가 필요합니다. LAG에서는 한 시점에 MACsec 키 하나가 모든 링크에 쓰입니다.
 
+### 2026년 12월 업데이트: AWS Interconnect의 last mile과 multicloud
+
+**Interconnect - last mile**은 데이터 센터, 지점, 코로케이션 시설에서 AWS까지의 관리형 프라이빗 연결입니다. cross-connect를 주문하거나 라우터를 구성하지 않고 AWS 콘솔이나 파트너 포털에서 주문합니다. [2026년 12월 4일 Megaport GA 발표](https://aws.amazon.com/about-aws/whats-new/2026/12/interconnect-last-mile-ga-megaport/)와 [2026년 11월 30일 AT&T GA 발표](https://aws.amazon.com/about-aws/whats-new/2026/11/interconnect-last-mile-ga-att/)에 따르면 다음과 같습니다.
+
+- 모든 연결은 기본으로 **물리적으로 분리된 두 로케이션과 이중화 링크 4개**에 걸쳐 프로비저닝되며, **Direct Connect 포트까지** 99.99% 가용성 SLA와 무중단 유지 관리가 적용됩니다.
+- AWS와 파트너 엣지 장비 사이 트래픽은 기본으로 MACsec으로 암호화됩니다.
+- 대역은 콘솔에서 필요할 때 1 Gbps부터 100 Gbps까지 늘릴 수 있습니다.
+- 프리뷰 게시물([Megaport, 2026년 10월 22일](https://aws.amazon.com/about-aws/whats-new/2026/10/aws-announces-AWS-interconnect-last-mile-megaport-preview/), [Equinix, 2026년 11월 4일](https://aws.amazon.com/about-aws/whats-new/2026/11/interconnect-last-mile-preview-equinix/))에서는 리전, 대역, **Direct Connect 게이트웨이**를 고릅니다. AWS와 파트너가 용량을 미리 프로비저닝하고, BGP peering, VLAN, ASN은 사용자 대신 구성됩니다.
+
+| 파트너 | 최신 게시물 기준 상태 | AWS가 밝힌 metro |
+|---|---|---|
+| Lumen | GA | 뉴욕, 이어서 북버지니아([2026년 11월 5일](https://aws.amazon.com/about-aws/whats-new/2026/11/interconnect-last-mile-northern-virginia/)) |
+| AT&T | GA(2026년 11월 30일) | 북버지니아. 새너제이는 2026년 12월 말 예정으로 발표 |
+| Megaport | GA(2026년 12월 4일) | 새너제이, 북버지니아 |
+| Equinix | 프리뷰: 1 Gbps 연결 무료 | 새너제이(US West (N. California)로), 북버지니아(US East (N. Virginia)로) |
+
+밝힌 metro는 모두 미국에 있으므로 **아시아 태평양 metro는 목록에 없습니다**. 어느 리전에 닿는지는 별개의 문제입니다. Lumen은 북버지니아 연결로 중국을 제외한 모든 퍼블릭 AWS 리전과 Local Zones에 닿는다고 밝히고, Equinix 프리뷰는 US West (N. California)와 US East (N. Virginia)로 한정되며, 나머지 게시물은 metro만 밝히고 연결이 닿는 리전은 밝히지 않습니다. 연결이 Direct Connect 게이트웨이에 붙으므로 이 장의 허용 prefix와 Transit Gateway 규칙을 그대로 적용합니다. 이 연결에서 BFD와 6절의 BGP community가 어떻게 노출되는지는 게시물에 없으며 여기서는 검증하지 않았습니다.
+
+**Interconnect - multicloud**는 AWS와 다른 클라우드 사업자 사이의 프라이빗 연결을 프로비저닝합니다. [2026년 11월 17일 발표](https://aws.amazon.com/about-aws/whats-new/2026/11/aws-announces-AWS-interconnect-multicloud-azure-ga/)로 Google Cloud, Oracle Cloud Infrastructure에 이어 Microsoft Azure와의 연결이 정식 출시되었습니다. Azure와는 US East (N. Virginia), Asia Pacific (Sydney), Europe (Frankfurt)에서만 쓸 수 있고 **아시아 태평양(서울)은 목록에 없습니다**.
+
 ## 5. Transit Gateway
 
-**정의:** Transit Gateway는 VPC와 온프레미스 네트워크 사이의 트래픽을 라우팅하는 리전 단위 가상 라우터입니다. attachment는 패킷의 출발지이자 목적지이며, VPC, VPN 연결, VPN Concentrator, Direct Connect 게이트웨이, Connect, peering을 붙일 수 있습니다.
+**정의:** Transit Gateway는 VPC와 온프레미스 네트워크 사이의 트래픽을 라우팅하는 리전 단위 가상 라우터입니다. attachment는 패킷의 출발지이자 목적지이며, VPC, VPN 연결, VPN Concentrator, Direct Connect 게이트웨이, Connect, peering, 네트워크 기능 attachment(AWS Network Firewall 또는 Gateway Load Balancer 엔드포인트 서비스, 이 절 끝의 업데이트 참고)를 붙일 수 있습니다.
 
 **라우트 테이블 규칙:**
 
-- attachment 하나는 라우트 테이블 **하나에 연결(association)** 되고, 경로는 **여러 테이블로 전파(propagation)** 할 수 있습니다. 전파되는 경로를 필터링할 수는 없습니다.
+- attachment 하나는 라우트 테이블 **하나에 연결(association)** 되고(또는 그 대신 정책 테이블 하나에 연결되며, 아래 업데이트 참고), 경로는 **여러 테이블로 전파(propagation)** 할 수 있습니다. 전파되는 경로를 필터링할 수는 없습니다.
 - 동적 라우팅 VPN은 연결된 라우트 테이블의 경로를 BGP로 고객 게이트웨이에 광고합니다. Direct Connect 게이트웨이 attachment는 허용 prefix로 광고를 정합니다.
 - 같은 목적지에 정적 경로와 전파 경로가 있으면 정적 경로가 우선하고, 전파 경로는 테이블에 나타나지 않습니다.
 - Transit Gateway는 선호 경로만 보여 줍니다. DX와 VPN으로 같은 경로를 받으면 테이블에는 DX 경로만 보이고, VPN 경로는 DX 경로가 더 이상 광고되지 않을 때 나타납니다.
@@ -124,6 +156,38 @@ LAG는 **용량**을 늘리지만 같은 장비·같은 로케이션에서 끝�
 같은 CIDR이 **같은 유형**의 attachment에서 오면 그때 BGP 속성을 비교합니다. AS_PATH가 짧은 경로, MED가 낮은 경로, 지원하는 경우 iBGP보다 eBGP 경로 순입니다. MED 없이 광고된 경로에는 DX attachment에서 0, VPN·Connect attachment에서 100이 기본값으로 붙습니다. ECMP는 서로 다른 attachment 유형 사이에서는 지원하지 않으며(예: VPN과 VPC), 그때는 위 평가 순서로 한 경로가 고릅니다.
 
 **MTU와 대역:** VPC, Direct Connect, Connect, peering 사이 트래픽의 MTU는 8500바이트이고 VPN을 지나는 트래픽은 1500바이트입니다. Transit Gateway는 모든 패킷에 MSS clamping을 적용합니다. Path MTU Discovery는 VPC와 Connect attachment로 들어오는 트래픽에만 지원하고 VPN, Direct Connect, peering attachment에서는 지원하지 않습니다. VPC attachment와 DX 게이트웨이 연결의 대역은 가용 영역당 각 방향 최대 100 Gbps입니다.
+
+<a id="tgw-2026-updates"></a>
+
+### 2026년 12월 업데이트: 정책 테이블, 1:1 NAT, 네트워크 기능 attachment
+
+**정책 기반 라우팅(PBR).** [2026년 7월 30일 발표](https://aws.amazon.com/about-aws/whats-new/2026/07/aws-transit-gateway-policy-based-routing/)로 PBR이 Transit Gateway를 제공하는 모든 상용 리전에서 정식 출시되었고, [2026년 12월 14일 발표](https://aws.amazon.com/about-aws/whats-new/2026/12/aws-transit-gateway-policy-based-routing/)로 AWS GovCloud (US-East)와 AWS GovCloud (US-West)까지 넓어졌습니다. 표준 Transit Gateway 요금 외 추가 요금은 없습니다. [정책 테이블 개념](https://docs.aws.amazon.com/vpc/latest/tgw/tgw-policy-tables-concepts.html)과 [제한 사항](https://docs.aws.amazon.com/vpc/latest/tgw/tgw-policy-tables-limitations.html) 페이지 기준으로 정리하면 다음과 같습니다.
+
+- attachment 하나는 **정책 테이블과 라우트 테이블 중 하나에만** 연결됩니다. 둘 다는 안 됩니다.
+- 정책 규칙은 출발지 CIDR, 목적지 CIDR, 프로토콜, 출발지 포트, 목적지 포트를 조합해 매칭하고(비운 필드는 모든 값과 매칭, 포트 범위는 TCP `6`과 UDP `17`에서만 적용) **대상 라우트 테이블**을 지정합니다. 고객 규칙(번호 1~50,000)은 오름차순으로 평가되며 **처음 매칭된 규칙이 이깁니다**. Cloud WAN peering의 세그먼트 격리처럼 AWS가 만드는 시스템 관리 항목(규칙 번호 `*`)은 고객 규칙보다 먼저 평가됩니다.
+- **어떤 규칙에도 매칭되지 않으면 패킷은 버려집니다**(암묵적 거부). 매칭되지 않은 트래픽도 라우트 테이블로 보내야 한다면 높은 번호에 catch-all 규칙을 둡니다.
+
+PBR은 위의 평가 순서를 대체하지 않고, 그 순서를 **어느 라우트 테이블에서** 돌릴지를 고릅니다. 선택된 테이블은 여전히 최장 prefix와 attachment 유형 순서로 전달합니다.
+
+**6절 장애 조치 설계의 함정:** **Site-to-Site VPN이나 Connect** attachment에 정책 테이블을 연결하면 그 피어로 가는 **BGP 경로 광고가 모두 멈춥니다**. Direct Connect 게이트웨이 attachment는 허용 prefix 광고를 계속합니다. 백업 VPN은 [AWS Networking 블로그](https://aws.amazon.com/blogs/networking-and-content-delivery/introducing-policy-based-routing-for-aws-transit-gateway/)의 참조 아키텍처처럼 라우트 테이블에 연결된 상태로 둡니다. 같은 글은 운영 규칙 두 가지를 덧붙입니다. 응답이 같은 상태 기반 방화벽을 지나도록 정방향 규칙마다 역방향 규칙을 두고, 프로토콜이나 포트로 매칭하는 규칙은 단편화된 패킷에 적용되지 않을 수 있다는 점입니다.
+
+**1:1 NAT.** [2026년 10월 23일 발표](https://aws.amazon.com/about-aws/whats-new/2026/10/aws-transit-gateway-cloud-wan-1-1-nat/)로 Transit Gateway와 Cloud WAN이 Regional private NAT gateway 통합을 통해 attachment 자체에서 주소를 변환합니다. 두 서비스가 운영되는 모든 상용 리전에서 쓸 수 있고 요금은 Amazon VPC 요금 페이지에 있습니다. [1:1 NAT 페이지](https://docs.aws.amazon.com/vpc/latest/tgw/tgw-nat.html)의 정의는 다음과 같습니다.
+
+- 규칙 하나는 **attachment 하나**의 원본 CIDR 하나를 **prefix 길이가 같은** NAT CIDR 하나로 매핑합니다. 호스트 비트는 유지되고(`10.0.0.5`가 `100.64.1.5`로) 포트는 바뀌지 않습니다.
+- 변환은 **상태가 없고(stateless)** 양방향으로 동작하므로 어느 쪽에서도 연결을 시작할 수 있습니다. **IPv4 전용**이며 IPv6는 변환 없이 지나갑니다.
+- VPC, Direct Connect 게이트웨이, Site-to-Site VPN, Connect, peering, VPN Concentrator attachment에서 지원하며, Cloud WAN peering·라우트 테이블 attachment, 네트워크 기능 attachment, Client VPN에서는 지원하지 않습니다. **appliance mode**가 켜진 VPC attachment에는 NAT를 켤 수 없고, Connect attachment와 그 transport attachment에 NAT를 동시에 켤 수도 없습니다.
+- CIDR이 완전히 같은 두 네트워크는 **양쪽 모두** 변환합니다. 한쪽만 변환하면 변환하지 않은 VPC가 응답을 자기 CIDR 안의 주소로 보고 로컬로 전달해 버려 연결이 실패합니다.
+
+평가 순서 2번의 "시스템 경로(1:1 NAT용)"가 바로 이 NAT 경로입니다. [라우팅 동작 페이지](https://docs.aws.amazon.com/vpc/latest/tgw/tgw-nat-routing.html)에 따르면 Direct Connect 게이트웨이나 BGP VPN attachment에서 `NatSystemRouteSupport`가 `enable`(기본값)이면, NAT CIDR의 시스템 경로는 고객 네트워크가 원본 CIDR과 겹치는 경로를 광고하는 동안에만 활성이고 그렇지 않으면 **blackhole**이 됩니다. 규칙은 attachment 단위이므로 DX 게이트웨이 attachment의 변환이 백업 VPN으로 따라가지 않습니다. 두 경로 모두에 같은 규칙을 두지 않으면 장애 조치 경로에서 주소가 달라집니다. 규칙을 바꾸는 동안 잠깐 트래픽 손실이 있을 수 있다고 AWS가 안내하므로 변경은 유지 관리 시간에 합니다.
+
+**Gateway Load Balancer 유형의 네트워크 기능 attachment.** [2026년 11월 17일 발표](https://aws.amazon.com/about-aws/whats-new/2026/11/transit-gateway-gwlb-integration/)로 Transit Gateway가 Gateway Load Balancer 엔드포인트 서비스(다른 계정의 것도 가능)에 바로 붙을 수 있습니다. Transit Gateway가 고른 가용 영역마다 GWLB 엔드포인트를 하나씩 만들고 관리하므로([attachment 가이드](https://docs.aws.amazon.com/vpc/latest/tgw/manage-nf-attachment-gwlb.html) 기준 최대 16개 가용 영역), 검사 VPC에 엔드포인트 전용 서브넷과 라우트 테이블이 필요 없습니다. [네트워크 기능 attachment](https://docs.aws.amazon.com/vpc/latest/tgw/tgw-nf-fw.html)는 라우트 테이블 연결과 **정적 경로만** 지원하며 전파는 지원하지 않습니다. [같은 날 발표](https://aws.amazon.com/about-aws/whats-new/2026/11/transit-gateway-firewall-context-sharing/)된 컨텍스트 공유를 쓰면 Transit Gateway가 방화벽으로 보내는 트래픽에 출발지 attachment, VPC, 서브넷, 보안 그룹 정보를 담습니다. 두 기능 모두 서비스가 운영되는 상용 리전 중 중동(바레인)과 중동(UAE)을 뺀 곳과 GovCloud (US) 리전에서 쓸 수 있습니다. 검사 경로 설계와 한계는 [GWLB와 GENEVE 검사](../../security/16-gwlb-geneve-inspection.md#tgw-network-function-attachment)에서 다루고, 이 장에서는 라우트 테이블에 나타나는 attachment 유형이 하나 늘었다는 점만 기록합니다.
+
+### 2026년 12월 업데이트: Cloud WAN과 리전 간 복원력
+
+- **Direct Connect attachment의 BGP community**([2026년 11월 12일](https://aws.amazon.com/about-aws/whats-new/2026/11/cloud-wan-bgp-community-directconnect/)): Cloud WAN 라우팅 정책은 그동안 Site-to-Site VPN과 Connect attachment의 BGP community만 평가했습니다. 이제 Direct Connect attachment의 community도 평가하므로, 온프레미스에서 경로에 의도를 태깅하고 Cloud WAN 안에서 필터링이나 경로 선호(예: 운영 대 재해 복구)를 적용한 뒤 community를 Direct Connect로 되돌려 전파할 수 있습니다. 이는 Cloud WAN 정책의 매칭 조건이며, 6절에서 Direct Connect가 직접 반영하는 `7224:7xxx` local preference community와는 별개입니다.
+- **Flow Logs**([2026년 11월 11일](https://aws.amazon.com/about-aws/whats-new/2026/11/aws-cloud-wan-flow-logs/)): core network 전체, core network edge 하나, 개별 attachment 단위로 VPC Flow Logs를 켤 수 있습니다. 레코드에는 주소, 포트, 프로토콜, 트래픽 양, 패킷 손실 카운터와 함께 Cloud WAN 메타데이터(세그먼트, 리전, 서비스 삽입 hop, attachment)가 들어가며 CloudWatch Logs, S3, Data Firehose로 보냅니다. Cloud WAN 자체 요금은 없고 대상 서비스 요금만 붙습니다.
+- **Policy Dry Run**([2026년 12월 2일](https://aws.amazon.com/about-aws/whats-new/2026/12/aws-cloud-wan-policy-dry-run/)): 새 core network 정책 버전이 만들 경로를 현재 적용된 경로와 모든 세그먼트, 네트워크 기능 그룹, edge 로케이션에서 비교해 경로마다 추가·삭제·수정·변경 없음을 표시하고 겹치는 경로를 알려 줍니다. 읽기 전용이며 배포를 막지 않으므로, 승인 관문이 아니라 변경 검토에 첨부하는 증거로 씁니다.
+- **Multipath Resilience**([2026년 11월 17일](https://aws.amazon.com/about-aws/whats-new/2026/11/vpc-tgw-cloudwan-99999-sla/)): 리전 간 VPC peering, 리전 간 Transit Gateway peering attachment, Cloud WAN의 리전 간 트래픽에 대해 각 패킷의 사본을 물리적으로 다른 경로로 보내고 먼저 도착한 사본을 전달하며, 99.999% 가용성 SLA가 붙습니다. US East (N. Virginia), US East (Ohio), US West (N. California), US West (Oregon), Europe (Ireland)에서 정식 출시되었고 **아시아 태평양(서울)은 목록에 없습니다**. 게시물은 이 AWS 백본 경로로 범위를 한정하고 Direct Connect나 VPN 구간을 언급하지 않으므로, 4절의 하이브리드 SLA는 별도 행으로 유지합니다.
 
 <a id="failover-design"></a>
 
@@ -177,6 +241,15 @@ BFD가 장애를 감지하면 BGP 이웃 관계가 hold time 만료를 기다리
 ### 2026년 12월 업데이트: 유지 관리 신호 BGP community
 
 [2026년 12월 9일 발표](https://aws.amazon.com/about-aws/whats-new/2026/12/direct-connect-maintenance-bgp/)로 Direct Connect가 유지 관리에 들어가는 endpoint의 경로에 BGP community 두 개를 붙입니다: `7224:2200`과 RFC 8326 GRACEFUL_SHUTDOWN well-known community(`65535:0`). 경로가 철회되기 전에 트래픽을 미리 전환할 수 있는 명시적 신호입니다. 기존의 유지 관리 전 AS_PATH prepend도 계속 적용되지만, 고객 네트워크가 자체적으로 다양한 길이의 prepend를 쓰는 경우 prepend만으로는 트래픽이 옮겨 가지 않을 수 있었습니다. 고객 라우터에서 이 community를 매칭해 해당 경로의 선호도를 낮추는 정책을 두면, 위의 장애 조치 설계를 계획된 유지 관리에도 적용할 수 있습니다.
+
+### 2026년 12월 업데이트: 하이브리드 경로의 DNS 장애 조치와 질의 해석
+
+BGP는 패킷을 경로 사이에서 옮기고, DNS는 클라이언트를 엔드포인트 사이에서 옮깁니다. Route 53의 두 변경이 하이브리드 설계에 이 두 번째 계층을 더합니다.
+
+- **프라이빗 엔드포인트 상태 확인**([2026년 11월 19일](https://aws.amazon.com/about-aws/whats-new/2026/11/route-53-private-endpoint-health-checks/)): Route 53이 IP 주소, 도메인, 포트로 지정한 프라이빗 대상을 HTTP, HTTPS, TCP로 상태 확인할 수 있습니다. Direct Connect나 Site-to-Site VPN으로 VPC에서 닿는 온프레미스 엔드포인트도 대상이 되며, 결과를 프라이빗 호스팅 영역의 레코드에 연결하므로 CloudWatch 경보와 Lambda로 만든 제어 루프가 필요 없어집니다. AWS는 감지와 DNS 장애 조치가 분 단위가 아닌 초 단위로 끝나도록 설계되었다고 밝히지만 게시물에 고정 값은 없습니다. 위 시간 예산에는 **측정 전 가정**으로 적습니다. 모든 상용 리전에서 쓸 수 있습니다.
+- **Cloud WAN을 통한 Global Resolver**([2026년 11월 17일](https://aws.amazon.com/about-aws/whats-new/2026/11/route-53-global-resolver-cloud-wan/)): 온프레미스 클라이언트가 기존 Direct Connect나 VPN 연결을 거쳐, Cloud WAN 안의 주소와 겹치지 않게 고른 프라이빗 anycast 주소(IPv4 또는 IPv6)로 DNS 질의를 보냅니다. 켜 둔 두 개 이상의 리전 사이에서 자동으로 장애 조치되며, DNS view로 Cloud WAN 세그먼트마다 적용할 프라이빗 호스팅 영역과 DNS Firewall 규칙을 정합니다. Global Resolver와 Cloud WAN을 모두 제공하는 리전에서 쓸 수 있습니다.
+
+**설계 점검:** DNS 상태 확인과 BGP 장애 조치가 같은 장애에 반응한다면 둘 다 시나리오 표에 적고 결과가 일치하는지 확인합니다. DNS는 클라이언트를 DR 사이트로 보냈는데 BGP는 여전히 주 경로를 선호하는 경우(또는 그 반대)도 그 자체로 비대칭 장애입니다.
 
 ## 7. 터널을 지나는 MTU와 MSS
 
@@ -309,6 +382,7 @@ AWS Site-to-Site VPN
 - [Tunnel options](https://docs.aws.amazon.com/vpn/latest/s2svpn/VPNTunnels.html), [Configure tunnel options](https://docs.aws.amazon.com/vpn/latest/s2svpn/tunnel-configure.html)
 - [Routing options](https://docs.aws.amazon.com/vpn/latest/s2svpn/VPNRoutingTypes.html), [Static and dynamic routing](https://docs.aws.amazon.com/vpn/latest/s2svpn/vpn-static-dynamic.html), [Route tables and route priority](https://docs.aws.amazon.com/vpn/latest/s2svpn/vpn-route-priority.html)
 - [Site-to-Site VPN quotas](https://docs.aws.amazon.com/vpn/latest/s2svpn/vpn-limits.html) (대역, PPS, MTU, 경로 수)
+- [Data protection in Site-to-Site VPN](https://docs.aws.amazon.com/vpn/latest/s2svpn/data-protection.html) (하이브리드 양자 내성 키 교환, ML-KEM 방식 35~37)
 - [Best practices for a customer gateway device](https://docs.aws.amazon.com/vpn/latest/s2svpn/cgw-best-practice.html) (IKEv2, 암호화 전 단편화, 알고리즘별 MTU/MSS)
 - [Monitor VPN tunnels using CloudWatch](https://docs.aws.amazon.com/vpn/latest/s2svpn/monitoring-cloudwatch-vpn.html)
 - [AWS 지식 센터: BGP 로그로 VPN 터널 장애 분석](https://repost.aws/knowledge-center/vpn-bgp-logs-troubleshoot-tunnel) (기본 hold time 30초)
@@ -319,11 +393,20 @@ AWS Transit Gateway
 - [How AWS Transit Gateway works](https://docs.aws.amazon.com/vpc/latest/tgw/how-transit-gateways-work.html) (attachment, 연결·전파, 경로 평가 순서, ECMP)
 - [Transit Gateway quotas](https://docs.aws.amazon.com/vpc/latest/tgw/transit-gateway-quotas.html) (대역, MTU, MSS clamping, PMTUD)
 - [AWS Transit Gateway pricing](https://aws.amazon.com/transit-gateway/pricing/)
+- [Policy table concepts](https://docs.aws.amazon.com/vpc/latest/tgw/tgw-policy-tables-concepts.html), [Policy table limitations](https://docs.aws.amazon.com/vpc/latest/tgw/tgw-policy-tables-limitations.html), [Introducing policy-based routing for AWS Transit Gateway](https://aws.amazon.com/blogs/networking-and-content-delivery/introducing-policy-based-routing-for-aws-transit-gateway/)
+- [1:1 NAT in AWS Transit Gateway](https://docs.aws.amazon.com/vpc/latest/tgw/tgw-nat.html), [Routing behavior for 1:1 NAT](https://docs.aws.amazon.com/vpc/latest/tgw/tgw-nat-routing.html)
+- [Network function attachments](https://docs.aws.amazon.com/vpc/latest/tgw/tgw-nf-fw.html), [Manage a network function attachment of type Gateway Load Balancer](https://docs.aws.amazon.com/vpc/latest/tgw/manage-nf-attachment-gwlb.html)
+
+AWS Interconnect, Cloud WAN, Route 53 (2026년 12월 업데이트에서 인용한 What's New 게시물 외)
+
+- [AWS Interconnect User Guide](https://docs.aws.amazon.com/interconnect/latest/userguide/what-is-interconnect.html)
+- [Cloud WAN Flow Logs](https://docs.aws.amazon.com/network-manager/latest/cloudwan/cwan-flow-logs), [Cloud WAN routing policies](https://docs.aws.amazon.com/network-manager/latest/cloudwan/cloudwan-routing-policies.html)
+- [Route 53 health checks for private endpoints](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/health-checks-private-endpoints.html), [Route 53 Global Resolver](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/gr-what-is-global-resolver.html)
 
 표준·벤더 문서
 
 - [RFC 5880: Bidirectional Forwarding Detection](https://www.rfc-editor.org/rfc/rfc5880.html)
-- [RFC 7296: IKEv2](https://www.rfc-editor.org/rfc/rfc7296.html), [RFC 4303: ESP](https://www.rfc-editor.org/rfc/rfc4303.html), [RFC 3948: UDP Encapsulation of IPsec ESP Packets](https://www.rfc-editor.org/rfc/rfc3948.html)
+- [RFC 7296: IKEv2](https://www.rfc-editor.org/rfc/rfc7296.html), [RFC 9370: Multiple Key Exchanges in IKEv2](https://www.rfc-editor.org/rfc/rfc9370.html), [RFC 4303: ESP](https://www.rfc-editor.org/rfc/rfc4303.html), [RFC 3948: UDP Encapsulation of IPsec ESP Packets](https://www.rfc-editor.org/rfc/rfc3948.html)
 - [RFC 4271: BGP-4](https://www.rfc-editor.org/rfc/rfc4271.html), [RFC 1997: BGP Communities](https://www.rfc-editor.org/rfc/rfc1997.html), [RFC 6996: Autonomous System Reservation for Private Use](https://www.rfc-editor.org/rfc/rfc6996.html)
 - [RFC 1918](https://www.rfc-editor.org/rfc/rfc1918.html), [RFC 5737](https://www.rfc-editor.org/rfc/rfc5737.html) (예시 주소)
 - [MEF 70.2: SD-WAN Service Attributes and Service Framework](https://www.mplify.net/resources/mef-70-2-sd-wan-service-attributes-and-service-framework/)

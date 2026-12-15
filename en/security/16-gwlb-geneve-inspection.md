@@ -1,7 +1,7 @@
 # GWLB and GENEVE: Symmetric Inspection Paths and Failure Validation
 
 > **Review basis**: Official AWS Gateway Load Balancer, PrivateLink, TGW and NAT documentation, RFC 8926 and vendor integration guides.
-> **Last Updated**: October 15, 2026
+> **Last Updated**: December 15, 2026
 
 GWLB distributes original IP flows to GENEVE-compatible security appliances. GWLBE is a route target in the consumer VPC; inspection policies reside in appliances. This guide follows [Palo Alto/Fortinet selection](./15-ngfw-paloalto-fortinet.md) with path, session and failure verification. Route tables and acceptance criteria are design examples, not complete IaC or deployed results. [S24] [S27]
 
@@ -78,6 +78,48 @@ This is one pattern for central IPv4 egress and inter-VPC inspection. Review act
 Requests are inspected before NAT; responses traverse inspection after reverse translation and return through TGW. Omitting the NAT subnet’s return route can leave only one direction inspected or break stateful sessions. Moving NAT requires revisiting tuples and routes. [S29] [S30]
 
 Verify TGW appliance mode on the central inspection attachment. It selects an inspection-attachment ENI/AZ consistently for both directions of a flow, replacing TGW's default origin-AZ preference and allowing cross-AZ routing. It does not replicate firewall sessions. Validate it separately from GWLB target selection. [S29] [S25] [S32]
+
+<a id="tgw-network-function-attachment"></a>
+
+### December 2026 Update: Transit Gateway network function attachments and context sharing
+
+Since [November 17, 2026][S70], a Transit Gateway can attach directly to the GWLB VPC endpoint service that fronts the appliance fleet. Transit Gateway creates and manages one GWLBE in each Availability Zone you select, so the inspection VPC no longer needs the GWLBE subnets and their route tables from the table above. The endpoint service can be in another account. The post lists all commercial Regions where both services run except Middle East (Bahrain) and Middle East (UAE), plus the GovCloud (US) Regions. [S70] [S71]
+
+The two NAT rows of that table assume a GWLBE inside the inspection VPC, next to a NAT Gateway. The pages read for this update give no egress reference design for a network function attachment, so do not map that layout one-to-one; design NAT placement and its return route separately.
+
+| Review item | What the Transit Gateway guide states |
+|---|---|
+| Attachment type | **Network function**. The Network Firewall type is created from Network Firewall; the Gateway Load Balancer type is created in Transit Gateway by the Transit Gateway owner. [S71] [S72] |
+| Prerequisites | A GWLB with healthy targets and an endpoint service. Encryption Support on the Transit Gateway must be **disabled** (the create request is rejected while it is enabled, enabling or disabling). The caller needs `ec2:DescribeVpcEndpointServices`. [S72] |
+| Cross-account | The endpoint service owner runs `aws ec2 modify-vpc-endpoint-service-permissions --permission-type transit-gateway-attachment`, which accepts only an account root ARN principal. If the service requires acceptance, the attachment stays `pendingAcceptance` until the owner accepts. [S72] |
+| Availability Zones | Up to 16 per attachment, each supported by both the Transit Gateway and the endpoint service; `use1-az3` is not supported. Adding or removing an AZ adds or removes the managed GWLBE; an unsupported AZ rolls the change back. [S72] |
+| Routing | Route table association and **static routes only**; route propagation from the attachment is not supported. [S71] [S73] |
+| Deletion | Remove or replace routes that target the attachment first, or they turn `blackhole` and matching traffic is dropped. For a Network Firewall attachment, delete the firewall in Network Firewall instead of deleting the attachment. [S72] |
+| Quota | No separate quota; the attachment counts toward Transit Gateway attachments. [S72] |
+
+```bash
+# Read-only checks for an existing design (no changes).
+# Network function attachments appear in the list; the resource-type filter
+# documented for this API does not list a network function value.
+aws ec2 describe-transit-gateway-attachments \
+  --filters Name=transit-gateway-id,Values=<tgw-id>
+aws ec2 search-transit-gateway-routes \
+  --transit-gateway-route-table-id <tgw-rtb-id> \
+  --filters Name=type,Values=static
+```
+
+The guide's create command is `aws ec2 create-transit-gateway-network-function-attachment` with `--service-name` and `--availability-zone-ids` (or `--availability-zones`). The attachment changes where the GWLBE lives, not what this chapter asks you to prove: stickiness, health, fail-open behavior and return paths in sections 6 to 8 still need their own evidence. The guide pages read for this update do not describe appliance mode or flow symmetry for network function attachments, so do not assume the appliance-mode behavior described above carries over; verify it in a test environment. [S72] [S73]
+
+**Context sharing.** Transit Gateway can add resource context (the Transit Gateway attachment, VPC, subnet and security groups) to traffic it sends to the firewall, so policies can use AWS resource identity next to IP addresses. You create a context store in AWS Network Manager and associate Transit Gateways with it; the post names AWS Network Firewall and Palo Alto Networks Software Firewalls as consumers. Limits from the Network Manager guide: [S74] [S75]
+
+- One context store per global network, and one context store per Transit Gateway. The Transit Gateways must be registered in the global network first.
+- Context is shared only for traffic routed through a network function attachment of type Network Firewall or Gateway Load Balancer.
+- Context carries at most five security groups. A resource with more than five security groups gets **no** security group context at all, so a rule keyed on one of its security groups no longer matches its traffic.
+- Over intra-Region peering, context survives only when both Transit Gateways use the same context store. Over inter-Region peering it is never shared; traffic carries the peering attachment's context instead.
+
+On the AWS Network Firewall side, [context-aware rules][S76] reference VPC, subnet, security group and Transit Gateway attachment IDs (context IDs) in the rule source for any protocol, and in the destination only for TCP-based rules, because the firewall learns the destination from return traffic. They work only on Transit Gateway-attached firewalls with a context store, and flow and alert logs record the context IDs. A rule keyed on a VPC or subnet also covers resources created later, which is the point, and also the reason to review such rules as carefully as broad CIDRs. [S76] [S77]
+
+Two related Transit Gateway changes affect this design. TGW 1:1 NAT cannot be enabled on a VPC attachment with appliance mode enabled, so a NAT mapping cannot sit on the central inspection attachment that this section recommends running in appliance mode. Policy-based routing can send only selected 5-tuples to the inspection attachment. Both are described in [WAN and hybrid connectivity](../networking/expert/07-wan-hybrid-connectivity.md#tgw-2026-updates). [S78]
 
 ### Internet ingress needs a separate design
 
@@ -197,7 +239,7 @@ Acceptance should combine **business SLOs, observed inspection/blocking, old/new
 
 ## References and Research Basis
 
-Primary sources accessed on 2026-10-15. Recheck advisories and constraints for the selected product/branch before changes.
+Primary sources accessed on 2026-10-15; S70 to S78 were accessed on 2026-12-15. Recheck advisories and constraints for the selected product/branch before changes.
 
 - [S24: AWS: Gateway Load Balancers][S24]
 - [S25: AWS GWLB: Target group attributes][S25]
@@ -214,6 +256,15 @@ Primary sources accessed on 2026-10-15. Recheck advisories and constraints for t
 - [S40: AWS EC2 API: CreateVpcEndpoint parameters][S40]
 - [S42: AWS GWLB: Target groups][S42]
 - [S44: EKS: Outbound internet access and SNAT][S44]
+- [S70: AWS What's New: Transit Gateway native integration with Gateway Load Balancer (2026-11-17)][S70]
+- [S71: AWS Transit Gateway: Network function attachments][S71]
+- [S72: AWS Transit Gateway: Manage a network function attachment of type Gateway Load Balancer][S72]
+- [S73: AWS Transit Gateway: Route traffic through a network function attachment][S73]
+- [S74: AWS What's New: Transit Gateway shares resource context with firewalls (2026-11-17)][S74]
+- [S75: AWS Network Manager: Context sharing with security services][S75]
+- [S76: AWS What's New: Network Firewall context-aware rules with Transit Gateway-attached firewalls (2026-11-16)][S76]
+- [S77: AWS Network Firewall: Context-aware rules][S77]
+- [S78: AWS Transit Gateway: 1:1 NAT][S78]
 
 [S24]: https://docs.aws.amazon.com/elasticloadbalancing/latest/gateway/gateway-load-balancers.html
 [S25]: https://docs.aws.amazon.com/elasticloadbalancing/latest/gateway/edit-target-group-attributes.html
@@ -230,3 +281,12 @@ Primary sources accessed on 2026-10-15. Recheck advisories and constraints for t
 [S40]: https://docs.aws.amazon.com/AWSEC2/latest/APIReference/API_CreateVpcEndpoint.html
 [S42]: https://docs.aws.amazon.com/elasticloadbalancing/latest/gateway/target-groups.html
 [S44]: https://docs.aws.amazon.com/eks/latest/userguide/external-snat.html
+[S70]: https://aws.amazon.com/about-aws/whats-new/2026/11/transit-gateway-gwlb-integration/
+[S71]: https://docs.aws.amazon.com/vpc/latest/tgw/tgw-nf-fw.html
+[S72]: https://docs.aws.amazon.com/vpc/latest/tgw/manage-nf-attachment-gwlb.html
+[S73]: https://docs.aws.amazon.com/vpc/latest/tgw/route-traffic-nf-attachment.html
+[S74]: https://aws.amazon.com/about-aws/whats-new/2026/11/transit-gateway-firewall-context-sharing/
+[S75]: https://docs.aws.amazon.com/network-manager/latest/tgwnm/context-stores.html
+[S76]: https://aws.amazon.com/about-aws/whats-new/2026/11/network-firewall-context-aware-rules/
+[S77]: https://docs.aws.amazon.com/network-firewall/latest/developerguide/context-aware-rules.html
+[S78]: https://docs.aws.amazon.com/vpc/latest/tgw/tgw-nat.html

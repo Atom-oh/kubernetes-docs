@@ -1,7 +1,8 @@
 # Amazon VPC CNI
 
 > **검토 기준**: VPC CNI / Helm 차트 1.23.2, network policy agent 1.4.3.
-> **최종 검토**: 2026년 10월 16일.
+> **최종 검토**: 2026년 10월 16일(버전 기준).
+> **마지막 업데이트**: 2026년 12월 15일.
 >
 > **현재 EKS 애드온 표기**: AWS는 Kubernetes 1.31–1.37에 `v1.23.1-eksbuild.1`을 표시합니다.
 >
@@ -562,6 +563,26 @@ IPAMD introspection 기본값은 loopback **61679**, Prometheus 메트릭은 **6
 
 IPAMD 재시작, 인스턴스 확대, 노드 역할 권한 추가는 범용 해결책이 아닙니다. 근거를 먼저 수집하고 실제 실패 작업의 관리 주체에 검토한 변경을 적용합니다.
 
+### 2026년 12월 업데이트: VPC Flow Logs의 Pod 신원과 AWS 네트워크 경로 상태
+
+**VPC Flow Logs의 EKS 메타데이터.** [2026년 11월 19일 발표](https://aws.amazon.com/about-aws/whats-new/2026/11/amazon-vpc-flow-logs-amazon-eks-metadata/)로 Flow Log 레코드가 주소 뒤의 Pod를 밝힐 수 있게 되었습니다. 조사할 즈음이면 같은 IP가 이미 다른 Pod의 것일 수 있다는, 이 장의 warm pool·prefix 재사용 문제를 덜어 줍니다. Amazon VPC CNI를 쓰는 EC2 인스턴스 위 Pod(EKS Auto Mode, 관리형 노드 그룹, 자체 관리형 노드)에 적용되고, EKS를 제공하는 모든 리전에서 표준 Flow Log 전송·저장 요금 외 추가 요금 없이 쓸 수 있습니다. [Flow log records](https://docs.aws.amazon.com/vpc/latest/userguide/flow-log-records.html) 기준으로 버전 12의 사용자 지정 형식 필드입니다.
+
+| 필드 | 내용 |
+|---|---|
+| `eks-cluster-arn`, `eks-pod-name`, `eks-pod-uid`, `eks-pod-namespace`, `eks-node-name` | 클러스터, Pod 신원(UID는 같은 이름으로 교체된 Pod를 구분), 노드 |
+| `eks-label-app`, `eks-label-app-kubernetes-io-name`, `-instance`, `-managed-by`, `-version`, `-component` | 자주 쓰는 레이블 6개를 `key=value`로 |
+| `eks-label-1`~`eks-label-4` | 위 6개와 `pod-template-hash` 같은 Kubernetes 시스템 레이블을 뺀 나머지 레이블을 키의 알파벳 순으로. 128바이트를 넘는 키는 잘림 |
+
+송신 트래픽은 `pkt-srcaddr`, 수신 트래픽은 `pkt-dstaddr`의 주소를 가진 Pod가 대상이며, 그 주소가 Pod의 것이 아니면 값은 `-`입니다. 이 필드를 넣으려면 `eks:ListClusters` 호출 권한이 필요합니다. AWS는 메타데이터 필드가 최선 노력(best effort) 근사값이라 빠지거나 부정확할 수 있다고 밝히므로, 위의 IPAMD·이벤트 증거를 대신하지 말고 함께 대조합니다.
+
+```text
+${version} ${interface-id} ${pkt-srcaddr} ${pkt-dstaddr} ${srcport} ${dstport} ${protocol} ${action} ${eks-pod-namespace} ${eks-pod-name} ${eks-pod-uid} ${eks-node-name}
+```
+
+SNAT는 Pod를 가립니다. Flow Logs 레퍼런스는 egress 트래픽의 Pod를 `pkt-srcaddr` 주소로 찾고, 그 주소가 Pod의 것이 아니면 `-`를 씁니다. 노드가 기본 주소로 SNAT하는 트래픽(VPC CIDR 밖 목적지의 기본 동작, 위 SGPP 표 참고)은 노드 주소를 가지므로, Pod가 보낸 트래픽이라도 Pod 필드가 `-`가 됩니다. 문서화된 두 동작에서 도출한 내용이며, 작성 중 클러스터에서 관측하지는 않았습니다.
+
+**CloudWatch Network Monitoring의 성능 모니터.** [2026년 11월 18일 발표](https://aws.amazon.com/about-aws/whats-new/2026/11/cloudwatch-network-path-monitoring/)로 성능 모니터가 고른 VPC에 대해 경로별 지연, 네트워크 영향 점수(network impact score), 트래픽 양을 보고합니다. 가용 영역 안과 사이, 리전 사이, AWS 서비스로 가는 경로를 TCP·UDP·ICMP로 다루며, 에이전트 없이 AWS가 이미 수집하는 텔레메트리를 씁니다. 경로마다 자기 과거 값, 그리고 같은 시점에 측정한 다른 경로들과 비교해 점수를 매깁니다. EC2와 EKS의 에이전트로 영향받은 연결을 찾는 flow monitor를 보완합니다. [리전 목록](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-PerformanceMonitor-Regions.html)에 아시아 태평양(서울)이 있습니다. 위의 분류 단계에 씁니다. 두 Pod가 있는 가용 영역 사이 경로의 영향 점수가 높으면 AWS 네트워크 쪽(AWS Support에 문의)이고, 경로가 건강하면 IPAMD, NetworkPolicy, 애플리케이션으로 돌아갑니다.
+
 ## 모범 사례
 
 예상 Pod, warm pool, 증가량, 장애·교체 중복을 고려해 서브넷을 계획합니다. `/19`나 RFC 6598 범위는 설계 예제이지 필수 조건이 아닙니다. 새 CIDR 연결, 필요한 서브넷·경로, CNI·워크로드 전환을 함께 계획합니다.
@@ -671,6 +692,8 @@ Pool 비율은 IPv4와 관측된 양수 분모로 한정합니다. 서브넷 고
 - [EKS network policy conditions](https://docs.aws.amazon.com/eks/latest/userguide/cni-network-policy.html)
 - [Enable EKS network policy](https://docs.aws.amazon.com/eks/latest/userguide/cni-network-policy-configure.html)
 - [Prefix allocation and Pod-capacity limits](https://docs.aws.amazon.com/eks/latest/userguide/cni-increase-ip-addresses-procedure.html)
+- [VPC Flow Logs: flow log records](https://docs.aws.amazon.com/vpc/latest/userguide/flow-log-records.html) (EKS 메타데이터 필드)
+- [CloudWatch Network Monitoring performance monitors](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-PerformanceMonitor.html)
 
 ## 퀴즈
 

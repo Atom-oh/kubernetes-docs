@@ -1,7 +1,7 @@
 # Palo Alto·Fortinet NGFW의 AWS·EKS 설계와 운영
 
 > **검토 기준**: VM-Series·FortiGate-VM의 공식 AWS GWLB 통합 문서와 제조사 보안 경보. 구성 예시는 지원 브랜치·배포 모드별로 검토해야 합니다.
-> **마지막 업데이트**: 2026년 10월 15일
+> **마지막 업데이트**: 2026년 12월 15일
 
 NGFW(Next-Generation Firewall)는 통과한 세션에 설정한 정책을 적용합니다. 장비를 추가하는 것만으로 VPC·Pod 트래픽 전체가 검사되지는 않습니다. 이 장은 제조사별 통합 조건과 관리면·TLS·세션·용량을 비교하고, [GWLB 경로 검증](./16-gwlb-geneve-inspection.md)으로 연결합니다.
 
@@ -17,6 +17,20 @@ NGFW(Next-Generation Firewall)는 통과한 세션에 설정한 정책을 적용
 중앙 검사는 TGW에 라우팅한 트래픽에 적용됩니다. 동일 VPC local·노드 내부·다른 연결 경로는 별도 검증합니다. GWLB endpoint와 TGW appliance mode는 장비가 없어도 검사 기능을 제공하는 서비스가 아닙니다. [S24] [S29] [S30]
 
 VM-Series와 Palo Alto Cloud NGFW, FortiGate-VM과 FortiWeb는 서로 다른 제품입니다. 기능·지원·보안 경보의 범위를 제품 이름에 맞춰 구분합니다. CVE-2026-0322의 Cloud NGFW 제외는 이 경보에 한정됩니다. [S03]
+
+### 2026년 12월 업데이트: 비교 대상인 AWS Network Firewall의 변화
+
+제조사 PoC는 보통 AWS Network Firewall과 비교됩니다. 2026년 하반기 변경 몇 가지가 이 비교 기준을 바꾸므로, 기준선이 실제로 무엇을 쓰는지 기록합니다.
+
+| 변경 | AWS 설명 | 비교 시 참고 |
+|---|---|---|
+| [차세대 방화벽(NGFW) 정책][S79] (11월 10일) | 접근 제어용 **firewall engine**과 관리형·사용자 IPS rule group용 **IPS engine**을 가진 `FirewallPolicyV2` 정책입니다. 두 엔진은 용량을 따로 가지며, embedded rule group은 미리 할당하지 않고 필요할 때 용량을 씁니다. 모든 규칙은 stateful입니다. 기존(Classic) 정책은 그대로 동작하고, 방화벽 하나는 두 정책 유형 중 하나만 씁니다. 모든 상용 리전과 AWS GovCloud (US) 리전, 추가 요금 없음. [S79] [S80] | 장비의 zone·보안 정책과 위협 profile을, Classic 규칙 목록 하나가 아니라 firewall·IPS 두 영역과 비교합니다. |
+| [active threat defense의 Agentic Offensive Frameworks 탐지][S81] (12월 14일) | active threat defense 관리형 rule group(`AttackInfrastructure`)에 agentic offensive framework 인프라 지표가 추가됐고, 갱신은 AWS가 합니다. Next Generation 정책에서는 IPS 영역에 넣는 IPS 유형 관리형 rule group이므로 `ActionOrder` 변형을 씁니다. Network Firewall이 제공되는 모든 리전(GovCloud (US)·중국 포함)에서 적용됩니다. [S81] [S82] | 차단율을 비교하기 전에 제조사 fleet과 AWS 기준선이 각각 어떤 위협 인텔리전스 feed를 쓰는지 기록합니다. |
+| [Explicit proxy와 NAT Gateway 연결][S83] (11월 19일) | NAT Gateway에 연결한 Network Firewall이 하나의 정책으로 explicit proxy와 native NAT를 가진 투명 방화벽 역할을 함께 합니다. CIDR가 겹치는 VPC도 VPC endpoint로 접근하고, 필터링된 트래픽은 NAT Gateway 주소로 나갑니다. 16개 리전이 나열됐으며 **아시아 태평양(서울)은 목록에 없습니다**. [S83] | 트래픽이 NAT Gateway로 나가므로 outbound 경로로 다룹니다. 제조사 explicit proxy 모드와, client proxy 설정 배포 방식까지 비교합니다. |
+| [자동 인터넷 방화벽][S84] (**preview**, 11월 20일) | native NAT를 가진 Network Firewall을 범위 안 VPC(선택한 VPC, 계정, organization, OU)의 Internet Gateway에서 inbound·outbound 트래픽에 적용하며, 라우팅 변경이 필요 없습니다. Amazon 관리형 rule group(active threat defense 포함)을 쓰는 기본 정책이 있고, 앞으로 만들 VPC·subnet에도 자동으로 넓힐 수 있습니다. 발표 문구로는 "MXP", AWS GovCloud, 중국을 뺀 모든 리전에서 preview입니다. Amazon VPC 또는 Network Security Manager 콘솔에서 시작합니다. [S84] | 이미 있는 IGW를 위한 guardrail입니다. 이 가이드의 노출 모델은 바뀌지 않습니다. 공개 진입점은 VPC origin을 거쳐 internal load balancer로 가는 CloudFront 하나이며, compute에는 공인 IP를 두지 않습니다. preview 조건이 적용됩니다. |
+| [VPC IPAM 정책][S85] (11월 20일) | IPAM 정책으로 자동 인터넷 방화벽이 쓰는 공인 IPv4를 지정한 IPAM pool(BYOIP 또는 Amazon 제공 연속 블록)에서 할당할 수 있으며, 모든 상용 리전에서 제공됩니다. pool이 바닥나면 Amazon 제공 주소로 대체됩니다. [S85] | egress 주소를 allowlist하는 파트너에게 이 대체 상황도 알려 둡니다. |
+
+AWS 관리형 선택지는 장비 패치와 GENEVE 처리를 없애 주지만, 이 장이 요구하는 증거까지 없애지는 않습니다. 경로 범위, NAT 위치, Pod 식별, 로그 보존은 같은 PoC 기록이 필요합니다. AWS Network Firewall과 Palo Alto Networks Software Firewalls가 받을 수 있는 Transit Gateway context 공유는 [GWLB·GENEVE](./16-gwlb-geneve-inspection.md#tgw-network-function-attachment)를 봅니다.
 
 ## 2. 제조사별 GWLB 통합
 
@@ -92,6 +106,15 @@ GWLB는 GENEVE encapsulation을 수행하며 TLS 종료를 제공하지 않습�
 
 ALB에서 target group을 HTTPS로 선택하는 것은 backend certificate 신뢰 검증의 증거가 아닙니다. AWS 문서는 ALB가 target certificate를 검증하지 않는다고 명시합니다. 앱에서 요구하는 서버 신원 검증은 별도로 설계합니다. [S38]
 
+### 2026년 12월 업데이트: 도메인 규칙의 Resolved IP 검증
+
+도메인 규칙은 보통 client가 주장하는 이름, 즉 TLS SNI나 HTTP `Host` header에 맞춥니다. [2026년 10월 21일][S86]부터 AWS Network Firewall은 연결의 목적지 IP를 VPC의 Route 53 Resolver가 실제로 돌려줬는지도 확인할 수 있습니다. 허용된 SNI나 `Host` 값을 보내면서 엉뚱한 IP로 접속하는 틈이 막히고, SFTP·SSH처럼 도메인 필드가 없는 프로토콜에도 도메인 기반 규칙을 쓸 수 있습니다. [S86] [S87]
+
+- **정책 수준**(resolved IP validation): 어떤 도메인이든 Resolver가 목적지를 해석했는지 확인하고, 실패한 연결에 enforcement action을 적용하는 firewall policy 설정입니다. 단독으로 쓸 수 있습니다.
+- **규칙 수준**(resolved-domain 규칙): `AWS_ROUTE_53_RESOLVED_DOMAIN` domain list target type이나 `aws_route_53_resolved_domain` Suricata 키워드로 특정 도메인을 맞춥니다. 정책 수준 설정이 있어야 합니다.
+
+발표는 Network Firewall과 Route 53 Resolver DNS Firewall이 제공되는 모든 상용 리전을 밝히며 추가 요금이 없습니다. 제조사의 SNI·URL 필터링과 비교할 때는, 검사가 VPC Resolver의 응답을 기준으로 정의되므로 다른 곳에서 이름을 해석하는 client(사용자 resolver, DNS over HTTPS, 하드코딩한 주소)를 PoC에 넣습니다. [S86] [S87]
+
 ## 5. NAT·원본 IP·Pod 식별
 
 다음 정보를 한 세션의 관측 기록에 묶는 것을 제안합니다.
@@ -109,6 +132,30 @@ ALB에서 target group을 HTTPS로 선택하는 것은 backend certificate 신�
 Pod IP가 보이더라도 Pod 교체 시 바뀔 수 있어 영구 신원이 되지 않습니다. 방화벽 IP 정책과 Kubernetes label/identity 정책을 구분하고 CNI·IPAM 관측과 연관합니다. [S33]
 
 동일 흐름의 request/response가 다른 장비나 서로 다른 tuple로 들어가면 stateful inspection이 실패할 수 있습니다. stickiness, NAT 위치, TGW appliance mode와 장비의 선택 배포 모드를 함께 검증합니다. TGW appliance mode에는 5-tuple이 필요하며 2/3-tuple은 지원되지 않습니다. 기본 투명 GWLB 설계에 임의 SNAT를 넣지 않습니다. [S25] [S29] [S30]
+
+### 2026년 12월 업데이트: Network Firewall의 container 속성 필터
+
+AWS Network Firewall [container association][S90]은 실행 중인 Amazon EKS Pod나 Amazon ECS task의 IP를 lifecycle 이벤트로 받아 동적 IP set으로 유지하고, rule group은 하드코딩한 주소 대신 이 set을 참조합니다. 위의 Pod 식별 문제에 대한 AWS 쪽 답이지만 같은 한계를 물려받습니다. IP 주소로 맞추며, **Amazon EKS에서는 SNAT를 꺼야** 합니다. 켜져 있으면 트래픽이 노드 IP로 방화벽에 도착해 규칙이 맞지 않습니다. [S90] [S44]
+
+- [와일드카드][S88] (10월 8일)로 `app=payments-*` 같은 값을 필터 하나에 쓸 수 있습니다. [S88]
+- [논리 연산자][S89] (12월 14일)는 `AttributeFilterGroups`로 OR와 NOT을 더합니다. 그룹은 최대 10개, 그룹마다 필터 1~10개이고, container는 적어도 한 그룹의 모든 필터에 맞아야 하며, `"Negated": true`는 일치를 제외합니다. 필터의 key가 없는 container는 그 필터에도, 그 부정에도 맞지 않습니다. 하나의 monitoring configuration은 `AttributeFilters`와 `AttributeFilterGroups` 중 하나만 씁니다. [S89] [S90]
+- association 하나에 monitoring configuration은 최대 5개이며, 각각 같은 리전·계정의 cluster 하나를 가리킵니다. [S90]
+- rule group은 일반 IP set(최대 5개)과 container association(최대 30개) 중 한 종류만 참조합니다. Next Generation 정책의 **firewall** rule group은 container association 참조를 지원하지 않고, **IPS** rule group은 지원합니다. [S90]
+
+```json
+{
+  "ClusterArn": "arn:aws:eks:REGION:ACCOUNT:cluster/CLUSTER",
+  "AttributeFilterGroups": [
+    { "AttributeFilters": [
+        { "Key": "namespace", "Value": "payments" },
+        { "Key": "tier", "Value": "debug", "Negated": true } ] },
+    { "AttributeFilters": [
+        { "Key": "app", "Value": "checkout" } ] }
+  ]
+}
+```
+
+AWS 예시를 옮긴 이 monitoring configuration은 `payments` namespace에서 `tier` label이 `debug`가 아닌 Pod와, 어느 namespace든 `app=checkout` label을 가진 Pod를 추적합니다. `tier` label이 없는 `payments` Pod는 첫 번째 그룹에 맞지 않으며, `app=checkout` label도 있어 두 번째 그룹에 맞을 때만 추적됩니다. 제조사의 Kubernetes tag·label 연동과 비교할 때는 새 Pod IP를 얼마나 빨리 반영하는지, 방금 재사용된 IP를 어떻게 다루는지를 비교합니다. [S90]
 
 ## 6. 세션·스케일·라이선스·용량
 
@@ -163,7 +210,7 @@ PAN-OS의 fixed release·ETA 표는 브랜치별로 바뀔 수 있습니다. 고
 
 ## 참고 자료와 조사 기준
 
-아래 공식 자료는 2026-10-15에 조회했습니다. 변경 시 해당 제품·브랜치의 최신 경보와 제약을 다시 확인합니다.
+아래 공식 자료는 2026-10-15에 조회했고, S79~S90은 2026-12-15에 조회했습니다. 변경 시 해당 제품·브랜치의 최신 경보와 제약을 다시 확인합니다.
 
 - [S03: Palo Alto: CVE-2026-0322][S03]
 - [S04: Palo Alto: CVE-2025-0108][S04]
@@ -186,6 +233,18 @@ PAN-OS의 fixed release·ETA 표는 브랜치별로 바뀔 수 있습니다. 고
 - [S38: ALB: Target groups][S38]
 - [S42: AWS GWLB: Target groups][S42]
 - [S44: EKS: Outbound internet access and SNAT][S44]
+- [S79: AWS What's New: Network Firewall 차세대 방화벽 정책(2026-11-10)][S79]
+- [S80: AWS Network Firewall: Next Generation policies][S80]
+- [S81: AWS What's New: Network Firewall의 Agentic Offensive Frameworks 탐지(2026-12-14)][S81]
+- [S82: AWS Network Firewall: Active threat defense][S82]
+- [S83: AWS What's New: Network Firewall explicit proxy와 NAT Gateway 연결(2026-11-19)][S83]
+- [S84: AWS What's New: Network Firewall 자동 인터넷 방화벽 preview(2026-11-20)][S84]
+- [S85: AWS What's New: VPC IPAM 정책의 자동 인터넷 방화벽 지원(2026-11-20)][S85]
+- [S86: AWS What's New: Network Firewall Route 53 Resolved IP Validation(2026-10-21)][S86]
+- [S87: AWS Network Firewall: Resolved IP validation][S87]
+- [S88: AWS What's New: Network Firewall container 속성 필터 와일드카드(2026-10-08)][S88]
+- [S89: AWS What's New: Network Firewall container 속성 필터 논리 연산자(2026-12-14)][S89]
+- [S90: AWS Network Firewall: Container associations][S90]
 
 [S03]: https://security.paloaltonetworks.com/CVE-2026-0322
 [S04]: https://security.paloaltonetworks.com/CVE-2025-0108
@@ -208,3 +267,15 @@ PAN-OS의 fixed release·ETA 표는 브랜치별로 바뀔 수 있습니다. 고
 [S38]: https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-target-groups.html
 [S42]: https://docs.aws.amazon.com/elasticloadbalancing/latest/gateway/target-groups.html
 [S44]: https://docs.aws.amazon.com/eks/latest/userguide/external-snat.html
+[S79]: https://aws.amazon.com/about-aws/whats-new/2026/11/network-firewall-launches-ngfw-policy/
+[S80]: https://docs.aws.amazon.com/network-firewall/latest/developerguide/firewall-policies-v2.html
+[S81]: https://aws.amazon.com/about-aws/whats-new/2026/12/aws-network-firewall-agentic-offensive-frameworks/
+[S82]: https://docs.aws.amazon.com/network-firewall/latest/developerguide/aws-managed-rule-groups-atd.html
+[S83]: https://aws.amazon.com/about-aws/whats-new/2026/11/network-firewall-proxy-nat-gateway/
+[S84]: https://aws.amazon.com/about-aws/whats-new/2026/11/network-firewall-automated-internet/
+[S85]: https://aws.amazon.com/about-aws/whats-new/2026/11/vpc-ipam-policies-firewall-lambda/
+[S86]: https://aws.amazon.com/about-aws/whats-new/2026/10/network-firewall-route-53-ip-validation/
+[S87]: https://docs.aws.amazon.com/network-firewall/latest/developerguide/route53-resolved-ip-validation.html
+[S88]: https://aws.amazon.com/about-aws/whats-new/2026/10/aws-network-firewall-container-attributes-wildcard/
+[S89]: https://aws.amazon.com/about-aws/whats-new/2026/12/network-firewall-logical-operators/
+[S90]: https://docs.aws.amazon.com/network-firewall/latest/developerguide/container-associations.html

@@ -1,8 +1,8 @@
 # 07. WAN and Hybrid Connectivity Design
 
-> **Last Updated**: December 14, 2026
+> **Last Updated**: December 15, 2026
 > **Lab boundary**: Design review (desk check) only. This workbook does not create circuits, VPNs, Direct Connect connections or Transit Gateways.
-> **Verification status**: AWS Direct Connect, Site-to-Site VPN and Transit Gateway user guides and the cited RFCs were checked; no connection was **configured or measured** while writing this chapter.
+> **Verification status**: AWS Direct Connect, Site-to-Site VPN and Transit Gateway user guides and the cited RFCs were checked; no connection was **configured or measured** while writing this chapter. For the December 2026 updates, the Transit Gateway policy table, 1:1 NAT and network function attachment pages and the Site-to-Site VPN data protection page were read; the AWS Interconnect, Cloud WAN, Multipath Resilience and Route 53 items are summarized from their What's New posts only, so their limits and behavior beyond those posts are unverified.
 
 After this workbook, you should be able to **predict the path in each direction** between on-premises sites and an AWS Region, and explain, with evidence, which rule picks the next path when one link fails, how long that takes and what shrinks (bandwidth, MTU).
 
@@ -55,6 +55,18 @@ On AWS, an SD-WAN appliance in a VPC peers with a Transit Gateway over BGP throu
 
 **In practice:** do not report "two tunnels, so redundancy is done." The two tunnels make the AWS endpoint redundant; if they share one customer gateway and one internet circuit, those two are the single points of failure. For customer-side redundancy, add a second customer gateway and a second VPN connection.
 
+### December 2026 Update: Post-quantum key exchange
+
+Per the [November 19, 2026 announcement](https://aws.amazon.com/about-aws/whats-new/2026/11/site-to-site-vpn-post-quantum/), Site-to-Site VPN tunnels can now use post-quantum key exchange methods, configured in the tunnel options through the `CreateVpnConnection` and `ModifyVpnTunnelOptions` APIs. It costs nothing extra and is available in all commercial and AWS GovCloud (US) Regions where Site-to-Site VPN is offered.
+
+The [VPN data protection page](https://docs.aws.amazon.com/vpn/latest/s2svpn/data-protection.html) describes the mechanism:
+
+- It applies to **IKEv2 tunnels only**. After the initial Diffie-Hellman exchange you can add up to seven additional key exchange rounds, as defined in RFC 9370.
+- A round that uses ML-KEM (NIST FIPS 203) derives the tunnel keys from **both** the Diffie-Hellman and the ML-KEM exchanges (hybrid key exchange).
+- To turn it on, add an additional key exchange round for phase 1 and phase 2 and permit method 35 (ML-KEM-512), 36 (ML-KEM-768) or 37 (ML-KEM-1024). Existing tunnels do not change until you configure these options.
+
+**Design impact:** the customer gateway must support RFC 9370 and the chosen method. If you mark the round `required` and the device does not support it, **the tunnel is not established**. In the failover design of section 6 that is a silent loss of the backup path: change one tunnel or connection at a time, confirm `TunnelState` for both tunnels afterwards, and keep IKEv1 tunnels on their current settings (the feature does not apply to them).
+
 ## 4. Direct Connect
 
 **Definition:** Direct Connect links your network to an AWS router at a Direct Connect location over a standard Ethernet fiber-optic cable. You create **virtual interfaces (VIFs)** on it to reach VPCs or public AWS services, bypassing internet service providers in the path. Your device must support 802.1Q VLANs, BGP and BGP MD5 authentication.
@@ -95,13 +107,33 @@ A LAG adds **capacity**, but it ends on the same device at the same location and
 
 **MACsec:** supported on 10, 100 and 400 Gbps **dedicated** connections at selected locations; not on 1 Gbps dedicated or any hosted connection. It is hop-by-hop L2 encryption, so your device needs direct L2 adjacency with the AWS device and any last-mile segment must be transparent to L2. Only 256-bit keys are supported, and 100/400 Gbps connections require extended packet numbering (XPN). On a LAG, a single MACsec key is used across all links at any time.
 
+### December 2026 Update: AWS Interconnect, last mile and multicloud
+
+**Interconnect - last mile** is a managed private connection from a data center, branch or colocation facility to AWS, ordered from the AWS console or the partner portal without ordering cross-connects or configuring routers. Per the [December 4, 2026 Megaport GA announcement](https://aws.amazon.com/about-aws/whats-new/2026/12/interconnect-last-mile-ga-megaport/) and the [November 30, 2026 AT&T GA announcement](https://aws.amazon.com/about-aws/whats-new/2026/11/interconnect-last-mile-ga-att/):
+
+- Every connection is provisioned by default across **two physically diverse locations with four redundant links**, with a 99.99% availability SLA **up to the Direct Connect port** and zero-downtime maintenance.
+- Traffic between AWS and the partner edge devices is encrypted with MACsec by default.
+- Bandwidth scales from 1 Gbps to 100 Gbps on demand in the console.
+- In the preview posts ([Megaport, October 22, 2026](https://aws.amazon.com/about-aws/whats-new/2026/10/aws-announces-AWS-interconnect-last-mile-megaport-preview/); [Equinix, November 4, 2026](https://aws.amazon.com/about-aws/whats-new/2026/11/interconnect-last-mile-preview-equinix/)) you choose a Region, a bandwidth and a **Direct Connect gateway**. AWS and the partner pre-provision the capacity, and BGP peering, VLANs and ASNs are configured for you.
+
+| Partner | Status as of the latest post | Metros named by AWS |
+|---|---|---|
+| Lumen | GA | New York, then Northern Virginia ([November 5, 2026](https://aws.amazon.com/about-aws/whats-new/2026/11/interconnect-last-mile-northern-virginia/)) |
+| AT&T | GA (November 30, 2026) | Northern Virginia; San Jose announced for the end of December 2026 |
+| Megaport | GA (December 4, 2026) | San Jose and Northern Virginia |
+| Equinix | Preview: 1 Gbps connections at no charge | San Jose (to US West (N. California)) and Northern Virginia (to US East (N. Virginia)) |
+
+All named metros are in the United States, so **no Asia Pacific metro is listed**. Region reach is a separate question: Lumen states that its Northern Virginia connections reach all public AWS Regions except those in China, plus Local Zones; the Equinix preview is limited to US West (N. California) and US East (N. Virginia); the other posts name metros but do not state which Regions a connection can reach. Because the connection lands on a Direct Connect gateway, keep using the allowed-prefix and Transit Gateway rules in this chapter for it; how BFD and the BGP communities of section 6 are exposed on these connections is not stated in the posts and is unverified here.
+
+**Interconnect - multicloud** provisions private connections from AWS to other cloud providers. Per the [November 17, 2026 announcement](https://aws.amazon.com/about-aws/whats-new/2026/11/aws-announces-AWS-interconnect-multicloud-azure-ga/), it is now generally available with Microsoft Azure, alongside Google Cloud and Oracle Cloud Infrastructure. With Azure it is available in US East (N. Virginia), Asia Pacific (Sydney) and Europe (Frankfurt) only; **Asia Pacific (Seoul) is not listed**.
+
 ## 5. Transit Gateway
 
-**Definition:** a Transit Gateway is a Regional virtual router for traffic between VPCs and on-premises networks. An attachment is both a source and a destination of packets; you can attach VPCs, VPN connections, VPN Concentrators, Direct Connect gateways, Connect attachments and peering connections.
+**Definition:** a Transit Gateway is a Regional virtual router for traffic between VPCs and on-premises networks. An attachment is both a source and a destination of packets; you can attach VPCs, VPN connections, VPN Concentrators, Direct Connect gateways, Connect attachments, peering connections and network function attachments (AWS Network Firewall or a Gateway Load Balancer endpoint service, see the update at the end of this section).
 
 **Route table rules:**
 
-- An attachment is **associated with one** route table and can **propagate to many**. Propagated routes cannot be filtered.
+- An attachment is **associated with one** route table (or, instead, one policy table; see the update below) and can **propagate to many**. Propagated routes cannot be filtered.
 - A dynamic-routing VPN advertises the routes of its associated route table to the customer gateway over BGP. A Direct Connect gateway attachment advertises its allowed prefixes.
 - For the same destination, a static route beats a propagated route, and the propagated route is not shown in the table.
 - The Transit Gateway shows only the preferred route. When the same route arrives over DX and VPN, the table shows the DX route; the VPN route appears only after the DX route is no longer advertised.
@@ -124,6 +156,38 @@ A LAG adds **capacity**, but it ends on the same device at the same location and
 Only for the same CIDR from the **same attachment type** are BGP attributes compared: shorter AS_PATH, then lower MED, then eBGP over iBGP where supported. Routes advertised without MED get a default of 0 on Direct Connect attachments and 100 on VPN and Connect attachments. ECMP is not supported between different attachment types (for example, VPN and VPC); the evaluation order above picks one route instead.
 
 **MTU and bandwidth:** traffic between VPCs, Direct Connect, Connect and peering attachments has an 8500-byte MTU; traffic over VPN has 1500. The Transit Gateway applies MSS clamping to all packets. Path MTU Discovery is supported only for traffic entering on VPC and Connect attachments, not on VPN, Direct Connect or peering attachments. Bandwidth for a VPC attachment and for a Direct Connect gateway is up to 100 Gbps per direction per Availability Zone.
+
+<a id="tgw-2026-updates"></a>
+
+### December 2026 Update: Policy tables, 1:1 NAT and network function attachments
+
+**Policy-based routing (PBR).** Per the [July 30, 2026 announcement](https://aws.amazon.com/about-aws/whats-new/2026/07/aws-transit-gateway-policy-based-routing/), PBR became generally available in all commercial Regions where Transit Gateway is available, and the [December 14, 2026 announcement](https://aws.amazon.com/about-aws/whats-new/2026/12/aws-transit-gateway-policy-based-routing/) extends it to AWS GovCloud (US-East) and AWS GovCloud (US-West). It has no charge beyond standard Transit Gateway fees. From the [policy table concepts](https://docs.aws.amazon.com/vpc/latest/tgw/tgw-policy-tables-concepts.html) and [limitations](https://docs.aws.amazon.com/vpc/latest/tgw/tgw-policy-tables-limitations.html) pages:
+
+- An attachment is associated with **either a policy table or a route table, not both**.
+- A policy rule matches any combination of source CIDR, destination CIDR, protocol, source port and destination port (an omitted field matches any value; port ranges apply only to TCP `6` and UDP `17`) and names a **target route table**. Customer rules (numbers 1 to 50,000) are evaluated in ascending order and the **first match wins**; system-managed entries, such as Cloud WAN segment isolation on peering attachments, shown with rule number `*`, are evaluated before them.
+- **If no rule matches, the packet is dropped** (implicit deny). Add a catch-all rule at a high number when unmatched traffic should still reach a route table.
+
+PBR does not replace the evaluation order above; it chooses **which route table** runs it. The selected table still forwards by longest prefix and attachment-type order.
+
+**Trap for the failover design in section 6:** associating a policy table with a **Site-to-Site VPN or Connect** attachment stops **all BGP route advertisements** to that peer. Direct Connect gateway attachments keep advertising their allowed prefixes. Keep the backup VPN associated with a route table, as the reference architecture in the [AWS Networking blog](https://aws.amazon.com/blogs/networking-and-content-delivery/introducing-policy-based-routing-for-aws-transit-gateway/) does. The same post adds two operational rules: write a reverse rule for every forward rule so replies return through the same stateful firewall, and note that protocol or port rules might not apply to fragmented packets.
+
+**1:1 NAT.** Per the [October 23, 2026 announcement](https://aws.amazon.com/about-aws/whats-new/2026/10/aws-transit-gateway-cloud-wan-1-1-nat/), Transit Gateway and Cloud WAN translate addresses on the attachment itself, through Regional private NAT gateway integration, in all commercial Regions where they operate; pricing is on the Amazon VPC pricing page. The [1:1 NAT page](https://docs.aws.amazon.com/vpc/latest/tgw/tgw-nat.html) defines it:
+
+- A rule maps one original CIDR on **one attachment** to one NAT CIDR of the **same prefix length**; host bits are kept (`10.0.0.5` becomes `100.64.1.5`) and ports are not changed.
+- Translation is **stateless** and works in both directions, so either side can open connections. It is **IPv4 only**; IPv6 passes through untranslated.
+- Supported on VPC, Direct Connect gateway, Site-to-Site VPN, Connect, peering and VPN Concentrator attachments; not on Cloud WAN peering or route table attachments, network function attachments or Client VPN. NAT cannot be enabled on a VPC attachment that has **appliance mode** enabled, and a Connect attachment and its transport attachment cannot both have NAT enabled.
+- For two identical CIDRs, translate **each** side; translating only one fails because the untranslated VPC delivers replies to its own CIDR locally.
+
+The "system routes (for 1:1 NAT)" in step 2 of the evaluation order are these NAT routes. Per the [routing behavior page](https://docs.aws.amazon.com/vpc/latest/tgw/tgw-nat-routing.html), on a Direct Connect gateway or BGP VPN attachment with `NatSystemRouteSupport` set to `enable` (the default), the system route for a NAT CIDR stays active only while your network advertises a route overlapping the original CIDR; otherwise it becomes a **blackhole**. Rules are per attachment, so a translation on the DX gateway attachment does not follow traffic onto the backup VPN: configure matching rules on both paths, or the failover path carries different addresses. AWS also notes brief traffic loss while NAT rules change, so schedule changes in a maintenance window.
+
+**Network function attachments of type Gateway Load Balancer.** Per the [November 17, 2026 announcement](https://aws.amazon.com/about-aws/whats-new/2026/11/transit-gateway-gwlb-integration/), a Transit Gateway can attach directly to a Gateway Load Balancer endpoint service (also in another account). Transit Gateway creates and manages one GWLB endpoint in each Availability Zone you select (up to 16, per the [attachment guide](https://docs.aws.amazon.com/vpc/latest/tgw/manage-nf-attachment-gwlb.html)), so the inspection VPC needs no endpoint subnets or route tables of its own. [Network function attachments](https://docs.aws.amazon.com/vpc/latest/tgw/tgw-nf-fw.html) support route table association and **static routes only**, with no propagation. A [companion announcement](https://aws.amazon.com/about-aws/whats-new/2026/11/transit-gateway-firewall-context-sharing/) adds context sharing: Transit Gateway embeds the source attachment, VPC, subnet and security groups in traffic sent to the firewall. Both are available in all commercial Regions where the services run except Middle East (Bahrain) and Middle East (UAE), plus the GovCloud (US) Regions. Inspection-path design and its limits are in [GWLB and GENEVE inspection](../../security/16-gwlb-geneve-inspection.md#tgw-network-function-attachment); this chapter only records the attachment as another type in the route tables.
+
+### December 2026 Update: Cloud WAN and cross-Region resilience
+
+- **BGP communities on Direct Connect attachments** ([November 12, 2026](https://aws.amazon.com/about-aws/whats-new/2026/11/cloud-wan-bgp-community-directconnect/)): Cloud WAN routing policy previously evaluated BGP communities only on Site-to-Site VPN and Connect attachments. It now evaluates them on Direct Connect attachments too, so you can tag routes on-premises, filter or prefer them inside Cloud WAN (for example production versus disaster recovery) and propagate communities back over Direct Connect. These are Cloud WAN policy matches, separate from the `7224:7xxx` local preference communities that Direct Connect itself honors in section 6.
+- **Flow Logs** ([November 11, 2026](https://aws.amazon.com/about-aws/whats-new/2026/11/aws-cloud-wan-flow-logs/)): VPC Flow Logs can be turned on for a whole core network, one core network edge or individual attachments. Records carry addresses, ports, protocol, traffic volume and packet-loss counters plus Cloud WAN metadata (segment, Region, service insertion hops, attachment), delivered to CloudWatch Logs, S3 or Data Firehose. Cloud WAN adds no charge; destination charges apply.
+- **Policy Dry Run** ([December 2, 2026](https://aws.amazon.com/about-aws/whats-new/2026/12/aws-cloud-wan-policy-dry-run/)): compares the routes a new core network policy version would produce with the routes in effect, in every segment, network function group and edge location, marks each route added, removed, modified or unmodified and flags overlapping routes. It is read-only and does not block deployment, so attach its output to a change review rather than treating it as an approval gate.
+- **Multipath Resilience** ([November 17, 2026](https://aws.amazon.com/about-aws/whats-new/2026/11/vpc-tgw-cloudwan-99999-sla/)): for cross-Region VPC peering, cross-Region Transit Gateway peering attachments and cross-Region Cloud WAN traffic, the network sends copies of each packet over physically diverse paths and delivers the first copy to arrive, backed by a 99.999% availability SLA. It is generally available in US East (N. Virginia), US East (Ohio), US West (N. California), US West (Oregon) and Europe (Ireland); **Asia Pacific (Seoul) is not listed**. The post scopes it to those AWS backbone paths and does not mention Direct Connect or VPN legs, so keep the hybrid SLAs of section 4 as separate rows.
 
 <a id="failover-design"></a>
 
@@ -176,7 +240,16 @@ When BFD detects a failure, the BGP neighbor relationship is torn down quickly i
 
 ### December 2026 Update: Maintenance signaling BGP communities
 
-Per the [December 9, 2026 announcement](https://aws.amazon.com/about-aws/whats-new/2026/12/direct-connect-maintenance-bgp/), Direct Connect now attaches two BGP communities to routes from endpoints under maintenance: `7224:2200` and the RFC 8326 GRACEFUL_SHUTDOWN well-known community (`65535:0`). This is an explicit trigger to fail traffic over before routes are withdrawn. The existing pre-maintenance AS_PATH prepend continues, but prepending alone was not always sufficient to shift traffic — particularly when customers use AS-path prepending at varying lengths in their own networks. A policy on your router that matches these communities and lowers the preference of those routes extends the failover design above to planned maintenance.
+Per the [December 9, 2026 announcement](https://aws.amazon.com/about-aws/whats-new/2026/12/direct-connect-maintenance-bgp/), Direct Connect now attaches two BGP communities to routes from endpoints under maintenance: `7224:2200` and the RFC 8326 GRACEFUL_SHUTDOWN well-known community (`65535:0`). This is an explicit trigger to fail traffic over before routes are withdrawn. The existing pre-maintenance AS_PATH prepend continues, but prepending alone was not always sufficient to shift traffic, particularly when customers use AS-path prepending at varying lengths in their own networks. A policy on your router that matches these communities and lowers the preference of those routes extends the failover design above to planned maintenance.
+
+### December 2026 Update: DNS failover and resolution over hybrid paths
+
+BGP moves packets between paths; DNS moves clients between endpoints. Two Route 53 changes add the second layer to hybrid designs:
+
+- **Private endpoint health checks** ([November 19, 2026](https://aws.amazon.com/about-aws/whats-new/2026/11/route-53-private-endpoint-health-checks/)): Route 53 can health-check private targets by IP address, domain or port over HTTP, HTTPS or TCP, including on-premises endpoints reachable from the VPC over Direct Connect or Site-to-Site VPN, and use the result in records of private hosted zones, so that failover no longer needs a CloudWatch alarm and Lambda loop. AWS says detection and DNS failover are designed to complete in seconds rather than minutes but publishes no fixed value in the post; enter it in the time budget above as an **assumption until measured**. Available in all commercial Regions.
+- **Global Resolver over Cloud WAN** ([November 17, 2026](https://aws.amazon.com/about-aws/whats-new/2026/11/route-53-global-resolver-cloud-wan/)): on-premises clients forward DNS queries to privately routable anycast addresses (IPv4 or IPv6, chosen not to conflict with addresses in the Cloud WAN) over existing Direct Connect or VPN connections, with automatic failover across the two or more Regions you enable. DNS views select which private hosted zones and DNS Firewall rules apply per Cloud WAN segment. Available where both Global Resolver and Cloud WAN are available.
+
+**Design check:** if a DNS health check and a BGP failover react to the same failure, record both in the scenario table and check that they agree. A DNS answer that moves clients to the DR site while BGP still prefers the primary path (or the reverse) is an asymmetric failure of its own.
 
 ## 7. MTU and MSS across tunnels
 
@@ -309,6 +382,7 @@ AWS Site-to-Site VPN
 - [Tunnel options](https://docs.aws.amazon.com/vpn/latest/s2svpn/VPNTunnels.html), [Configure tunnel options](https://docs.aws.amazon.com/vpn/latest/s2svpn/tunnel-configure.html)
 - [Routing options](https://docs.aws.amazon.com/vpn/latest/s2svpn/VPNRoutingTypes.html), [Static and dynamic routing](https://docs.aws.amazon.com/vpn/latest/s2svpn/vpn-static-dynamic.html), [Route tables and route priority](https://docs.aws.amazon.com/vpn/latest/s2svpn/vpn-route-priority.html)
 - [Site-to-Site VPN quotas](https://docs.aws.amazon.com/vpn/latest/s2svpn/vpn-limits.html) (bandwidth, PPS, MTU, route counts)
+- [Data protection in Site-to-Site VPN](https://docs.aws.amazon.com/vpn/latest/s2svpn/data-protection.html) (hybrid post-quantum key exchange, ML-KEM methods 35 to 37)
 - [Best practices for a customer gateway device](https://docs.aws.amazon.com/vpn/latest/s2svpn/cgw-best-practice.html) (IKEv2, fragmenting before encryption, per-algorithm MTU/MSS)
 - [Monitor VPN tunnels using CloudWatch](https://docs.aws.amazon.com/vpn/latest/s2svpn/monitoring-cloudwatch-vpn.html)
 - [AWS Knowledge Center: Troubleshoot a VPN tunnel with BGP logs](https://repost.aws/knowledge-center/vpn-bgp-logs-troubleshoot-tunnel) (30-second default hold time)
@@ -319,11 +393,20 @@ AWS Transit Gateway
 - [How AWS Transit Gateway works](https://docs.aws.amazon.com/vpc/latest/tgw/how-transit-gateways-work.html) (attachments, association and propagation, route evaluation order, ECMP)
 - [Transit Gateway quotas](https://docs.aws.amazon.com/vpc/latest/tgw/transit-gateway-quotas.html) (bandwidth, MTU, MSS clamping, PMTUD)
 - [AWS Transit Gateway pricing](https://aws.amazon.com/transit-gateway/pricing/)
+- [Policy table concepts](https://docs.aws.amazon.com/vpc/latest/tgw/tgw-policy-tables-concepts.html), [Policy table limitations](https://docs.aws.amazon.com/vpc/latest/tgw/tgw-policy-tables-limitations.html), [Introducing policy-based routing for AWS Transit Gateway](https://aws.amazon.com/blogs/networking-and-content-delivery/introducing-policy-based-routing-for-aws-transit-gateway/)
+- [1:1 NAT in AWS Transit Gateway](https://docs.aws.amazon.com/vpc/latest/tgw/tgw-nat.html), [Routing behavior for 1:1 NAT](https://docs.aws.amazon.com/vpc/latest/tgw/tgw-nat-routing.html)
+- [Network function attachments](https://docs.aws.amazon.com/vpc/latest/tgw/tgw-nf-fw.html), [Manage a network function attachment of type Gateway Load Balancer](https://docs.aws.amazon.com/vpc/latest/tgw/manage-nf-attachment-gwlb.html)
+
+AWS Interconnect, Cloud WAN and Route 53 (What's New posts cited in the December 2026 updates)
+
+- [AWS Interconnect User Guide](https://docs.aws.amazon.com/interconnect/latest/userguide/what-is-interconnect.html)
+- [Cloud WAN Flow Logs](https://docs.aws.amazon.com/network-manager/latest/cloudwan/cwan-flow-logs), [Cloud WAN routing policies](https://docs.aws.amazon.com/network-manager/latest/cloudwan/cloudwan-routing-policies.html)
+- [Route 53 health checks for private endpoints](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/health-checks-private-endpoints.html), [Route 53 Global Resolver](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/gr-what-is-global-resolver.html)
 
 Standards and vendor documents
 
 - [RFC 5880: Bidirectional Forwarding Detection](https://www.rfc-editor.org/rfc/rfc5880.html)
-- [RFC 7296: IKEv2](https://www.rfc-editor.org/rfc/rfc7296.html), [RFC 4303: ESP](https://www.rfc-editor.org/rfc/rfc4303.html), [RFC 3948: UDP Encapsulation of IPsec ESP Packets](https://www.rfc-editor.org/rfc/rfc3948.html)
+- [RFC 7296: IKEv2](https://www.rfc-editor.org/rfc/rfc7296.html), [RFC 9370: Multiple Key Exchanges in IKEv2](https://www.rfc-editor.org/rfc/rfc9370.html), [RFC 4303: ESP](https://www.rfc-editor.org/rfc/rfc4303.html), [RFC 3948: UDP Encapsulation of IPsec ESP Packets](https://www.rfc-editor.org/rfc/rfc3948.html)
 - [RFC 4271: BGP-4](https://www.rfc-editor.org/rfc/rfc4271.html), [RFC 1997: BGP Communities](https://www.rfc-editor.org/rfc/rfc1997.html), [RFC 6996: Autonomous System Reservation for Private Use](https://www.rfc-editor.org/rfc/rfc6996.html)
 - [RFC 1918](https://www.rfc-editor.org/rfc/rfc1918.html), [RFC 5737](https://www.rfc-editor.org/rfc/rfc5737.html) (example addresses)
 - [MEF 70.2: SD-WAN Service Attributes and Service Framework](https://www.mplify.net/resources/mef-70-2-sd-wan-service-attributes-and-service-framework/)

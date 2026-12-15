@@ -1,6 +1,6 @@
 # WAF and Origin Protection Quiz
 
-> **Last Updated**: October 15, 2026
+> **Last Updated**: December 15, 2026
 
 [Read the chapter and primary sources](../../security/14-waf-edge-api-security.md)
 
@@ -40,15 +40,15 @@
 
 - A) ALB always inspects 64 KB
 - B) All resources have identical limits
-- C) ALB is fixed at 8 KB; CloudFront defaults to 16 KB with supported increases to 64 KB
+- C) ALB defaults to 8 KB and AppSync is fixed at 8 KB; CloudFront defaults to 16 KB; both ALB and CloudFront can be raised to 64 KB
 - D) Body limits equal upload limits
 
 <details>
 <summary>Show Answer</summary>
 
-**Answer: C) ALB is fixed at 8 KB; CloudFront defaults to 16 KB with supported increases to 64 KB**
+**Answer: C) ALB defaults to 8 KB and AppSync is fixed at 8 KB; CloudFront defaults to 16 KB; both ALB and CloudFront can be raised to 64 KB**
 
-**Explanation:** Inspection sizes are distinct from application upload limits; gRPC body inspection is also excluded in the AWS documentation.
+**Explanation:** Per the AWS WAF body inspection page, ALB defaults to 8 KB with settings of 16, 32, 48 or 64 KB, while AppSync stays fixed at 8 KB. Inspection sizes are distinct from application upload limits; gRPC body inspection is also excluded in the AWS documentation.
 
 </details>
 

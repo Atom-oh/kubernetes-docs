@@ -1,8 +1,8 @@
 # 09. 엣지 보안: WAF와 DDoS 방어
 
-> **마지막 업데이트**: 2026년 11월 30일
+> **마지막 업데이트**: 2026년 12월 15일
 > **실습 경계**: 책상 연습만 합니다. count 모드 규칙 계획을 문서로 작성할 뿐이며, 이 워크북은 웹 ACL, 배포, Shield 구독, 로드 밸런서, Kubernetes 객체를 만들지 않고 어떤 시스템에도 공격이나 부하 트래픽을 보내지 않습니다.
-> **검증 상태**: AWS WAF, AWS Shield, Amazon CloudFront 개발자 안내서, AWS WAF API 참조, AWS DDoS 복원력 백서, RFC 4987, OWASP Top 10 2021 페이지를 확인했습니다. 규칙을 배포하거나 트래픽을 측정하지 **않았습니다**. 과제의 숫자는 관측값이 아니라 풀이용 시나리오입니다.
+> **검증 상태**: AWS WAF, AWS Shield, Amazon CloudFront 개발자 안내서, AWS WAF API 참조, AWS DDoS 복원력 백서, RFC 4987, OWASP Top 10 2021 페이지를 확인했습니다. 2026년 12월 추가분은 인용한 What's New 게시물과 그 게시물이 연결한 개발자 안내서 페이지(자동 SDK 통합, bot 신뢰도 수준, `LATEST` 버전, Targeted bot control, connected account를 쓰는 AI 트래픽 수익화, security analytics)로 확인했습니다. 규칙을 배포하거나 트래픽을 측정하지 **않았습니다**. 과제의 숫자는 관측값이 아니라 풀이용 시나리오입니다.
 
 이 워크북의 목표는 공격이 노리는 계층을 말하고, 경로의 **어디에서** 어떤 제어가 그 공격을 멈추는지 짚고, count 모드에서 시작해 예상 일치 수와 롤백 조건까지 갖춘 AWS WAF 규칙 계획을 세우며, 인터넷에서 오리진에 직접 닿을 수 있으면 왜 모든 엣지 제어가 공격자에게 선택 사항이 되는지 설명하는 것입니다.
 
@@ -83,7 +83,7 @@
 
 **웹 ACL.** AWS WAF 콘솔은 이제 웹 ACL을 **protection pack**(web ACL)이라고 부르지만, 이 워크북은 "웹 ACL"이라고 씁니다. 웹 ACL에는 규칙과 규칙 그룹, 그리고 어떤 규칙도 평가를 끝내지 않은 요청에 적용할 **기본 작업(default action)**(Allow 또는 Block)이 있습니다. 자원 하나에는 웹 ACL을 하나만 연결할 수 있고, 웹 ACL 하나는 여러 자원을 보호할 수 있습니다.
 
-**범위.** CloudFront용 웹 ACL은 **전역**이며 리전이 미국 동부(버지니아 북부)로 고정됩니다. CLI에서는 `--scope=CLOUDFRONT --region=us-east-1`을 넘기고, API와 SDK에서는 `us-east-1` 엔드포인트를 씁니다. CloudFront 배포에 연결한 웹 ACL은 다른 자원 유형에 연결할 수 없으므로, ALB 같은 리전 자원에는 그 리전의 `REGIONAL` 웹 ACL이 따로 필요합니다.
+**범위.** CloudFront용 웹 ACL은 **전역**이며 리전이 미국 동부(버지니아 북부)로 고정됩니다. CLI에서는 `--scope=CLOUDFRONT --region=us-east-1`을 넘기고, API와 SDK에서는 `us-east-1` 엔드포인트를 씁니다. CloudFront 배포에 연결한 웹 ACL은 다른 자원 유형에 연결할 수 없으므로, ALB 같은 리전 자원에는 그 리전의 `REGIONAL` 웹 ACL이 따로 필요합니다. Amplify app은 이 패턴의 예외입니다. 안내서는 리전 자원으로 분류하지만 웹 ACL은 전역 CloudFront scope로 만들어야 합니다(전체 자원 목록은 [security/14의 1절](../../security/14-waf-edge-api-security.md)).
 
 **규칙, 규칙 그룹, 순서.** 규칙은 문(statement)과 작업으로 이뤄집니다. 규칙 그룹은 재사용할 수 있는 규칙 묶음이며, 직접 만든 것이나 **관리형 규칙 그룹**(AWS Managed Rules, AWS Marketplace 판매자)이 있습니다. AWS WAF는 숫자 우선순위가 가장 낮은 규칙부터 평가해, 어떤 규칙이 평가를 끝내거나 규칙이 다 떨어질 때까지 진행합니다. 규칙 그룹 안에서는 그 그룹의 우선순위를 씁니다. 순서의 함정(앞쪽의 넓은 Allow, 그룹 전체 예외)은 [security/14의 3절](../../security/14-waf-edge-api-security.md)에 있습니다.
 
@@ -97,7 +97,7 @@
 | CAPTCHA | 토큰에 따라 다름 | 유효하고 만료되지 않은 토큰이면 Count처럼 동작. 토큰이 없거나 잘못되었거나 만료되었으면 Block하고, 클라이언트가 표시할 수 있으면 CAPTCHA 퍼즐을 보냄 |
 | Challenge | 토큰에 따라 다름 | 같은 토큰 논리이며, 퍼즐 대신 조용한 브라우저 챌린지를 보냄 |
 
-CAPTCHA와 Challenge는 브라우저가 보안 컨텍스트에서 HTTPS 엔드포인트에 접근할 때만 동작하며 둘 다 추가 요금이 있습니다. 브라우저가 아닌 API 클라이언트는 응답할 수 없으므로 기계용 API는 따로 시험합니다. AWS WAF는 앱의 요청에 토큰을 붙이는 애플리케이션 통합 SDK도 제공합니다. AWS는 **Monetize** 작업(HTTP `402 Payment Required`, CloudFront 웹 ACL 전용, 평가 종료, 속도 기반 규칙에서는 사용 불가)도 추가했지만 이 워크북의 범위 밖입니다.
+CAPTCHA와 Challenge는 브라우저가 보안 컨텍스트에서 HTTPS 엔드포인트에 접근할 때만 동작하며 둘 다 추가 요금이 있습니다. 브라우저가 아닌 API 클라이언트는 응답할 수 없으므로 기계용 API는 따로 시험합니다. AWS WAF는 앱의 요청에 토큰을 붙이는 애플리케이션 통합 SDK도 제공합니다. AWS는 **Monetize** 작업(HTTP `402 Payment Required`, CloudFront 웹 ACL 전용, 평가 종료, 속도 기반 규칙에서는 사용 불가)도 추가했지만 이 워크북의 과제 범위 밖이며, 2026년 11월의 정산 방식 변경은 이 절 끝에 적었습니다.
 
 **속도 기반 규칙(rate-based rule).** 속도 기반 규칙은 **집계 인스턴스**(예: 출발지 IP 하나)마다 60, 120, 300, 600초 중 하나인 **평가 기간(evaluation window)**(기본 300초) 동안 요청을 세고, **한도(limit)**(최솟값 10)를 넘은 인스턴스의 이후 일치 요청에 작업을 적용합니다. 작업은 Allow만 아니면 됩니다. **범위 축소 문**(scope-down statement)은 세고 조치할 요청을 좁히며, 예를 들어 `/login`에 대한 `POST`만 대상으로 합니다. 설계할 때 염두에 둘 동작:
 
@@ -109,7 +109,7 @@ CAPTCHA와 Challenge는 브라우저가 보안 컨텍스트에서 HTTPS 엔드�
 
 CloudFront → ALB → Ingress에서 어떤 클라이언트 주소로 집계할지는 [security/14의 5절](../../security/14-waf-edge-api-security.md)에 있습니다.
 
-**레이블(label).** 레이블은 일치한 규칙이 요청에 붙이는 메타데이터로, 그 웹 ACL 평가가 끝날 때까지 남고 뒤의 규칙이 **레이블 일치 문**(label match statement)으로 읽습니다. 직접 만든 레이블은 `awswaf:<계정 ID>:<rulegroup 또는 webacl>:<이름>:<네임스페이스>:...:<레이블 이름>` 형식이고, 관리형 규칙 그룹 레이블은 `awswaf:managed:<공급자>:<규칙 그룹 이름>:...` 형식입니다. 예: `awswaf:managed:aws:core-rule-set:NoUserAgent_Header`. 모든 AWS Managed Rules 규칙 그룹은 레이블을 붙입니다. 핵심 패턴은 규칙을 Count로 두어 레이블만 붙이게 하고, 뒤에 레이블 조합으로 판정하는 규칙을 두는 것입니다. 레이블은 CloudWatch 레이블 지표도 만듭니다.
+**레이블(label).** 레이블은 일치한 규칙이 요청에 붙이는 메타데이터로, 그 웹 ACL 평가가 끝날 때까지 남고 뒤의 규칙이 **레이블 일치 문**(label match statement)으로 읽습니다. 직접 만든 레이블은 `awswaf:<계정 ID>:<rulegroup 또는 webacl>:<이름>:<네임스페이스>:...:<레이블 이름>` 형식이고, 관리형 규칙 그룹 레이블은 `awswaf:managed:<공급자>:<규칙 그룹 이름>:...` 형식입니다. 예: `awswaf:managed:aws:core-rule-set:NoUserAgent_Header`. 모든 AWS Managed Rules 규칙 그룹은 레이블을 붙입니다. 핵심 패턴은 규칙을 Count로 두어 레이블만 붙이게 하고, 뒤에 레이블 조합으로 판정하는 규칙을 두는 것입니다. 레이블은 CloudWatch 레이블 지표도 만들며, 2026년부터는 동적 레이블 보간으로 레이블 값을 오리진에 보낼 사용자 지정 요청 헤더에 넣을 수도 있습니다([워크북 11의 7절](./11-waf-rule-engineering.md#label-interpolation)).
 
 **관리형 규칙 재정의(override).** 서로 다른 스위치가 두 개 있습니다.
 
@@ -126,7 +126,29 @@ CloudFront → ALB → Ingress에서 어떤 클라이언트 주소로 집계할�
 
 ### 2026년 11월 업데이트: WAF 요금 단순화 예고
 
-[2026년 11월 23일 발표](https://aws.amazon.com/about-aws/whats-new/2026/11/aws-waf-introduces-simplified-pricing/)에 따라 **2027년 2월 1일부터** AWS WAF 요금이 보호하는 리소스, WAF가 검사하는 트래픽, 적용하는 보호 수준의 세 가지 축으로 단순화됩니다. web ACL당·규칙당·rule group 구독·용량 티어별로 나뉘던 과금이 사라지고 규칙을 추가·변경해도 단가가 바뀌지 않습니다. 이 워크북의 요금 설명(준비 조건의 요금 목록, 위의 1,500 WCU 초과 단계별 추가 요금 등)은 적용 시점 전까지의 현행 체계 기준이므로, 2027년 2월 이후 비용을 추정할 때는 [새 요금 페이지](https://aws.amazon.com/waf/pricing/)를 기준으로 다시 계산하세요.
+[2026년 11월 23일 발표](https://aws.amazon.com/about-aws/whats-new/2026/11/aws-waf-introduces-simplified-pricing/)에 따라 **2027년 2월 1일부터** AWS WAF 요금이 보호하는 리소스, WAF가 검사하는 트래픽, 적용하는 보호 수준의 세 가지 축으로 단순화됩니다. web ACL당·규칙당·rule group 구독·용량 티어별로 나뉘던 과금이 사라지고 규칙을 추가·변경해도 단가가 바뀌지 않습니다. 이 워크북의 요금 설명(준비 조건의 요금 목록, 위의 1,500 WCU 초과 단계별 추가 요금 등)은 적용 시점 전까지의 현행 체계 기준이므로, 2027년 2월 이후 비용을 추정할 때는 [새 요금 페이지](https://aws.amazon.com/waf/pricing/)를 기준으로 다시 계산하세요. 발표문은 또 웹 ACL마다 최대 2,500 WCU(기존 1,500)가 추가 요금 없이 포함되고, Bot Control common 보호와 Anti-DDoS 규칙 그룹은 추가 요금 없이 넣을 수 있으며, 프리미엄 요청 요금은 Bot Control targeted 보호, Fraud Control, API Security, AI Security 같은 고급 보호가 평가한 트래픽에만 붙는다고 밝혔습니다. 적용 리전 목록에 서울이 있습니다.
+
+### 2026년 10월·11월 업데이트: Targeted Bot Control 간편 설정과 자동 SDK 통합
+
+Targeted Bot Control과 Fraud Control 그룹은 AWS WAF JavaScript SDK가 브라우저에서 모으는 신호에 의존합니다. 두 발표가 그 신호를 얻는 방법을 바꿉니다.
+
+**자동 SDK 통합**([2026년 10월 30일](https://aws.amazon.com/about-aws/whats-new/2026/10/aws-waf-automatic-sdk-integration-amazon-cloudfront/)). targeted 수준 Bot Control, 계정 탈취 방지(ATP), 계정 생성 사기 방지(ACFP) 중 하나가 들어 있는 CloudFront scope 웹 ACL이면, CloudFront가 제공하는 HTML에 SDK script 태그를 넣어 줍니다. 앱 변경도 추가 요금도 없습니다. API에서는 웹 ACL `AssociationConfig`의 `CLOUDFRONT` 키 아래 `ChallengeJavascriptSdkInjection`입니다. 개발자 안내서가 밝힌 부작용은 다음과 같습니다.
+
+- **기본 상태.** 자격 그룹을 넣어 콘솔에서 새로 만든 웹 ACL은 기본으로 켜지고, API로 만든 웹 ACL과 기존 웹 ACL에 자격 그룹을 추가한 경우는 꺼져 있습니다. 이 설정을 빼고 보낸 `UpdateWebACL` 요청은 콘솔에서 켰더라도 설정을 끕니다.
+- **허용된 모든 객체가 바뀝니다.** CloudFront는 오리진에서 객체를 압축하지 않은 상태로 요청하고(압축 전달을 유지하려면 캐시 동작에서 압축을 켬), 모든 콘텐츠 유형에서 `Range`와 `If-Range`를 제거해 객체 전체를 `200`으로 돌려줍니다. 설정은 웹 ACL 전체에 적용되고 경로로 제한할 수 없으며, 특정 페이지는 `Cache-Control: no-transform`으로 제외합니다.
+- **태그가 들어가지 않는 페이지.** `head` 요소가 앞부분에 있는 `200` `text/html` 응답만 바뀝니다. Origin Shield는 지원되지 않고, 높은 요청률의 비캐시 요청, 일부 Lambda@Edge 경우, embedded POP에서는 태그가 빠질 수 있습니다. Content Security Policy는 `https://*.awswaf.com`을 허용해야 하며, nonce나 hash를 쓰는 `'strict-dynamic'`은 지원되지 않습니다.
+- **모바일 SDK가 아닙니다.** JavaScript SDK만 넣고 CAPTCHA JavaScript API나 모바일 SDK는 넣지 않습니다. 삽입은 실패해도 응답을 막지 않으며(fail open), 응답에 태그가 들어갔는지 기록하는 지표나 로그 필드가 없으므로 토큰 누락에 반응하는 규칙은 먼저 Count로 둡니다.
+
+**bot 신뢰도 수준, `LATEST`, Targeted bot control 설정**([2026년 11월 17일](https://aws.amazon.com/about-aws/whats-new/2026/11/aws-waf-bot-control-onboarding/)). `AWSManagedRulesBotControlRuleSet` 버전 8.0은 요청의 targeted 탐지를 하나의 레이블 `awswaf:managed:aws:bot-control:targeted:signal:bot_signal:high`, `:medium`, `:low`로 합치고, 기본 Count인 `TGT_SignalBotHigh`, `TGT_SignalBotMedium`, `TGT_SignalBotLow` 규칙이 이를 일치시킵니다. AWS 권장 작업은 High와 Medium에 CAPTCHA, Low에 Challenge입니다. 새 `LATEST` 버전은 항상 최신 Bot Control 정적 버전을 가리킵니다. 콘솔의 **Targeted bot control** 설정은 CloudFront scope protection pack 전용이며 CloudFront flat-rate 플랜에서는 쓸 수 없습니다. 기존 규칙 뒤에 targeted 수준·기계 학습으로 그룹을 추가하고, 수준별 권장 작업을 적용하고, `LATEST`로 설정하고, 자동 SDK 통합을 제안합니다. 리전 웹 ACL에서는 그룹을 직접 추가하고 수준별 규칙을 직접 재정의합니다.
+
+이 워크북의 설계에 주는 영향은 다음과 같습니다.
+
+- `LATEST`는 기본 버전과 달리 사전 알림도 release candidate 단계도 없으므로, 변경 티켓 없이 탐지가 바뀝니다. Bot Control 버전을 따라가게 둘지 정하고, 릴리스마다 신뢰도 수준 레이블 지표를 확인합니다. 나중에 다른 버전으로 고정하면 콘솔 설정이 꺼지고 수준별 작업을 더 이상 관리하지 않습니다.
+- 권장 CAPTCHA와 Challenge는 브라우저에서만 동작합니다. 10절 과제의 모바일 `/api/*` 트래픽은 여전히 응답할 수 없고, 자동 통합은 모바일 SDK를 넣지 않습니다. 모바일 SDK를 통합하거나, 안내서가 정상 자동화 클라이언트에 권하는 대로 scope-down 문으로 그 경로를 제외하고, 검토하는 동안 수준별 규칙은 Count로 둡니다.
+
+### 2026년 11월 업데이트: AI 트래픽 수익화의 Stripe 정산
+
+[2026년 11월 5일 발표](https://aws.amazon.com/about-aws/whats-new/2026/11/aws-waf-stripe-fiat-payouts/)에 따라 Monetize 정산을 직접 관리하는 stablecoin 지갑뿐 아니라 Stripe로도 받을 수 있습니다. 에이전트는 `402` 응답 뒤 여전히 stablecoin 결제 자격 증명으로 지불하며, Stripe를 쓰면 대금이 현지 통화로 Stripe 잔액에 정산되므로 stablecoin을 보유하거나 지갑을 운영할 필요가 없습니다. 웹 ACL의 `MonetizationConfig`에서는 connected account ARN을 참조하는 `ConnectedAccountConfigs` 항목이며, connected account는 결제 사업자가 아니라 Billing and Cost Management 콘솔의 **Payment preferences**에서 만듭니다. 참조하려면 `payments:GetConnectedAccount` 권한이 필요합니다. 발표문은 AWS WAF 콘솔에서 Stripe Connect로 Stripe 계정을 연결한다고 설명하지만, 개발자 안내서는 이 Billing 콘솔 경로를 설명합니다. connected account는 상용 파티션에서만 쓸 수 있고, `TEST` 통화 모드는 지원되지 않으며, 한 결제 네트워크 체인은 `CryptoConfig`와 connected account 중 한쪽만 쓸 수 있습니다. CloudFront를 쓰는 AWS WAF 고객에게 추가 요금 없이 제공되며, 표준 AWS WAF 요금과 Stripe 처리 수수료는 적용됩니다. Monetize는 여전히 이 워크북의 과제 범위 밖입니다.
 
 ## 6. AWS Shield Standard와 Shield Advanced
 
@@ -178,6 +200,7 @@ CloudFront → ALB → Ingress에서 어떤 클라이언트 주소로 집계할�
 | CloudWatch 지표 | AWS WAF 지표 | 작업별로 묶인 일치(Count 규칙의 일치는 Count 지표로 보임), 모든 레이블의 레이블 지표 | 규칙 그룹 안 Count 작업 규칙은 웹 ACL 차원 지표를 내지 않고 Rule, RuleGroup, Region 차원만 냄 |
 | 샘플 요청 | 웹 ACL 콘솔 탭 또는 `GetSampledRequests` | 지난 3시간 동안 규칙과 일치한 요청 최대 100개와 기본 작업이 적용된 요청 100개, 규칙·작업·URI 포함 | 샘플링을 켜야 함. 규칙 그룹 안 Count 규칙의 샘플은 웹 ACL 화면에 보이지 않음. 로깅의 필드 가리기는 샘플링에 적용되지 않음 |
 | 트래픽 개요 대시보드 | WAF 콘솔 | CloudWatch 지표의 거의 실시간 요약 | 요약일 뿐 요청 증거가 아님 |
+| Security analytics 대시보드(2026년 11월) | WAF 콘솔의 **Security analytics** | 여러 리전과 CloudFront의 protection pack 요청 로그를 한 화면에서 보고, 요청 검색과 레이블 필터로 Count 규칙이 무엇을 차단할지 확인 | 조회 기간은 요금제에 따라 7~30일, 내보내기 불가. 리전 protection pack은 기본으로 꺼져 있고 켜면 전체 요청 로그가 리전 밖에 저장됨([security/14의 6절](../../security/14-waf-edge-api-security.md)) |
 | Shield Advanced 이벤트 | Shield 콘솔, API, CloudWatch | 보호 대상 자원에서 탐지된 이벤트와 완화 | 구독 시에만 |
 | CloudFront 로그 | [워크북 08의 10절](./08-cdn-edge-delivery.md) | 엣지의 요청별 상태 코드와 결과 유형 | 일치한 규칙은 WAF 로그에 있으므로 둘을 함께 봄 |
 
@@ -294,6 +317,10 @@ AWS WAF 개발자 안내서
 - [Testing and tuning your AWS WAF protections](https://docs.aws.amazon.com/waf/latest/developerguide/web-acl-testing.html), [Monitoring and tuning](https://docs.aws.amazon.com/waf/latest/developerguide/web-acl-testing-activities.html) (count 모드, 오탐 완화, 전파)
 - [Logging web ACL traffic](https://docs.aws.amazon.com/waf/latest/developerguide/logging.html), [Logging destinations](https://docs.aws.amazon.com/waf/latest/developerguide/logging-destinations.html), [Configuring logging](https://docs.aws.amazon.com/waf/latest/developerguide/logging-management-configure.html) (`aws-waf-logs-` 접두사, 가리기, 필터)
 - [Viewing a sample of web requests](https://docs.aws.amazon.com/waf/latest/developerguide/web-acl-testing-view-sample.html)
+- [Resources that you can protect with AWS WAF](https://docs.aws.amazon.com/waf/latest/developerguide/how-aws-waf-works-resources.html) (Amplify 웹 ACL은 전역 CloudFront scope)
+- [Automatic SDK integration for CloudFront distributions](https://docs.aws.amazon.com/waf/latest/developerguide/waf-challenge-javascript-sdk-injection.html), [Bot confidence levels](https://docs.aws.amazon.com/waf/latest/developerguide/aws-managed-rule-groups-bot-confidence.html), [LATEST version for the Bot Control managed rule group](https://docs.aws.amazon.com/waf/latest/developerguide/waf-managed-rule-groups-versioning-latest.html), [Turning on Targeted bot control in the console](https://docs.aws.amazon.com/waf/latest/developerguide/waf-bot-control-targeted-console.html)
+- [Getting started with AI traffic monetization](https://docs.aws.amazon.com/waf/latest/developerguide/waf-ai-traffic-monetization-getting-started.html) (`MonetizationConfig`, connected account)
+- [Security analytics for protection packs (web ACLs)](https://docs.aws.amazon.com/waf/latest/developerguide/web-acl-security-analytics.html)
 
 AWS Shield (같은 안내서)
 

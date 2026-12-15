@@ -7,7 +7,7 @@
 
 ## 1. WAF, NGFW, 앱 인가를 구분한다
 
-AWS WAF는 Web ACL을 연결한 지원 리소스의 웹 요청을 검사합니다. CloudFront, ALB, API Gateway **REST API** 등 지원 목록을 확인합니다. API Gateway HTTP API·WebSocket API나 NLB에 동일 방식으로 직접 연결할 수 있다고 가정하지 않습니다. CloudFront용 Web ACL은 `CLOUDFRONT` scope와 `us-east-1` API endpoint, ALB 등은 `REGIONAL` scope와 리소스 Region을 사용합니다. [S09]
+AWS WAF는 Web ACL(콘솔에서는 protection pack)을 연결한 리소스의 웹 요청만 검사합니다. 개발자 안내서의 지원 목록은 Amazon CloudFront distribution과 다음 Regional 리소스 유형입니다: API Gateway **REST API**, ALB, Elastic Load Balancing for Envoy proxy, AppSync GraphQL API, Cognito user pool, App Runner service, Bedrock AgentCore Gateway, Verified Access instance, AWS Amplify Hosting app, AWS Amplify Gen 3 app. API Gateway HTTP API·WebSocket API나 NLB에 동일 방식으로 직접 연결할 수 있다고 가정하지 않습니다. CloudFront용 Web ACL은 `CLOUDFRONT` scope와 `us-east-1` API endpoint, ALB 등 나머지 Regional 리소스는 `REGIONAL` scope와 리소스 Region을 사용합니다. **Amplify는 예외입니다.** Regional 목록에 있지만 Amplify Hosting·Amplify Gen 3 app에 연결할 Web ACL은 Global(CloudFront) scope로 만들어야 하며, 기존 Regional Web ACL은 호환되지 않습니다. [S09] [S44]
 
 Palo Alto VM-Series와 FortiGate의 NGFW 기능, Palo Alto·Fortinet의 별도 WAF 제품을 혼동하지 않습니다. 웹 애플리케이션 인가도 별도 계층입니다. 인증된 사용자의 다른 고객 데이터 접근, 잘못된 object ID 인가, 결제 한도·중복 처리, LLM 도구 권한은 앱에서 검증할 항목으로 제안합니다.
 
@@ -22,11 +22,21 @@ ingress-nginx admission CVE는 Pod 네트워크에서 접근하는 webhook 경�
 
 ### 2026년 11월 업데이트: AWS WAF 요금 단순화
 
-[2026년 11월 23일 발표](https://aws.amazon.com/about-aws/whats-new/2026/11/aws-waf-introduces-simplified-pricing/)에 따르면 AWS WAF 요금이 구성(web ACL·rule·rule group 구독·capacity 티어별 과금)이 아니라 보호 대상 기준으로 단순화됩니다. 새 요금은 보호하는 리소스, WAF가 검사하는 트래픽, 적용하는 보호 수준의 세 가지 축으로 산정되며 규칙을 추가·변경해도 단가가 바뀌지 않습니다. **2027년 2월 1일부터** 전체 상용 Region과 GovCloud·중국 Region 등에 적용되므로, 그 전까지는 기존 요금 체계가 유지됩니다. 규칙 수를 기준으로 한 비용 추정은 적용 시점 이후 다시 검토하세요.
+[2026년 11월 23일 발표](https://aws.amazon.com/about-aws/whats-new/2026/11/aws-waf-introduces-simplified-pricing/)에 따르면 AWS WAF 요금이 구성(web ACL·rule·rule group 구독·capacity 티어별 과금)이 아니라 보호 대상 기준으로 단순화됩니다. 새 요금은 보호하는 리소스, WAF가 검사하는 트래픽, 적용하는 보호 수준의 세 가지 축으로 산정되며 규칙을 추가·변경해도 단가가 바뀌지 않습니다. **2027년 2월 1일부터** 전체 상용 Region(발표문의 목록에 서울 포함)과 GovCloud·중국 Region·AWS Isolated Region에 적용되므로, 그 전까지는 기존 요금 체계가 유지됩니다. 규칙 수를 기준으로 한 비용 추정은 적용 시점 이후 다시 검토하세요.
 
 ### 2026년 11월 업데이트: AI 엔드포인트(LLM·MCP·A2A) 자동 검색·보호
 
-[2026년 11월 23일 발표](https://aws.amazon.com/about-aws/whats-new/2026/11/waf-ai-endpoint-discovery-protection/)에 따라 AWS WAF에 **AI Security** managed rule group이 추가되었습니다. LLM·MCP·A2A 엔드포인트를 보호하며, 프로토콜 인식과 적합성 검사로 잘못된 형식의 MCP·A2A 메시지를 차단하고, content inspection을 활성화하면 Amazon Bedrock Guardrails를 호출해 프롬프트·응답 내용을 검사합니다(추가 요금과 별도의 Bedrock 과금 발생). AI 엔드포인트 검색은 새 [API Gateway API Portal](https://aws.amazon.com/about-aws/whats-new/2026/11/api-security-with-waf/)이 트래픽 로그·서비스 구성에서 자동 수행하며, 문서화되지 않은 공개 MCP 서버는 shadow API로 표시됩니다. AI Security는 미국 동부(버지니아 북부·오하이오)·미국 서부(오레곤)·유럽(런던·스톡홀름)·아시아 태평양(도쿄·시드니) Region에서 제공됩니다. 1절에서 앱 계층 검증으로 둔 LLM 도구 권한과는 별개로, 엣지에서의 AI 프로토콜 검사 계층이 추가된 것입니다.
+[2026년 11월 23일 발표](https://aws.amazon.com/about-aws/whats-new/2026/11/waf-ai-endpoint-discovery-protection/)에 따라 AWS WAF에 **AI Security** managed rule group이 추가되었습니다. LLM·MCP·A2A 엔드포인트를 보호하며, 프로토콜 인식과 적합성 검사로 잘못된 형식의 MCP·A2A 메시지를 차단하고, content inspection을 활성화하면 Amazon Bedrock Guardrails를 호출해 프롬프트·응답 내용을 검사합니다(추가 요금과 별도의 Bedrock 과금 발생). AI 엔드포인트 검색은 새 [API Gateway API Portal](https://aws.amazon.com/about-aws/whats-new/2026/11/api-security-with-waf/)이 트래픽 로그·서비스 구성에서 자동 수행하며, 문서화되지 않은 공개 MCP 서버는 shadow API로 표시됩니다. AI Security는 미국 동부(버지니아 북부·오하이오)·미국 서부(오레곤)·유럽(런던·스톡홀름)·아시아 태평양(도쿄·시드니) Region에서 제공되며, **아시아 태평양(서울)은 목록에 없습니다**. 1절에서 앱 계층 검증으로 둔 LLM 도구 권한과는 별개로, 엣지에서의 AI 프로토콜 검사 계층이 추가된 것입니다. 같은 날 발표된 API Security rule group은 5절에서 다룹니다.
+
+### 2026년 11월 업데이트: Amplify app과 Lightsail distribution
+
+리소스 목록의 Amplify 두 항목은 소유 모델이 다른 두 제품입니다.
+
+- **Amplify Hosting**은 [2025년 3월 26일](https://aws.amazon.com/about-aws/whats-new/2025/03/aws-amplify-hosting-web-application-firewall-protection/) 방화벽 지원을 GA했습니다. Amplify 콘솔의 one-click 보호로 만들거나 AWS WAF에서 만든 Web ACL을 연결하며, Global(CloudFront) scope여야 합니다. AWS WAF 사용료와 별도로 app당 월 $15.00(시간 단위 일할)가 Amplify Hosting에 청구됩니다. [S48] [S53]
+- **새 AWS Amplify**는 hosting·PostgreSQL·로그인을 한 서비스로 묶어 [2026년 11월 30일 다시 소개](https://aws.amazon.com/about-aws/whats-new/2026/11/reintroducing-aws-amplify-for-web-apps/)되었고, WAF 안내서는 이를 Amplify Gen 3 app이라 부르며 같은 날 연결 지원을 추가했습니다. 출시 Region은 버지니아 북부·오하이오·오레곤·아일랜드·런던·스톡홀름·뭄바이·시드니·도쿄 9곳이며 **아시아 태평양(서울)은 목록에 없습니다**. 모든 app은 추가 비용 없는 **Amplify managed firewall**(`AWSManagedRulesKnownBadInputsRuleSet`, `AWSManagedRulesAmazonIpReputationList`, `AWSManagedRulesCommonRuleSet`)과 Shield Standard로 보호됩니다. 로그·샘플에서는 `authorization`, `cookie`, `x-api-key`, `apikey`, `x-amplifygen3-session` header를 해시하고 query string을 치환합니다. [S45]
+- managed firewall에 없는 규칙(SQL injection, IP·국가 제한, CAPTCHA, 사용자 정의 rate limit)이 필요하면 **custom firewall**을 추가합니다. 직접 소유하는 protection pack이며, app의 Region과 무관하게 `us-east-1`의 `CLOUDFRONT` scope로 만들고 모든 환경·사용자 도메인을 포함한 app 전체에 적용됩니다. Pro 플랜 이상이 필요하며 Pro는 Web ACL 최대 5개·ACL당 규칙 최대 10개, Pro Plus는 최대 10개·20개이고, regex 매칭·JavaScript challenge·bot control은 Pro Plus 이상이 필요합니다. 플랜에 포함된 protection pack은 한 app 전용입니다. Targeted Bot Control·account takeover prevention 같은 프리미엄 그룹은 플랜과 별도로 AWS WAF가 과금하며, app에서 분리한 protection pack에는 표준 AWS WAF 요금이 적용되고 app은 managed firewall로 돌아갑니다. 규칙은 7절처럼 Count부터 적용합니다. [S46] [S47]
+
+**Lightsail CDN distribution은 AWS WAF 리소스 목록에 없습니다.** [2026년 10월 22일 발표](https://aws.amazon.com/about-aws/whats-new/2026/10/lightsail-cdn-waf-support/)에 따르면 distribution의 Security 탭이나 Lightsail API(`enableWaf` [S54])에서 WAF를 켜고 managed rule group을 토글합니다. 월 USD $10.00·$35.00 distribution 플랜에서 지원되며, custom rule group(account takeover prevention, account creation fraud prevention, Bot Control)은 $35.00 플랜에서만 쓸 수 있습니다. 허용·차단 요청은 distribution 지표로 확인합니다. 직접 관리하는 Web ACL 연결이 아니라 Lightsail이 관리하는 기능으로 봅니다. Lightsail 안내서는 편집할 Web ACL을 설명하지 않으므로, 이 장의 규칙 순서·로그·검증 절차를 그대로 대응시킬 수 없습니다. [S49]
 
 ## 2. 보호 경로와 origin을 함께 설계한다
 
@@ -91,6 +101,10 @@ Managed Rules 선택·업데이트도 변경 관리 대상입니다. AWS managed
 
 이 표는 body 검사 크기이며 업로드 허용 크기나 전체 요청 크기와 다릅니다. 크기를 늘릴 때 비용·리소스 지원을 확인합니다. 리소스 유형의 기본값보다 큰 body를 검사하면 AWS WAF 추가 요금이 붙습니다. 일부 managed rule의 자체 크기 조건은 Web ACL의 검사 크기 변경과 별도로 평가해야 합니다. [S11]
 
+Amplify를 표에 넣지 않은 것은 의도적입니다. WAF body 한도 문서에는 Amplify가 없습니다. 새 Amplify 안내서는 managed firewall이 CloudFront의 AWS WAF 기본값인 16 KB까지 body를 검사한다고 설명하고, 대용량 업로드는 presigned URL로 Amazon S3에 직접 올리도록 권장합니다. [S45] 이전 Amplify Hosting 안내서는 여전히 body 규칙이 처음 8 KB로 제한된다고 쓰므로, Amplify Hosting 연결에서는 어느 숫자도 가정하지 말고 실제 한도를 확인합니다. [S48]
+
+**ALB의 HTTP/2 target.** ALB target group의 protocol version이 HTTP/2이면, target group 속성 **WAF HTTP/2 traffic inspection behavior**(`waf.http2.traffic_inspection_behavior`)가 AWS WAF의 body 검사 시점을 정합니다. 기본값인 **Inspect immediately**는 그때까지 도착한 데이터로 각 요청을 검사하며, client가 전송을 끝내기 전에 서버가 응답하는 양방향 streaming에 맞습니다. **Inspect after sufficient data**(값 `inspect_after_sufficient_data`)는 충분한 HTTP/2 data frame을 받은 뒤 검사합니다. ELB 안내서는 payload를 여러 frame으로 나누는 우회를 막는 데 도움이 된다고 설명하고, WAF 안내서는 대부분의 request-response 앱에 이 설정을 권장합니다. 즉 기본값이 일반 API의 권장값이 아니므로, 보호 대상 ALB 뒤의 HTTP/2 target group마다 속성을 읽어 확인합니다. [S11] [S50]
+
 검사 가능한 부분보다 body·headers·cookies가 크면 해당 rule statement의 oversize handling이 중요합니다. [S12]
 
 - `CONTINUE`: 전달된 검사 가능 부분으로 평가합니다.
@@ -118,6 +132,18 @@ Header가 없으면 직접 statement는 no match이며 malformed 값의 fallback
 
 Rate-based rule은 근사 추적이며 정확한 초당 quota가 아닙니다. 현재 지원 evaluation window는 60·120·300·600초입니다. limit·window·집계·scope 변경은 카운트를 초기화하고 enforcement가 최대 1분 중단될 수 있습니다. token이나 arbitrary header를 집계 키로 쓰면 공격자의 값 분산과 누락 값을 시험합니다. [S14] [S37] [S43]
 
+### 2026년 11월 업데이트: API 자동 검색과 API Security managed rule group
+
+[2026년 11월 23일 발표](https://aws.amazon.com/about-aws/whats-new/2026/11/api-security-with-waf/)에 따르면 API Gateway **API Portal**이 AWS Organization 전체에서 API Gateway·ALB·CloudFront 뒤의 API를 트래픽 로그와 서비스 구성 기록으로 찾아 분류하고, zombie·shadow API와 WAF 보호가 없는 API를 보고합니다. 새 **API Security** managed rule group(`AWSManagedRulesAPISecurityRuleSet`)은 정상 호출처럼 보이는 API 공격 범주 세 가지, 즉 객체 수준 인가 남용(BOLA), 취약한 인증(Broken Authentication)·credential stuffing, 정찰·열거를 다루며 위 표의 로그인·검색 행과 겹칩니다. 개발자 안내서 기준 설계 포인트는 다음과 같습니다. [S52]
+
+- **두 가지 탐지.** 결정적(deterministic) 규칙은 `Authorization` header의 JWT 구조(서명 없는 token, 빈 서명, 내장 key·인증서 체인, 원격 key URL, key 식별자의 path traversal·injection)를 검사하며 첫 요청부터 동작하지만 **서명을 검증하지는 않습니다**. 행위 기반 탐지는 리소스별 baseline과 비교해 client의 여러 요청을 점수화합니다. 첫 baseline까지 약 하루, 정확도가 안정되기까지 1~2주를 잡습니다.
+- **신뢰도 수준.** High는 기본 Block, Medium·Low는 기본 Count입니다. IP 주소로만 식별되는 client(해시할 credential이 없는 경우)는 High로 보고되지 않으므로, 기본 작업을 그대로 쓰면 행위 기반 규칙은 인증하지 않은 client를 차단하지 않습니다.
+- **앱에 남는 검증.** credential stuffing 탐지는 `Authorization` header만 읽습니다. body로 보내는 credential은 Fraud Control account takeover prevention을 씁니다. 다른 사용자의 레코드를 한 번 요청한 것만으로는 탐지되지 않으므로 요청별 소유권 확인은 앱에 남습니다(1절). 응답은 검사하지 않습니다.
+- **범위.** CloudFront·ALB·API Gateway REST API용 Web ACL과 REST API만 지원합니다(WebSocket·stream mode 미지원). 이 그룹이 들어 있는 Web ACL을 다른 리소스 유형에 연결하면 AWS WAF가 거부합니다. Firewall Manager AWS WAF 정책은 이 그룹을 지원하지 않습니다.
+- **비용.** 평가한 요청마다 추가 요금이 붙습니다. scope-down statement로 비용을 줄일 수 있지만 그 트래픽은 baseline에서도 빠지므로, 표본이 아니라 보호할 endpoint 전체로 범위를 잡습니다.
+
+API Security는 AWS WAF가 제공되는 모든 Region에서 쓸 수 있으며 AWS GovCloud(US)·중국 Region·AWS European Sovereign Cloud는 제외됩니다. API Portal은 [API Gateway FAQ](https://aws.amazon.com/api-gateway/faqs/)에 나열된 32개 Region에서 제공되며 아시아 태평양(서울)도 포함됩니다. API Portal 리소스는 Regional이고, CloudFront 뒤의 API는 미국 동부(버지니아 북부)에서만 검색됩니다. 행위 기반 규칙은 Count로 시작해, 레이블을 위 표의 시험 자료와 비교한 뒤 적용합니다.
+
 ## 6. 로그에서 무엇을 검증할 것인가
 
 `terminatingRuleId`, `action`, `nonTerminatingMatchingRules`, managed rule 내부 결과, labels, `ruleMatchDetails`, `oversizeFields`, 요청 경로·method·요청 ID를 확인합니다. Count 결과를 terminating rule만으로 찾지 않습니다. WAF 로그의 필드 의미는 [공식 필드 문서][S36]를 기준으로 합니다.
@@ -125,6 +151,16 @@ Rate-based rule은 근사 추적이며 정확한 초당 quota가 아닙니다. �
 개인정보·token·인증 header는 필요한 범위로 제한합니다. **로그 redaction은 request sampling이나 Security Lake 수집을 자동으로 보호하지 않습니다.** 샘플링·data protection 설정을 별도로 검토하고 실제 관측 데이터를 확인합니다. 수집 지연·누락도 앱 로그와 함께 관찰할 것을 제안합니다. [S15]
 
 ALB의 `waf.fail_open.enabled`는 WAF로 요청을 전달할 수 없을 때 target으로 허용할지를 결정하며 기본값은 `false`입니다. 현재 값을 읽고 장애 시 허용·거부 기대를 명시합니다. “WAF 장애 시 항상 차단”을 제품 연결만으로 가정하지 않습니다. 다른 failure behavior 설정은 현재 리소스의 공식 속성에 있는지부터 확인합니다. [S18]
+
+### 2026년 11월 업데이트: Security analytics 대시보드
+
+[2026년 11월 19일 발표](https://aws.amazon.com/about-aws/whats-new/2026/02/aws-waf-security-analytics-dashboard/)(URL 경로는 `2026/02`이지만 게시일은 2026년 11월 19일)에 따르면 AWS WAF 콘솔에 여러 Region과 CloudFront의 protection pack 요청 로그를 한 화면에 보여 주는 **Security analytics** 페이지가 추가되었습니다. 요청을 action별로 묶고 국가·Region·Web ACL·리소스·규칙·레이블·client IP·ASN·JA4 fingerprint·경로·host별로 나눠 보며, 로그 전달 설정 없이 요청을 검색할 수 있습니다. 페이지에서 IP 주소나 국가를 바로 차단할 수도 있습니다. 이 장의 증거 수집 관점에서 볼 점은 다음과 같습니다. [S51]
+
+- **조회 기간은 요금제에 따라 다릅니다.** 종량제는 21일, CloudFront free flat-rate 플랜은 7일·제한된 필터·요청 검색 없음, Pro flat-rate 이상은 30일입니다. 로그 데이터는 내보낼 수 없습니다.
+- **데이터 위치.** Regional protection pack은 security analytics가 기본으로 꺼져 있고, 켜면 집계·처리를 위해 전체 요청 로그가 해당 AWS Region 밖으로 전송·저장됩니다. 위의 sampling·Security Lake와 같은 data protection 질문으로 검토하고, 규제 대상 워크로드라면 켜기 전에 결정합니다.
+- **용도와 한계.** Count 규칙이 붙인 레이블로 필터링하면 적용 전에 그 규칙이 무엇을 차단할지 볼 수 있습니다. 조회 기간을 넘는 보존, 내보내기, 앱 로그와의 상관 분석이 필요하면 로그 전달을 대신하지 못합니다. 페이지에서 추가한 차단도 Web ACL 변경이므로 7절의 변경 기록에 남깁니다.
+
+GovCloud(US)·중국 Region을 제외한, AWS WAF가 제공되는 모든 상용 Region에서 추가 비용 없이 제공됩니다.
 
 ## 7. 안전한 검증과 적용 순서
 
@@ -174,7 +210,7 @@ ALB의 `waf.fail_open.enabled`는 WAF로 요청을 전달할 수 없을 때 targ
 
 ## 참고 자료와 조사 기준
 
-아래 공식 자료는 2026-10-15에 조회했습니다. 변경 시 해당 제품·브랜치의 최신 경보와 제약을 다시 확인합니다.
+아래 공식 자료는 2026-10-15에 조회했고, S44~S54와 날짜별 업데이트 링크는 2026-12-15에 조회했습니다. 변경 시 해당 제품·브랜치의 최신 경보와 제약을 다시 확인합니다.
 
 - [S01: Kubernetes: CVE-2025-1974][S01]
 - [S09: AWS WAF: Associating a web ACL][S09]
@@ -190,6 +226,17 @@ ALB의 `waf.fail_open.enabled`는 WAF로 요청을 전달할 수 없을 때 targ
 - [S36: AWS WAF: Log fields][S36]
 - [S37: AWS WAF: Rate evaluation window][S37]
 - [S43: AWS WAF: Rate rule caveats][S43]
+- [S44: AWS WAF: Resources that you can protect][S44]
+- [S45: AWS Amplify: Firewall (Amplify managed firewall)][S45]
+- [S46: AWS Amplify: Add a custom firewall to your app][S46]
+- [S47: AWS Amplify: Pricing and spend limits][S47]
+- [S48: Amplify Hosting: Firewall support for hosted sites][S48]
+- [S49: Amazon Lightsail: Distribution security controls][S49]
+- [S50: ALB: WAF HTTP/2 traffic inspection behavior (target group attributes)][S50]
+- [S51: AWS WAF: Security analytics for protection packs][S51]
+- [S52: AWS WAF: API Security][S52]
+- [S53: Amplify Hosting: Firewall pricing][S53]
+- [S54: Amazon Lightsail API: UpdateDistribution][S54]
 
 [S01]: https://kubernetes.io/blog/2025/03/24/ingress-nginx-cve-2025-1974/
 [S09]: https://docs.aws.amazon.com/waf/latest/developerguide/web-acl-associating-aws-resource.html
@@ -205,3 +252,14 @@ ALB의 `waf.fail_open.enabled`는 WAF로 요청을 전달할 수 없을 때 targ
 [S36]: https://docs.aws.amazon.com/waf/latest/developerguide/logging-fields.html
 [S37]: https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-rate-based-high-level-settings.html
 [S43]: https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-rate-based-caveats.html
+[S44]: https://docs.aws.amazon.com/waf/latest/developerguide/how-aws-waf-works-resources.html
+[S45]: https://docs.aws.amazon.com/amplify/latest/userguide/WAF-integration.html
+[S46]: https://docs.aws.amazon.com/amplify/latest/userguide/customize-your-app-firewall-custom.html
+[S47]: https://docs.aws.amazon.com/amplify/latest/userguide/pricing.html
+[S48]: https://docs.aws.amazon.com/amplify/hosting/userguide/WAF-integration.html
+[S49]: https://docs.aws.amazon.com/lightsail/latest/userguide/amazon-lightsail-distribution-security.html
+[S50]: https://docs.aws.amazon.com/elasticloadbalancing/latest/application/edit-target-group-attributes.html
+[S51]: https://docs.aws.amazon.com/waf/latest/developerguide/web-acl-security-analytics.html
+[S52]: https://docs.aws.amazon.com/waf/latest/developerguide/waf-api-security.html
+[S53]: https://docs.aws.amazon.com/amplify/hosting/userguide/waf-pricing.html
+[S54]: https://docs.aws.amazon.com/lightsail/2016-11-28/api-reference/API_UpdateDistribution.html

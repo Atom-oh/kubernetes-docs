@@ -1,7 +1,7 @@
 # Palo Alto and Fortinet NGFW Design and Operations on AWS/EKS
 
 > **Review basis**: Official VM-Series/FortiGate-VM AWS GWLB integration guides and vendor security advisories. Review examples against the chosen supported branch and deployment mode.
-> **Last Updated**: October 15, 2026
+> **Last Updated**: December 15, 2026
 
 An NGFW applies configured policies to traversing sessions. Adding an appliance does not establish inspection of every VPC or Pod flow. This chapter compares integration requirements, management, TLS, sessions and capacity, then connects to [GWLB path validation](./16-gwlb-geneve-inspection.md).
 
@@ -17,6 +17,20 @@ An NGFW applies configured policies to traversing sessions. Adding an appliance 
 Central inspection covers traffic routed into TGW. Verify VPC-local, node-local and other connectivity separately. GWLB endpoints and TGW appliance mode do not provide inspection without an appliance. [S24] [S29] [S30]
 
 VM-Series differs from Palo Alto Cloud NGFW; FortiGate-VM differs from FortiWeb. Match support, features and advisories to the actual product. The Cloud NGFW exclusion in CVE-2026-0322 applies to that advisory. [S03]
+
+### December 2026 Update: AWS Network Firewall options to compare
+
+A vendor PoC is usually compared with AWS Network Firewall. Several late-2026 changes alter that comparison, so record which of them the baseline actually uses.
+
+| Change | What AWS states | Comparison note |
+|---|---|---|
+| [Next generation firewall (NGFW) policy][S79] (Nov 10) | A `FirewallPolicyV2` policy with a **firewall engine** for access control and an **IPS engine** for managed or custom IPS rule groups, each with its own capacity. Embedded rule groups draw capacity on demand; all rules are stateful. Existing (Classic) policies keep working, and a firewall uses one policy type or the other. All commercial and AWS GovCloud (US) Regions, no additional charge. [S79] [S80] | Compare zone or security policy plus threat profiles on the appliance with the firewall and IPS sections, not with a single Classic rule list. |
+| [Agentic Offensive Frameworks in active threat defense][S81] (Dec 14) | The active threat defense managed rule group (`AttackInfrastructure`) now includes indicators for agentic offensive framework infrastructure, updated by AWS. In a Next Generation policy it is an IPS-typed managed rule group in the IPS section, so the `ActionOrder` variant applies. Available wherever Network Firewall runs, including GovCloud (US) and China. [S81] [S82] | Record which threat-intelligence feeds the vendor fleet and the AWS baseline each subscribe to before comparing block rates. |
+| [Explicit proxy and NAT Gateway association][S83] (Nov 19) | Network Firewall associated with a NAT Gateway acts as an explicit proxy and as a transparent firewall with native NAT under one policy. VPCs, including ones with overlapping CIDRs, reach it through VPC endpoints, and filtered traffic leaves from the NAT Gateway's address. Listed in 16 Regions; **Asia Pacific (Seoul) is not listed**. [S83] | Traffic exits through the NAT Gateway, so treat it as an outbound path. Compare it with vendor explicit-proxy modes, including how client proxy settings are distributed. |
+| [Automated internet firewall][S84] (**preview**, Nov 20) | Network Firewall with native NAT enforced at the Internet Gateways of VPCs in scope (selected VPCs, an account, an organization or an OU), for inbound and outbound IGW traffic, without routing changes. It ships a default policy that uses Amazon managed rule groups, including active threat defense, and can extend to future VPCs and subnets. Preview in all Regions except "MXP", AWS GovCloud and China, as the post words it. Started from the Amazon VPC or Network Security Manager console. [S84] | A guardrail for IGWs that already exist. It does not change this guide's exposure model: the only public entry stays CloudFront to an internal load balancer through a VPC origin, with no public IPs on compute. Preview terms apply. |
+| [VPC IPAM policies][S85] (Nov 20) | IPAM policies can allocate the public IPv4 addresses that automated internet firewall uses from chosen IPAM pools (BYOIP or Amazon-provided contiguous blocks), in all commercial Regions. If a pool runs out, resources fall back to Amazon-provided addresses. [S85] | Partners who allowlist your egress addresses must also be told about the fallback case. |
+
+The managed AWS options remove appliance patching and GENEVE handling but not the evidence this chapter asks for: route coverage, NAT location, Pod attribution and log retention still need the same PoC records. For Transit Gateway context sharing, which AWS Network Firewall and Palo Alto Networks Software Firewalls can consume, see [GWLB and GENEVE](./16-gwlb-geneve-inspection.md#tgw-network-function-attachment).
 
 ## 2. Vendor-specific GWLB integration
 
@@ -92,6 +106,15 @@ A decryption PoC should cover TLS versions/ciphers, HTTP/2, gRPC, WebSocket, mTL
 
 An HTTPS ALB target group does not prove backend certificate trust validation. AWS states that ALB does not validate target certificates; design any required server-identity checks separately. [S38]
 
+### December 2026 Update: Resolved IP validation for domain rules
+
+A domain rule normally matches the name the client asserts: the TLS SNI or the HTTP `Host` header. Since [October 21, 2026][S86], AWS Network Firewall can also check whether your VPC's Route 53 Resolver actually returned the connection's destination IP address. That closes the gap where a client sends an allowed SNI or `Host` value to an unrelated IP address, and it lets domain-based rules cover protocols without a domain field, such as SFTP and SSH. [S86] [S87]
+
+- **Policy level** (resolved IP validation): a firewall policy setting that checks that the Resolver resolved the destination for any domain and applies an enforcement action to connections that fail. It can be used on its own.
+- **Rule level** (resolved-domain rules): matches specific domains with the `AWS_ROUTE_53_RESOLVED_DOMAIN` domain list target type or the `aws_route_53_resolved_domain` Suricata keyword. It requires the policy-level setting.
+
+The post lists all commercial Regions where Network Firewall and Route 53 Resolver DNS Firewall are available, at no additional charge. When comparing it with a vendor's SNI or URL filtering, include clients that resolve names somewhere other than the VPC Resolver (custom resolvers, DNS over HTTPS, hard-coded addresses) in the PoC, because the check is defined against the VPC Resolver's answers. [S86] [S87]
+
 ## 5. NAT, original addresses and Pod attribution
 
 Correlate these observations for each session:
@@ -109,6 +132,30 @@ After node SNAT the appliance may see a node address rather than a Pod address. 
 Even preserved Pod addresses can change when Pods are replaced. Distinguish IP policy from Kubernetes label/identity policy and correlate with CNI/IPAM observations. [S33]
 
 Requests and responses arriving at different appliances or with incompatible tuples can break stateful inspection. Validate stickiness, NAT location, TGW appliance mode and the selected deployment mode together. TGW appliance mode requires five-tuple stickiness; two/three-tuple modes are unsupported. Do not add arbitrary SNAT to a transparent GWLB design. [S25] [S29] [S30]
+
+### December 2026 Update: Container attribute filters in Network Firewall
+
+AWS Network Firewall [container associations][S90] keep a dynamic IP set of running Amazon EKS Pods or Amazon ECS tasks, learned from lifecycle events, which rule groups reference instead of hard-coded addresses. They are the AWS-side answer to the Pod attribution problem above, and they inherit its limits: they match IP addresses, and **for Amazon EKS, SNAT must be disabled**, otherwise traffic reaches the firewall with the node IP and the rules do not match. [S90] [S44]
+
+- [Wildcards][S88] (Oct 8) allow values such as `app=payments-*` in one filter. [S88]
+- [Logical operators][S89] (Dec 14) add OR and NOT through `AttributeFilterGroups`: up to 10 groups of 1 to 10 filters, a container must match every filter in at least one group, and `"Negated": true` excludes a match. A container without the filter's key matches neither the filter nor its negation. A monitoring configuration uses `AttributeFilters` or `AttributeFilterGroups`, not both. [S89] [S90]
+- Each association has up to 5 monitoring configurations, each for one cluster in the same Region and account. [S90]
+- A rule group references either regular IP sets (up to 5) or container associations (up to 30), never both. In a Next Generation policy, **firewall** rule groups do not support container association references; **IPS** rule groups do. [S90]
+
+```json
+{
+  "ClusterArn": "arn:aws:eks:REGION:ACCOUNT:cluster/CLUSTER",
+  "AttributeFilterGroups": [
+    { "AttributeFilters": [
+        { "Key": "namespace", "Value": "payments" },
+        { "Key": "tier", "Value": "debug", "Negated": true } ] },
+    { "AttributeFilters": [
+        { "Key": "app", "Value": "checkout" } ] }
+  ]
+}
+```
+
+This monitoring configuration, adapted from the AWS example, tracks Pods in the `payments` namespace whose `tier` label is not `debug`, plus Pods labelled `app=checkout` in any namespace. A `payments` Pod without a `tier` label does not match the first group; it is tracked only if it also carries `app=checkout` and so matches the second. When comparing with a vendor's Kubernetes tag or label integration, compare how quickly each one sees a new Pod IP and what it does with an IP that has just been reused. [S90]
 
 ## 6. Sessions, scaling, licensing and capacity
 
@@ -163,7 +210,7 @@ These are proposed common criteria; compare usability, operating costs and perfo
 
 ## References and Research Basis
 
-Primary sources accessed on 2026-10-15. Recheck advisories and constraints for the selected product/branch before changes.
+Primary sources accessed on 2026-10-15; S79 to S90 were accessed on 2026-12-15. Recheck advisories and constraints for the selected product/branch before changes.
 
 - [S03: Palo Alto: CVE-2026-0322][S03]
 - [S04: Palo Alto: CVE-2025-0108][S04]
@@ -186,6 +233,18 @@ Primary sources accessed on 2026-10-15. Recheck advisories and constraints for t
 - [S38: ALB: Target groups][S38]
 - [S42: AWS GWLB: Target groups][S42]
 - [S44: EKS: Outbound internet access and SNAT][S44]
+- [S79: AWS What's New: Network Firewall next-generation firewall policy (2026-11-10)][S79]
+- [S80: AWS Network Firewall: Next Generation policies][S80]
+- [S81: AWS What's New: Network Firewall detects Agentic Offensive Frameworks (2026-12-14)][S81]
+- [S82: AWS Network Firewall: Active threat defense][S82]
+- [S83: AWS What's New: Network Firewall explicit proxy and NAT Gateway association (2026-11-19)][S83]
+- [S84: AWS What's New: Network Firewall automated internet firewall, preview (2026-11-20)][S84]
+- [S85: AWS What's New: VPC IPAM policies support automated internet firewall (2026-11-20)][S85]
+- [S86: AWS What's New: Network Firewall Route 53 Resolved IP Validation (2026-10-21)][S86]
+- [S87: AWS Network Firewall: Resolved IP validation][S87]
+- [S88: AWS What's New: Network Firewall wildcards for container attribute filters (2026-10-08)][S88]
+- [S89: AWS What's New: Network Firewall logical operators for container attribute filters (2026-12-14)][S89]
+- [S90: AWS Network Firewall: Container associations][S90]
 
 [S03]: https://security.paloaltonetworks.com/CVE-2026-0322
 [S04]: https://security.paloaltonetworks.com/CVE-2025-0108
@@ -208,3 +267,15 @@ Primary sources accessed on 2026-10-15. Recheck advisories and constraints for t
 [S38]: https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-target-groups.html
 [S42]: https://docs.aws.amazon.com/elasticloadbalancing/latest/gateway/target-groups.html
 [S44]: https://docs.aws.amazon.com/eks/latest/userguide/external-snat.html
+[S79]: https://aws.amazon.com/about-aws/whats-new/2026/11/network-firewall-launches-ngfw-policy/
+[S80]: https://docs.aws.amazon.com/network-firewall/latest/developerguide/firewall-policies-v2.html
+[S81]: https://aws.amazon.com/about-aws/whats-new/2026/12/aws-network-firewall-agentic-offensive-frameworks/
+[S82]: https://docs.aws.amazon.com/network-firewall/latest/developerguide/aws-managed-rule-groups-atd.html
+[S83]: https://aws.amazon.com/about-aws/whats-new/2026/11/network-firewall-proxy-nat-gateway/
+[S84]: https://aws.amazon.com/about-aws/whats-new/2026/11/network-firewall-automated-internet/
+[S85]: https://aws.amazon.com/about-aws/whats-new/2026/11/vpc-ipam-policies-firewall-lambda/
+[S86]: https://aws.amazon.com/about-aws/whats-new/2026/10/network-firewall-route-53-ip-validation/
+[S87]: https://docs.aws.amazon.com/network-firewall/latest/developerguide/route53-resolved-ip-validation.html
+[S88]: https://aws.amazon.com/about-aws/whats-new/2026/10/aws-network-firewall-container-attributes-wildcard/
+[S89]: https://aws.amazon.com/about-aws/whats-new/2026/12/network-firewall-logical-operators/
+[S90]: https://docs.aws.amazon.com/network-firewall/latest/developerguide/container-associations.html

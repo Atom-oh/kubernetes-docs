@@ -1,8 +1,8 @@
 # 08. CDN과 엣지 전송 설계
 
-> **마지막 업데이트**: 2026년 12월 14일
+> **마지막 업데이트**: 2026년 12월 15일
 > **실습 경계**: 읽기 전용 관찰만 수행합니다. 과제는 CloudFront가 전송하는 공개 정적 파일에 `curl` 요청을 몇 번 보낼 뿐이며, 이 워크북은 배포(distribution), 오리진, VPC, 로드 밸런서를 만들지 않습니다.
-> **검증 상태**: Amazon CloudFront 개발자 안내서, AWS 지식 센터 문서, RFC 9111/5861을 확인했습니다. 집필 중 CloudFront가 전송하는 공개 파일 하나의 응답 헤더를 관찰했으며 **Hit 응답만 보았고 Miss는 포착하지 못했습니다**. 배포를 **구성하거나 측정하지 않았습니다**.
+> **검증 상태**: Amazon CloudFront 개발자 안내서, AWS 지식 센터 문서, RFC 9111/5861을 확인했습니다. 집필 중 CloudFront가 전송하는 공개 파일 하나의 응답 헤더를 관찰했으며 **Hit 응답만 보았고 Miss는 포착하지 못했습니다**. 배포를 **구성하거나 측정하지 않았습니다**. 2026년 12월 업데이트는 오리진 설정(Origin HTTP version), 오리진 상호 TLS, Lambda Web Function OAC, CloudFront Functions 네트워크 호출, 표준 로깅 페이지를 읽고 썼으며, 뷰어 헤더의 내용은 What's New 게시물만 근거로 요약했습니다.
 
 이 워크북의 목표는 요청이 **어디에서 응답되는지**(엣지 POP, 리전 엣지 캐시, Origin Shield, 오리진)를 예측하고, 응답 헤더로 그 이유를 설명하며, 오리진이 CloudFront를 통해서만 닿도록 엣지에서 오리진까지의 경로를 그리는 것입니다.
 
@@ -153,6 +153,14 @@ AWS는 자주 바꾸는 파일에 버전 이름을 권장합니다. CloudFront F
 
 **실무 포인트:** 구간마다 프로토콜, 인증서와 그 리전, 최소 TLS 버전, 인증서 갱신 책임자를 적습니다. 설계 검토에서 "HTTPS"는 두 줄이 모두 채워졌다는 뜻입니다.
 
+### 2026년 12월 업데이트: WebSocket·gRPC용 오리진 mTLS와 뷰어 TLS 상세 헤더
+
+**오리진 상호 TLS.** [오리진 mTLS](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/origin-mtls-authentication.html)를 켜면 CloudFront가 오리진과의 TLS 핸드셰이크에서 클라이언트 인증서(ACM에 가져온 것)를 제시하고, 오리진은 자기 신뢰 저장소로 그 인증서를 검증합니다. CloudFront는 인증서를 제시할 뿐이며 유효성, 만료, 폐기(CRL 또는 OCSP) 확인은 오리진의 몫입니다. [2026년 11월 18일 발표](https://aws.amazon.com/about-aws/whats-new/2026/11/amazon-cloudfront-origin-mtls-websockets-grpc/)로 오리진 mTLS가 **WebSocket과 gRPC** 트래픽까지 다루게 되어, HTTP·WebSocket·gRPC 모두에서 공유 비밀 헤더나 IP 허용 목록 대신 인증서 기반 확인 하나를 쓸 수 있습니다. 추가 요금이 없고 종량제와 Business·Premium 정액 요금제에서 쓸 수 있습니다.
+
+이 장의 기준 설계에서의 위치: AWS는 [VPC 오리진에서는 오리진 mTLS를 쓸 수 없다](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/origin-enable-mtls-distributions.html)고 밝힙니다(임베디드 POP, Lambda@Edge 오리진 요청·응답 트리거와도 함께 쓸 수 없음). 따라서 VPC 오리진을 거쳐 internal ALB로 가는 기준 경로에서 통제 수단은 여전히 VPC 오리진 자체, 즉 CloudFront만 internal ALB에 닿을 수 있다는 점입니다. 오리진 mTLS는 온프레미스나 AWS 밖 서버처럼 CloudFront가 자체 경로로 닿는 사용자 지정 오리진에만 씁니다([2026년 11월 18일 발표](https://aws.amazon.com/about-aws/whats-new/2026/11/amazon-cloudfront-origin-mtls-websockets-grpc/)는 자체 엔드포인트로 닿는 ALB·API Gateway 오리진도 지원 대상으로 들지만, 이 과정은 internet-facing ALB를 쓰지 않으므로 여기에는 해당하지 않습니다). VPC 오리진 페이지는 여전히 **VPC 오리진에서 gRPC를 지원하지 않는다**고 적고 있으므로(9절), 오리진 mTLS를 쓰는 gRPC도 그런 사용자 지정 오리진에 해당합니다.
+
+**뷰어 TLS 상세 헤더.** [2026년 10월 30일 발표](https://aws.amazon.com/about-aws/whats-new/2026/10/cloudfront-viewer-isp-post-quantum-visbility/)로 오리진 요청 정책에서 `CloudFront-Viewer-TLS-Details`를 전달할 수 있습니다. 이 헤더는 뷰어 연결마다 키 교환, 서명 방식, 서명 공개 키 유형을 담으므로, 실제로 양자 내성 키 교환을 협상하는 뷰어의 비율을 오리진에서 셀 수 있습니다. 이는 **뷰어 구간**만의 증거입니다. 위 표의 오리진 구간은 따로 협상하는 별도 TLS 세션입니다.
+
 ## 8. 동적 가속, HTTP/2, HTTP/3
 
 모든 응답을 캐시할 수는 없지만, CDN은 캐시되지 않는 트래픽에도 도움이 됩니다.
@@ -167,9 +175,11 @@ AWS는 자주 바꾸는 파일에 버전 이름을 권장합니다. CloudFront F
 | 구간 | 버전 | 참고 |
 |---|---|---|
 | 뷰어 ↔ CloudFront | HTTP/1.0과 1.1은 기본으로 켜짐, HTTP/2와 HTTP/3는 켤 수 있음 | HTTP/3는 UDP 위의 QUIC로 동작하며, CloudFront는 연결 마이그레이션을 지원해 뷰어가 네트워크를 바꿔도 연결이 유지됨 |
-| CloudFront → 사용자 지정 오리진 | HTTP/1.1 | 뷰어 쪽 HTTP/2 다중화가 오리진까지 이어지지 않으므로 오리진 연결 용량을 따로 계획함 |
+| CloudFront → 사용자 지정·VPC 오리진 | 기본은 HTTP/1.1, **Origin HTTP version**을 HTTP/2로 설정하면 HTTP/2(2026년 11월부터) | HTTP/1.1에서는 뷰어 쪽 HTTP/2 다중화가 오리진까지 이어지지 않으므로 오리진 연결 용량을 따로 계획함. HTTP/2에서는 오리진이 처리할 연결과 TLS 핸드셰이크가 줄어듦 |
 
 HTTP/2와 HTTP/3는 HTTP 의미를 유지하고 프레이밍만 바꾸므로(Part 3), 캐시 키와 TTL은 어느 버전에서나 똑같이 동작합니다.
+
+**오리진으로의 HTTP/2**([2026년 11월 23일 발표](https://aws.amazon.com/about-aws/whats-new/2026/01/amazon-cloudfront-http2-origins/), [Origin HTTP version](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/DownloadDistValuesOrigin.html#DownloadDistValuesOriginHttpVersion)): 오리진 구간이 "HTTP/1.1만"이던 이전 설명을 대체합니다. 설정은 `CustomOriginConfig`와 `VpcOriginConfig`의 `OriginHttpVersion`(`http1.1` 또는 `http2`)이며, 여러 배포가 VPC 오리진 하나를 공유해도 배포마다 따로 고릅니다. 기본값은 여전히 HTTP/1.1이고, 이 필드를 빼고 배포를 갱신하면 HTTP/1.1로 돌아갑니다. CloudFront는 오리진 최소 SSL 프로토콜이 TLSv1.2 이상인 HTTPS 연결에서만 HTTP/2를 제안합니다. 프로토콜이 HTTP only일 때, match viewer에서 뷰어 요청이 HTTP일 때, 오리진 최소 프로토콜이 TLSv1.2보다 낮을 때는 HTTP/1.1을 쓰고, Lambda@Edge 오리진 요청·응답 함수가 있는 캐시 동작에서도 HTTP/1.1을 쓸 수 있습니다. HTTP/2를 받지 않는 오리진에는 자동으로 HTTP/1.1을 씁니다. HTTP/2 위의 WebSocket은 extended CONNECT 지원이 필요합니다. 추가 요금은 없습니다.
 
 ## 9. CloudFront 대응과 엣지에서 오리진까지의 경로
 
@@ -180,6 +190,7 @@ HTTP/2와 HTTP/3는 HTTP 의미를 유지하고 프레이밍만 바꾸므로(Par
 | 경로별 동작 | 캐시 동작(경로 패턴) | 예: `/assets/*`는 버전 이름과 긴 TTL, `/api/*`는 캐시 끔 |
 | 비공개 S3 오리진 | 오리진 액세스 제어(OAC) | 레거시 OAI 대신 권장 |
 | 비공개 ALB·NLB·EC2 오리진 | VPC 오리진 | 아래의 기준 설계 |
+| Lambda Web Function 오리진(2026년 10월부터) | 오리진 유형 `lambda`의 OAC | `IamAuth`, OAC, `aws:SourceArn`으로 범위를 좁힌 정책을 모두 갖춘 경우에만 허용. 이 절 끝의 업데이트 참고 |
 
 **S3용 OAC:** CloudFront가 오리진 요청에 서명하고 버킷 정책은 그 배포만 허용합니다. AWS가 OAI 대신 OAC를 권장하는 이유는 모든 리전의 S3 버킷(2022년 12월 이후 출시된 옵트인 리전 포함), SSE-KMS, 동적 요청(`PUT`, `DELETE`)을 지원하기 때문입니다. OAC를 쓰려면 S3 객체 소유권(Object Ownership)이 **버킷 소유자 적용**(Bucket owner enforced)이어야 하며, 새 버킷의 기본값입니다. S3 **웹 사이트 엔드포인트**는 사용자 지정 오리진이므로 OAC를 쓸 수 없습니다.
 
@@ -204,6 +215,28 @@ HTTP/2와 HTTP/3는 HTTP 의미를 유지하고 프레이밍만 바꾸므로(Par
 
 **prefix list와 서비스 보안 그룹의 차이:** 관리형 prefix list는 모든 CloudFront origin-facing 서버를 담으므로 **어느 배포든** 허용하고, VPC 오리진 서비스 그룹은 자신의 배포만 허용합니다. prefix list를 인바운드 규칙에 쓰면 보안 그룹 규칙 할당량에서 규칙 55개의 가중치로 셉니다. [WAF·엣지·API 보안](../../security/14-waf-edge-api-security.md)은 WAF 배치를 다루고, 이 설계를 기준 설계가 쓰지 않는 더 약한 방식인 공개 ALB 오리진(prefix list와 비밀 헤더)과 비교하며, 다음 워크북인 [엣지 보안](./09-edge-security-waf-ddos.md)은 이 경로 위에 공격 쪽 관점을 더합니다.
 
+### 2026년 12월 업데이트: Lambda Web Function 오리진과 CloudFront Functions 네트워크 호출
+
+**Lambda Web Function 오리진.** [2026년 10월 12일 발표](https://aws.amazon.com/about-aws/whats-new/2026/10/cloudfront-lambda-web-functions-origin/)로 Lambda Web Function을 CloudFront 오리진으로 쓸 수 있습니다(CloudFront 중국 리전을 뺀 전 세계, 추가 요금 없음). Lambda Web Function은 AWS가 관리하는 자체 HTTPS 엔드포인트를 가지므로, 이 장에서 VPC 오리진 뒤에 있지 않은 유일한 오리진 유형입니다. 이 과정은 [OAC 안내서](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-restricting-access-to-lambda-web.html)가 요구하는 형태로만 허용합니다.
+
+- **엔드포인트 인증 유형 `IamAuth`.** CloudFront가 요청마다 서명하고(`.lambda-web.<리전>.on.aws`로 끝나는 리전 엔드포인트는 SigV4, `.lambda-web.global.on.aws`로 끝나는 글로벌 엔드포인트는 SigV4a) 엔드포인트가 서명을 검증합니다. IAM 인증이 없는 엔드포인트는 이 과정에서 오리진으로 인정하지 않습니다.
+- 오리진 유형 `lambda`, 서명 동작 `always-amz-auth`("Always sign, preserve viewer authorization", 이 오리진 유형이 지원하는 유일한 동작)의 **OAC**.
+- `cloudfront.amazonaws.com`에 엔드포인트 ARN에 대한 `lambda:InvokeWebFunctionEndpoint`를 허용하고, `aws:SourceArn`을 **자기 배포의 ARN**으로 지정한 `StringEquals` 조건을 단 **리소스 기반 정책**.
+- **애플리케이션 수준 인증**은 그대로 둡니다. OAC는 뷰어의 원래 자격 증명을 바꾸지 않고 전달하며, 함수가 `Authorization` 헤더를 쓴다면 캐시 정책에 그 헤더를 넣어야 합니다.
+
+같은 안내서의 다른 제약: 뷰어의 `Host` 헤더를 빼는 오리진 요청 정책(예: `AllViewerExceptHostHeader`)을 써야 하며 그렇지 않으면 엔드포인트가 404를 돌려줍니다. 이 캐시 동작에는 Lambda@Edge 오리진 요청·응답 트리거를 둘 수 없습니다. 옵트인 리전을 포함하는 글로벌 엔드포인트에는 OAC를 쓸 수 없습니다(CloudFront가 그 리전용 서명을 할 수 없어 오리진이 403을 돌려줌).
+
+**CloudFront Functions 네트워크 호출.** [2026년 11월 18일 발표](https://aws.amazon.com/about-aws/whats-new/2026/11/cloudfront-functions-network-calls/)로 뷰어 요청·뷰어 응답 함수(JavaScript 런타임 2.0)가 `cf.fetch()`로 호출하고 응답을 읽거나 `cf.beacon()`으로 백그라운드 이벤트를 보낼 수 있습니다. [네트워크 호출 헬퍼 페이지](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/helper-functions-network-calls.html)의 요점은 다음과 같습니다.
+
+- 호출 대상은 **같은 배포에 이미 설정된 오리진**이어야 하며 오리진 ID로 지정합니다. 호스트 이름이 든 URL은 받지 않습니다. 따라서 호출은 그 오리진에 설정된 것을 그대로 씁니다. OAC 서명, VPC 오리진 경로(함수가 공개 엔드포인트 없이 프라이빗 서브넷의 서비스에 닿을 수 있음), 사용자 지정 오리진 헤더, 사용자 지정 오리진의 오리진 mTLS가 그 예입니다.
+- **호출당 네트워크 호출 1회**(`fetch()`와 `beacon()`을 합쳐 셈)이며, 오리진의 응답 시간 제한과 관계없이 **1초** 뒤 시간 초과됩니다.
+- 무료 정액 요금제의 배포, **지속적 배포**(continuous deployment)를 쓰는 배포, 멀티 테넌트 배포와 배포 테넌트, Connection Functions에서는 지원하지 않습니다. 호출은 전역 범위가 아니라 핸들러 안에서 해야 합니다.
+- `TestFunction`이나 콘솔의 Test 탭에서는 쓸 수 없습니다. 거기서는 호출이 `TypeError`를 던지므로, 함수의 나머지 부분을 테스트하려면 `try`/`catch`로 감쌉니다.
+- **AWS WAF는 네트워크 호출을 검사하지 않고**(웹 ACL은 함수가 보내는 요청이 아니라 뷰어 요청을 평가), **CloudFront는 그 응답을 캐시하지 않습니다**. 호출에 이르는 실행마다 호출이 한 번씩 일어납니다.
+- 요금: 함수 호출 요금에 더해 호출 100만 건당 $0.10이며, 정액 요금제 Pro 이상에는 포함됩니다.
+
+설계 결과: 네트워크 호출에 기대는 엣지 인가 확인은 시간 초과나 오류 때 어떻게 할지 정해야 합니다(안내서의 예는 fail closed). 1초 예산은 그 함수가 붙은 모든 뷰어 요청의 일부이므로 이 선택을 캐시 동작 옆에 기록합니다. 지속적 배포를 쓰는 배포는 네트워크 호출을 지원하지 않으므로, `cf.fetch()`를 부르는 함수는 스테이징 배포로 내보낼 수 없고 10절의 `primary-distribution-id` 로그 필드도 적용되지 않습니다. 대신 별도의 비운영 배포에서 테스트합니다.
+
 ## 10. 관측: 신호별로 증명하는 것
 
 | 신호 | 위치 | 알려 주는 것 |
@@ -218,6 +251,19 @@ HTTP/2와 HTTP/3는 HTTP 의미를 유지하고 프레이밍만 바꾸므로(Par
 | 캐시 적중률, 오리진 지연 | CloudWatch 추가 지표(유료, 배포당 최대 8개, us-east-1에 게시) | 적중률은 캐시 가능한 요청만 셈(`POST`, `PUT`, 오류 제외). 오리진 지연은 오리진에서 응답한 요청의 첫 바이트 지연 |
 
 **두 번째 요청이 여전히 Miss일 수 있는 이유**(AWS 지식 센터): 엣지 로케이션은 자신이 받은 요청의 객체만 캐시하므로 다른 POP에 도착한 요청은 미스입니다. 드물게 요청되는 객체는 만료 전에 밀려날 수 있습니다. 캐시 키에 넣은 헤더, 쿠키, 쿼리 문자열이 요청을 쪼갭니다. 오리진의 `Cache-Control`이나 `Expires`가 수명을 줄일 수 있습니다.
+
+### 2026년 12월 업데이트: 새 표준 로그 필드와 뷰어 헤더
+
+[2026년 11월 18일 발표](https://aws.amazon.com/about-aws/whats-new/2026/11/cloudfront-standard-logging-cmcd-fields/)로 표준 로깅(S3, CloudWatch Logs, Data Firehose로 전송)에서 그동안 실시간 로그에만 있던 필드를 쓸 수 있습니다. [표준 로깅 페이지](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/standard-logging.html)가 밝힌 이름은 다음과 같습니다.
+
+| 필드 | 위 표에 더해 알려 주는 것 |
+|---|---|
+| `s-ip` | 요청을 처리한 CloudFront 서버의 IP 주소. 같은 POP에 보낸 두 요청이 다르게 동작할 때 `x-amz-cf-pop`보다 세밀함 |
+| `primary-distribution-id`, `primary-distribution-dns-name` | 지속적 배포(continuous deployment)에서 어느 배포가 기본인지. 스테이징 트래픽을 운영 트래픽과 구분 |
+| `x-edge-mqcs` | MQAR을 켠 오리진 그룹에서 MediaPackage v2의 CMSD 헤더로 받은 세그먼트의 Media Quality Confidence Score(0~100) |
+| `cmcd-*`(예: `cmcd-session-id`, `cmcd-buffer-length`, `cmcd-encoded-bitrate`) | 동영상 플레이어가 보내는 Common Media Client Data(CTA-5004). 뷰어의 재버퍼링을 CloudFront 전송 데이터와 맞춰 볼 수 있음 |
+
+표준 로깅 요금이 적용됩니다. [2026년 10월 30일 발표](https://aws.amazon.com/about-aws/whats-new/2026/10/cloudfront-viewer-isp-post-quantum-visbility/)로 오리진 요청 정책을 통해 선택 헤더 두 개도 오리진에 전달할 수 있습니다. `CloudFront-Viewer-ISP`(뷰어의 인터넷 서비스 제공자, 네트워크별 트래픽과 성능 분석용)와 `CloudFront-Viewer-TLS-Details`(7절)입니다. 오리진 요청 정책으로 전달하는 헤더는 캐시 키에 들어가지 않으므로 적중률을 낮추지 않습니다.
 
 ## 11. 과제: 응답 헤더로 미스와 적중 읽기
 
@@ -316,11 +362,16 @@ Amazon CloudFront 개발자 안내서
 - [Manage how long content stays in the cache (expiration)](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/Expiration.html) (TTL 표, `stale-while-revalidate`, `stale-if-error`, 최소 TTL 경고)
 - [Invalidate files to remove content](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/Invalidation.html), [Pay for file invalidation](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/PayingForInvalidation.html)
 - [Quotas](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-limits.html) (무효화 속도, VPC 오리진, 오리진 액세스 제어)
-- [Request and response behavior for custom origins](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/RequestAndResponseBehaviorCustomOrigin.html) (오리진 HTTP/1.1, 지속 연결, 요청 병합, `Via`, 오리진 프로토콜)
+- [Request and response behavior for custom origins](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/RequestAndResponseBehaviorCustomOrigin.html) (지속 연결, 요청 병합, `Via`, 오리진 프로토콜. HTTP/1.1만 쓴다는 설명은 2026년 11월의 Origin HTTP version 설정 이전 내용)
 - [Distribution settings reference](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/DownloadDistValuesGeneral.html) (지원 HTTP 버전, HTTP/2·HTTP/3 요건)
 - [Require HTTPS between CloudFront and your custom origin](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/using-https-cloudfront-to-custom-origin.html) (오리진 프로토콜 정책, 오리진 인증서 이름)
 - [Restrict access to an Amazon S3 origin](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-restricting-access-to-s3.html) (OAC)
 - [Restrict access with VPC origins](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-vpc-origins.html) (요건, 보안 그룹, 제약)
+- [Origin settings: Origin HTTP version](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/DownloadDistValuesOrigin.html#DownloadDistValuesOriginHttpVersion) (`OriginHttpVersion`, HTTP/1.1로 돌아가는 경우)
+- [Origin mutual TLS with CloudFront](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/origin-mtls-authentication.html), [Enable origin mutual TLS](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/origin-enable-mtls-distributions.html) (VPC 오리진과 함께 쓸 수 없음)
+- [Restrict access to an AWS Lambda Web Function origin](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-restricting-access-to-lambda-web.html) (`IamAuth`, OAC, `aws:SourceArn` 정책)
+- [Helper methods for network calls](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/helper-functions-network-calls.html) (`cf.fetch()`, `cf.beacon()`, 호출당 1회, 1초 시간 초과)
+- [Standard logging](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/standard-logging.html) (`s-ip`, 지속적 배포 필드, `x-edge-mqcs`, CMCD 필드), [Add CloudFront request headers](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/adding-cloudfront-headers.html)
 - [Locations and IP address ranges of CloudFront edge servers](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/LocationsOfEdgeServers.html) (관리형 prefix list)
 - [Request Anycast static IPs](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/request-static-ips.html)
 - [View CloudFront and edge function metrics](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/viewing-cloudfront-metrics.html) (캐시 적중률, 오리진 지연), [Standard log file fields](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/standard-logs-reference.html)
@@ -331,7 +382,7 @@ Amazon CloudFront 개발자 안내서
 
 - [How Elastic Load Balancing works](https://docs.aws.amazon.com/elasticloadbalancing/latest/userguide/how-elastic-load-balancing-works.html) (internal 로드 밸런서 스킴)
 - [AWS 백서: Origin HTTPS configuration](https://docs.aws.amazon.com/whitepapers/latest/secure-content-delivery-amazon-cloudfront/origin-https-configuration.html) (오리진 인증서 조건, SNI, `502`)
-- [AWS 지식 센터: CloudFront가 지원하는 프로토콜](https://repost.aws/knowledge-center/cloudfront-supported-protocols) (HTTP/1.0·1.1 기본 활성, 사용자 지정 오리진에는 HTTP/1.1)
+- [AWS 지식 센터: CloudFront가 지원하는 프로토콜](https://repost.aws/knowledge-center/cloudfront-supported-protocols) (HTTP/1.0·1.1 기본 활성. 오리진에 HTTP/1.1을 쓴다는 설명은 Origin HTTP version 설정 이전 내용)
 - [AWS 지식 센터: X-Cache: Miss from CloudFront](https://repost.aws/knowledge-center/cloudfront-x-cachemiss-error), [사용자 지정 객체 캐싱과 오리진 헤더](https://repost.aws/knowledge-center/cloudfront-custom-object-caching) (`x-cache` 값, `x-amz-cf-pop`)
 - [AWS 지식 센터: 미국 동부(버지니아 북부) 인증서 연결](https://repost.aws/knowledge-center/migrate-ssl-cert-us-east)
 - [Amazon CloudFront FAQs](https://aws.amazon.com/cloudfront/faqs/) (예전 동시 무효화 한도), [Amazon CloudFront pricing](https://aws.amazon.com/cloudfront/pricing/)
