@@ -1,7 +1,7 @@
 # Cluster Architecture
 
 > **Supported Versions**: Kubernetes 1.35, 1.36, 1.37
-> **Last Updated**: December 7, 2026
+> **Last Updated**: December 14, 2026
 
 The version header refers to upstream Kubernetes. The project maintains release branches for the three most recent minor releases (1.35–1.37). Upstream 1.34 is in maintenance mode and still receives patch releases until its end of life on **October 27, 2026**, separately from its AWS support end date on EKS.
 
@@ -1589,6 +1589,14 @@ On November 25, 2026 patch releases for all supported minor versions were publis
 ### December 2026 Update: v1.38.0-rc.0 Published
 
 [Kubernetes v1.38.0-rc.0](https://github.com/kubernetes/kubernetes/releases/tag/v1.38.0-rc.0), the first release candidate of the v1.38 cycle, was published on December 4, 2026, keeping v1.38.0 GA on track for December 16, 2026. The same day, v1.39.0-alpha.0 opened the v1.39 development cycle. A release candidate is still a pre-release for testing, not a production version.
+
+### December 2026 Update: v1.37.4 and Companion Patch Releases
+
+On December 9, 2026 patch releases for all supported minor versions were published: [v1.37.4](https://github.com/kubernetes/kubernetes/releases/tag/v1.37.4), v1.36.8 and v1.35.12. v1.37.4 carries security-motivated dependency updates to golang.org/x/net and golang.org/x/text addressing CVE-2026-78663, CVE-2026-78661 and CVE-2026-97045, plus bug fixes including making a parsed client-go JSONPath template safe to evaluate from multiple goroutines, a DRA bug present since 1.34 where a ResourceClaim with admin access blocked the device of a later claim without admin access in the same pod, and the kubelet reconciling externally registered nodes before Pod admission so pods are not falsely rejected.
+
+### December 2026 Update: v1.38.0-rc.1 Published
+
+[Kubernetes v1.38.0-rc.1](https://github.com/kubernetes/kubernetes/releases/tag/v1.38.0-rc.1) was published on December 10, 2026, a release candidate on the v1.38 line. Per the [v1.38 release schedule](https://www.kubernetes.dev/resources/release/), v1.38.0 GA remains targeted for December 16, 2026. An RC tag is a pre-release for testing, not a production version.
 
 ### Upgrade Strategies
 

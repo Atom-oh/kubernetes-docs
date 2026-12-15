@@ -61,6 +61,10 @@ CloudFront VPC origins can deliver to supported origins in private VPC subnets. 
 
 Per the [October 15, 2026 announcement](https://aws.amazon.com/about-aws/whats-new/2026/10/cloudfront-vpc-origin-dualstack/), CloudFront VPC origins now support dual-stack. Previously the VPC origin connection was IPv4-only, forcing a trade-off of moving the origin to a public subnet to serve IPv6; you can now keep the origin in a private subnet and configure IPv6 delivery to it. It is available in commercial Regions where VPC origins are supported, and the origin-bypass checks above still apply after a dual-stack migration.
 
+#### December 2026 Update: Support for NLBs with TLS listeners
+
+Per the [December 10, 2026 announcement](https://aws.amazon.com/about-aws/whats-new/2026/12/amazon-cloudfront-vpc-origins-nlb-tls/), CloudFront VPC origins now support NLBs with TLS listeners. Previously VPC origins supported only NLBs with TCP listeners, so terminating TLS at the NLB meant placing it in a public subnet and restricting access yourself with security groups, ACLs and similar controls. You can now keep an NLB with TLS listeners in a private subnet and make CloudFront the only entry point, with the NLB handling certificate management and decryption instead of your backend targets. Available in all commercial Regions where VPC origins are supported, at no additional cost.
+
 For either option, review additional public Services, NodePorts and management endpoints exposing the same application. A private-origin label does not complete the entry-path inventory.
 
 ## 3. Rule ordering and terminating actions

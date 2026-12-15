@@ -4,6 +4,153 @@
     "ko": {
       "entries": [
         {
+          "id": "4b43c93d467efb6e",
+          "period": "2026-W51",
+          "week": "2026-W51",
+          "documents": [
+            "core/01-cluster-architecture.md"
+          ],
+          "sources": [
+            "https://github.com/kubernetes/kubernetes/releases/tag/v1.37.4"
+          ],
+          "title": "Kubernetes v1.37.4/v1.36.8/v1.35.12 패치 릴리스",
+          "summary": "Kubernetes v1.37.4/v1.36.8/v1.35.12 패치 릴리스(CVE-2026-78663·CVE-2026-78661·CVE-2026-97045를 해결하는 golang.org/x/net·x/text 보안 패치 의존성 업데이트와 DRA admin access·client-go JSONPath 등 버그 수정) 반영",
+          "topic": "kubernetes",
+          "category": "security"
+        },
+        {
+          "id": "a03a627951f4125d",
+          "period": "2026-W51",
+          "week": "2026-W51",
+          "documents": [
+            "core/01-cluster-architecture.md"
+          ],
+          "sources": [
+            "https://github.com/kubernetes/kubernetes/releases/tag/v1.38.0-rc.1"
+          ],
+          "title": "Kubernetes v1.38.0-rc.1 release candidate 공개",
+          "summary": "Kubernetes v1.38.0-rc.1 release candidate 공개(v1.38.0 GA는 2026-12-16 예정) 반영",
+          "topic": "kubernetes",
+          "category": "preview"
+        },
+        {
+          "id": "ad60d03122e4aefe",
+          "period": "2026-W51",
+          "week": "2026-W51",
+          "documents": [
+            "gitops/argocd/README.md"
+          ],
+          "sources": [
+            "https://github.com/argoproj/argo-cd/releases/tag/v3.6.6"
+          ],
+          "title": "Argo CD v3.6.6/v3.5.12/v3.4.18 패치 릴리스",
+          "summary": "Argo CD v3.6.6/v3.5.12/v3.4.18 패치 릴리스(v3.6.5는 빌드 실패로 미공개; v3.6.6은 values.schema.json의 외부 $ref 해석을 중단하는 Helm 4.3.3 보안 패치 GHSA-93vf-7wpc-3qjq 포함) 반영",
+          "topic": "gitops",
+          "category": "security"
+        },
+        {
+          "id": "5fc9ac6ae326adae",
+          "period": "2026-W51",
+          "week": "2026-W51",
+          "documents": [
+            "autoscaling/02-karpenter.md"
+          ],
+          "sources": [
+            "https://github.com/aws/karpenter-provider-aws/releases/tag/v1.15.4"
+          ],
+          "title": "Karpenter v1.15.4와 LTS 패치 v1.14.5/v1.9.5 릴리스",
+          "summary": "Karpenter v1.15.4와 LTS 패치 v1.14.5/v1.9.5 릴리스(컨트롤러가 자신이 생성한 launch template에서만 노드를 시작하도록 제한하는 수정) 반영",
+          "topic": "autoscaling",
+          "category": "release"
+        },
+        {
+          "id": "891cd6865ad83b23",
+          "period": "2026-W51",
+          "week": "2026-W51",
+          "documents": [
+            "autoscaling/02-karpenter.md"
+          ],
+          "sources": [
+            "https://kubernetes.io/blog/2026/12/08/kueue-karpenter-capacitybuffers/"
+          ],
+          "title": "Kueue v0.21의 alpha CapacityBuffer admission check로 Karpenter가 용량을 확보할 때까지 admission을 기다리는 capacity-aware admission 소개, Kubernetes 블로그",
+          "summary": "Kueue v0.21의 alpha CapacityBuffer admission check로 Karpenter가 용량을 확보할 때까지 admission을 기다리는 capacity-aware admission 소개, Kubernetes 블로그 반영",
+          "topic": "autoscaling",
+          "category": "guide"
+        },
+        {
+          "id": "ceb477fc80e9c15a",
+          "period": "2026-W51",
+          "week": "2026-W51",
+          "documents": [
+            "networking/expert/08-cdn-edge-delivery.md",
+            "security/14-waf-edge-api-security.md"
+          ],
+          "sources": [
+            "https://aws.amazon.com/about-aws/whats-new/2026/12/amazon-cloudfront-vpc-origins-nlb-tls/"
+          ],
+          "title": "CloudFront VPC origin의 TLS listener NLB 지원 발표",
+          "summary": "CloudFront VPC origin의 TLS listener NLB 지원 발표(TLS를 종료하는 NLB를 private subnet에 유지한 채 CloudFront를 유일한 진입점으로 구성 가능) 반영",
+          "topic": "networking",
+          "category": "feature"
+        },
+        {
+          "id": "56064d3e93b17516",
+          "period": "2026-W51",
+          "week": "2026-W51",
+          "documents": [
+            "networking/expert/07-wan-hybrid-connectivity.md"
+          ],
+          "sources": [
+            "https://aws.amazon.com/about-aws/whats-new/2026/12/direct-connect-maintenance-bgp/"
+          ],
+          "title": "AWS Direct Connect의 유지 관리 신호 BGP community 발표",
+          "summary": "AWS Direct Connect의 유지 관리 신호 BGP community 발표(유지 관리 대상 endpoint 경로에 7224:2200과 RFC 8326 GRACEFUL_SHUTDOWN 65535:0을 부착, 경로 철회 전 선제 전환 신호) 반영",
+          "topic": "networking",
+          "category": "feature"
+        },
+        {
+          "id": "3594a45e4ff7180c",
+          "period": "2026-W51",
+          "week": "2026-W51",
+          "documents": [
+            "service-mesh/linkerd/README.md"
+          ],
+          "sources": [
+            "https://www.cncf.io/blog/2026/12/10/federated-anchors-simplifying-linkerd-multicluster-trust-and-certificate-rotation/"
+          ],
+          "title": "Linkerd 멀티클러스터 신뢰와 trust anchor 로테이션을 단순화하는 federated anchors 패턴, CNCF 블로그",
+          "summary": "Linkerd 멀티클러스터 신뢰와 trust anchor 로테이션을 단순화하는 federated anchors 패턴, CNCF 블로그 반영",
+          "topic": "mesh",
+          "category": "guide"
+        },
+        {
+          "id": "caed99743c137e93",
+          "period": "2026-W51",
+          "week": "2026-W51",
+          "documents": [],
+          "sources": [
+            "https://aws.amazon.com/about-aws/whats-new/2026/12/eks-cluster-insights-ca-rotation-status/"
+          ],
+          "title": "Amazon EKS Cluster Insights가 CA rotation 워커 노드 상태 제공: 클러스터의 CA 로테이션에 조치가 필요한지와 워커 노드별 준비 상태·활성화 날짜·권장 다음 단계를 콘솔·API에서 추가 비용 없이 표시",
+          "summary": "Amazon EKS Cluster Insights가 CA rotation 워커 노드 상태 제공: 클러스터의 CA 로테이션에 조치가 필요한지와 워커 노드별 준비 상태·활성화 날짜·권장 다음 단계를 콘솔·API에서 추가 비용 없이 표시",
+          "topic": "eks",
+          "category": "feature"
+        },
+        {
+          "id": "9a70146bcb8d82e6",
+          "period": "2026-W51",
+          "week": "2026-W51",
+          "documents": [],
+          "sources": [
+            "https://aws.amazon.com/about-aws/whats-new/2026/12/sts-oidc-federation-controls/"
+          ],
+          "title": "AWS STS가 AssumeRoleWithWebIdentity API의 OIDC 연동에 추가 컨트롤 지원: IdP가 연동 주체가 수임할 수 있는 IAM 역할과 결과 세션의 이름·최대 지속 시간을 제어",
+          "summary": "AWS STS가 AssumeRoleWithWebIdentity API의 OIDC 연동에 추가 컨트롤 지원: IdP가 연동 주체가 수임할 수 있는 IAM 역할과 결과 세션의 이름·최대 지속 시간을 제어",
+          "topic": "ecosystem",
+          "category": "feature"
+        },
+        {
           "id": "f9c910b7ce29a395",
           "period": "2026-W50",
           "week": "2026-W50",
@@ -2033,10 +2180,157 @@
           "category": "breaking"
         }
       ],
-      "updated": "2026-12-07"
+      "updated": "2026-12-14"
     },
     "en": {
       "entries": [
+        {
+          "id": "4b43c93d467efb6e",
+          "period": "2026-W51",
+          "week": "2026-W51",
+          "documents": [
+            "core/01-cluster-architecture.md"
+          ],
+          "sources": [
+            "https://github.com/kubernetes/kubernetes/releases/tag/v1.37.4"
+          ],
+          "title": "Kubernetes v1.37.4/v1.36.8/v1.35.12 patch releases",
+          "summary": "applied the Kubernetes v1.37.4/v1.36.8/v1.35.12 patch releases (security-motivated golang.org/x/net and x/text dependency updates addressing CVE-2026-78663, CVE-2026-78661 and CVE-2026-97045, plus bug fixes including DRA admin access and client-go JSONPath)",
+          "topic": "kubernetes",
+          "category": "security"
+        },
+        {
+          "id": "a03a627951f4125d",
+          "period": "2026-W51",
+          "week": "2026-W51",
+          "documents": [
+            "core/01-cluster-architecture.md"
+          ],
+          "sources": [
+            "https://github.com/kubernetes/kubernetes/releases/tag/v1.38.0-rc.1"
+          ],
+          "title": "Kubernetes v1.38.0-rc.1 release candidate",
+          "summary": "applied the Kubernetes v1.38.0-rc.1 release candidate (v1.38.0 GA targeted for 2026-12-16)",
+          "topic": "kubernetes",
+          "category": "preview"
+        },
+        {
+          "id": "ad60d03122e4aefe",
+          "period": "2026-W51",
+          "week": "2026-W51",
+          "documents": [
+            "gitops/argocd/README.md"
+          ],
+          "sources": [
+            "https://github.com/argoproj/argo-cd/releases/tag/v3.6.6"
+          ],
+          "title": "Argo CD v3.6.6/v3.5.12/v3.4.18 patch releases",
+          "summary": "applied the Argo CD v3.6.6/v3.5.12/v3.4.18 patch releases (v3.6.5 was never published due to a build failure; v3.6.6 includes the Helm 4.3.3 security patch GHSA-93vf-7wpc-3qjq, which stops resolving external $refs in values.schema.json)",
+          "topic": "gitops",
+          "category": "security"
+        },
+        {
+          "id": "5fc9ac6ae326adae",
+          "period": "2026-W51",
+          "week": "2026-W51",
+          "documents": [
+            "autoscaling/02-karpenter.md"
+          ],
+          "sources": [
+            "https://github.com/aws/karpenter-provider-aws/releases/tag/v1.15.4"
+          ],
+          "title": "Karpenter v1.15.4 release and the v1.14.5/v1.9.5 LTS patches",
+          "summary": "applied the Karpenter v1.15.4 release and the v1.14.5/v1.9.5 LTS patches (a fix restricting the controller to launching nodes only from launch templates it created itself)",
+          "topic": "autoscaling",
+          "category": "release"
+        },
+        {
+          "id": "891cd6865ad83b23",
+          "period": "2026-W51",
+          "week": "2026-W51",
+          "documents": [
+            "autoscaling/02-karpenter.md"
+          ],
+          "sources": [
+            "https://kubernetes.io/blog/2026/12/08/kueue-karpenter-capacitybuffers/"
+          ],
+          "title": "Kubernetes blog introduction of capacity-aware admission via Kueue v0.21's alpha CapacityBuffer admission check, which makes Kueue wait for Karpenter to secure capacity before admitting workloads",
+          "summary": "applied the Kubernetes blog introduction of capacity-aware admission via Kueue v0.21's alpha CapacityBuffer admission check, which makes Kueue wait for Karpenter to secure capacity before admitting workloads",
+          "topic": "autoscaling",
+          "category": "guide"
+        },
+        {
+          "id": "ceb477fc80e9c15a",
+          "period": "2026-W51",
+          "week": "2026-W51",
+          "documents": [
+            "networking/expert/08-cdn-edge-delivery.md",
+            "security/14-waf-edge-api-security.md"
+          ],
+          "sources": [
+            "https://aws.amazon.com/about-aws/whats-new/2026/12/amazon-cloudfront-vpc-origins-nlb-tls/"
+          ],
+          "title": "announcement of CloudFront VPC origin support for NLBs with TLS listeners",
+          "summary": "applied the announcement of CloudFront VPC origin support for NLBs with TLS listeners (a TLS-terminating NLB can stay in a private subnet with CloudFront as the only entry point)",
+          "topic": "networking",
+          "category": "feature"
+        },
+        {
+          "id": "56064d3e93b17516",
+          "period": "2026-W51",
+          "week": "2026-W51",
+          "documents": [
+            "networking/expert/07-wan-hybrid-connectivity.md"
+          ],
+          "sources": [
+            "https://aws.amazon.com/about-aws/whats-new/2026/12/direct-connect-maintenance-bgp/"
+          ],
+          "title": "AWS Direct Connect maintenance signaling BGP communities announcement",
+          "summary": "applied the AWS Direct Connect maintenance signaling BGP communities announcement (routes from endpoints under maintenance carry 7224:2200 and the RFC 8326 GRACEFUL_SHUTDOWN community 65535:0, an explicit trigger to fail over before routes are withdrawn)",
+          "topic": "networking",
+          "category": "feature"
+        },
+        {
+          "id": "3594a45e4ff7180c",
+          "period": "2026-W51",
+          "week": "2026-W51",
+          "documents": [
+            "service-mesh/linkerd/README.md"
+          ],
+          "sources": [
+            "https://www.cncf.io/blog/2026/12/10/federated-anchors-simplifying-linkerd-multicluster-trust-and-certificate-rotation/"
+          ],
+          "title": "CNCF blog's federated anchors pattern simplifying Linkerd multicluster trust and trust anchor rotation",
+          "summary": "applied the CNCF blog's federated anchors pattern simplifying Linkerd multicluster trust and trust anchor rotation",
+          "topic": "mesh",
+          "category": "guide"
+        },
+        {
+          "id": "caed99743c137e93",
+          "period": "2026-W51",
+          "week": "2026-W51",
+          "documents": [],
+          "sources": [
+            "https://aws.amazon.com/about-aws/whats-new/2026/12/eks-cluster-insights-ca-rotation-status/"
+          ],
+          "title": "Amazon EKS Cluster Insights now provides CA rotation worker node status: it shows whether a cluster's CA rotation requires action and, per worker node, the readiness status, activation date and recommended next step in the console and API at no additional cost",
+          "summary": "Amazon EKS Cluster Insights now provides CA rotation worker node status: it shows whether a cluster's CA rotation requires action and, per worker node, the readiness status, activation date and recommended next step in the console and API at no additional cost",
+          "topic": "eks",
+          "category": "feature"
+        },
+        {
+          "id": "9a70146bcb8d82e6",
+          "period": "2026-W51",
+          "week": "2026-W51",
+          "documents": [],
+          "sources": [
+            "https://aws.amazon.com/about-aws/whats-new/2026/12/sts-oidc-federation-controls/"
+          ],
+          "title": "AWS STS now supports additional controls for OIDC federation via the AssumeRoleWithWebIdentity API: the IdP can control which IAM roles a federated principal can assume and set the name and maximum duration of the resulting role session",
+          "summary": "AWS STS now supports additional controls for OIDC federation via the AssumeRoleWithWebIdentity API: the IdP can control which IAM roles a federated principal can assume and set the name and maximum duration of the resulting role session",
+          "topic": "ecosystem",
+          "category": "feature"
+        },
         {
           "id": "f9c910b7ce29a395",
           "period": "2026-W50",
@@ -4067,7 +4361,7 @@
           "category": "breaking"
         }
       ],
-      "updated": "2026-12-07"
+      "updated": "2026-12-14"
     }
   }
 }

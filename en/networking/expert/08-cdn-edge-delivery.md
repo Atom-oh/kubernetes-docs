@@ -1,6 +1,6 @@
 # 08. CDN and Edge Delivery Design
 
-> **Last Updated**: November 19, 2026
+> **Last Updated**: December 14, 2026
 > **Lab boundary**: Read-only observation. The exercise sends a few `curl` requests to a public CloudFront-served asset; this workbook creates no distribution, origin, VPC or load balancer.
 > **Verification status**: The Amazon CloudFront Developer Guide, AWS Knowledge Center pages and RFC 9111/5861 were checked. While writing, headers from one public CloudFront-served asset were observed and **only Hit responses were seen** (no Miss was captured); no distribution was **configured or measured**.
 
@@ -193,7 +193,7 @@ HTTP/2 and HTTP/3 keep HTTP semantics and change framing (Part 3), so a cache ke
 
 **VPC origin requirements** (Developer Guide):
 
-- **Origin types:** an ALB, an NLB or an EC2 instance in a private subnet, fully deployed and Active. Gateway Load Balancers and NLBs with TLS listeners cannot be origins, and an NLB must have a security group attached.
+- **Origin types:** an ALB, an NLB or an EC2 instance in a private subnet, fully deployed and Active. Gateway Load Balancers cannot be origins, and an NLB must have a security group attached. NLBs with TLS listeners originally could not be origins, but are supported per the [December 10, 2026 announcement](https://aws.amazon.com/about-aws/whats-new/2026/12/amazon-cloudfront-vpc-origins-nlb-tls/); the NLB terminates TLS while staying in a private subnet.
 - **VPC:** the VPC must have an **internet gateway attached**; it denotes that the VPC can receive traffic from the internet but is **not used to route** to the origin, and no route table change is needed.
 - **Subnet:** CloudFront creates a service-managed ENI in the private subnet, which needs at least one free IPv4 address (and one IPv6 address for dual-stack).
 - **Security group:** the origin must have one. Allow inbound from either the **CloudFront managed prefix list** (`com.amazonaws.global.cloudfront.origin-facing`, plus the IPv6 list for dual-stack), which can be added beforehand, or the service-managed **`CloudFront-VPCOrigins-Service-SG`**, available after the VPC origin is created and more restrictive because it admits only your distributions. Do not edit that group or create your own with that name prefix.
