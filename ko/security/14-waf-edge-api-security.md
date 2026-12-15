@@ -1,7 +1,7 @@
 # WAF·엣지·API 보안과 origin 우회 차단
 
 > **검토 기준**: AWS WAF·CloudFront·ALB 공식 문서. 기능·검사 한도는 연결 리소스별로 구분합니다.
-> **마지막 업데이트**: 2026년 11월 30일
+> **마지막 업데이트**: 2026년 12월 15일
 
 이 장의 목표는 “WAF가 있다”를 “보호 대상 요청이 WAF를 통과하고, 검사 범위와 예외를 알며, 앱까지 안전하게 처리된다”로 바꾸는 것입니다. 앱·origin·운영 검증 항목은 이 가이드의 설계 제안입니다.
 
@@ -80,11 +80,12 @@ Managed Rules 선택·업데이트도 변경 관리 대상입니다. AWS managed
 
 | 연결 리소스 | AWS WAF body 검사 크기 |
 |---|---|
-| ALB, AppSync | 고정 8 KB |
-| CloudFront, API Gateway, Cognito, App Runner, Verified Access, Bedrock AgentCore Gateway | 기본 16 KB, 지원 설정으로 최대 64 KB |
+| AppSync | 고정 8 KB |
+| ALB | 기본 8 KB, 16·32·48·64 KB로 설정 가능 |
+| CloudFront, API Gateway, Cognito, App Runner, Verified Access, Bedrock AgentCore Gateway, Elastic Load Balancing for Envoy | 기본 16 KB, 32·48·64 KB로 설정 가능 |
 | gRPC 요청 | AWS 문서는 body 검사 규칙이 적용되지 않는다고 명시 |
 
-이 표는 body 검사 크기이며 업로드 허용 크기나 전체 요청 크기와 다릅니다. 크기를 늘릴 때 비용·리소스 지원을 확인합니다. 일부 managed rule의 자체 크기 조건은 Web ACL의 검사 크기 변경과 별도로 평가해야 합니다. [S11]
+이 표는 body 검사 크기이며 업로드 허용 크기나 전체 요청 크기와 다릅니다. 크기를 늘릴 때 비용·리소스 지원을 확인합니다. 리소스 유형의 기본값보다 큰 body를 검사하면 AWS WAF 추가 요금이 붙습니다. 일부 managed rule의 자체 크기 조건은 Web ACL의 검사 크기 변경과 별도로 평가해야 합니다. [S11]
 
 검사 가능한 부분보다 body·headers·cookies가 크면 해당 rule statement의 oversize handling이 중요합니다. [S12]
 
