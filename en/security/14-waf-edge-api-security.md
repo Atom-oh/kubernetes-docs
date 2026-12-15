@@ -1,7 +1,7 @@
 # WAF, Edge and API Security with Origin Protection
 
 > **Review basis**: Official AWS WAF, CloudFront and ALB documentation. Features and inspection limits are distinguished by associated resource.
-> **Last Updated**: November 30, 2026
+> **Last Updated**: December 15, 2026
 
 The goal is to demonstrate that protected requests traverse WAF, that inspection limits and exceptions are understood, and that the application processes requests safely. Application, origin and operational criteria below are design proposals.
 
@@ -80,11 +80,12 @@ Managed-rule selection and updates require change control. Evaluate relevant bas
 
 | Associated resource | AWS WAF body inspection size |
 |---|---|
-| ALB, AppSync | Fixed 8 KB |
-| CloudFront, API Gateway, Cognito, App Runner, Verified Access, Bedrock AgentCore Gateway | Default 16 KB, configurable up to 64 KB where supported |
+| AppSync | Fixed 8 KB |
+| ALB | Default 8 KB, configurable to 16, 32, 48 or 64 KB |
+| CloudFront, API Gateway, Cognito, App Runner, Verified Access, Bedrock AgentCore Gateway, Elastic Load Balancing for Envoy | Default 16 KB, configurable to 32, 48 or 64 KB |
 | gRPC requests | AWS documents that body inspection rules do not apply |
 
-These are inspection limits, not upload allowances or whole-request limits. Increasing the limit requires reviewing support and cost. A managed rule’s own size condition remains distinct from ACL inspection-size configuration. [S11]
+These are inspection limits, not upload allowances or whole-request limits. Increasing the limit requires reviewing support and cost: AWS WAF charges extra for inspecting request bodies larger than the resource type's default. A managed rule’s own size condition remains distinct from ACL inspection-size configuration. [S11]
 
 When bodies, headers or cookies exceed inspection limits, the statement’s oversize handling matters. [S12]
 

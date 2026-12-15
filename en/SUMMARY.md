@@ -122,6 +122,8 @@
   * [7. WAN and Hybrid Connectivity Design](networking/expert/07-wan-hybrid-connectivity.md)
   * [8. CDN and Edge Delivery Design](networking/expert/08-cdn-edge-delivery.md)
   * [9. Edge Security: WAF and DDoS Defense](networking/expert/09-edge-security-waf-ddos.md)
+  * [10. L3 Switches and L4 Switches: Forwarding Hardware and Load Balancing](networking/expert/10-l3-l4-switching-load-balancing.md)
+  * [11. WAF Rule Engineering: Rule Anatomy, OWASP CRS and AWS WAF Tuning](networking/expert/11-waf-rule-engineering.md)
 * [Kubernetes Networking Overview](networking/README.md)
 * [Network Fundamentals: 25 Protocols](basics/06-network-fundamentals-part1.md)
   * [Part 1: The Layer Model, Link and Routing Layers](basics/06-network-fundamentals-part1.md)
@@ -161,6 +163,7 @@
 * [VPC Lattice](networking/02-vpc-lattice.md)
 * [AWS Load Balancer Controller](networking/03-aws-lb-controller.md)
 * [Gateway API](networking/04-gateway-api.md)
+* [ELB for Envoy](networking/08-elb-for-envoy.md)
 * [Cross-Org VPC Connectivity](networking/05-cross-org-vpc-connectivity.md)
 * [Pod Network Benchmark](networking/06-pod-network-benchmark.md)
 
@@ -638,6 +641,8 @@
     * [WAN and Hybrid Connectivity Design Quiz](quizzes/networking/expert/07-wan-hybrid-connectivity-quiz.md)
     * [CDN and Edge Delivery Design Quiz](quizzes/networking/expert/08-cdn-edge-delivery-quiz.md)
     * [Edge Security: WAF and DDoS Defense Quiz](quizzes/networking/expert/09-edge-security-waf-ddos-quiz.md)
+    * [L3 Switches and L4 Switches Quiz](quizzes/networking/expert/10-l3-l4-switching-load-balancing-quiz.md)
+    * [WAF Rule Engineering Quiz](quizzes/networking/expert/11-waf-rule-engineering-quiz.md)
   * [Kubernetes Networking Overview Quiz](quizzes/networking/00-networking-overview-quiz.md)
   * [Linux Network Diagnostics Quiz](quizzes/networking/07-linux-network-diagnostics-quiz.md)
   * [VPC CNI Quiz](quizzes/networking/01-vpc-cni-quiz.md)
@@ -671,6 +676,7 @@
   * [VPC Lattice Quiz](quizzes/networking/02-vpc-lattice-quiz.md)
   * [AWS Load Balancer Controller Quiz](quizzes/networking/03-aws-lb-controller-quiz.md)
   * [Gateway API Quiz](quizzes/networking/04-gateway-api-quiz.md)
+  * [ELB for Envoy Quiz](quizzes/networking/08-elb-for-envoy-quiz.md)
   * [Cross-Org VPC Connectivity Quiz](quizzes/networking/05-cross-org-vpc-connectivity-quiz.md)
   * [Pod Network Benchmark Quiz](quizzes/networking/06-pod-network-benchmark-quiz.md)
 * Service Mesh

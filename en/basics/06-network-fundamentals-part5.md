@@ -276,6 +276,8 @@ On the way back, the NAT looks at the **destination (public IP:port)**. If no ro
 
 ---
 
+<a id="cloud-mapping"></a>
+
 ## 7. In the Cloud
 
 [Part 4](./06-network-fundamentals-part4.md) compared traditional concepts with AWS broadly. This table is limited to the **devices and decisions** covered here and states what is the same and what differs.

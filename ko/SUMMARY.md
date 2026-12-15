@@ -122,6 +122,8 @@
   * [7. WAN과 하이브리드 연결 설계](networking/expert/07-wan-hybrid-connectivity.md)
   * [8. CDN과 엣지 전송 설계](networking/expert/08-cdn-edge-delivery.md)
   * [9. 엣지 보안: WAF와 DDoS 방어](networking/expert/09-edge-security-waf-ddos.md)
+  * [10. L3 스위치와 L4 스위치: 포워딩 하드웨어와 로드 밸런싱](networking/expert/10-l3-l4-switching-load-balancing.md)
+  * [11. WAF 규칙 엔지니어링: 규칙 해부, OWASP CRS, AWS WAF 튜닝](networking/expert/11-waf-rule-engineering.md)
 * [Kubernetes 네트워킹 개요](networking/README.md)
 * [네트워크 기초: 프로토콜 25개](basics/06-network-fundamentals-part1.md)
   * [Part 1: 계층 모델과 링크·라우팅](basics/06-network-fundamentals-part1.md)
@@ -161,6 +163,7 @@
 * [VPC Lattice](networking/02-vpc-lattice.md)
 * [AWS Load Balancer Controller](networking/03-aws-lb-controller.md)
 * [Gateway API](networking/04-gateway-api.md)
+* [ELB for Envoy](networking/08-elb-for-envoy.md)
 * [Cross-Org VPC 연결](networking/05-cross-org-vpc-connectivity.md)
 * [Pod 네트워크 실측 벤치마크](networking/06-pod-network-benchmark.md)
 
@@ -638,6 +641,8 @@
     * [WAN과 하이브리드 연결 설계 퀴즈](quizzes/networking/expert/07-wan-hybrid-connectivity-quiz.md)
     * [CDN과 엣지 전송 설계 퀴즈](quizzes/networking/expert/08-cdn-edge-delivery-quiz.md)
     * [엣지 보안: WAF와 DDoS 방어 퀴즈](quizzes/networking/expert/09-edge-security-waf-ddos-quiz.md)
+    * [L3 스위치와 L4 스위치 퀴즈](quizzes/networking/expert/10-l3-l4-switching-load-balancing-quiz.md)
+    * [WAF 규칙 엔지니어링 퀴즈](quizzes/networking/expert/11-waf-rule-engineering-quiz.md)
   * [Kubernetes 네트워킹 개요 퀴즈](quizzes/networking/00-networking-overview-quiz.md)
   * [Linux 네트워크 진단 퀴즈](quizzes/networking/07-linux-network-diagnostics-quiz.md)
   * [VPC CNI 퀴즈](quizzes/networking/01-vpc-cni-quiz.md)
@@ -671,6 +676,7 @@
   * [VPC Lattice 퀴즈](quizzes/networking/02-vpc-lattice-quiz.md)
   * [AWS Load Balancer Controller 퀴즈](quizzes/networking/03-aws-lb-controller-quiz.md)
   * [Gateway API 퀴즈](quizzes/networking/04-gateway-api-quiz.md)
+  * [ELB for Envoy 퀴즈](quizzes/networking/08-elb-for-envoy-quiz.md)
   * [Cross-Org VPC 연결 퀴즈](quizzes/networking/05-cross-org-vpc-connectivity-quiz.md)
   * [Pod 네트워크 실측 벤치마크 퀴즈](quizzes/networking/06-pod-network-benchmark-quiz.md)
 * Service Mesh
