@@ -1,7 +1,7 @@
 # Palo Alto and Fortinet NGFW Design and Operations on AWS/EKS
 
 > **Review basis**: Official VM-Series/FortiGate-VM AWS GWLB integration guides and vendor security advisories. Review examples against the chosen supported branch and deployment mode.
-> **Last Updated**: December 15, 2026
+> **Last Updated**: December 16, 2026
 
 An NGFW applies configured policies to traversing sessions. Adding an appliance does not establish inspection of every VPC or Pod flow. This chapter compares integration requirements, management, TLS, sessions and capacity, then connects to [GWLB path validation](./16-gwlb-geneve-inspection.md).
 
@@ -31,6 +31,21 @@ A vendor PoC is usually compared with AWS Network Firewall. Several late-2026 ch
 | [VPC IPAM policies][S85] (Nov 20) | IPAM policies can allocate the public IPv4 addresses that automated internet firewall uses from chosen IPAM pools (BYOIP or Amazon-provided contiguous blocks), in all commercial Regions. If a pool runs out, resources fall back to Amazon-provided addresses. [S85] | Partners who allowlist your egress addresses must also be told about the fallback case. |
 
 The managed AWS options remove appliance patching and GENEVE handling but not the evidence this chapter asks for: route coverage, NAT location, Pod attribution and log retention still need the same PoC records. For Transit Gateway context sharing, which AWS Network Firewall and Palo Alto Networks Software Firewalls can consume, see [GWLB and GENEVE](./16-gwlb-geneve-inspection.md#tgw-network-function-attachment).
+
+### Connecting a new account: does its traffic pass the inspection firewall?
+
+When a new account or VPC joins an existing network, the connection type decides whether central inspection sees its traffic at all. Two questions settle it: must this flow pass the central firewall, and does it start in the data center or office, or in another VPC?
+
+| Connection | Passes central inspection? | Fits when |
+|---|---|---|
+| Transit Gateway attachment (TGW shared through AWS RAM) | Yes, when the TGW route tables send the flow through the inspection VPC [S91] | The flow must be inspected and existing firewall policy and route-table design should be reused. Each attachment adds cost. |
+| VPC peering | No. Peering is not transitive and does not support edge-to-edge routing, so traffic cannot hairpin through the inspection VPC [S91] [S92] | Only VPC-to-VPC traffic between a few VPCs that security groups and NACLs alone may govern |
+| Direct Connect gateway associated with the new VPC's virtual private gateway | No for TGW-based inspection: on-premises traffic reaches the VPC directly over the private virtual interface. A Direct Connect gateway that is already associated with a TGW cannot also take a virtual private gateway, so this needs a separate Direct Connect gateway, and VPCs on one Direct Connect gateway cannot have overlapping CIDRs [S95] | Latency matters more than central inspection, and the data center firewall or controls in the VPC inspect the flow |
+| AWS PrivateLink (NLB endpoint service) | Not for the endpoint-to-service hop. Clients that reach the interface endpoint through the TGW can still pass the inspection VPC on the way to it. Only the service's listener ports are exposed, connections start from the consumer side only, and CIDRs may overlap [S93] | The account offers a single service, such as one internal API, and nothing else needs to be reachable |
+
+Route advertisement is a separate control from inspection. With a TGW associated to a Direct Connect gateway, on-premises receives **only the allowed prefixes** configured on that association, not the attached VPC CIDRs. The usual surprise is an existing summary prefix (for example a `/8` or `/16`) that already covers the new VPC's range, so the data center can route to it from the first day; whether the traffic then arrives is decided by the TGW route-table association and propagation. To keep the new range separate, use its own route table on the shared TGW and adjust the allowed prefixes if a more specific advertisement is needed. A second TGW joined by peering also isolates routes, but it adds a hop and another set of route tables to operate. [S94]
+
+Record the chosen connection in the PoC plan (section 8) with a flow test that proves which path is used: a flow that should be inspected must appear in the firewall's logs, and a flow that should not must be explained by the table above.
 
 ## 2. Vendor-specific GWLB integration
 
@@ -210,7 +225,7 @@ These are proposed common criteria; compare usability, operating costs and perfo
 
 ## References and Research Basis
 
-Primary sources accessed on 2026-10-15; S79 to S90 were accessed on 2026-12-15. Recheck advisories and constraints for the selected product/branch before changes.
+Primary sources accessed on 2026-10-15; S79 to S90 were accessed on 2026-12-15 and S91 to S95 on 2026-12-16. Recheck advisories and constraints for the selected product/branch before changes.
 
 - [S03: Palo Alto: CVE-2026-0322][S03]
 - [S04: Palo Alto: CVE-2025-0108][S04]
@@ -245,6 +260,11 @@ Primary sources accessed on 2026-10-15; S79 to S90 were accessed on 2026-12-15. 
 - [S88: AWS What's New: Network Firewall wildcards for container attribute filters (2026-10-08)][S88]
 - [S89: AWS What's New: Network Firewall logical operators for container attribute filters (2026-12-14)][S89]
 - [S90: AWS Network Firewall: Container associations][S90]
+- [S91: AWS Prescriptive Guidance: VPC peering and Transit Gateway][S91]
+- [S92: AWS Knowledge Center: VPC peering connectivity][S92]
+- [S93: AWS blog: Connecting networks with overlapping IP ranges][S93]
+- [S94: AWS Direct Connect: Allowed prefixes interactions][S94]
+- [S95: AWS Direct Connect: Virtual private gateway associations][S95]
 
 [S03]: https://security.paloaltonetworks.com/CVE-2026-0322
 [S04]: https://security.paloaltonetworks.com/CVE-2025-0108
@@ -279,3 +299,8 @@ Primary sources accessed on 2026-10-15; S79 to S90 were accessed on 2026-12-15. 
 [S88]: https://aws.amazon.com/about-aws/whats-new/2026/10/aws-network-firewall-container-attributes-wildcard/
 [S89]: https://aws.amazon.com/about-aws/whats-new/2026/12/network-firewall-logical-operators/
 [S90]: https://docs.aws.amazon.com/network-firewall/latest/developerguide/container-associations.html
+[S91]: https://docs.aws.amazon.com/prescriptive-guidance/latest/secure-outbound-network-traffic/vpc-region-communication.html
+[S92]: https://repost.aws/knowledge-center/vpc-peering-connectivity
+[S93]: https://aws.amazon.com/blogs/networking-and-content-delivery/connecting-networks-with-overlapping-ip-ranges/
+[S94]: https://docs.aws.amazon.com/directconnect/latest/UserGuide/allowed-to-prefixes.html
+[S95]: https://docs.aws.amazon.com/directconnect/latest/UserGuide/virtualgateways.html

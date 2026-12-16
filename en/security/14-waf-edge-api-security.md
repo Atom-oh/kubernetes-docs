@@ -1,7 +1,7 @@
 # WAF, Edge and API Security with Origin Protection
 
 > **Review basis**: Official AWS WAF, CloudFront and ALB documentation. Features and inspection limits are distinguished by associated resource.
-> **Last Updated**: December 15, 2026
+> **Last Updated**: December 16, 2026
 
 The goal is to demonstrate that protected requests traverse WAF, that inspection limits and exceptions are understood, and that the application processes requests safely. Application, origin and operational criteria below are design proposals.
 
@@ -75,7 +75,16 @@ Per the [October 15, 2026 announcement](https://aws.amazon.com/about-aws/whats-n
 
 Per the [December 10, 2026 announcement](https://aws.amazon.com/about-aws/whats-new/2026/12/amazon-cloudfront-vpc-origins-nlb-tls/), CloudFront VPC origins now support NLBs with TLS listeners. Previously VPC origins supported only NLBs with TCP listeners, so terminating TLS at the NLB meant placing it in a public subnet and restricting access yourself with security groups, ACLs and similar controls. You can now keep an NLB with TLS listeners in a private subnet and make CloudFront the only entry point, with the NLB handling certificate management and decryption instead of your backend targets. Available in all commercial Regions where VPC origins are supported, at no additional cost.
 
-For either option, review additional public Services, NodePorts and management endpoints exposing the same application. A private-origin label does not complete the entry-path inventory.
+### Option C: Origin outside AWS (data center or another cloud)
+
+VPC origins reach only origins inside a VPC. The preferred end state for an application that runs in a data center is still Option B: publish the endpoint from a VPC (CloudFront to an internal ALB through a VPC origin) and reach the data center from that VPC over Direct Connect or Site-to-Site VPN, so the data center firewall accepts no web traffic from the internet. Until then, an origin in your own data center is a **custom origin** that CloudFront reaches over the internet, and the perimeter firewall in front of it does the job that the ALB security group does in Option A. Treat the following layers as interim controls: [S55] [S56]
+
+1. **Allow only CloudFront origin-facing addresses.** The managed prefix list `com.amazonaws.global.cloudfront.origin-facing` (and `com.amazonaws.global.ipv6.cloudfront.origin-facing` for IPv6) is a VPC resource that you reference from security groups or route tables; an on-premises firewall cannot reference it. Build an address object from `ip-ranges.json` instead: the entries whose `service` is `CLOUDFRONT_ORIGIN_FACING`, in both `prefixes` (IPv4) and `ipv6_prefixes`. The list changes, so update the object automatically. The `AmazonIpSpaceChanged` SNS topic in US East (N. Virginia) fires on **any** change to AWS ranges, so the automation must filter for this service and diff before it changes the firewall. [S56] [S66]
+2. **Identify your distribution, not just CloudFront.** Those ranges admit every CloudFront distribution, including someone else's. Add a secret custom origin header and reject requests without it at the origin (reverse proxy, origin WAF or application), use HTTPS to the origin so the header stays encrypted, and rotate the value with the overlap procedure in the CloudFront guide. Origin mTLS, where CloudFront presents a client certificate, is a stronger alternative for custom origins; it is not available with VPC origins. [S55] [S69]
+3. **Keep client-IP rules at the edge.** Behind CloudFront, the data center firewall and any inline IPS see CloudFront addresses as the source, so per-client rate limits or geo rules there group unrelated users. Put them in the CloudFront web ACL (section 5) and treat forwarded client-address headers as data, not as a trust boundary.
+4. **Prove the bypass is closed.** From outside CloudFront, request the origin's public address, every DNS name that resolves to it and any alternate port. Each should be rejected at the firewall, and DNS should not publish the origin's address. Repeat after every firewall object update.
+
+For any option, review additional public Services, NodePorts and management endpoints exposing the same application. A private-origin label does not complete the entry-path inventory.
 
 ## 3. Rule ordering and terminating actions
 
@@ -201,6 +210,25 @@ Coordinate priority and metric names with the existing ACL. This does not valida
 
 This documentation update did not deploy WAF/appliances, reproduce attacks or measure traffic performance.
 
+## 8. Before a WAF evaluation: questions to settle with the team
+
+Teams that compare AWS WAF with other edge providers tend to raise the same questions before a proof of concept (PoC). Settle them before testing starts, because each one changes what the test can prove. Text marked *Proposal* is design guidance; the rest comes from the cited AWS sources.
+
+| Question | What to decide | Basis |
+|---|---|---|
+| How are providers placed for a side-by-side test? | *Proposal:* give each provider its own test domain and send the same attack scenarios to each, rather than chaining providers in series, where blocks by the first hide traffic from the next. Send every provider's results to the same SIEM and score each scenario as detected or not, with a weight. | Proposal |
+| Can the test block without affecting other users? | A test domain that shares a distribution or web ACL with a live or pre-release environment shares its blocks; *Proposal:* use a separate distribution and web ACL for Block tests. To compare detection without blocking, override rule actions to Count: Count still adds labels and log entries (sections 3 and 6). | [S10] |
+| Is the test long enough for learning-based rules? | API Security pattern rules (JWT structure) work from the first request; behavioral detections need about a day for a first baseline and one to two weeks to settle. A PoC of two weeks or less fully evaluates the first and only partly the second. Clients identified only by IP address are never reported at High, so attack scripts without any credential header cannot show the default Block (section 5). | [S52] |
+| How does each client type get a token? | HTML pages: CloudFront automatic SDK insertion, only for CloudFront web ACLs with targeted Bot Control, ATP or ACFP, and never into JSON-only responses. It also makes CloudFront fetch objects uncompressed and drop `Range` headers, which skews a latency or data-transfer comparison. Single-page apps and APIs on other domains: integrate the JavaScript SDK, add the calling domains to the web ACL **token domain** list (`TokenDomains`) and send the token in the `x-aws-waf-token` header; a missing domain shows up as the label `awswaf:managed:token:rejected:domain_mismatch`. Native apps: the mobile SDK. *Proposal:* exclude server-to-server calls from Targeted Bot Control with a scope-down statement and protect them with API Security and rate-based rules. | [S70] [S57] [S58] [workbook 09](../networking/expert/09-edge-security-waf-ddos.md) |
+| What happens to WebSocket? | The handshake is an HTTP `GET` with `Upgrade: websocket`, which AWS WAF inspects like any request, and managed groups can block it (`403` on the handshake). AWS's sample places an Allow rule for the upgrade header before the managed groups, but that header is client-controlled and an Allow ends evaluation, so every later managed and rate-based rule is skipped for any request carrying it (the broad early Allow risk in section 3). *Proposal:* find the blocking rule from `terminatingRuleId` in the logs and override only that rule to Count. After the rule group, add a rule that blocks requests carrying that rule's label unless they match the WebSocket path, `GET` and `Upgrade: websocket` (a label match combined with `NOT`), the pattern [workbook 09](../networking/expert/09-edge-security-waf-ddos.md) uses for `SizeRestrictions_BODY`. No rule ends evaluation early, so the other managed and rate-based rules still inspect the handshake. Keep message validation in the application. | [S65] |
+| What does AI Security do when Amazon Bedrock fails? | A failed Guardrails call adds `guardrails:call_failed` plus a reason label; by default the `Guardrails_CallFailed` rule counts and the message **passes unassessed** (fail-open). With a Block override (fail-closed), AWS WAF blocks messages for as long as calls fail, including Bedrock throttling and the pauses of up to a minute that AWS WAF applies after repeated failures. Calls that AWS WAF holds back under its own per-web-ACL rate limit do not count against your Bedrock quota, so a larger quota covers throttling but not that limit. With response inspection on, an internal failure in the response path returns an error to clients whatever the overrides say. Set the CloudWatch alarm on the `call_failed` label metrics either way. The role needs `bedrock:InvokeGuardrailChecks`, and anyone who updates the web ACL needs `iam:PassRole` on that role. | [S59] [S68] [S60] [S61] |
+| Where is AI content assessed? | For a CloudFront web ACL you cannot choose the Region: each edge location sends content to the closest Region where the rule group is available, including Regions outside the country of your viewers or your origin. Asia Pacific (Seoul) is not on that list (section 1), so content from viewers in Korea is assessed outside Korea, and a web ACL for an ALB or API Gateway in Seoul cannot use the rule group. ALB and API Gateway web ACLs in supported Regions assess in their own Region. Review this before enabling content inspection for regulated data. | [S67] [S61] |
+| How fast do emergency managed rules reach Block? | Recent rules for a fresh CVE ship in a new static version with the **Count** action, sometimes over several versions: for CVE-2026-114938, KnownBadInputs 1.28 (2026-11-17) added three `Java4Shell` rules and 1.29 (2026-11-19) added `Java4Shell_AUTHORIZATION_HEADER`. Security bulletin 2026-189 asked customers to pin the version, review matches in Count and override to Block, and it states that these rules give only partial coverage and patching is the complete fix. Pin the latest static version that contains every rule for the CVE according to the changelog. *Proposal:* keep a runbook that covers the managed rules SNS topic, the changelog, version pinning, Count review, the Block override and the change record (section 7). | [S62] [S63] [workbook 11](../networking/expert/11-waf-rule-engineering.md) |
+| Where do results go for comparison? | Security analytics is console-only and cannot export. For a SIEM comparison, deliver logs through Firehose, S3 or CloudWatch Logs (section 6). | [S51] [S15] |
+| What does Shield Advanced cover? | For protected resources, Shield Advanced covers AWS WAF charges up to 1,500 WCUs and the default body inspection size, **excluding premium rule sets** such as Bot Control and Fraud Control. Estimate those separately, together with the February 2027 pricing change (section 1). | [S64] |
+
+Record the answers in the PoC plan next to the verification table in section 7. An answer that exists only in meeting notes or a conversation is not evidence.
+
 ## Continue learning
 
 - [Defense in Depth and Incident Response](./13-defense-in-depth-incident-response.md)
@@ -210,7 +238,7 @@ This documentation update did not deploy WAF/appliances, reproduce attacks or me
 
 ## References and Research Basis
 
-Primary sources accessed on 2026-10-15; S44 to S54 and the dated update links accessed on 2026-12-15. Recheck advisories and constraints for the selected product/branch before changes.
+Primary sources accessed on 2026-10-15; S44 to S54 and the dated update links accessed on 2026-12-15; S55 to S70 accessed on 2026-12-16. Recheck advisories and constraints for the selected product/branch before changes.
 
 - [S01: Kubernetes: CVE-2025-1974][S01]
 - [S09: AWS WAF: Associating a web ACL][S09]
@@ -237,6 +265,22 @@ Primary sources accessed on 2026-10-15; S44 to S54 and the dated update links ac
 - [S52: AWS WAF: API Security][S52]
 - [S53: Amplify Hosting: Firewall pricing][S53]
 - [S54: Amazon Lightsail API: UpdateDistribution][S54]
+- [S55: CloudFront: Restrict access to files on custom origins][S55]
+- [S56: AWS blog: CloudFront origin security for on-premises web servers with third-party firewalls][S56]
+- [S57: AWS blog: AWS WAF JavaScript integrations and token domains][S57]
+- [S58: AWS Knowledge Center: AWS WAF mobile SDK token domain mismatch][S58]
+- [S59: AWS WAF: AI Security components (failed Amazon Bedrock calls)][S59]
+- [S60: AWS WAF: The IAM role for AI Security][S60]
+- [S61: AWS WAF: Adding the AI Security rule group][S61]
+- [S62: AWS security bulletin 2026-189][S62]
+- [S63: AWS WAF: AWS Managed Rules changelog][S63]
+- [S64: AWS blog: Estimating combined AWS WAF and Shield Advanced costs][S64]
+- [S65: AWS blog: WebSocket streaming over CloudFront VPC origins][S65]
+- [S66: Amazon VPC: AWS IP address ranges notifications][S66]
+- [S67: AWS WAF: AI Security][S67]
+- [S68: AWS WAF: Testing and deploying AI Security][S68]
+- [S69: CloudFront: Enable origin mutual TLS][S69]
+- [S70: AWS WAF: Automatic SDK integration with CloudFront][S70]
 
 [S01]: https://kubernetes.io/blog/2025/03/24/ingress-nginx-cve-2025-1974/
 [S09]: https://docs.aws.amazon.com/waf/latest/developerguide/web-acl-associating-aws-resource.html
@@ -263,3 +307,19 @@ Primary sources accessed on 2026-10-15; S44 to S54 and the dated update links ac
 [S52]: https://docs.aws.amazon.com/waf/latest/developerguide/waf-api-security.html
 [S53]: https://docs.aws.amazon.com/amplify/hosting/userguide/waf-pricing.html
 [S54]: https://docs.aws.amazon.com/lightsail/2016-11-28/api-reference/API_UpdateDistribution.html
+[S55]: https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-overview.html
+[S56]: https://aws.amazon.com/blogs/networking-and-content-delivery/how-to-enhance-cloudfront-origin-security-of-on-premise-web-servers-using-third-party-firewalls/
+[S57]: https://aws.amazon.com/blogs/networking-and-content-delivery/optimizing-web-application-user-experiences-with-aws-waf-javascript-integrations/
+[S58]: https://repost.aws/knowledge-center/waf-mobile-sdk-troubleshoot
+[S59]: https://docs.aws.amazon.com/waf/latest/developerguide/waf-ai-security-components.html
+[S60]: https://docs.aws.amazon.com/waf/latest/developerguide/waf-ai-security-role.html
+[S61]: https://docs.aws.amazon.com/waf/latest/developerguide/waf-ai-security-rg-using.html
+[S62]: https://aws.amazon.com/security/security-bulletins/2026-189-aws/
+[S63]: https://docs.aws.amazon.com/waf/latest/developerguide/aws-managed-rule-groups-changelog.html
+[S64]: https://aws.amazon.com/blogs/aws-cloud-financial-management/how-to-estimate-your-aws-waf-and-aws-shield-advanced-costs/
+[S65]: https://aws.amazon.com/blogs/networking-and-content-delivery/private-ai-agent-with-websocket-streaming-over-cloudfront-vpc-origins-and-the-next-generation-of-opensearch-serverless-for-knowledge-retrieval/
+[S66]: https://docs.aws.amazon.com/vpc/latest/userguide/subscribe-notifications.html
+[S67]: https://docs.aws.amazon.com/waf/latest/developerguide/waf-ai-security.html
+[S68]: https://docs.aws.amazon.com/waf/latest/developerguide/waf-ai-security-deploying.html
+[S69]: https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/origin-enable-mtls-distributions.html
+[S70]: https://docs.aws.amazon.com/waf/latest/developerguide/waf-challenge-javascript-sdk-injection.html

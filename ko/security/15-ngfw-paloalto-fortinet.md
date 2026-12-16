@@ -1,7 +1,7 @@
 # Palo Alto·Fortinet NGFW의 AWS·EKS 설계와 운영
 
 > **검토 기준**: VM-Series·FortiGate-VM의 공식 AWS GWLB 통합 문서와 제조사 보안 경보. 구성 예시는 지원 브랜치·배포 모드별로 검토해야 합니다.
-> **마지막 업데이트**: 2026년 12월 15일
+> **마지막 업데이트**: 2026년 12월 16일
 
 NGFW(Next-Generation Firewall)는 통과한 세션에 설정한 정책을 적용합니다. 장비를 추가하는 것만으로 VPC·Pod 트래픽 전체가 검사되지는 않습니다. 이 장은 제조사별 통합 조건과 관리면·TLS·세션·용량을 비교하고, [GWLB 경로 검증](./16-gwlb-geneve-inspection.md)으로 연결합니다.
 
@@ -31,6 +31,21 @@ VM-Series와 Palo Alto Cloud NGFW, FortiGate-VM과 FortiWeb는 서로 다른 제
 | [VPC IPAM 정책][S85] (11월 20일) | IPAM 정책으로 자동 인터넷 방화벽이 쓰는 공인 IPv4를 지정한 IPAM pool(BYOIP 또는 Amazon 제공 연속 블록)에서 할당할 수 있으며, 모든 상용 리전에서 제공됩니다. pool이 바닥나면 Amazon 제공 주소로 대체됩니다. [S85] | egress 주소를 allowlist하는 파트너에게 이 대체 상황도 알려 둡니다. |
 
 AWS 관리형 선택지는 장비 패치와 GENEVE 처리를 없애 주지만, 이 장이 요구하는 증거까지 없애지는 않습니다. 경로 범위, NAT 위치, Pod 식별, 로그 보존은 같은 PoC 기록이 필요합니다. AWS Network Firewall과 Palo Alto Networks Software Firewalls가 받을 수 있는 Transit Gateway context 공유는 [GWLB·GENEVE](./16-gwlb-geneve-inspection.md#tgw-network-function-attachment)를 봅니다.
+
+### 신규 계정 연결: 트래픽이 검사 방화벽을 지나는가?
+
+새 계정이나 VPC를 기존 네트워크에 붙일 때는 연결 방식이 중앙 검사가 그 트래픽을 볼 수 있는지 자체를 결정합니다. 판단 기준은 두 가지입니다. 이 흐름이 중앙 방화벽을 꼭 지나야 하는가, 그리고 출발지가 데이터센터·사무실인가 다른 VPC인가.
+
+| 연결 방식 | 중앙 검사 경유 | 적합한 경우 |
+|---|---|---|
+| Transit Gateway attachment (AWS RAM으로 공유한 TGW) | TGW route table이 흐름을 검사 VPC로 보내면 경유 [S91] | 흐름을 반드시 검사해야 하고, 기존 방화벽 정책과 route table 설계를 재사용하려는 경우. attachment마다 비용이 붙습니다. |
+| VPC peering | 경유하지 않음. peering은 transitive하지 않고 edge-to-edge routing을 지원하지 않아 검사 VPC를 거쳐 돌아갈 수 없습니다 [S91] [S92] | 몇 개 VPC 사이의 VPC 간 트래픽을 security group과 NACL만으로 통제해도 되는 경우 |
+| Direct Connect gateway를 새 VPC의 virtual private gateway와 연결 | TGW 기반 검사는 경유하지 않음. 온프레미스 트래픽이 private virtual interface로 VPC에 바로 들어옵니다. 이미 TGW와 연결된 Direct Connect gateway에는 virtual private gateway를 붙일 수 없으므로 별도 Direct Connect gateway가 필요하고, 한 Direct Connect gateway에 연결된 VPC끼리는 CIDR이 겹칠 수 없습니다 [S95] | 중앙 검사보다 지연이 중요하고, 데이터센터 방화벽이나 VPC 내부 통제가 흐름을 검사하는 경우 |
+| AWS PrivateLink (NLB endpoint service) | endpoint에서 서비스로 가는 구간은 경유하지 않음. TGW를 거쳐 interface endpoint에 도달하는 클라이언트는 그 도중에 검사 VPC를 지날 수 있습니다. 서비스의 listener 포트만 노출되고, 연결은 consumer 쪽에서만 시작되며, CIDR이 겹쳐도 됩니다 [S93] | 내부 API 하나처럼 서비스 하나만 제공하고 그 밖에는 접근할 필요가 없는 경우 |
+
+경로 광고는 검사와 별개의 통제입니다. TGW를 Direct Connect gateway에 연결하면 온프레미스는 연결된 VPC CIDR이 아니라 그 association에 설정한 **allowed prefixes만** 받습니다. 흔히 놓치는 것은 새 VPC 대역을 이미 포함하는 기존 요약 prefix(예: `/8`이나 `/16`)입니다. 이 경우 데이터센터는 첫날부터 그 대역으로 라우팅할 수 있고, 트래픽이 실제로 도착하는지는 TGW route table의 association과 propagation이 결정합니다. 새 대역을 분리하려면 공유 TGW에 전용 route table을 두고, 더 구체적인 광고가 필요하면 allowed prefixes를 조정합니다. TGW를 하나 더 두고 peering으로 잇는 방법도 경로를 분리하지만, hop 하나와 운영할 route table 세트가 하나 더 늘어납니다. [S94]
+
+선택한 연결 방식은 어느 경로를 쓰는지 증명하는 흐름 테스트와 함께 PoC 계획서(8절)에 기록합니다. 검사해야 하는 흐름은 방화벽 로그에 나타나야 하고, 검사하지 않는 흐름은 위 표로 설명할 수 있어야 합니다.
 
 ## 2. 제조사별 GWLB 통합
 
@@ -210,7 +225,7 @@ PAN-OS의 fixed release·ETA 표는 브랜치별로 바뀔 수 있습니다. 고
 
 ## 참고 자료와 조사 기준
 
-아래 공식 자료는 2026-10-15에 조회했고, S79~S90은 2026-12-15에 조회했습니다. 변경 시 해당 제품·브랜치의 최신 경보와 제약을 다시 확인합니다.
+아래 공식 자료는 2026-10-15에 조회했고, S79~S90은 2026-12-15에, S91~S95는 2026-12-16에 조회했습니다. 변경 시 해당 제품·브랜치의 최신 경보와 제약을 다시 확인합니다.
 
 - [S03: Palo Alto: CVE-2026-0322][S03]
 - [S04: Palo Alto: CVE-2025-0108][S04]
@@ -245,6 +260,11 @@ PAN-OS의 fixed release·ETA 표는 브랜치별로 바뀔 수 있습니다. 고
 - [S88: AWS What's New: Network Firewall container 속성 필터 와일드카드(2026-10-08)][S88]
 - [S89: AWS What's New: Network Firewall container 속성 필터 논리 연산자(2026-12-14)][S89]
 - [S90: AWS Network Firewall: Container associations][S90]
+- [S91: AWS 권장 가이드: VPC peering과 Transit Gateway][S91]
+- [S92: AWS Knowledge Center: VPC peering 연결 문제][S92]
+- [S93: AWS 블로그: IP 대역이 겹치는 네트워크 연결][S93]
+- [S94: AWS Direct Connect: allowed prefixes 동작][S94]
+- [S95: AWS Direct Connect: virtual private gateway association][S95]
 
 [S03]: https://security.paloaltonetworks.com/CVE-2026-0322
 [S04]: https://security.paloaltonetworks.com/CVE-2025-0108
@@ -279,3 +299,8 @@ PAN-OS의 fixed release·ETA 표는 브랜치별로 바뀔 수 있습니다. 고
 [S88]: https://aws.amazon.com/about-aws/whats-new/2026/10/aws-network-firewall-container-attributes-wildcard/
 [S89]: https://aws.amazon.com/about-aws/whats-new/2026/12/network-firewall-logical-operators/
 [S90]: https://docs.aws.amazon.com/network-firewall/latest/developerguide/container-associations.html
+[S91]: https://docs.aws.amazon.com/prescriptive-guidance/latest/secure-outbound-network-traffic/vpc-region-communication.html
+[S92]: https://repost.aws/knowledge-center/vpc-peering-connectivity
+[S93]: https://aws.amazon.com/blogs/networking-and-content-delivery/connecting-networks-with-overlapping-ip-ranges/
+[S94]: https://docs.aws.amazon.com/directconnect/latest/UserGuide/allowed-to-prefixes.html
+[S95]: https://docs.aws.amazon.com/directconnect/latest/UserGuide/virtualgateways.html
