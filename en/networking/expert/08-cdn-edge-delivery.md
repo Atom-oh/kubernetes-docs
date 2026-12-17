@@ -1,8 +1,8 @@
 # 08. CDN and Edge Delivery Design
 
-> **Last Updated**: December 14, 2026
+> **Last Updated**: December 15, 2026
 > **Lab boundary**: Read-only observation. The exercise sends a few `curl` requests to a public CloudFront-served asset; this workbook creates no distribution, origin, VPC or load balancer.
-> **Verification status**: The Amazon CloudFront Developer Guide, AWS Knowledge Center pages and RFC 9111/5861 were checked. While writing, headers from one public CloudFront-served asset were observed and **only Hit responses were seen** (no Miss was captured); no distribution was **configured or measured**.
+> **Verification status**: The Amazon CloudFront Developer Guide, AWS Knowledge Center pages and RFC 9111/5861 were checked. While writing, headers from one public CloudFront-served asset were observed and **only Hit responses were seen** (no Miss was captured); no distribution was **configured or measured**. For the December 2026 updates, the origin settings (Origin HTTP version), origin mutual TLS, Lambda Web Function OAC, CloudFront Functions network call and standard logging pages were read; the viewer header contents are summarized from their What's New post only.
 
 After this workbook, you should be able to predict **where a request is answered** (edge POP, regional edge cache, Origin Shield or the origin), explain from response headers why it was answered there, and draw the edge-to-origin path so that the origin is reachable only through CloudFront.
 
@@ -153,6 +153,14 @@ The viewer leg and the origin leg are two separate TLS sessions (Part 2: termina
 
 **In practice:** record, per leg, the protocol, the certificate and its Region, the minimum TLS version and who renews the certificate. "HTTPS" in a design review means both rows are filled in.
 
+### December 2026 Update: Origin mTLS for WebSocket and gRPC, and viewer TLS details
+
+**Origin mutual TLS.** With [origin mTLS](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/origin-mtls-authentication.html), CloudFront presents a client certificate (imported into ACM) in the TLS handshake with the origin, and the origin validates it against its own trust store. CloudFront only presents the certificate; checking validity, expiry and revocation (CRL or OCSP) is the origin's job. Per the [November 18, 2026 announcement](https://aws.amazon.com/about-aws/whats-new/2026/11/amazon-cloudfront-origin-mtls-websockets-grpc/), origin mTLS now also covers **WebSocket and gRPC** traffic, so one certificate-based check can replace shared secret headers and IP allow lists for HTTP, WebSocket and gRPC alike. It has no extra charge and works with pay-as-you-go pricing and the Business and Premium flat-rate plans.
+
+Where it fits this chapter's reference design: AWS states that [you can't use origin mTLS with VPC origins](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/origin-enable-mtls-distributions.html) (nor on embedded POPs or with Lambda@Edge origin request and origin response triggers). On the reference path, CloudFront to an internal ALB through a VPC origin, the control therefore remains the VPC origin itself: only CloudFront can reach the internal ALB. Use origin mTLS only for custom origins that CloudFront reaches over their own path, such as on-premises or non-AWS servers (the [November 18, 2026 announcement](https://aws.amazon.com/about-aws/whats-new/2026/11/amazon-cloudfront-origin-mtls-websockets-grpc/) also names ALB and API Gateway origins reached over their own endpoints; this course uses no internet-facing ALB, so that option does not apply here). The VPC origins page also still lists **gRPC as not supported on VPC origins** (section 9), so gRPC with origin mTLS belongs to those custom origins as well.
+
+**Viewer TLS details header.** Per the [October 30, 2026 announcement](https://aws.amazon.com/about-aws/whats-new/2026/10/cloudfront-viewer-isp-post-quantum-visbility/), an origin request policy can forward `CloudFront-Viewer-TLS-Details`, which describes the key exchange, signature scheme and signature public key type of each viewer connection, so the origin can measure how many viewers actually negotiate post-quantum key exchange. That is evidence about the **viewer leg** only; the origin leg in the row above is a separate TLS session with its own negotiation.
+
 ## 8. Dynamic acceleration, HTTP/2 and HTTP/3
 
 Not everything is cacheable, and a CDN still helps uncacheable traffic:
@@ -167,9 +175,11 @@ Not everything is cacheable, and a CDN still helps uncacheable traffic:
 | Leg | Versions | Notes |
 |---|---|---|
 | Viewer ↔ CloudFront | HTTP/1.0 and 1.1 on by default; HTTP/2 and HTTP/3 can be turned on | HTTP/3 runs on QUIC over UDP, and CloudFront supports connection migration so a viewer can switch networks without losing the connection |
-| CloudFront → custom origin | HTTP/1.1 | HTTP/2 multiplexing on the viewer side does not reach the origin; plan origin connection capacity accordingly |
+| CloudFront → custom or VPC origin | HTTP/1.1 by default; HTTP/2 when **Origin HTTP version** is set to HTTP/2 (since November 2026) | With HTTP/1.1, viewer-side HTTP/2 multiplexing does not reach the origin, so plan origin connection capacity; with HTTP/2 the origin handles fewer connections and TLS handshakes |
 
 HTTP/2 and HTTP/3 keep HTTP semantics and change framing (Part 3), so a cache key and TTL behave the same on every version.
+
+**HTTP/2 to the origin** (per the [November 23, 2026 announcement](https://aws.amazon.com/about-aws/whats-new/2026/01/amazon-cloudfront-http2-origins/) and [Origin HTTP version](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/DownloadDistValuesOrigin.html#DownloadDistValuesOriginHttpVersion)): this replaces the earlier "HTTP/1.1 only" origin leg. The setting is `OriginHttpVersion` (`http1.1` or `http2`) in `CustomOriginConfig` and `VpcOriginConfig`, chosen per distribution even when several distributions share one VPC origin. HTTP/1.1 remains the default, and an update that omits the field falls back to HTTP/1.1. CloudFront offers HTTP/2 only over HTTPS with a minimum origin SSL protocol of TLSv1.2 or later; it uses HTTP/1.1 when the protocol is HTTP only, when match viewer meets an HTTP viewer request, when the minimum origin protocol is older than TLSv1.2, and possibly on cache behaviors with Lambda@Edge origin request or origin response functions. An origin that does not accept HTTP/2 gets HTTP/1.1 automatically. WebSocket over HTTP/2 needs extended CONNECT support. There is no extra charge.
 
 ## 9. CloudFront mapping and the edge-to-origin path
 
@@ -180,6 +190,7 @@ HTTP/2 and HTTP/3 keep HTTP semantics and change framing (Part 3), so a cache ke
 | Per-path behavior | Cache behaviors (path patterns) | For example `/assets/*` long TTL with versioned names, `/api/*` caching disabled |
 | Private S3 origin | Origin access control (OAC) | Recommended over the legacy OAI |
 | Private ALB, NLB or EC2 origin | VPC origin | The house reference design below |
+| Lambda Web Function origin (since October 2026) | OAC with origin type `lambda` | Allowed here only with `IamAuth`, OAC and a policy scoped by `aws:SourceArn`; see the update at the end of this section |
 
 **OAC for S3:** CloudFront signs origin requests and the bucket policy allows only that distribution. AWS recommends OAC over OAI because it supports S3 buckets in all Regions (including opt-in Regions launched after December 2022), SSE-KMS and dynamic requests (`PUT`, `DELETE`). With OAC, S3 Object Ownership must be **Bucket owner enforced** (the default for new buckets). An S3 **website endpoint** is a custom origin and cannot use OAC.
 
@@ -204,6 +215,28 @@ HTTP/2 and HTTP/3 keep HTTP semantics and change framing (Part 3), so a cache ke
 
 **Prefix list or service security group:** the managed prefix list contains all CloudFront origin-facing servers, so it admits **any** distribution; the VPC origin service group admits only yours. As an inbound rule the prefix list counts with a weight of 55 rules toward the security group rule quota. [WAF, Edge and API Security](../../security/14-waf-edge-api-security.md) covers WAF placement and compares this design with the weaker public-ALB origin (prefix list plus a secret header), which the house reference design does not use; the next workbook, [edge security](./09-edge-security-waf-ddos.md), builds the attack-side view on top of this path.
 
+### December 2026 Update: Lambda Web Function origins and CloudFront Functions network calls
+
+**Lambda Web Functions as an origin.** Per the [October 12, 2026 announcement](https://aws.amazon.com/about-aws/whats-new/2026/10/cloudfront-lambda-web-functions-origin/), a Lambda Web Function can be a CloudFront origin (worldwide except the CloudFront China region, no extra fee). A Lambda Web Function has its own AWS-managed HTTPS endpoint, so this is the one origin type in this chapter that is not behind a VPC origin. The course allows it only in the form the [OAC guide](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-restricting-access-to-lambda-web.html) requires:
+
+- **Endpoint auth type `IamAuth`.** CloudFront signs each request (SigV4 for a regional endpoint ending in `.lambda-web.<Region>.on.aws`, SigV4a for a global endpoint ending in `.lambda-web.global.on.aws`), and the endpoint validates the signature. An endpoint without IAM auth is not an acceptable origin in this course.
+- **OAC** with origin type `lambda` and signing behavior `always-amz-auth` ("Always sign, preserve viewer authorization", the only behavior supported for this origin type).
+- **A resource-based policy** that allows `cloudfront.amazonaws.com` the action `lambda:InvokeWebFunctionEndpoint` on the endpoint ARN, with a `StringEquals` condition on `aws:SourceArn` set to **your distribution's ARN**.
+- **Application-level authentication** stays in place: OAC passes the viewer's original credentials through unchanged, and the cache policy must include the `Authorization` header if the function uses it.
+
+Other constraints from the same guide: use an origin request policy that excludes the viewer `Host` header (for example `AllViewerExceptHostHeader`, otherwise the endpoint returns 404); Lambda@Edge origin request and origin response triggers are rejected on these cache behaviors; and OAC does not support global endpoints that include opt-in Regions (CloudFront cannot sign for them and the origin returns 403).
+
+**CloudFront Functions network calls.** Per the [November 18, 2026 announcement](https://aws.amazon.com/about-aws/whats-new/2026/11/cloudfront-functions-network-calls/), viewer request and viewer response functions (JavaScript runtime 2.0) can call `cf.fetch()` and read the response, or send a background event with `cf.beacon()`. From the [network call helper page](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/helper-functions-network-calls.html):
+
+- The destination must be an **origin already configured on the same distribution**, named by its origin ID; a URL with a host name is not accepted. The call therefore reuses whatever that origin has configured: OAC signing, a VPC origin path (so a function can reach a service in a private subnet without a public endpoint), custom origin headers, or origin mTLS on a custom origin.
+- **One network call per invocation** (`fetch()` and `beacon()` count together), and a call times out after **1 second** regardless of the origin's response timeout.
+- Not supported on distributions on the free flat-rate plan, on distributions that use **continuous deployment**, on multi-tenant distributions and distribution tenants, or in Connection Functions. Calls must be made inside the handler, not from global scope.
+- Not available in `TestFunction` or the console Test tab: the call throws a `TypeError` there, so wrap it in `try`/`catch` if the rest of the function should still be testable.
+- **AWS WAF does not inspect network calls** (the web ACL evaluates viewer requests, not requests the function makes), and **CloudFront does not cache their responses**: every invocation that reaches the call makes one.
+- Price: $0.10 per million calls on top of function invocation charges, included in the Pro flat-rate plan and above.
+
+Design consequence: an authorization check at the edge that depends on a network call must decide what happens on timeout or error (the guide's example fails closed). Record that choice next to the cache behavior, because a 1-second budget is part of every viewer request it runs on. Because distributions that use continuous deployment do not support network calls, a function that calls `cf.fetch()` cannot be rolled out through a staging distribution, and the `primary-distribution-id` log field in section 10 will not apply to it; test it on a separate non-production distribution instead.
+
 ## 10. Observability: what each signal proves
 
 | Signal | Where | What it tells you |
@@ -218,6 +251,19 @@ HTTP/2 and HTTP/3 keep HTTP semantics and change framing (Part 3), so a cache ke
 | Cache hit rate, origin latency | CloudWatch additional metrics (paid, up to 8 per distribution, published in us-east-1) | Hit rate counts only cacheable requests (`POST`, `PUT` and errors excluded); origin latency is first-byte latency for requests served from the origin |
 
 **Why a second request can still be a Miss** (AWS Knowledge Center): each edge location caches only what it received, so a request that lands on another POP misses; an infrequently requested object can be evicted before it expires; headers, cookies or query strings in the cache key split requests; and the origin's `Cache-Control` or `Expires` can shorten the lifetime.
+
+### December 2026 Update: New standard log fields and viewer headers
+
+Per the [November 18, 2026 announcement](https://aws.amazon.com/about-aws/whats-new/2026/11/cloudfront-standard-logging-cmcd-fields/), standard logging (delivered to S3, CloudWatch Logs or Data Firehose) now offers fields that were previously only in real-time logs. The [standard logging page](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/standard-logging.html) names them:
+
+| Field | What it adds to the table above |
+|---|---|
+| `s-ip` | The IP address of the CloudFront server that served the request, finer than `x-amz-cf-pop` when two requests to one POP behave differently |
+| `primary-distribution-id`, `primary-distribution-dns-name` | With continuous deployment, which distribution is the primary, so staging traffic can be separated from production |
+| `x-edge-mqcs` | Media Quality Confidence Score (0 to 100) for segments retrieved with CMSD headers from MediaPackage v2 on an MQAR-enabled origin group |
+| `cmcd-*` (for example `cmcd-session-id`, `cmcd-buffer-length`, `cmcd-encoded-bitrate`) | Common Media Client Data (CTA-5004) that the video player sends, so a viewer's rebuffering can be matched to CloudFront delivery data |
+
+Standard logging pricing applies. Per the [October 30, 2026 announcement](https://aws.amazon.com/about-aws/whats-new/2026/10/cloudfront-viewer-isp-post-quantum-visbility/), two optional headers can also be forwarded to the origin through an origin request policy: `CloudFront-Viewer-ISP` (the viewer's internet service provider, for breaking down traffic and performance by network) and `CloudFront-Viewer-TLS-Details` (section 7). Forwarding a header in an origin request policy does not add it to the cache key, so it does not lower the hit ratio.
 
 ## 11. Exercise: read a miss and a hit from response headers
 
@@ -316,11 +362,16 @@ Amazon CloudFront Developer Guide
 - [Manage how long content stays in the cache (expiration)](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/Expiration.html) (TTL table, `stale-while-revalidate`, `stale-if-error`, minimum TTL warning)
 - [Invalidate files to remove content](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/Invalidation.html), [Pay for file invalidation](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/PayingForInvalidation.html)
 - [Quotas](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-limits.html) (invalidation rates, VPC origins, origin access controls)
-- [Request and response behavior for custom origins](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/RequestAndResponseBehaviorCustomOrigin.html) (HTTP/1.1 to the origin, persistent connections, request collapsing, `Via`, origin protocol)
+- [Request and response behavior for custom origins](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/RequestAndResponseBehaviorCustomOrigin.html) (persistent connections, request collapsing, `Via`, origin protocol; its HTTP/1.1-only statement predates the November 2026 Origin HTTP version setting)
 - [Distribution settings reference](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/DownloadDistValuesGeneral.html) (supported HTTP versions, HTTP/2 and HTTP/3 requirements)
 - [Require HTTPS between CloudFront and your custom origin](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/using-https-cloudfront-to-custom-origin.html) (origin protocol policy, origin certificate names)
 - [Restrict access to an Amazon S3 origin](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-restricting-access-to-s3.html) (OAC)
 - [Restrict access with VPC origins](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-vpc-origins.html) (requirements, security groups, restrictions)
+- [Origin settings: Origin HTTP version](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/DownloadDistValuesOrigin.html#DownloadDistValuesOriginHttpVersion) (`OriginHttpVersion`, HTTP/1.1 fallback cases)
+- [Origin mutual TLS with CloudFront](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/origin-mtls-authentication.html), [Enable origin mutual TLS](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/origin-enable-mtls-distributions.html) (not usable with VPC origins)
+- [Restrict access to an AWS Lambda Web Function origin](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-restricting-access-to-lambda-web.html) (`IamAuth`, OAC, `aws:SourceArn` policy)
+- [Helper methods for network calls](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/helper-functions-network-calls.html) (`cf.fetch()`, `cf.beacon()`, one call per invocation, 1-second timeout)
+- [Standard logging](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/standard-logging.html) (`s-ip`, continuous deployment fields, `x-edge-mqcs`, CMCD fields), [Add CloudFront request headers](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/adding-cloudfront-headers.html)
 - [Locations and IP address ranges of CloudFront edge servers](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/LocationsOfEdgeServers.html) (managed prefix list)
 - [Request Anycast static IPs](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/request-static-ips.html)
 - [View CloudFront and edge function metrics](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/viewing-cloudfront-metrics.html) (cache hit rate, origin latency), [Standard log file fields](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/standard-logs-reference.html)
@@ -331,7 +382,7 @@ Other AWS sources
 
 - [How Elastic Load Balancing works](https://docs.aws.amazon.com/elasticloadbalancing/latest/userguide/how-elastic-load-balancing-works.html) (internal load balancer scheme)
 - [AWS whitepaper: Origin HTTPS configuration](https://docs.aws.amazon.com/whitepapers/latest/secure-content-delivery-amazon-cloudfront/origin-https-configuration.html) (origin certificate conditions, SNI, `502`)
-- [AWS Knowledge Center: What protocols does CloudFront support?](https://repost.aws/knowledge-center/cloudfront-supported-protocols) (HTTP/1.0 and 1.1 on by default, HTTP/1.1 to custom origins)
+- [AWS Knowledge Center: What protocols does CloudFront support?](https://repost.aws/knowledge-center/cloudfront-supported-protocols) (HTTP/1.0 and 1.1 on by default; its HTTP/1.1-to-origin statement predates the Origin HTTP version setting)
 - [AWS Knowledge Center: X-Cache: Miss from CloudFront](https://repost.aws/knowledge-center/cloudfront-x-cachemiss-error), [Custom object caching and origin headers](https://repost.aws/knowledge-center/cloudfront-custom-object-caching) (`x-cache` values, `x-amz-cf-pop`)
 - [AWS Knowledge Center: Associate a certificate in US East (N. Virginia)](https://repost.aws/knowledge-center/migrate-ssl-cert-us-east)
 - [Amazon CloudFront FAQs](https://aws.amazon.com/cloudfront/faqs/) (older concurrent invalidation limits), [Amazon CloudFront pricing](https://aws.amazon.com/cloudfront/pricing/)

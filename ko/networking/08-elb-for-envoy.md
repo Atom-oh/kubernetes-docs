@@ -156,7 +156,7 @@ flowchart LR
 
 **업스트림과 대상.** ALB식 대상 그룹이나 대상 유형을 고르는 단계가 없습니다. 업스트림은 내 구성이나 xDS로 받은 Envoy 클러스터입니다. 아키텍처 절은 대상의 예로 EKS Pod, EC2 인스턴스 "또는 대상 그룹"을 들지만, 대상 그룹을 참조하는 방법은 읽은 페이지에 설명이 없어 여기서는 다루지 않습니다. 그래서 대상 헬스 체크는 Envoy 자체 기능(클러스터의 액티브 체크, 이상치 감지, 허용되는 `hds_config` 필드를 통한 헬스 디스커버리 서비스)이며 직접 구성합니다([Envoy 헬스 체크](https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/upstream/health_checking)).
 
-**AWS WAF.** 선택 사항이며 내 리전 웹 ACL을 씁니다. 서비스는 모든 `HttpConnectionManager`의 router 필터 바로 앞에 WAF 필터를 넣으므로, WAF는 **내 HTTP 필터가 실행된 뒤에** 요청을 검사합니다. 헤더와 본문 처음 64 KB까지 보내며, 순수 `tcp_proxy` 같은 다른 네트워크 필터를 거치는 트래픽은 검사하지 않고, HTTP/3은 JA3/JA4 지문을 쓸 수 없으며, **기본값으로 AWS WAF에 닿지 못하면 요청을 차단합니다**(`waf.fail_open.enabled`가 `false`)([AWS WAF](https://docs.aws.amazon.com/elasticloadbalancing/latest/elbproxy/waf.html)). 사용자 정의 `ext_authz`에는 필터 순서가 중요합니다. 내 인가 필터가 WAF보다 먼저 요청을 봅니다.
+**AWS WAF.** 선택 사항이며 내 리전 웹 ACL을 씁니다. 서비스는 모든 `HttpConnectionManager`의 router 필터 바로 앞에 WAF 필터를 넣으므로, WAF는 **내 HTTP 필터가 실행된 뒤에** 요청을 검사합니다. 헤더와 본문 처음 64 KB까지 보내며(그중 AWS WAF가 실제로 검사하는 양은 여전히 보호 팩의 본문 검사 한도로 정해지며, 기본 16 KB이고 64 KB까지 늘릴 수 있습니다. [AWS WAF 개발자 안내서](https://docs.aws.amazon.com/waf/latest/developerguide/web-acl-setting-body-inspection-limit.html) 참고), 순수 `tcp_proxy` 같은 다른 네트워크 필터를 거치는 트래픽은 검사하지 않고, HTTP/3은 JA3/JA4 지문을 쓸 수 없으며, **기본값으로 AWS WAF에 닿지 못하면 요청을 차단합니다**(`waf.fail_open.enabled`가 `false`)([AWS WAF](https://docs.aws.amazon.com/elasticloadbalancing/latest/elbproxy/waf.html)). 사용자 정의 `ext_authz`에는 필터 순서가 중요합니다. 내 인가 필터가 WAF보다 먼저 요청을 봅니다.
 
 ## 7. 결정 매트릭스
 

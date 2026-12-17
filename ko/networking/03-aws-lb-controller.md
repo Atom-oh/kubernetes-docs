@@ -1,7 +1,7 @@
 # AWS Load Balancer Controller
 
 > **검토 기준**: AWS Load Balancer Controller / Helm 차트 v3.6.0
-> **마지막 업데이트**: 2026년 10월 16일
+> **마지막 업데이트**: 2026년 12월 15일
 
 ## 개요
 
@@ -314,6 +314,24 @@ spec:
                   number: 80
 ```
 
+### 2026년 12월 업데이트: 양자 내성 TLS 정책과 키 교환 헤더
+
+ALB의 두 변경은 컨트롤러에 이미 있는 어노테이션으로 구성할 수 있으며, 새 컨트롤러 릴리스가 필요 없습니다.
+
+- **CNSA 2.0 상호 운용 보안 정책**([2026년 11월 20일](https://aws.amazon.com/about-aws/whats-new/2026/11/alb-cnsa-2-0-tls-policies/)): [ALB 보안 정책 문서](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/describe-ssl-policies.html)에 따르면 리스너용 정책은 `ELBSecurityPolicy-TLS13-1-3-CNSA2-INTEROP1-FIPS-PQ-2026-07`(TLS 1.3 전용)과 `ELBSecurityPolicy-TLS13-1-2-CNSA2-INTEROP2-FIPS-PQ-2026-07`(TLS 1.3과 1.2)입니다. TLS 1.3에서 ML-KEM-1024를 제안하고 RFC 9151(CNSA 1.0) 알고리즘을 대체 경로로 유지하며, TLS 1.2 클라이언트나 ML-KEM-1024를 지원하지 않는 클라이언트는 `secp384r1`을 씁니다. `X25519MLKEM768` 같은 하이브리드 그룹은 **쓰지 않습니다**. 두 정책 중 하나를 쓰면 ALB는 대상으로 가는 백엔드 연결에 `ELBSecurityPolicy-TLS13-1-2-CNSA2-INTEROP3-FIPS-PQ-2026-07`을 씁니다. AWS는 RFC 9151 정책을 쓰지 않는 리스너라면 먼저 RFC 9151 interop 정책으로 옮기고 연결 로그의 `tls_protocol`, `tls_cipher`, `tls_keyexchange` 필드로 클라이언트 호환성을 확인한 뒤 전환하라고 권장합니다. 정책은 `alb.ingress.kubernetes.io/ssl-policy`로 지정합니다. 모든 상용 리전과 GovCloud (US) 리전에서 추가 비용 없이 쓸 수 있습니다.
+- **`x-amzn-tls-kx` 요청 헤더**([2026년 11월 19일](https://aws.amazon.com/about-aws/whats-new/2026/11/alb-adds-tls-key-exchange-header/)): 로드 밸런서 속성 `routing.http.x_amzn_tls_kx.enabled`를 `true`로 두면 ALB가 HTTPS 리스너의 요청에 클라이언트와 협상한 TLS 키 교환 그룹(예: `x25519`, `secp256r1`, TLS 1.3의 `X25519MLKEM768`)을 넣습니다. `routing.http.x_amzn_tls_version_and_cipher_suite.enabled`와는 독립입니다. 컨트롤러의 `alb.ingress.kubernetes.io/load-balancer-attributes` 어노테이션이 ELB 로드 밸런서 속성을 적용하므로 기존 쉼표 구분 목록에 이 키를 더합니다. 컨트롤러 문서의 예시에는 이 키가 없으므로, 생성된 ALB에서 `aws elbv2 describe-load-balancer-attributes`로 속성을 확인합니다.
+
+```yaml
+# internal HTTPS Ingress의 어노테이션 조각이며 완전한 객체가 아닙니다.
+alb.ingress.kubernetes.io/scheme: internal
+alb.ingress.kubernetes.io/listen-ports: '[{"HTTPS":443}]'
+alb.ingress.kubernetes.io/certificate-arn: arn:aws:acm:REGION:ACCOUNT:certificate/CERT_ID
+alb.ingress.kubernetes.io/ssl-policy: ELBSecurityPolicy-TLS13-1-2-CNSA2-INTEROP2-FIPS-PQ-2026-07
+alb.ingress.kubernetes.io/load-balancer-attributes: routing.http.x_amzn_tls_kx.enabled=true
+```
+
+이런 ALB는 VPC 오리진을 쓰는 CloudFront를 통해서만 공개합니다([CDN과 엣지 전송](./expert/08-cdn-edge-delivery.md#edge-origin-path)). 이 설계에서는 뷰어 TLS 세션이 CloudFront에서 끝나므로, 이 헤더와 리스너 정책은 최종 사용자의 연결이 아니라 CloudFront에서 ALB까지의 구간을 나타냅니다. 뷰어 구간은 CloudFront의 `CloudFront-Viewer-TLS-Details` 헤더로 확인합니다.
+
 ### 경로 기반 라우팅
 
 ```yaml
@@ -600,6 +618,44 @@ spec:
       targetPort: 8080
       protocol: TCP
 ```
+
+### 2026년 12월 업데이트: NLB 상호 TLS
+
+[2026년 11월 19일 발표](https://aws.amazon.com/about-aws/whats-new/2026/11/network-load-balancer-mtls/)로 NLB TLS 리스너가 신뢰 저장소(직접 고른 CA나 AWS Private CA의 CA 번들, 선택적으로 인증서 폐기 목록 포함)로 클라이언트 X.509 인증서를 검증할 수 있습니다. NLB를 제공하는 모든 상용 리전과 GovCloud (US) 리전에서 쓸 수 있습니다. 컨트롤러는 **v3.7.0**부터 `service.beta.kubernetes.io/aws-load-balancer-mutual-authentication`으로 지원합니다. v3.7.0에는 `EnhancedDefaultBehavior`를 켠 경우 ALB mTLS 리스너에 알려진 문제가 있으므로 **v3.7.1 이상**을 씁니다. 이 장의 기준인 v3.6.0에는 이 어노테이션이 없습니다.
+
+```yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: nlb-mtls-service
+  annotations:
+    service.beta.kubernetes.io/aws-load-balancer-scheme: "internal"
+    service.beta.kubernetes.io/aws-load-balancer-nlb-target-type: "ip"
+    service.beta.kubernetes.io/aws-load-balancer-ssl-cert: "arn:aws:acm:REGION:ACCOUNT:certificate/CERT_ID"
+    service.beta.kubernetes.io/aws-load-balancer-ssl-ports: "443"
+    # 신뢰 저장소는 미리 있어야 하며, 컨트롤러는 이름이나 ARN으로 참조합니다.
+    service.beta.kubernetes.io/aws-load-balancer-mutual-authentication: >-
+      [{"port": 443, "mode": "verify", "trustStore": "my-trust-store",
+        "clientCertificateIdentityFilters": [{"field": "san-uri", "matchType": "prefix", "action": "accept", "value": "spiffe://example.org/"}]}]
+spec:
+  type: LoadBalancer
+  loadBalancerClass: service.k8s.aws/nlb
+  selector:
+    app: my-app
+  ports:
+    - name: https
+      port: 443
+      targetPort: 8080
+      protocol: TCP
+```
+
+[컨트롤러 어노테이션 가이드](https://kubernetes-sigs.github.io/aws-load-balancer-controller/latest/guide/service/annotations/#mutual-authentication)와 [NLB 상호 TLS 가이드](https://docs.aws.amazon.com/elasticloadbalancing/latest/network/mutual-authentication.html)의 요점:
+
+- **모드:** `verify` 또는 `off`입니다. NLB에는 `passthrough` 모드가 없습니다(ALB에는 있음). `ignoreClientCertificateExpiry`, `advertiseTrustStoreCaNames`, `clientCertificateIdentityFilters`(`subject-cn`, `subject-ou`, `san-dns`, `san-uri`, `exact` 또는 `prefix`, 동작 `accept`)는 `verify`에서만 씁니다.
+- **허용 순서:** 체인이 신뢰 저장소의 CA로 이어져야 하고, 다음으로 인증서가 식별 필터 중 하나 이상과 일치해야 하며, 마지막으로 구성한 폐기 확인이 적용됩니다.
+- **한도:** 클라이언트 체인 깊이 4, 체인 크기 16 KB, leaf subject DN 1,024바이트, RSA 2K~8K 또는 ECDSA P-256/P-384/P-521 키. NLB는 기본적으로 leaf 클라이언트 인증서의 두 확장을 모두 강제합니다. EKU(Extended Key Usage) 확장이 있으면 `clientAuth`가 들어 있어야 하고, KU(Key Usage) 확장이 있으면 `digitalSignature`나 `keyAgreement`를 지정해야 합니다. 확장이 없는 인증서는 해당 검사를 건너뜁니다(RFC 5280). verify 모드에서는 **TLS 세션 재개를 지원하지 않으므로** 연결마다 전체 핸드셰이크가 일어난다고 보고 대상 CPU와 클라이언트 지연을 산정합니다.
+- **끄기:** 해당 포트에 `"mode": "off"`를 지정합니다. 어노테이션을 지우면 `EnhancedDefaultBehavior` feature gate를 켠 경우에만 mTLS가 꺼지고, 그렇지 않으면 리스너가 기존 설정을 유지합니다. 필터는 `"clientCertificateIdentityFilters": []`로 지웁니다.
+- **증거:** NLB 액세스 로그에 클라이언트 인증서의 subject, 유효 기간, 일련번호, 검증 상태가 기록됩니다.
 
 ### 내부 NLB
 
@@ -938,6 +994,12 @@ spec:
 - **v2.17.0 (2025-12-19):** 리스너·엔드포인트 그룹·엔드포인트를 포함한 단일 `aga.k8s.aws/v1beta1` `GlobalAccelerator` CRD와 Gateway API GA 릴리스 후보 지원. Global Accelerator에는 추가 IAM 권한과 기능 구성이 필요합니다.
 - **v3.5.0 (2026-08-03):** Gateway API v1.6.0 적합성과 안정 v1 TCPRoute/UDPRoute 지원. LBC Gateway 구성 리소스는 `gateway.k8s.aws/v1`을 사용하며, 여전히 제공되는 v1beta1은 deprecated입니다.
 - **v3.6.0 (2026-10-05):** Gateway API CRD 기준은 v1.6.0으로 그대로이며, 업그레이드 전 최신 AWS 제공 LBC CRD 적용을 권장합니다. 교차 계정 TargetGroupBinding의 파드 AZ 기반 IP 등록(opt-in)과 Ingress `frontend-nlb-status-only` 어노테이션이 추가되었습니다.
+- **v3.7.0 (2026-11-24):** 클라이언트 인증서 식별 필터를 포함한 NLB 상호 TLS, 출발지 IP 리스너 규칙을 쓰는 NLB 이중 스택 라우팅, TargetGroupBinding의 GENEVE 대상 그룹. IAM 권한 `ec2:ValidateSecurityGroupQuotasForInterface`가 추가되고 CRD가 갱신됩니다. 알려진 문제: `EnhancedDefaultBehavior`를 켜면 ALB mTLS 리스너 생성·갱신이 실패하며 **v3.7.1**(2026-12-01)에서 고쳐졌습니다.
+- **v3.8.0 (2026-12-14):** NLB QUIC connection ID 암호화(아래). `arn:aws:secretsmanager:*:*:secret:elasticloadbalancing-nlb*`로 범위를 좁힌 IAM 권한 `secretsmanager:CreateSecret`이 추가되고 CRD가 갱신됩니다. 보안과 관련된 Gateway API 수정: `sourceRanges` 없이 `securityGroupPrefixes`만 지정한 `LoadBalancerConfiguration`은 그동안 관리형 보안 그룹에 각 리스너 포트의 `0.0.0.0/0`과 `::/0` 허용까지 만들었습니다. v3.8.0부터는 두 필드가 모두 없을 때만 그 기본값이 적용되고, reconcile 때 공개 규칙이 철회됩니다. 이전 버전에서는 `securityGroupPrefixes` 옆에 `sourceRanges: []`를 지정하면 같은 제한을 얻습니다.
+
+이 장의 설치 명령과 IAM 정책은 여전히 v3.6.0에 고정되어 있습니다. 위에서 v3.7이나 v3.8로 표시한 기능은 해당 릴리스의 IAM 정책과 CRD로 컨트롤러를 업그레이드해야 쓸 수 있습니다.
+
+**NLB QUIC connection ID 암호화(v3.8.0).** [2026년 12월 11일 발표](https://aws.amazon.com/about-aws/whats-new/2026/12/nlb-supports-quic-cid-encryption/)와 [NLB 가이드](https://docs.aws.amazon.com/elasticloadbalancing/latest/network/quic-cid-encryption.html)에 따르면, 대상이 QUIC connection ID 안의 server ID를 ELB가 대상 그룹마다 사용자 계정에 만드는 Secrets Manager 시크릿의 키로 암호화합니다(QUIC-LB, 바이트 1~16에 AES-128-ECB). 그러면 NLB만 연결과 대상을 대응시킬 수 있습니다. 요건: IPv4 주소 유형의 QUIC 또는 TCP_QUIC 대상 그룹이어야 하고, 암호화는 **대상 그룹을 만들 때** 정하며 바꿀 수 없습니다. 키는 기본 7일마다 교체되고 동시에 최대 6개가 활성입니다. 한 대상을 암호화하는 대상 그룹 두 곳에 등록하지 않습니다. 시크릿과 대상의 `GetSecretValue` 호출에 Secrets Manager 요금이 붙습니다. 컨트롤러는 `service.beta.kubernetes.io/aws-load-balancer-quic-cid-encryption: "true"`(`aws-load-balancer-quic-enabled-ports`에 포트가 있어야 하며, **켜기·끄기·어노테이션 삭제 모두 대상 그룹을 교체**)와 `service.beta.kubernetes.io/aws-load-balancer-quic-cid-encryption-key-delivery`(JSON, 기본 `{"mode":"LBCManaged"}`. 이 모드에서는 컨트롤러가 AWS provider를 쓰는 Secrets Store CSI 드라이버용 `SecretProviderClass`를 만듭니다. `CustomerManaged`는 `TargetGroupBinding.status.quicCidEncryption.secretArn`을 읽어 직접 키를 전달하는 방식)로 노출합니다. 파드 어노테이션과 파드 IAM 신원은 컨트롤러의 [QUIC CID 암호화 가이드](https://kubernetes-sigs.github.io/aws-load-balancer-controller/latest/guide/use_cases/quic_cid_encryption/)에 있습니다.
 
 현재 v3.6은 QUIC/TCP_QUIC 구성과 ALB JWT 검증을 지원합니다. 서로 다른 기능이며 프로토콜별 제약이 있습니다. JWT 검증은 HTTPS 전용이고 JSON은 `jwksUri`가 아니라 **`jwksEndpoint`를** 사용합니다. 유효한 인증서, 도달 가능하고 신뢰할 수 있는 JWKS 엔드포인트와 검토된 issuer/claim을 갖춘 HTTPS Ingress 어노테이션에 다음을 추가하세요.
 
@@ -999,6 +1061,9 @@ alb.ingress.kubernetes.io/jwt-validation: >-
 | `service.beta.kubernetes.io/aws-load-balancer-attributes` | LB 속성 | - |
 | `service.beta.kubernetes.io/aws-load-balancer-target-group-attributes` | TG 속성 | - |
 | `service.beta.kubernetes.io/aws-load-balancer-security-groups` | 보안 그룹 | 자동 생성 |
+| `service.beta.kubernetes.io/aws-load-balancer-mutual-authentication` | TLS 포트별 NLB mTLS(JSON 목록, v3.7.0+) | - |
+| `service.beta.kubernetes.io/aws-load-balancer-quic-cid-encryption` | QUIC 대상 그룹의 connection ID 암호화(v3.8.0+) | - |
+| `service.beta.kubernetes.io/aws-load-balancer-quic-cid-encryption-key-delivery` | CID 키를 파드에 전달하는 주체(JSON, v3.8.0+) | `{"mode":"LBCManaged"}` |
 
 ## EKS 모범 사례
 

@@ -1,7 +1,7 @@
 # 사고 사례로 설계하는 다층 보안과 침해 대응
 
 > **검토 기준**: AWS·Kubernetes·Palo Alto Networks·Fortinet 공식 문서, CISA 경보, NIST SP 800-61r3. 사고의 공개일과 조사 기준일을 구분합니다.
-> **마지막 업데이트**: 2026년 10월 15일
+> **마지막 업데이트**: 2026년 12월 15일
 
 보안 설계는 공격자가 들어오는 경로, 내부에서 이동하는 경로, 데이터를 반출하는 경로와 운영자가 복구하는 경로를 함께 다뤄야 합니다. 이 장은 기존의 [EKS 보안](./06-eks-security-best-practices.md), [네트워크 정책](./04-network-policies.md), [런타임 보안](./08-runtime-security.md)에 경계 보안과 사고 대응을 연결합니다. 아래 운영 기준과 도입 순서는 이 가이드의 **설계 제안**이며 특정 제품 도입이나 설정만으로 안전을 보장하지 않습니다.
 
@@ -41,7 +41,7 @@ WAF의 연결 대상과 GWLB의 역할은 [AWS WAF 리소스 문서][S09], [GWLB
 2. **정책**: 적용된 규칙·서명·복호화·예외는 무엇인가?
 3. **결과**: 허용·거부와 애플리케이션 동작이 기대와 일치하는가?
 
-## 3. 먼저 트래픽 목록을 작성한다
+## 3. 먼저 트래픽 목록을 작성한다 {#traffic-inventory}
 
 다음 표는 위협 모델 작성용 템플릿입니다. CIDR·주체·리소스 ID는 운영 환경에서 채우고, 관측하지 못한 항목은 “미검증”으로 남깁니다.
 
@@ -56,6 +56,17 @@ WAF의 연결 대상과 GWLB의 역할은 [AWS WAF 리소스 문서][S09], [GWLB
 | CI/CD → 클러스터 | OIDC 역할, registry, GitOps controller | 서명·digest, 최소 권한, 변경 승인·감사 기록 |
 
 중앙 TGW 검사는 **TGW로 라우팅한 흐름**에 적용됩니다. 같은 노드의 Pod 통신이나 VPC local·peering·별도 endpoint 경로까지 자동 포함한다고 가정하지 않습니다. 실제 라우팅과 CNI를 함께 확인합니다. [S29] [S30] [S34]
+
+### 2026년 12월 업데이트: Security Hub Network Scanning으로 실제 인터넷 도달성 확인
+
+[2026년 7월 8일 도입된](https://aws.amazon.com/about-aws/whats-new/2026/07/aws-security-hub-network-scanning/) Security Hub Network Scanning은 계정 밖의 AWS 소유 IP 주소에서 리소스를 탐침하고, 도달 가능한 포트마다 OCSF finding을 증거(TCP 배너, HTTP 메타데이터, TLS 인증서, 식별된 서비스)와 함께 만듭니다. [사용 설명서](https://docs.aws.amazon.com/securityhub/latest/userguide/securityhub-v2-network-scanning.html)가 나열하는 대상은 퍼블릭 IP가 있는 EC2 인스턴스, Elastic IP, NLB, ALB, CLB이고, [2026년 11월 16일 발표](https://aws.amazon.com/about-aws/whats-new/2026/11/security-hub-network-scanning-rds/)부터 퍼블릭 액세스가 켜진 RDS DB 인스턴스가 추가됐습니다. [2026년 11월 5일](https://aws.amazon.com/about-aws/whats-new/2026/11/security-hub-network-scanning-govcloud/)에는 AWS GovCloud(US)에서도 쓸 수 있게 됐습니다. 발표들은 새 Security Hub 고객에게 기본으로 켜지고 Security Hub Essentials에 추가 비용 없이 포함된다고 씁니다. 사용 설명서는 기존 계정에서 계정별로 또는 구성 정책으로 켜는 옵트인 기능이라고 설명하며, 정책으로 켠 경우 멤버 계정은 끌 수 없습니다.
+
+위 표의 증거로 이렇게 씁니다.
+
+- 이 가이드의 규칙(공개 진입점은 CloudFront뿐, 로드 밸런서는 internal, 컴퓨팅에 퍼블릭 IP 없음)을 지켰다면 계정에 **도달 가능한 포트 finding이 없어야** 합니다. EC2 인스턴스, EIP, 로드 밸런서, RDS 인스턴스에 도달 가능한 포트가 나오면 목록에서 빠진 경로입니다.
+- 오리진 직접 접근 시험을 대신하지 못합니다. CloudFront 배포는 지원 대상이 아니고 IPv4 주소만 스캔하므로 IPv6 노출은 따로 확인합니다.
+- 켠 뒤 약 24시간 안에 기존 리소스를 스캔하고 약 12시간마다 다시 스캔하며, 수명이 짧은 리소스는 놓칠 수 있습니다. 지원 대상에 finding이 없다는 것은 아직 스캔하지 않았다는 뜻이지 닫혀 있다는 뜻이 아닙니다.
+- `SecurityHubNetworkScanExclusion` 태그를 붙이면 그 리소스의 스캔이 멈추고 활성 finding이 닫힙니다. 태그 추가는 담당자와 만료가 있는 검사 예외로 다룹니다(4절).
 
 ## 4. 보강할 아키텍처의 책임 경계
 
@@ -73,7 +84,7 @@ WAF의 연결 대상과 GWLB의 역할은 [AWS WAF 리소스 문서][S09], [GWLB
 
 기본 경로와 검사 예외를 바꿀 수 있는 권한을 분리하고, 긴급 우회에는 대상·사유·만료·복구 담당자를 기록합니다. 이 구분은 조직 설계 제안이며 실제 AWS 계정 설정을 조사한 결과는 아닙니다.
 
-## 5. 탐지할 행위와 필요한 증거
+## 5. 탐지할 행위와 필요한 증거 {#detection-evidence}
 
 | 행위 | 연관 분석할 자료 | 단일 자료의 한계 |
 |---|---|---|
@@ -86,6 +97,18 @@ WAF의 연결 대상과 GWLB의 역할은 [AWS WAF 리소스 문서][S09], [GWLB
 Fortinet SSO 분석은 관리자 생성과 설정 변경의 조사 근거를 제공하고, EKS 네트워크 문서는 Flow Logs의 메타데이터 성격과 Pod IP 변화에 따른 한계를 설명합니다. [S05] [S33]
 
 GuardDuty의 위협 탐지, Inspector의 취약점 관리, Security Hub의 노출·연관 분석, CSPM의 구성 점검은 서로 다른 역할입니다. 이미 사용 중인 서비스의 탐지 자료와 수집 범위를 확인하고, 네트워크·장비·앱 기록을 시간과 리소스 ID로 연결합니다. 상세 내용은 [EKS 보안 모범 사례](./06-eks-security-best-practices.md)를 참고합니다.
+
+### 2026년 12월 업데이트: finding 우선순위를 돕는 런타임 정보
+
+다음 Security Hub, Inspector, GuardDuty 변경은 어떤 탐지나 취약점을 먼저 처리할지 정하는 데 씁니다. 침해나 안전을 증명하지 않는 우선순위 신호입니다.
+
+| 변경 | 추가된 것 | 이 장에서의 활용 | 한계 |
+|---|---|---|---|
+| [GuardDuty Runtime Monitoring 선택형 탐지 규칙](https://aws.amazon.com/about-aws/whats-new/2026/10/guardduty-runtime-optional-detection-rules/)(2026-10-19) | 어떤 환경에서는 일상이지만 다른 환경에서는 침해 징후인 프로세스·파일·네트워크 활동(sudoers 파일 수정, 감사 로깅 비활성화 등)을 잡는 50개 이상의 규칙. EC2 인스턴스, Amazon EKS, Amazon ECS(EC2와 Fargate 모두) 대상. MITRE ATT&CK에 매핑된 13개 finding 유형이며, 새 유형 `CredentialAccess:Runtime/SensitiveFileRead`, `Exfiltration:Runtime/SuspiciousCommand` 등이 포함됨 | "controller 침해 후 Secret 접근" 행: ingress·admission controller가 도는 노드에서 민감 파일 읽기와 의심 명령 규칙을 평가 | [드라이 런](https://docs.aws.amazon.com/guardduty/latest/ug/custom-detection-rules.html)은 CloudWatch 지표만 내고 finding은 만들지 않으며 14일 뒤 만료. 노드에 Runtime Monitoring 적용이 필요([런타임 보안](./08-runtime-security.md)) |
+| [Security Hub, EC2에서 실행 중인 취약 소프트웨어 탐지](https://aws.amazon.com/about-aws/whats-new/2026/11/security-hub-detects-vulnerable-software/)(2026-11-16) | 노출 특성 "The EC2 instance is running software with a known vulnerability". 같은 취약점이라도 실행 중이면 심각도를 높게 매김. GuardDuty Runtime Monitoring과 Inspector VM Scanner를 연관 | EC2 기반 EKS 워커 노드의 패치 순서 | EC2 인스턴스만, 두 데이터 원천이 모두 있을 때만 |
+| [Inspector, ECR·EC2 런타임 도달성 분석](https://aws.amazon.com/about-aws/whats-new/2026/11/inspector-runtime-reachability/)(2026-11-23) | 컨테이너 이미지: 취약 패키지가 `WORKDIR`, `ENTRYPOINT`, `CMD`가 정의한 경로 안에 있는지. EC2: 최근 스캔에서 패키지가 프로세스로 실행된 적이 있는지(에이전트 기반 Inspector VM Scanner) | EKS 워크로드 이미지 수정 순서. [이미지 보안](./07-image-security.md) 참고 | 이미지의 "잠재적 도달 가능"은 파일 배치에 근거한 추정. 새 finding부터 적용되고 기존 finding은 순차 반영 |
+| [Security Hub, 설치 소프트웨어와 사용량으로 리소스 중요도 추론](https://aws.amazon.com/about-aws/whats-new/2026/11/security-hub-resource-criticality/)(2026-11-17) | 태그·이름에 더해 설치 소프트웨어와 리소스 사용량을 중요도 신호로 써서 노출 순위를 매김 | 노출 목록에서 중요도 Unknown 리소스가 줄어듦 | 추론값이므로 핵심 리소스의 중요도는 직접 확인 |
+| [Security Hub SBOM 인벤토리](https://aws.amazon.com/about-aws/whats-new/2026/11/security-hub-sbom-inventory/)(2026-11-06) | Inspector가 EC2 인스턴스, ECR 이미지, Lambda 함수에 만드는 SBOM으로 조직 전체 패키지 인벤토리를 구성. 계정·리전별 필터와 API 조회 지원 | 6절 분류 단계: "영향받는 패키지가 어디에 설치돼 있나?"에 답함 | Inspector가 켜진 곳에서만 채워지며, Inspector가 스캔하지 않는 리소스는 빠짐 |
 
 ## 6. 침해 의심 시 대응 절차
 
@@ -100,6 +123,12 @@ NIST SP 800-61r3는 탐지·대응·복구를 전체 위험 관리와 연결합�
 7. **재발 방지**: 원인·노출 기간·예외·탐지 지연과 변경 권한을 분석하고 통제·플레이북을 수정합니다.
 
 Fortinet은 침해 지표 확인 시 설정을 침해된 것으로 취급하고 정상 설정 복구·감사와 관련 자격 증명 교체를 안내합니다. 잔존 접근 분석도 설정 검토를 요구합니다. [S05] [S07]
+
+### 2026년 12월 업데이트: 수정 계획과 AWS Continuum
+
+Security Hub [수정 계획(remediation plans)](https://aws.amazon.com/about-aws/whats-new/2026/10/aws-security-hub-remediation-plans/)(2026-10-01)은 근본 원인이 같은 노출 finding을 묶어, 과도한 정책 같은 기반 리소스 하나를 고쳐 여러 노출을 해소하거나 심각도를 낮추게 합니다. 계획마다 Critical·High·Medium·Low 우선순위, 영향 평가, AWS CLI·Terraform·CloudFormation·Python·CDK 예시가 있는 단계별 절차가 있고, AI 에이전트가 API로 읽을 수도 있습니다. 7단계(개선)에서 수정을 묶는 데 씁니다. 생성된 변경은 적용 전에 이 가이드의 규칙에 맞는지 검토합니다. internet-facing 로드 밸런서, 컴퓨팅의 퍼블릭 IP, `0.0.0.0/0`·`::/0` 인그레스는 허용하지 않습니다.
+
+AWS Continuum은 어떤 finding이 실제로 악용 가능한지 검증하고 팀의 검토 절차를 거치는 패치를 제안합니다. Continuum for threats는 미국 동부(버지니아 북부), 미국 서부(오레곤), 유럽(프랑크푸르트)에서 gated preview로 제공되며 아시아 태평양(서울)은 목록에 없습니다. [2026년 12월 1일 발표](https://aws.amazon.com/about-aws/whats-new/2026/12/aws-continuum-for-threats-gated-preview/)에 따르면 GuardDuty, CloudTrail, AWS Config 신호를 조사하고, 침해된 IAM 자격 증명 격리와 EC2 인스턴스 격리를 할 수 있습니다. 응답 유형마다 사람이 조치를 하나하나 승인하는 learn 모드로 시작합니다. 자동 격리가 증거 보존(2단계)과 비밀 교체(5단계)를 대신하지는 않습니다. 자세한 내용은 [AWS Continuum](./18-aws-continuum.md)을 참고합니다.
 
 ## 7. 도입 순서와 완료 기준
 
@@ -119,11 +148,12 @@ Fortinet은 침해 지표 확인 시 설정을 침해된 것으로 취급하고 
 - [WAF·엣지·API 보안](./14-waf-edge-api-security.md)
 - [Palo Alto·Fortinet NGFW](./15-ngfw-paloalto-fortinet.md)
 - [GWLB·GENEVE 검사 경로](./16-gwlb-geneve-inspection.md)
+- [AWS Continuum](./18-aws-continuum.md)
 - [이 장의 퀴즈](../quizzes/security/13-defense-in-depth-incident-response-quiz.md)
 
 ## 참고 자료와 조사 기준
 
-아래 공식 자료는 2026-10-15에 조회했습니다. 변경 시 해당 제품·브랜치의 최신 경보와 제약을 다시 확인합니다.
+S01~S34 공식 자료는 2026-10-15에 조회했고, 2026년 12월 업데이트는 본문에 출처를 직접 연결했으며 2026-12-15에 조회했습니다. 변경 시 해당 제품·브랜치의 최신 경보와 제약을 다시 확인합니다.
 
 - [S01: Kubernetes: CVE-2025-1974][S01]
 - [S02: Kubernetes: ingress-nginx retirement statement][S02]

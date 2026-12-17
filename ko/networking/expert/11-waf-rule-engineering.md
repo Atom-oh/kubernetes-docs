@@ -2,7 +2,7 @@
 
 > **마지막 업데이트**: 2026년 12월 15일
 > **실습 경계**: 책상 연습만 합니다. 가상의 로그 발췌를 읽고 예외, 규칙, 테스트 케이스를 문서로 작성할 뿐이며, 이 워크북은 웹 ACL, 규칙 그룹, WAF 엔진, 로드 밸런서, Kubernetes 객체를 만들지 않고 어떤 시스템에도 요청, 테스트, 공격 트래픽을 보내지 않습니다.
-> **검증 상태**: OWASP CRS 문서(이상 점수, 편집증 수준, 오탐과 튜닝, 규칙 ID, 플러그인, 엔진 통합, 테스트), CRS 저장소의 `crs-setup.conf.example`, `REQUEST-942-APPLICATION-ATTACK-SQLI.conf`, `REQUEST-949-BLOCKING-EVALUATION.conf`, `REQUEST-901-INITIALIZATION.conf`와 회귀 테스트 한 개(2026년 11월 23일에 게시된 최신 GitHub 릴리스인 `v4.31.0` 태그에서 읽었습니다. 인용한 규칙은 `4.32.0-dev`로 표기되는 `main` 브랜치에서도 바뀌지 않았습니다. CRS 설치 문서는 아직 v4.25.0을 안내하며, 4.25.x 계열(현재 v4.25.2)은 LTS 계열입니다), go-ftw README, Coraza SecLang 문서와 JSON 본문 처리기 소스, ModSecurity v2와 v3 참조 매뉴얼 위키(프로젝트가 deprecated로 표시)와 `modsecurity.conf-recommended`, AWS WAF 개발자 안내서와 API 참조를 확인했습니다. **검증하지 못한 것:** AWS WAF의 SQL 인젝션과 XSS 구문이 어떤 탐지 엔진을 쓰는지(AWS가 밝히지 않음), 과제의 검색어가 실제로 libinjection이나 AWS 규칙에 걸리는지(시나리오상의 사실로 둠), ModSecurity가 JSON 인수에 붙이는 이름(본문의 이름은 Coraza 소스 기준), `NONE` 텍스트 변환이 WCU를 더하는지 여부입니다. 규칙을 배포하거나 요청을 보내지 **않았으며**, 이 워크북의 모든 로그는 가상입니다.
+> **검증 상태**: OWASP CRS 문서(이상 점수, 편집증 수준, 오탐과 튜닝, 규칙 ID, 플러그인, 엔진 통합, 테스트), CRS 저장소의 `crs-setup.conf.example`, `REQUEST-942-APPLICATION-ATTACK-SQLI.conf`, `REQUEST-949-BLOCKING-EVALUATION.conf`, `REQUEST-901-INITIALIZATION.conf`와 회귀 테스트 한 개(2026년 11월 23일에 게시된 최신 GitHub 릴리스인 `v4.31.0` 태그에서 읽었습니다. 인용한 규칙은 `4.32.0-dev`로 표기되는 `main` 브랜치에서도 바뀌지 않았습니다. CRS 설치 문서는 아직 v4.25.0을 안내하며, 4.25.x 계열(현재 v4.25.2)은 LTS 계열입니다), go-ftw README, Coraza SecLang 문서와 JSON 본문 처리기 소스, ModSecurity v2와 v3 참조 매뉴얼 위키(프로젝트가 deprecated로 표시)와 `modsecurity.conf-recommended`, AWS WAF 개발자 안내서(2026년 7월 29일의 사전 파싱·텍스트 변환 페이지, 동적 레이블 보간 페이지, `LATEST` 버전 페이지 포함)와 API 참조를 확인했습니다. 2026년 7월 29일에 추가된 텍스트 변환 10개의 이름은 유효한 `Type` 값을 모두 나열하는 [AWS WAF API 참조의 `TextTransformation` 페이지](https://docs.aws.amazon.com/waf/latest/APIReference/API_TextTransformation.html)에서 확인했으며, 발표문과 안내서 문서 기록은 개수와 일부 이름만 밝힙니다. AWS SDK for Python(botocore)의 `wafv2` 모델도 이를 뒷받침합니다. `TextTransformationType` 열거형 값은 릴리스 1.42.97에서 21개, 1.43.126에서 31개입니다. **검증하지 못한 것:** AWS WAF의 SQL 인젝션과 XSS 구문이 어떤 탐지 엔진을 쓰는지(AWS가 밝히지 않음), 과제의 검색어가 실제로 libinjection이나 AWS 규칙에 걸리는지(시나리오상의 사실로 둠), ModSecurity가 JSON 인수에 붙이는 이름(본문의 이름은 Coraza 소스 기준), `NONE` 텍스트 변환이 WCU를 더하는지 여부입니다. 규칙을 배포하거나 요청을 보내지 **않았으며**, 이 워크북의 모든 로그는 가상입니다.
 
 이 워크북을 마치면 어떤 WAF 규칙이든 네 가지 결정(어디를 볼지, 어떻게 정규화할지, 어떻게 일치시킬지, 무엇을 할지)으로 읽고, 작은 SecLang 규칙을 쓰고 읽으며, OWASP Core Rule Set(CRS)이 약한 신호 여러 개를 어떻게 하나의 차단 결정으로 바꾸는지 설명하고, 같은 의도를 AWS WAF 구문과 레이블로 표현하고, 가장 좁은 예외와 그 예외가 구멍을 만들지 않았음을 증명하는 회귀 테스트로 오탐을 없앨 수 있어야 합니다.
 
@@ -52,21 +52,43 @@ flowchart LR
 | 목적 | SecLang(`t:`) | AWS WAF(`Type`) |
 |---|---|---|
 | 퍼센트 디코딩 | `urlDecode`, `urlDecodeUni` | `URL_DECODE`, `URL_DECODE_UNI` |
-| 대소문자 통일 | `lowercase` | `LOWERCASE` |
+| 대소문자 통일 | `lowercase`, `uppercase` | `LOWERCASE`, `UPPERCASE` |
 | HTML 엔티티(`&lt;`, `&#x3c;`) | `htmlEntityDecode` | `HTML_ENTITY_DECODE` |
 | 연속 공백을 공백 하나로 | `compressWhitespace` | `COMPRESS_WHITE_SPACE` |
+| 공백 전부 제거 또는 양끝 다듬기 | `removeWhitespace`, `trim`, `trimLeft`, `trimRight` | `REMOVE_WHITESPACE`, `TRIM`, `TRIM_LEFT`, `TRIM_RIGHT` |
 | 널 바이트 | `removeNulls` | `REMOVE_NULLS` |
 | Base64 | `base64Decode` | `BASE64_DECODE`, `BASE64_DECODE_EXT` |
 | 명령줄 난독화 | `cmdLine` | `CMD_LINE`, `CMD_LINE_UNIX`, `CMD_LINE_WIN` |
+| JavaScript 이스케이프 | `jsDecode` | `JS_DECODE`, `JS_DECODE_EXT` |
+| 주석 시퀀스(`/* */`, `--`, `#`) | `replaceComments`, `removeCommentsChar` | `REPLACE_COMMENTS`, `REMOVE_COMMENTS_CHAR` |
+| 값의 해시 | `md5`, `sha1` | `MD5`, `SHA256` |
 | 경로 정규화(`/a/./b/../c`) | `normalizePath` | `NORMALIZE_PATH`, `NORMALIZE_PATH_WIN` |
 | 변환 없음 | `t:none`(상속된 변환을 지움) | `NONE` |
+
+[2026년 7월 29일 발표](https://aws.amazon.com/about-aws/whats-new/2026/07/aws-waf/)에 따르면 AWS WAF는 텍스트 변환 10개를 추가했으며, 발표문은 Uppercase, Trim, Remove Whitespace, SHA256과 운영체제별 명령줄·JavaScript 디코딩을 예로 듭니다. 다른 텍스트 변환과 마찬가지로 하나에 10 WCU입니다. API 값으로는 `UPPERCASE`, `TRIM`, `TRIM_LEFT`, `TRIM_RIGHT`, `REMOVE_WHITESPACE`, `REMOVE_COMMENTS_CHAR`, `SHA256`, `CMD_LINE_UNIX`, `CMD_LINE_WIN`, `JS_DECODE_EXT`입니다(모두 [API 참조](https://docs.aws.amazon.com/waf/latest/APIReference/API_TextTransformation.html)에 유효한 `Type` 값으로 나열되어 있습니다. AWS SDK의 `wafv2` 모델에서 botocore 1.43.126에는 이 10개가 있고 1.42.97에는 없어, 발표문의 개수와 예시 이름과 일치합니다). 변형끼리는 서로 바꿔 쓸 수 없습니다.
+
+- **명령줄.** `CMD_LINE`은 `\`, `"`, `'`, `^`를 모두 지웁니다. `CMD_LINE_UNIX`는 `\`, `"`, `'`를 지우되 `^`는 남기고 양끝 공백도 다듬습니다. `CMD_LINE_WIN`은 `"`, `'`, `^`, 백틱을 지우고 캐럿 줄 이음을 한 단위로 없애며, 단일 백슬래시는 남겨 `c:\windows\system32\cmd.exe`가 보존됩니다. 명령을 실행할 셸에 맞는 것을 고릅니다.
+- **JavaScript.** `JS_DECODE_EXT`는 `\\`, `\/`, `\'`, `\"`를 디코딩하지만 `\d`, `\w` 같은 알 수 없는 이스케이프는 그대로 두므로 `\windows` 같은 Windows 경로가 바뀌지 않습니다.
+- **해시.** Coraza에는 SHA-256 없이 `md5`와 `sha1`만 있으므로, 해시 값을 비교하는 SecLang 규칙은 `SHA256`으로 그대로 옮겨지지 않고 반대도 마찬가지입니다.
 
 **순서가 중요합니다.** Coraza는 변환을 "규칙에 나타난 순서대로" 적용하며, 다른 순서로 수행하면 "숙련된 공격자가 탐지를 우회할 수 있다"고 경고합니다. AWS WAF는 `Priority` 값이 낮은 것부터 높은 것 순으로 적용합니다. 이유를 보여 주는 예 두 가지입니다.
 
 - **이중 인코딩.** 작은따옴표 `'`는 한 번 인코딩하면 `%27`, 두 번 인코딩하면 `%2527`입니다(`%25`가 퍼센트 기호 자체). 경로상의 디코딩 횟수는 **엔진 자신의 디코딩까지** 모두 셉니다. Coraza의 `urlDecode` 설명은 이 변환을 "이미 URL 디코딩된 변수(요청 매개변수 등)에는 쓰지 말라, URL 디코딩을 두 번 하려는 의도가 아니라면"이라고 경고합니다. 즉 SecLang에서 `ARGS`는 이미 한 번 디코딩된 상태로 들어오며, 거기에 `t:urlDecode`를 걸면 두 번째 디코딩입니다. 애플리케이션이 WAF 전체보다 더 많이 디코딩한다면(예: 프록시가 한 번, 프레임워크가 또 한 번) WAF는 `%27`을 보는데 애플리케이션은 `'`를 받아 규칙이 우회됩니다. 반대로 애플리케이션보다 더 많이 디코딩하면, 리터럴 `%25`가 든 정상 데이터가 애플리케이션이 받지도 않는 값으로 바뀌어 오탐의 원인이 됩니다. 디코딩 횟수는 애플리케이션에 맞춥니다.
 - **겹친 인코딩.** `%26lt%3B`는 HTML 엔티티 `&lt;`(즉 `<`)를 URL 인코딩한 것입니다. URL 디코딩을 먼저, HTML 엔티티 디코딩을 나중에 하면 규칙은 `<`를 봅니다. 순서를 뒤집으면 엔티티 디코더는 엔티티를 찾지 못하고, 이어서 URL 디코더가 `&lt;`를 만들어 `<`를 찾는 규칙은 놓칩니다. 일반 원칙은 바깥 인코딩부터 애플리케이션과 같은 순서로 풀고, 그다음 대소문자와 공백을 정리하고, 마지막에 일치를 검사하는 것입니다.
 
-AWS WAF에는 쿼리 문자열용 단계가 하나 더 있습니다. `PreParseTextTransformations`는 AWS WAF가 원시 쿼리 문자열을 인수로 나누기 전에 적용되며, `SingleQueryArgument`나 `AllQueryArguments`에서만 쓸 수 있고 구문당 10개까지입니다. JSON 본문에서는 AWS WAF가 JSON을 파싱해 검사할 요소를 뽑은 뒤에 변환을 적용합니다.
+<a id="parser-differentials"></a>
+
+**파서 차이와 사전 파싱 변환.** 불일치는 디코딩만이 아닙니다. WAF와 애플리케이션이 같은 쿼리 문자열을 서로 다른 인수로 나누면 *파서 차이*(parser differential)가 생깁니다. AWS는 파서 차이 공격과 *HTTP 매개변수 오염*(HPP)을, 공격자가 쿼리 문자열 구분자를 인코딩하거나 조작해 검사 규칙을 우회하는 것으로 설명합니다. AWS WAF 문서가 짚는 구분자 동작은 단순한 `&` 분리와 다른 두 가지입니다. 중복 키를 배열로 합치는 백엔드(.NET, API Gateway, Express.js를 예로 듦)와, `;`를 `&`처럼 구분자로 보는 서비스(API Gateway REST API를 예로 듦)입니다.
+
+[2026년 7월 29일 발표](https://aws.amazon.com/about-aws/whats-new/2026/07/aws-waf/) 이후 `PreParseTextTransformations`는 AWS WAF가 원시 쿼리 문자열을 인수로 파싱하기 **전에** 정규화합니다. `SingleQueryArgument`나 `AllQueryArguments`에서만 쓸 수 있고, 구문당 10개까지이며, 하나마다 10 WCU가 더해지고, 표준 `TextTransformations`보다 먼저 실행됩니다. 기본값 `NONE`은 원시 문자열을 그대로 파서에 넘깁니다. 선택지는 다음과 같습니다.
+
+| 사전 파싱 유형 | 효과 | 백엔드가 이럴 때 사용 |
+|---|---|---|
+| `URL_DECODE`, `URL_DECODE_UNI` | `%HH`(와 `%uHHHH`)를 먼저 디코딩하므로 `%26`, `%3D`가 새 `&`, `=` 경계가 될 수 있음 | 나누기 전에 디코딩함 |
+| `COMBINE_DUPLICATE_QUERY_ARGS_BY_COMMA` | 중복 키의 값을 첫 위치에 쉼표로 이은 하나의 값으로 합침: `a=1&b=2&a=3`이 `a=1,3&b=2`가 됨 | 중복 키를 배열로 합침 |
+| `REPLACE_SEMICOLONS_WITH_AMPERSANDS` | 파싱 전에 모든 `;`를 `&`로 바꿈 | `;`를 구분자로 봄 |
+
+디코딩 횟수에서 본 원칙이 여기에도 적용됩니다. 최악의 경우가 아니라 백엔드에 맞춥니다. 위 설명에서 추론하면, 먼저 나누고 나중에 디코딩하는 백엔드 앞에 사전 파싱 `URL_DECODE`를 두면 애플리케이션이 보지 않는 경계를 WAF가 보게 되어, 차이를 없애는 대신 새로 만듭니다. JSON 본문에서는 AWS WAF가 JSON을 파싱해 검사할 요소를 뽑은 뒤에 변환을 적용합니다.
 
 **3. 연산자(어떻게 일치시킬지).** 저렴하고 정확한 것부터 일반적인 것 순서입니다.
 
@@ -283,7 +305,7 @@ AWS WAF 모델은 워크북 09에서 다뤘습니다. 이 절은 규칙 구문�
 | `RateBasedStatement` | 집계 인스턴스별 요청 속도([워크북 09](./09-edge-security-waf-ddos.md)) | 아니요 | 안내서 참조 |
 | `ManagedRuleGroupStatement`, `RuleGroupReferenceStatement` | 규칙 그룹 | 아니요: 웹 ACL 규칙의 최상위에만 | 그룹의 고정 용량 |
 
-**WCU 추가분**(위 일치 구문 공통): **All query parameters**를 쓰면 10 WCU를 더하고, **JSON body**를 쓰면 **기본 비용이 두 배**가 되며, **텍스트 변환 하나마다** 10 WCU를 더합니다. 범위 축소 구문의 비용은 그 안에 쓴 구문의 WCU뿐이며 추가 비용은 없습니다.
+**WCU 추가분**(위 일치 구문 공통): **All query parameters**를 쓰면 10 WCU를 더하고, **JSON body**를 쓰면 **기본 비용이 두 배**가 되며, **텍스트 변환 하나마다**, 그리고 사전 파싱 변환 하나마다 10 WCU를 더합니다. 범위 축소 구문의 비용은 그 안에 쓴 구문의 WCU뿐이며 추가 비용은 없습니다.
 
 `FieldToMatch`는 구문마다 구성 요소를 정확히 하나 지정합니다. `UriPath`, `QueryString`, `SingleQueryArgument`, `AllQueryArguments`, `Method`, `SingleHeader`, `Headers`, `Cookies`, `HeaderOrder`, `Body`, `JsonBody`, `JA3Fingerprint`, `JA4Fingerprint` 등이 있습니다. 두 구성 요소를 보려면 구문 두 개를 써서 조합합니다. 모든 헤더(`Headers`)나 모든 쿠키(`Cookies`)를 검사하는 구문에는 앞 8 KB와 앞 200개까지만 전달됩니다. `SingleHeader` 구문은 그 헤더 하나의 내용 전체를 검사합니다. 본문은 리소스 유형별 검사 한도까지만 전달되며, 그 한도와 초과 크기 처리는 [security/14 4절](../../security/14-waf-edge-api-security.md)에 정리되어 있습니다.
 
@@ -331,8 +353,8 @@ API 참조와 개발자 안내서의 주의 사항입니다.
 - **재정의의 규칙 이름은 대소문자를 구분**하며, 관리형 규칙 그룹에서는 잘못된 규칙 이름을 쓴 재정의를 AWS WAF가 **조용히 무시**합니다. 오타가 나면 규칙은 계속 차단하고, 이를 알려 주는 오류도 없습니다. 이름은 규칙 그룹 문서나 `DescribeManagedRuleGroup`에서 복사하고, 로그(`overriddenAction`)로 재정의가 적용됐는지 확인합니다.
 - 그룹을 참조하는 규칙의 `OverrideAction`은 보통 `None`으로 둡니다. `Count`로 바꿔도 그룹 안 규칙의 평가 방식은 바뀌지 않습니다([워크북 09](./09-edge-security-waf-ddos.md) 참고).
 - 범위 축소 구문은 요청을 고를 뿐입니다. 그룹의 검사 방식을 바꿀 수 없고, 그 안의 텍스트 변환도 그룹에 전달되지 않습니다.
-- 레이블 일치 구문은 같은 웹 ACL에서 **먼저** 평가된 규칙의 레이블만 봅니다. 레이블은 그 평가 밖으로 이어지지 않지만 로그와 레이블 지표에는 나타납니다. AWS Managed Rules 그룹은 모두 레이블을 붙이며, 예를 들어 SQL 데이터베이스 그룹은 `SQLi_BODY`에 `awswaf:managed:aws:sql-database:SQLi_Body`를 붙입니다.
-- **버전.** 버전을 지정하지 않으면 공급자의 기본 버전을 씁니다. AWS Managed Rules는 기본 버전을 다른 정적 버전으로 옮기기 전에 SNS 알림을 보냅니다. 정적 버전(예: `Version_8.0`)은 직접 바꾸거나 만료될 때까지 유지됩니다. `ListAvailableManagedRuleGroupVersions`는 버전 목록과 현재 기본 버전을 돌려줍니다. 만료된 AWS Managed Rules 버전은 자동으로 기본 버전으로 바뀌고, 만료 버전을 쓰는 웹 ACL에 대한 다른 업데이트는 AWS WAF가 막습니다. 운영 전에 규칙 변경을 시험해야 한다면 정적 버전을 고정하고, 만료 지표를 추적하고, 알림을 구독합니다.
+- 레이블 일치 구문은 같은 웹 ACL에서 **먼저** 평가된 규칙의 레이블만 봅니다. 레이블은 그 평가 밖으로 이어지지 않지만 로그와 레이블 지표에는 나타나며, 동적 레이블 보간(아래)으로 그 값을 오리진에 보낼 헤더에 넣을 수 있습니다. AWS Managed Rules 그룹은 모두 레이블을 붙이며, 예를 들어 SQL 데이터베이스 그룹은 `SQLi_BODY`에 `awswaf:managed:aws:sql-database:SQLi_Body`를 붙입니다.
+- **버전.** 버전을 지정하지 않으면 공급자의 기본 버전을 씁니다. AWS Managed Rules는 기본 버전을 다른 정적 버전으로 옮기기 전에 SNS 알림을 보냅니다. 정적 버전(예: `Version_8.0`)은 직접 바꾸거나 만료될 때까지 유지됩니다. `ListAvailableManagedRuleGroupVersions`는 버전 목록과 현재 기본 버전을 돌려줍니다. 만료된 AWS Managed Rules 버전은 자동으로 기본 버전으로 바뀌고, 만료 버전을 쓰는 웹 ACL에 대한 다른 업데이트는 AWS WAF가 막습니다. 운영 전에 규칙 변경을 시험해야 한다면 정적 버전을 고정하고, 만료 지표를 추적하고, 알림을 구독합니다. 2026년 11월 17일부터 Bot Control 그룹(이 그룹만)에는 `LATEST`도 있습니다. AWS가 새 정적 버전을 낼 때마다 그 버전으로 옮겨 가며 사전 알림도 release candidate 단계도 없습니다. 반면 기본 버전은 옮기기 최소 1주 전에 SNS 알림이 옵니다. `LATEST`는 이 워크북의 운영 전 시험이라는 통제를 더 빠른 탐지와 맞바꾸므로, 어떤 그룹을 따라가게 둘지 기록합니다([워크북 09의 5절](./09-edge-security-waf-ddos.md)).
 
 다음은 규칙 하나를 Count로 재정의하고 버전을 고정한 관리형 SQL 데이터베이스 그룹입니다. **웹 ACL 안의 규칙 하나**일 뿐 완전한 웹 ACL이 아니며, 버전 문자열은 `ListAvailableManagedRuleGroupVersions`의 값으로 바꿀 자리 표시자입니다.
 
@@ -357,6 +379,43 @@ API 참조와 개발자 안내서의 주의 사항입니다.
 
 **조합 도구로서의 레이블.** 레이블만 붙이는 Count 규칙과, 그 레이블 조합을 And·Or·Not으로 검사하는 규칙을 이어 두는 것이 AWS WAF에서 여러 신호로 결정을 만드는 방법입니다. AWS는 오탐 대응으로 이 패턴을 안내합니다. 문제가 되는 규칙은 그룹 안에서 Count로 두고, 그룹 뒤의 레이블 일치 규칙은 계속 유지합니다. 직접 만든 규칙은 `RuleLabels`로 레이블을 붙입니다(레이블마다 네임스페이스 5개까지, `aws`, `managed` 같은 예약어는 쓸 수 없음).
 
+<a id="label-interpolation"></a>
+
+**레이블 전달: 동적 레이블 보간.** [2026년 5월 11일 발표](https://aws.amazon.com/about-aws/whats-new/2026/05/aws-waf-dynamic-label-interpolation/)에 따르면 사용자 지정 요청 헤더, 사용자 지정 응답 헤더, 사용자 지정 응답 본문에 `${namespace:}` 자리 표시자를 쓸 수 있고, AWS WAF가 평가 시점에 요청의 레이블로 값을 채웁니다. 새 API 필드도 추가 비용도 없습니다. 개발자 안내서의 해석 규칙은 다음과 같습니다.
+
+- **끝의 콜론**에 의미가 있습니다. 네임스페이스 안의 레이블 전부를 요청합니다. 레이블이 하나면 마지막 구간으로(`${awswaf:managed:aws:bot-control:bot:category:}`는 `scraping`), 여러 개면 쉼표로 이은 목록으로, 없으면 빈 문자열로 바뀝니다.
+- 직접 만든 규칙의 레이블은 레이블 일치 구문이 짧은 형식을 받더라도 **완전한 이름**(`${awswaf:<계정 ID>:webacl:<웹 ACL 이름>:app:tier:}`)으로 써야 합니다.
+- **문자열 값 하나에 자리 표시자 10개**까지입니다. 그 뒤의 자리 표시자는 문자 그대로 출력에 남습니다.
+- **합성 레이블**은 요청 자체에서 값을 얻습니다: `${awswaf:request_id:}`, `${awswaf:ip:}`, `${awswaf:ja3:}`, `${awswaf:ja4:}`. 차단 페이지에 요청 ID를 보여 주면 오탐을 신고하는 사용자가 인용할 값이 생깁니다.
+
+AWS WAF에서 CRS식 신호 묶음을 애플리케이션에 넘기는 가장 가까운 방법입니다. WAF는 Count로 레이블만 붙이고, 애플리케이션이 신호를 조합해 판단합니다(예: MFA 요구). 아래는 이 워크북을 위해 쓴 조각으로, 위 JSON의 SQL 데이터베이스 그룹 뒤에 두는 **웹 ACL 안의 규칙 하나**입니다.
+
+```json
+{
+  "Name": "forward-sqli-labels",
+  "Priority": 23,
+  "Statement": {
+    "LabelMatchStatement": { "Scope": "NAMESPACE", "Key": "awswaf:managed:aws:sql-database:" }
+  },
+  "Action": {
+    "Count": {
+      "CustomRequestHandling": {
+        "InsertHeaders": [
+          { "Name": "sqli-labels", "Value": "${awswaf:managed:aws:sql-database:}" },
+          { "Name": "request-id", "Value": "${awswaf:request_id:}" }
+        ]
+      }
+    }
+  },
+  "VisibilityConfig": { "SampledRequestsEnabled": true, "CloudWatchMetricsEnabled": true, "MetricName": "forward-sqli-labels" }
+}
+```
+
+AWS WAF는 삽입하는 요청 헤더마다 `x-amzn-waf-`를 앞에 붙이므로, 오리진은 `x-amzn-waf-sqli-labels`(11절 요청이라면 `SQLi_Body`)와 `x-amzn-waf-request-id`를 받습니다. 주의할 점 두 가지:
+
+- **위조.** AWS WAF가 같은 이름의 헤더를 덮어쓰는 것은 규칙이 그 헤더를 넣을 때뿐입니다. 어떤 규칙도 헤더를 넣지 않는 요청에는 클라이언트가 직접 `x-amzn-waf-*` 헤더를 보낼 수 있습니다. AWS는 헤더 이름이 이미 `x-amzn-waf-`로 시작하는 요청을 차단하는 문자열 일치 규칙(`Headers`, `MatchScope: KEY`, `STARTS_WITH`)을 안내합니다. 그 규칙을 맨 앞에 두고, 애플리케이션은 WAF를 거친 경로에서만 이 헤더를 믿게 합니다. 기준 설계에서는 그 경로가 유일한 경로입니다([워크북 08](./08-cdn-edge-delivery.md#edge-origin-path)).
+- **어떤 작업인지.** 사용자 지정 요청 헤더는 Count나 Allow 같은 차단하지 않는 작업에서만 나옵니다. 차단된 요청에는 사용자 지정 응답 본문이나 응답 헤더로 값을 넣습니다.
+
 <a id="crs-aws-mapping"></a>
 
 ## 8. CRS 개념과 AWS WAF의 대응, 그리고 대응이 깨지는 곳
@@ -375,6 +434,8 @@ API 참조와 개발자 안내서의 주의 사항입니다.
 | `ctl:ruleRemoveTargetById`(변수 하나, 경로 하나) | 관리형 규칙에는 직접 대응 없음. 규칙을 Count로 재정의하고, 경로를 제외하는 레이블 규칙을 두고, 나머지 필드는 `JsonBody` `IncludedPaths`를 쓰는 자체 구문으로 다시 덮음 | **거침**: 예외가 규칙·경로 단위이고 필드 단위 보호는 손으로 다시 만들어야 함(11절) |
 | `SecRuleEngine DetectionOnly` | 모든 규칙에 Count 재정의, 또는 자체 규칙의 Count 동작 | 가까움 |
 | CRS 릴리스 버전 | 관리형 규칙 그룹 `Version` | 가까움 |
+| 인수 구분자(`SecArgumentSeparator`. ModSecurity의 `modsecurity.conf-recommended`는 `application/x-www-form-urlencoded`용으로 `&`를 지정) | 사전 파싱 `REPLACE_SEMICOLONS_WITH_AMPERSANDS`(2절) | **Coraza로 옮길 수 없음**: Coraza 지시어 문서는 `SecArgumentSeparator`를 파싱만 하고 버리는 ModSecurity 지시어로 분류함 |
+| 점수나 신호를 백엔드에 전달 | 동적 레이블 보간으로 `x-amzn-waf-` 요청 헤더에 넣기(7절) | 근사: 숫자 점수가 아니라 레이블 값 |
 | go-ftw 회귀 테스트 | 격리된 테스트 웹 ACL에 cloud 모드(HTTP 상태만)로 go-ftw 실행 | 근사: 결과에 규칙 ID 없이 상태 코드만 |
 
 실무에서의 결과는 이렇습니다. CRS에서 한 줄인 예외가 AWS WAF에서는 규칙 세 개가 될 수 있고, 그 각각이 WCU를 쓰며 테스트가 필요합니다.
@@ -578,6 +639,7 @@ SecRule REQUEST_FILENAME "@streq /api/search" \
   - 변환 `URL_DECODE`(우선순위 0)와 `HTML_ENTITY_DECODE`(우선순위 1).
 - **유지 관리 위험:** `IncludedPaths`는 검사할 필드를 나열하는 방식이라, 나중에 API에 추가된 필드는 누군가 넣기 전까지 검사되지 않습니다. 릴리스 체크리스트 항목으로 둡니다.
 - **범위 축소:** `/api/search`를 빼는 범위 축소 구문은 그 경로에서 헤더, 쿠키, 쿼리 인수 규칙을 포함한 SQL 데이터베이스 규칙 **전체**를 없애므로 채택하지 않습니다.
+- **선택적 가시성:** 7절의 `forward-sqli-labels` 규칙을 우선순위 23에 두면, 검색 백엔드가 관리형 규칙이 차단했을 `/api/search` 요청을 기록할 수 있습니다. 보호를 되살리지는 않습니다.
 - **다른 규칙:** `SQLiExtendedPatterns_BODY`도 로그에서 확인합니다. 그 규칙도 이 필드와 일치한다면 같은 처리가 필요합니다.
 - **WCU 추정:**
   - 우선순위 21: 레이블 일치 1, 완전 일치 바이트 일치 2, 변환 하나 10.
@@ -652,9 +714,9 @@ SecLang 엔진
 
 AWS WAF 개발자 안내서
 
-- [Text transformations](https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-transformation.html), [String match](https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-string-match.html), [Regex pattern set match](https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-regex-pattern-set-match.html), [SQL injection](https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-sqli-match.html), [Cross-site scripting](https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-xss-match.html), [Label match](https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-label-match.html), [AND statement](https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-and.html), [Managed rule group statement](https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-managed-rule-group.html), [Scope-down statements](https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-scope-down-statements.html)
+- [Text transformations](https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-transformation.html), [Pre-parse text transformations](https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-preparse-transformation.html), [Dynamic label interpolation](https://docs.aws.amazon.com/waf/latest/developerguide/waf-dynamic-label-interpolation.html), [Inserting custom request headers](https://docs.aws.amazon.com/waf/latest/developerguide/customizing-the-incoming-request.html)(`x-amzn-waf-` 접두사, 위조 접두사 차단 규칙), [Document history](https://docs.aws.amazon.com/waf/latest/developerguide/doc-history.html), [String match](https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-string-match.html), [Regex pattern set match](https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-regex-pattern-set-match.html), [SQL injection](https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-sqli-match.html), [Cross-site scripting](https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-xss-match.html), [Label match](https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-label-match.html), [AND statement](https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-and.html), [Managed rule group statement](https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-managed-rule-group.html), [Scope-down statements](https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-scope-down-statements.html)
 - [Label match examples](https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-label-match-examples.html), [Web ACL capacity units](https://docs.aws.amazon.com/waf/latest/developerguide/aws-waf-capacity-units.html)
-- [Versioned managed rule groups](https://docs.aws.amazon.com/waf/latest/developerguide/waf-managed-rule-groups-versioning.html), [Version expiration](https://docs.aws.amazon.com/waf/latest/developerguide/waf-managed-rule-groups-versioning-expiration.html), [Best practices for versions](https://docs.aws.amazon.com/waf/latest/developerguide/waf-managed-rule-groups-best-practice.html)
+- [Versioned managed rule groups](https://docs.aws.amazon.com/waf/latest/developerguide/waf-managed-rule-groups-versioning.html), [LATEST version for the Bot Control managed rule group](https://docs.aws.amazon.com/waf/latest/developerguide/waf-managed-rule-groups-versioning-latest.html), [Version expiration](https://docs.aws.amazon.com/waf/latest/developerguide/waf-managed-rule-groups-versioning-expiration.html), [Best practices for versions](https://docs.aws.amazon.com/waf/latest/developerguide/waf-managed-rule-groups-best-practice.html)
 - [Use-case specific rule groups](https://docs.aws.amazon.com/waf/latest/developerguide/aws-managed-rule-groups-use-case.html)(SQL 데이터베이스 그룹, 200 WCU, 규칙 이름과 레이블)
 - [Monitoring and tuning](https://docs.aws.amazon.com/waf/latest/developerguide/web-acl-testing-activities.html)(오탐 완화), [Log fields](https://docs.aws.amazon.com/waf/latest/developerguide/logging-fields.html), [Log examples](https://docs.aws.amazon.com/waf/latest/developerguide/logging-examples.html)(JSON 본문 위치가 `UNKNOWN`으로 기록됨)
 

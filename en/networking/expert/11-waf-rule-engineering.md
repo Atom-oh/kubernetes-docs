@@ -2,7 +2,7 @@
 
 > **Last Updated**: December 15, 2026
 > **Lab boundary**: Desk exercise only. You read a fictional log excerpt and write exclusions, rules and test cases on paper; this workbook creates no web ACL, rule group, WAF engine, load balancer or Kubernetes object, and sends no request, test or attack traffic to any system.
-> **Verification status**: The OWASP CRS documentation (anomaly scoring, paranoia levels, false positives and tuning, rule IDs, plugins, engine integration, testing), the CRS repository files `crs-setup.conf.example`, `REQUEST-942-APPLICATION-ATTACK-SQLI.conf`, `REQUEST-949-BLOCKING-EVALUATION.conf`, `REQUEST-901-INITIALIZATION.conf` and one regression test (read at the `v4.31.0` release tag, the latest GitHub release, published November 23, 2026; the rules cited are unchanged on `main`, which identifies itself as `4.32.0-dev`. The CRS installation page still names v4.25.0; the 4.25.x line, now at v4.25.2, is the LTS line), the go-ftw README, the Coraza SecLang documentation and JSON body processor source, the ModSecurity v2 and v3 reference manual wiki pages (marked deprecated by the project) and `modsecurity.conf-recommended`, the AWS WAF Developer Guide and the AWS WAF API Reference were checked. **Not verified:** which detection engine AWS WAF uses for SQL injection and XSS statements (AWS does not say), whether the search phrase in the exercise actually triggers libinjection or the AWS rule (it is a scenario fact), how ModSecurity names JSON arguments (the naming shown comes from Coraza's source), and whether a `NONE` text transformation adds WCUs. No rule was deployed and no request was sent; every log line in this workbook is fictional.
+> **Verification status**: The OWASP CRS documentation (anomaly scoring, paranoia levels, false positives and tuning, rule IDs, plugins, engine integration, testing), the CRS repository files `crs-setup.conf.example`, `REQUEST-942-APPLICATION-ATTACK-SQLI.conf`, `REQUEST-949-BLOCKING-EVALUATION.conf`, `REQUEST-901-INITIALIZATION.conf` and one regression test (read at the `v4.31.0` release tag, the latest GitHub release, published November 23, 2026; the rules cited are unchanged on `main`, which identifies itself as `4.32.0-dev`. The CRS installation page still names v4.25.0; the 4.25.x line, now at v4.25.2, is the LTS line), the go-ftw README, the Coraza SecLang documentation and JSON body processor source, the ModSecurity v2 and v3 reference manual wiki pages (marked deprecated by the project) and `modsecurity.conf-recommended`, the AWS WAF Developer Guide (including the July 29, 2026 pre-parse and text transformation pages, the dynamic label interpolation page and the `LATEST` version page) and the AWS WAF API Reference were checked. The names of the ten July 29, 2026 text transformation types come from the [AWS WAF API Reference `TextTransformation` page](https://docs.aws.amazon.com/waf/latest/APIReference/API_TextTransformation.html), which lists every valid `Type` value; the announcement and the guide's document history give only the count and some names. The AWS SDK for Python (botocore) `wafv2` model corroborates the split: its `TextTransformationType` enum has 21 values in release 1.42.97 and 31 in release 1.43.126. **Not verified:** which detection engine AWS WAF uses for SQL injection and XSS statements (AWS does not say), whether the search phrase in the exercise actually triggers libinjection or the AWS rule (it is a scenario fact), how ModSecurity names JSON arguments (the naming shown comes from Coraza's source), and whether a `NONE` text transformation adds WCUs. No rule was deployed and no request was sent; every log line in this workbook is fictional.
 
 After this workbook, you should be able to read any WAF rule as four decisions (where to look, how to normalise, how to match, what to do), write and read a small SecLang rule, explain how the OWASP Core Rule Set (CRS) turns many weak signals into one blocking decision, express the same intent with AWS WAF statements and labels, and remove a false positive with the narrowest possible exclusion plus a regression test that proves you did not open a hole.
 
@@ -52,21 +52,43 @@ flowchart LR
 | Purpose | SecLang (`t:`) | AWS WAF (`Type`) |
 |---|---|---|
 | Percent-decoding | `urlDecode`, `urlDecodeUni` | `URL_DECODE`, `URL_DECODE_UNI` |
-| Case folding | `lowercase` | `LOWERCASE` |
+| Case folding | `lowercase`, `uppercase` | `LOWERCASE`, `UPPERCASE` |
 | HTML entities (`&lt;`, `&#x3c;`) | `htmlEntityDecode` | `HTML_ENTITY_DECODE` |
 | Whitespace runs to one space | `compressWhitespace` | `COMPRESS_WHITE_SPACE` |
+| Remove all whitespace, or trim the ends | `removeWhitespace`, `trim`, `trimLeft`, `trimRight` | `REMOVE_WHITESPACE`, `TRIM`, `TRIM_LEFT`, `TRIM_RIGHT` |
 | Null bytes | `removeNulls` | `REMOVE_NULLS` |
 | Base64 | `base64Decode` | `BASE64_DECODE`, `BASE64_DECODE_EXT` |
 | Command-line obfuscation | `cmdLine` | `CMD_LINE`, `CMD_LINE_UNIX`, `CMD_LINE_WIN` |
+| JavaScript escapes | `jsDecode` | `JS_DECODE`, `JS_DECODE_EXT` |
+| Comment sequences (`/* */`, `--`, `#`) | `replaceComments`, `removeCommentsChar` | `REPLACE_COMMENTS`, `REMOVE_COMMENTS_CHAR` |
+| Hash of the value | `md5`, `sha1` | `MD5`, `SHA256` |
 | Path normalisation (`/a/./b/../c`) | `normalizePath` | `NORMALIZE_PATH`, `NORMALIZE_PATH_WIN` |
 | No transformation | `t:none` (clears inherited transformations) | `NONE` |
+
+Per the [July 29, 2026 announcement](https://aws.amazon.com/about-aws/whats-new/2026/07/aws-waf/), AWS WAF added ten text transformations, naming Uppercase, Trim, Remove Whitespace and SHA256 plus operating-system-aware command-line and JavaScript decoding; each costs 10 WCU like every other text transformation. In the API they are `UPPERCASE`, `TRIM`, `TRIM_LEFT`, `TRIM_RIGHT`, `REMOVE_WHITESPACE`, `REMOVE_COMMENTS_CHAR`, `SHA256`, `CMD_LINE_UNIX`, `CMD_LINE_WIN` and `JS_DECODE_EXT` (all listed as valid `Type` values in the [API Reference](https://docs.aws.amazon.com/waf/latest/APIReference/API_TextTransformation.html); the AWS SDK's `wafv2` model in botocore 1.43.126 has these ten and 1.42.97 does not, which matches the announcement's count and named examples). The variants are not interchangeable:
+
+- **Command line.** `CMD_LINE` deletes `\`, `"`, `'` and `^` alike. `CMD_LINE_UNIX` deletes `\`, `"` and `'` but keeps `^`, and also trims the ends. `CMD_LINE_WIN` deletes `"`, `'`, `^` and the backtick, removes caret line continuations as a unit, and keeps single backslashes, so `c:\windows\system32\cmd.exe` survives. Pick the one for the shell that would run the command.
+- **JavaScript.** `JS_DECODE_EXT` decodes `\\`, `\/`, `\'` and `\"` but keeps unrecognised escapes such as `\d` or `\w`, so Windows paths like `\windows` are not altered.
+- **Hashes.** Coraza offers `md5` and `sha1`, not SHA-256, so a SecLang rule that compares a hashed value does not port to `SHA256` unchanged, and the reverse.
 
 **Order matters.** Coraza applies transformations "in the order in which they appear in the rule" and warns that performing them in another order "would allow a skillful attacker to evade detection". AWS WAF applies them from the lowest `Priority` value to the highest. Two examples of why:
 
 - **Double encoding.** The single quote `'` is `%27` once encoded and `%2527` twice encoded (`%25` is the percent sign itself). Count every decode on the path, **including the engine's own**. Coraza's `urlDecode` description says it "should not be used against variables that have already been URL-decoded (such as request parameters) unless it is your intention to perform URL decoding twice!" So in SecLang, `ARGS` already arrives decoded once, and a `t:urlDecode` on it is a second decode. If the application decodes more times than the WAF does in total (for example a proxy and then the framework), the WAF sees `%27` where the application sees `'`, and the rule is evaded. Decoding more times than the application has the opposite cost: legitimate data that contains a literal `%25` becomes something the application never receives, which is a source of false positives. Match the application's decode count.
 - **Layered encodings.** `%26lt%3B` is the URL encoding of the HTML entity `&lt;`, which is `<`. URL-decode first and HTML-entity-decode second, and the rule sees `<`. In the reverse order the entity decoder finds no entity, the URL decoder then produces `&lt;`, and a rule looking for `<` misses. The general rule: undo the outer encoding first, in the order the application would, then fold case and whitespace, then match.
 
-AWS WAF has one more layer for query strings: `PreParseTextTransformations`, applied to the raw query string before AWS WAF splits it into arguments, only with `SingleQueryArgument` or `AllQueryArguments`, up to 10 per statement. For a JSON body, AWS WAF applies your transformations after it parses the JSON and extracts the elements to inspect.
+<a id="parser-differentials"></a>
+
+**Parser differentials and pre-parse transformations.** Decoding is not the only mismatch. A *parser differential* exists when the WAF and the application split the same query string into different arguments. AWS describes parser differential attacks and *HTTP parameter pollution* (HPP) as attackers encoding or manipulating query string delimiters to bypass inspection rules. AWS WAF documents two delimiter behaviours that differ from a plain `&` split: backends that combine duplicate keys into arrays (it names .NET, API Gateway and Express.js), and services that treat `;` as a delimiter like `&` (it names API Gateway REST APIs).
+
+Since the [July 29, 2026 announcement](https://aws.amazon.com/about-aws/whats-new/2026/07/aws-waf/), `PreParseTextTransformations` normalise the raw query string **before** AWS WAF parses it into arguments. They apply only with `SingleQueryArgument` or `AllQueryArguments`, up to 10 per statement, each adding 10 WCU, and they run before the standard `TextTransformations`. The default, `NONE`, passes the raw string to the parser unchanged. The options:
+
+| Pre-parse type | Effect | Use when the backend |
+|---|---|---|
+| `URL_DECODE`, `URL_DECODE_UNI` | Decodes `%HH` (and `%uHHHH`) first, so `%26` and `%3D` can become new `&` and `=` boundaries | Decodes before it splits |
+| `COMBINE_DUPLICATE_QUERY_ARGS_BY_COMMA` | Merges values of duplicate keys into one comma-separated value at the first position: `a=1&b=2&a=3` becomes `a=1,3&b=2` | Combines duplicates into arrays |
+| `REPLACE_SEMICOLONS_WITH_AMPERSANDS` | Replaces every `;` with `&` before parsing | Treats `;` as a delimiter |
+
+The rule from the decode-count discussion applies here too: match the backend, not a worst case. Reasoning from the descriptions above, a pre-parse `URL_DECODE` in front of a backend that splits first and decodes afterwards would make the WAF see boundaries the application never sees, which creates a differential instead of closing it. For a JSON body, AWS WAF applies your transformations after it parses the JSON and extracts the elements to inspect.
 
 **3. Operator (how to match).** From cheapest and most precise to most general:
 
@@ -283,7 +305,7 @@ Workbook 09 covers the AWS WAF model. This section covers the building blocks of
 | `RateBasedStatement` | Request rate per aggregation instance ([workbook 09](./09-edge-security-waf-ddos.md)) | No | See the guide |
 | `ManagedRuleGroupStatement`, `RuleGroupReferenceStatement` | A rule group | No: top level of a web ACL rule only | The group's fixed capacity |
 
-**WCU add-ons** for the match statements above: add 10 WCU for **All query parameters**, **double the base cost** for **JSON body**, and add 10 WCU **per text transformation**. A scope-down statement costs the WCUs of the statement inside it and nothing else.
+**WCU add-ons** for the match statements above: add 10 WCU for **All query parameters**, **double the base cost** for **JSON body**, and add 10 WCU **per text transformation** and per pre-parse transformation. A scope-down statement costs the WCUs of the statement inside it and nothing else.
 
 **`FieldToMatch`** names exactly one component per statement: `UriPath`, `QueryString`, `SingleQueryArgument`, `AllQueryArguments`, `Method`, `SingleHeader`, `Headers`, `Cookies`, `HeaderOrder`, `Body`, `JsonBody`, `JA3Fingerprint`, `JA4Fingerprint` and others. To inspect two components, write two statements and combine them. When a statement inspects all headers (`Headers`) or all cookies (`Cookies`), only the first 8 KB and the first 200 items are forwarded. A `SingleHeader` statement inspects the full contents of that one header. The body is forwarded only up to the inspection limit for the resource type, which [security/14 section 4](../../security/14-waf-edge-api-security.md) lists together with oversize handling.
 
@@ -331,8 +353,8 @@ Notes from the API reference and developer guide:
 - **Rule names in overrides are case-sensitive**, and with managed rule groups AWS WAF **silently ignores** an override that uses an invalid rule name. A typo leaves the rule blocking, and no error tells you. Copy names from the rule group documentation or from `DescribeManagedRuleGroup`, and confirm the override in the logs (`overriddenAction`).
 - `OverrideAction` on the rule that references the group should normally be `None`. Setting it to `Count` does not change how the rules in the group are evaluated, as [workbook 09](./09-edge-security-waf-ddos.md) explains.
 - A scope-down statement only selects requests. It cannot change how the group inspects them, and its own text transformations are not passed on to the group.
-- A label match statement sees only labels from rules evaluated **earlier** in the same web ACL. Labels do not persist outside that evaluation, but they appear in logs and label metrics. Every AWS Managed Rules group adds labels. For example, the SQL database group adds `awswaf:managed:aws:sql-database:SQLi_Body` for `SQLi_BODY`.
-- **Versions.** If you specify no version, you get the vendor's default version, and AWS sends an SNS notification before moving the AWS Managed Rules default to a different static version. A static version (for example `Version_8.0`) stays until you change it or it expires. `ListAvailableManagedRuleGroupVersions` lists the versions and the current default. An expired AWS Managed Rules version is moved to the default automatically, and AWS WAF blocks other updates to a web ACL that still uses an expired version. Pin a static version when you need to test rule changes before production, track the expiry metric, and subscribe to the notifications.
+- A label match statement sees only labels from rules evaluated **earlier** in the same web ACL. Labels do not persist outside that evaluation, but they appear in logs and label metrics, and a rule can copy their values into headers for the origin with dynamic label interpolation (below). Every AWS Managed Rules group adds labels. For example, the SQL database group adds `awswaf:managed:aws:sql-database:SQLi_Body` for `SQLi_BODY`.
+- **Versions.** If you specify no version, you get the vendor's default version, and AWS sends an SNS notification before moving the AWS Managed Rules default to a different static version. A static version (for example `Version_8.0`) stays until you change it or it expires. `ListAvailableManagedRuleGroupVersions` lists the versions and the current default. An expired AWS Managed Rules version is moved to the default automatically, and AWS WAF blocks other updates to a web ACL that still uses an expired version. Pin a static version when you need to test rule changes before production, track the expiry metric, and subscribe to the notifications. Since November 17, 2026 the Bot Control group (and only that group) also offers `LATEST`, which moves to each new static version as AWS releases it, with no advance notification and no release-candidate stage; the default version, by contrast, gets an SNS notice at least a week before it moves. `LATEST` trades this workbook's test-before-production control for faster detections, so record which groups may float ([workbook 09 section 5](./09-edge-security-waf-ddos.md)).
 
 This is the managed SQL database group with one rule overridden to Count and its version pinned. It is **one rule inside a web ACL**, not a complete web ACL; the version string is a placeholder you replace from `ListAvailableManagedRuleGroupVersions`:
 
@@ -357,6 +379,43 @@ This is the managed SQL database group with one rule overridden to Count and its
 
 **Labels as a composition tool.** A Count rule that only labels, followed by a rule that matches label combinations with And, Or and Not, is how AWS WAF builds decisions from several signals. AWS documents this pattern for false positives: keep the problematic rule in Count inside the group, and keep your label match rule in place after the group. Your own rules add labels with `RuleLabels` (up to 5 namespaces each; reserved words such as `aws` and `managed` are not allowed).
 
+<a id="label-interpolation"></a>
+
+**Forwarding labels: dynamic label interpolation.** Per the [May 11, 2026 announcement](https://aws.amazon.com/about-aws/whats-new/2026/05/aws-waf-dynamic-label-interpolation/), custom request headers, custom response headers and custom response bodies accept `${namespace:}` placeholders that AWS WAF resolves at evaluation time against the labels on the request. There are no new API fields and no additional cost. Resolution rules from the developer guide:
+
+- The **trailing colon** is significant: it asks for every label in the namespace. One label resolves to its final segment (`${awswaf:managed:aws:bot-control:bot:category:}` gives `scraping`), several to a comma-separated list, none to an empty string.
+- Labels from your own rules must be written **fully qualified** (`${awswaf:<account id>:webacl:<web ACL name>:app:tier:}`), although a label match statement accepts the short form.
+- Up to **10 placeholders per string value**; further placeholders are left in the output as literal text.
+- **Synthetic labels** resolve from the request itself: `${awswaf:request_id:}`, `${awswaf:ip:}`, `${awswaf:ja3:}` and `${awswaf:ja4:}`. A block page that shows the request ID gives users reporting a false positive something to quote.
+
+This is the closest AWS WAF gets to handing a CRS-style signal set to the application: the WAF labels in Count, and the application combines the signals and decides, for example by requiring MFA. A fragment written for this workbook, **one rule inside a web ACL**, placed after the SQL database group from the JSON above:
+
+```json
+{
+  "Name": "forward-sqli-labels",
+  "Priority": 23,
+  "Statement": {
+    "LabelMatchStatement": { "Scope": "NAMESPACE", "Key": "awswaf:managed:aws:sql-database:" }
+  },
+  "Action": {
+    "Count": {
+      "CustomRequestHandling": {
+        "InsertHeaders": [
+          { "Name": "sqli-labels", "Value": "${awswaf:managed:aws:sql-database:}" },
+          { "Name": "request-id", "Value": "${awswaf:request_id:}" }
+        ]
+      }
+    }
+  },
+  "VisibilityConfig": { "SampledRequestsEnabled": true, "CloudWatchMetricsEnabled": true, "MetricName": "forward-sqli-labels" }
+}
+```
+
+The origin receives `x-amzn-waf-sqli-labels` (for the request in section 11, `SQLi_Body`) and `x-amzn-waf-request-id`, because AWS WAF prefixes every inserted request header with `x-amzn-waf-`. Two cautions:
+
+- **Spoofing.** AWS WAF overwrites a header of the same name only when a rule inserts it. A client can send its own `x-amzn-waf-*` headers on requests that no rule decorates. AWS documents a string match rule that blocks requests whose header names already start with `x-amzn-waf-` (`Headers` with `MatchScope: KEY`, `STARTS_WITH`); put it first, and let the application trust these headers only on the path through the WAF, which in the reference design is the only path ([workbook 08](./08-cdn-edge-delivery.md#edge-origin-path)).
+- **Which action.** Custom request headers come only from non-blocking actions such as Count or Allow; a blocked request gets its values through a custom response body or header instead.
+
 <a id="crs-aws-mapping"></a>
 
 ## 8. Mapping CRS concepts to AWS WAF, and where the mapping breaks
@@ -375,6 +434,8 @@ This is the managed SQL database group with one rule overridden to Count and its
 | `ctl:ruleRemoveTargetById` (one variable, one path) | No direct equivalent for managed rules. Override the rule to Count, add a label rule that excludes the path, and restore coverage for the other fields with your own statement on `JsonBody` `IncludedPaths` | **Coarse**: the exclusion is per rule and path, and field-level coverage must be rebuilt by hand (section 11) |
 | `SecRuleEngine DetectionOnly` | Count overrides on every rule, or Count actions on your own rules | Close |
 | CRS release versions | Managed rule group `Version` | Close |
+| Argument separator (`SecArgumentSeparator`; ModSecurity's `modsecurity.conf-recommended` sets it to `&` for `application/x-www-form-urlencoded`) | Pre-parse `REPLACE_SEMICOLONS_WITH_AMPERSANDS` (section 2) | **Not portable to Coraza**: its directive page lists `SecArgumentSeparator` among the ModSecurity directives it parses and discards |
+| Passing a score or signal to the backend | Dynamic label interpolation into `x-amzn-waf-` request headers (section 7) | Approximate: label values, not a numeric score |
 | go-ftw regression tests | go-ftw in cloud mode (HTTP status only) against an isolated test web ACL | Approximate: no rule IDs in the result, only status codes |
 
 The practical consequence: an exclusion that takes one line in CRS can take three rules in AWS WAF, and each of them costs WCUs and needs a test.
@@ -579,6 +640,7 @@ On `/api/search` this design no longer blocks SQL injection anywhere in the body
   - Action Block.
 - **Maintenance risk:** `IncludedPaths` lists the fields to inspect, so a field added to the API later is not inspected until someone adds it. Make that a release checklist item.
 - **Scope-down:** a scope-down statement on the group that excluded `/api/search` would drop **all** SQL database rules for that path, including header, cookie and query-argument rules. Reject it.
+- **Optional visibility:** the `forward-sqli-labels` rule from section 7 at priority 23 lets the search backend record which `/api/search` requests the managed rule would have blocked. It restores no protection.
 - **Other rules:** check the logs for `SQLiExtendedPatterns_BODY` too. If it also matches the field, it needs the same treatment.
 - **WCU estimate:**
   - Priority 21: 1 for the label match, plus 2 for the exact byte match, plus 10 for one transformation.
@@ -653,9 +715,9 @@ SecLang engines
 
 AWS WAF Developer Guide
 
-- [Text transformations](https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-transformation.html), [String match](https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-string-match.html), [Regex pattern set match](https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-regex-pattern-set-match.html), [SQL injection](https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-sqli-match.html), [Cross-site scripting](https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-xss-match.html), [Label match](https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-label-match.html), [AND statement](https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-and.html), [Managed rule group statement](https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-managed-rule-group.html), [Scope-down statements](https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-scope-down-statements.html)
+- [Text transformations](https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-transformation.html), [Pre-parse text transformations](https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-preparse-transformation.html), [Dynamic label interpolation](https://docs.aws.amazon.com/waf/latest/developerguide/waf-dynamic-label-interpolation.html), [Inserting custom request headers](https://docs.aws.amazon.com/waf/latest/developerguide/customizing-the-incoming-request.html) (`x-amzn-waf-` prefix, spoofed-prefix rule), [Document history](https://docs.aws.amazon.com/waf/latest/developerguide/doc-history.html), [String match](https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-string-match.html), [Regex pattern set match](https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-regex-pattern-set-match.html), [SQL injection](https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-sqli-match.html), [Cross-site scripting](https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-xss-match.html), [Label match](https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-label-match.html), [AND statement](https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-and.html), [Managed rule group statement](https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-managed-rule-group.html), [Scope-down statements](https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-scope-down-statements.html)
 - [Label match examples](https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-label-match-examples.html), [Web ACL capacity units](https://docs.aws.amazon.com/waf/latest/developerguide/aws-waf-capacity-units.html)
-- [Versioned managed rule groups](https://docs.aws.amazon.com/waf/latest/developerguide/waf-managed-rule-groups-versioning.html), [Version expiration](https://docs.aws.amazon.com/waf/latest/developerguide/waf-managed-rule-groups-versioning-expiration.html), [Best practices for versions](https://docs.aws.amazon.com/waf/latest/developerguide/waf-managed-rule-groups-best-practice.html)
+- [Versioned managed rule groups](https://docs.aws.amazon.com/waf/latest/developerguide/waf-managed-rule-groups-versioning.html), [LATEST version for the Bot Control managed rule group](https://docs.aws.amazon.com/waf/latest/developerguide/waf-managed-rule-groups-versioning-latest.html), [Version expiration](https://docs.aws.amazon.com/waf/latest/developerguide/waf-managed-rule-groups-versioning-expiration.html), [Best practices for versions](https://docs.aws.amazon.com/waf/latest/developerguide/waf-managed-rule-groups-best-practice.html)
 - [Use-case specific rule groups](https://docs.aws.amazon.com/waf/latest/developerguide/aws-managed-rule-groups-use-case.html) (SQL database group, 200 WCU, rule names and labels)
 - [Monitoring and tuning](https://docs.aws.amazon.com/waf/latest/developerguide/web-acl-testing-activities.html) (false-positive mitigations), [Log fields](https://docs.aws.amazon.com/waf/latest/developerguide/logging-fields.html), [Log examples](https://docs.aws.amazon.com/waf/latest/developerguide/logging-examples.html) (JSON body location reported as `UNKNOWN`)
 

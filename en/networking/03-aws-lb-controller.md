@@ -1,7 +1,7 @@
 # AWS Load Balancer Controller
 
 > **Review baseline**: AWS Load Balancer Controller / Helm chart v3.6.0
-> **Last Updated**: October 16, 2026
+> **Last Updated**: December 15, 2026
 
 ## Overview
 
@@ -314,6 +314,24 @@ spec:
                   number: 80
 ```
 
+### December 2026 Update: Post-quantum TLS policies and the key exchange header
+
+Two ALB changes are configurable through annotations the controller already has; neither needs a new controller release.
+
+- **CNSA 2.0 interoperable security policies** ([November 20, 2026](https://aws.amazon.com/about-aws/whats-new/2026/11/alb-cnsa-2-0-tls-policies/)): per [Security policies for your Application Load Balancer](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/describe-ssl-policies.html), the listener policies are `ELBSecurityPolicy-TLS13-1-3-CNSA2-INTEROP1-FIPS-PQ-2026-07` (TLS 1.3 only) and `ELBSecurityPolicy-TLS13-1-2-CNSA2-INTEROP2-FIPS-PQ-2026-07` (TLS 1.3 and 1.2). They offer ML-KEM-1024 on TLS 1.3 and keep the RFC 9151 (CNSA 1.0) algorithms as fallback; a TLS 1.2 client, or one without ML-KEM-1024, uses `secp384r1`. They do **not** use hybrid groups such as `X25519MLKEM768`. With either policy, the ALB uses `ELBSecurityPolicy-TLS13-1-2-CNSA2-INTEROP3-FIPS-PQ-2026-07` for its backend connections to targets. AWS recommends moving a listener that is not on an RFC 9151 policy to an RFC 9151 interop policy first and checking the `tls_protocol`, `tls_cipher` and `tls_keyexchange` connection log fields before switching. Set the policy with `alb.ingress.kubernetes.io/ssl-policy`. Available in all commercial and GovCloud (US) Regions at no cost.
+- **`x-amzn-tls-kx` request header** ([November 19, 2026](https://aws.amazon.com/about-aws/whats-new/2026/11/alb-adds-tls-key-exchange-header/)): when the load balancer attribute `routing.http.x_amzn_tls_kx.enabled` is `true`, the ALB adds the TLS key exchange group negotiated with the client (for example `x25519`, `secp256r1`, or `X25519MLKEM768` on TLS 1.3) to requests on HTTPS listeners. It is independent of `routing.http.x_amzn_tls_version_and_cipher_suite.enabled`. The controller's `alb.ingress.kubernetes.io/load-balancer-attributes` annotation applies ELB load balancer attributes, so add the key to the existing comma-separated list; the controller documentation does not list this particular key in its examples, so confirm the attribute on the created ALB with `aws elbv2 describe-load-balancer-attributes`.
+
+```yaml
+# Annotation fragment for an internal HTTPS Ingress; not a complete object.
+alb.ingress.kubernetes.io/scheme: internal
+alb.ingress.kubernetes.io/listen-ports: '[{"HTTPS":443}]'
+alb.ingress.kubernetes.io/certificate-arn: arn:aws:acm:REGION:ACCOUNT:certificate/CERT_ID
+alb.ingress.kubernetes.io/ssl-policy: ELBSecurityPolicy-TLS13-1-2-CNSA2-INTEROP2-FIPS-PQ-2026-07
+alb.ingress.kubernetes.io/load-balancer-attributes: routing.http.x_amzn_tls_kx.enabled=true
+```
+
+Expose such an ALB publicly only through CloudFront with a VPC origin ([CDN and edge delivery](./expert/08-cdn-edge-delivery.md#edge-origin-path)). In that design the viewer TLS session ends at CloudFront, so this header and the listener policy describe the CloudFront-to-ALB leg, not the end user's connection; for the viewer leg use CloudFront's `CloudFront-Viewer-TLS-Details` header.
+
 ### Path-Based Routing
 
 ```yaml
@@ -600,6 +618,44 @@ spec:
       targetPort: 8080
       protocol: TCP
 ```
+
+### December 2026 Update: NLB mutual TLS
+
+Per the [November 19, 2026 announcement](https://aws.amazon.com/about-aws/whats-new/2026/11/network-load-balancer-mtls/), NLB TLS listeners can verify client X.509 certificates against a trust store (a CA bundle from your CA or AWS Private CA, optionally with certificate revocation lists), in all commercial and GovCloud (US) Regions where NLB is available. The controller supports it from **v3.7.0** with `service.beta.kubernetes.io/aws-load-balancer-mutual-authentication`; use **v3.7.1 or later**, because v3.7.0 has a known issue with ALB mTLS listeners when `EnhancedDefaultBehavior` is enabled. This chapter's baseline is v3.6.0, which does not have the annotation.
+
+```yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: nlb-mtls-service
+  annotations:
+    service.beta.kubernetes.io/aws-load-balancer-scheme: "internal"
+    service.beta.kubernetes.io/aws-load-balancer-nlb-target-type: "ip"
+    service.beta.kubernetes.io/aws-load-balancer-ssl-cert: "arn:aws:acm:REGION:ACCOUNT:certificate/CERT_ID"
+    service.beta.kubernetes.io/aws-load-balancer-ssl-ports: "443"
+    # The trust store must already exist; the controller references it by name or ARN.
+    service.beta.kubernetes.io/aws-load-balancer-mutual-authentication: >-
+      [{"port": 443, "mode": "verify", "trustStore": "my-trust-store",
+        "clientCertificateIdentityFilters": [{"field": "san-uri", "matchType": "prefix", "action": "accept", "value": "spiffe://example.org/"}]}]
+spec:
+  type: LoadBalancer
+  loadBalancerClass: service.k8s.aws/nlb
+  selector:
+    app: my-app
+  ports:
+    - name: https
+      port: 443
+      targetPort: 8080
+      protocol: TCP
+```
+
+From the [controller annotation guide](https://kubernetes-sigs.github.io/aws-load-balancer-controller/latest/guide/service/annotations/#mutual-authentication) and the [NLB mutual TLS guide](https://docs.aws.amazon.com/elasticloadbalancing/latest/network/mutual-authentication.html):
+
+- **Modes:** `verify` or `off`. NLB has no `passthrough` mode (ALB does). `ignoreClientCertificateExpiry`, `advertiseTrustStoreCaNames` and `clientCertificateIdentityFilters` (`subject-cn`, `subject-ou`, `san-dns`, `san-uri`; `exact` or `prefix`; action `accept`) apply to `verify` only.
+- **Admission order:** the chain must lead to a CA in the trust store, then the certificate must match at least one identity filter, then the configured revocation checks apply.
+- **Limits:** client chain depth 4, chain size 16 KB, leaf subject DN 1,024 bytes; RSA 2K to 8K or ECDSA P-256/P-384/P-521 keys. By default NLB enforces both extensions on the leaf client certificate: if it has an Extended Key Usage (EKU) extension, that must include `clientAuth`; if it has a Key Usage (KU) extension, that must assert `digitalSignature` or `keyAgreement`. A certificate that omits an extension skips that check (RFC 5280). **TLS session resumption is not supported** in verify mode, so expect a full handshake per connection and size target CPU and client latency for it.
+- **Turning it off:** set `"mode": "off"` for the port. Removing the annotation turns mTLS off only when the `EnhancedDefaultBehavior` feature gate is enabled; otherwise the listener keeps its settings. Clear filters with `"clientCertificateIdentityFilters": []`.
+- **Evidence:** NLB access logs record the client certificate subject, validity, serial number and verification status.
 
 ### Internal NLB
 
@@ -938,6 +994,12 @@ spec:
 - **v2.17.0 (2025-12-19):** Global Accelerator support through the single `aga.k8s.aws/v1beta1` `GlobalAccelerator` CRD, with nested listeners, endpoint groups and endpoints; Gateway API GA release-candidate status. Global Accelerator needs its additional IAM permissions and feature configuration.
 - **v3.5.0 (2026-08-03):** Gateway API v1.6.0 conformance and stable v1 TCPRoute/UDPRoute support. LBC Gateway configuration resources use `gateway.k8s.aws/v1`; the still-served v1beta1 version is deprecated.
 - **v3.6.0 (2026-10-05):** The Gateway API CRD baseline stays at v1.6.0, and the release recommends applying the latest AWS-vended LBC CRDs before upgrading. Adds opt-in Pod-AZ-based IP registration for cross-account TargetGroupBinding and the Ingress `frontend-nlb-status-only` annotation.
+- **v3.7.0 (2026-11-24):** NLB mutual TLS with client certificate identity filters, dual-stack routing for NLBs with source IP listener rules, and GENEVE target groups in TargetGroupBinding. Adds the IAM permission `ec2:ValidateSecurityGroupQuotasForInterface` and updates CRDs. Known issue: ALB mTLS listeners fail to create or update when `EnhancedDefaultBehavior` is enabled; **v3.7.1 (2026-12-01)** fixes it.
+- **v3.8.0 (2026-12-14):** NLB QUIC connection ID encryption (below). Adds the IAM permission `secretsmanager:CreateSecret` scoped to `arn:aws:secretsmanager:*:*:secret:elasticloadbalancing-nlb*` and updates CRDs. Security-relevant Gateway API fix: a `LoadBalancerConfiguration` that sets `securityGroupPrefixes` without `sourceRanges` used to produce a managed security group that also allowed `0.0.0.0/0` and `::/0` on each listener port; from v3.8.0 that default applies only when neither field is set, and the public rules are revoked on reconcile. On earlier versions, set `sourceRanges: []` next to `securityGroupPrefixes` to get the same restriction.
+
+The install commands and IAM policy in this chapter still pin v3.6.0. Features marked v3.7 or v3.8 above need a controller upgrade with that release's IAM policy and CRDs.
+
+**NLB QUIC connection ID encryption (v3.8.0).** Per the [December 11, 2026 announcement](https://aws.amazon.com/about-aws/whats-new/2026/12/nlb-supports-quic-cid-encryption/) and the [NLB guide](https://docs.aws.amazon.com/elasticloadbalancing/latest/network/quic-cid-encryption.html), targets encrypt the server ID in each QUIC connection ID (QUIC-LB, AES-128-ECB over bytes 1 to 16) with a key that ELB keeps in a Secrets Manager secret it creates in your account per target group; only the NLB can then map a connection to its target. Requirements: a QUIC or TCP_QUIC target group with IPv4 address type; encryption is chosen **at target group creation** and cannot be changed; keys rotate every 7 days by default with up to six active; do not register a target in two encrypting target groups; Secrets Manager charges apply to the secret and to the targets' `GetSecretValue` calls. The controller exposes it as `service.beta.kubernetes.io/aws-load-balancer-quic-cid-encryption: "true"` (requires a port in `aws-load-balancer-quic-enabled-ports`; enabling, disabling **or removing the annotation replaces the target group**) and `service.beta.kubernetes.io/aws-load-balancer-quic-cid-encryption-key-delivery` (JSON, default `{"mode":"LBCManaged"}`, in which the controller creates a `SecretProviderClass` for the Secrets Store CSI driver with the AWS provider; `CustomerManaged` leaves key delivery to you via `TargetGroupBinding.status.quicCidEncryption.secretArn`). Pod annotations and the pod IAM identity are in the controller's [QUIC CID encryption guide](https://kubernetes-sigs.github.io/aws-load-balancer-controller/latest/guide/use_cases/quic_cid_encryption/).
 
 Current v3.6 supports QUIC/TCP_QUIC configuration and ALB JWT validation. These are distinct features with protocol-specific constraints. JWT validation is HTTPS-only and its JSON uses **`jwksEndpoint`**, not `jwksUri`. Add the following to the annotations of an HTTPS Ingress with a valid certificate, reachable trusted JWKS endpoint, and reviewed issuer/claims:
 
@@ -999,6 +1061,9 @@ This is an annotation fragment, not a complete Kubernetes object. Validate the r
 | `service.beta.kubernetes.io/aws-load-balancer-attributes` | LB attributes | - |
 | `service.beta.kubernetes.io/aws-load-balancer-target-group-attributes` | TG attributes | - |
 | `service.beta.kubernetes.io/aws-load-balancer-security-groups` | Security groups | Auto-create |
+| `service.beta.kubernetes.io/aws-load-balancer-mutual-authentication` | NLB mTLS per TLS port (JSON list, v3.7.0+) | - |
+| `service.beta.kubernetes.io/aws-load-balancer-quic-cid-encryption` | QUIC connection ID encryption on the QUIC target group (v3.8.0+) | - |
+| `service.beta.kubernetes.io/aws-load-balancer-quic-cid-encryption-key-delivery` | Who delivers the CID key to pods (JSON, v3.8.0+) | `{"mode":"LBCManaged"}` |
 
 ## EKS Best Practices
 

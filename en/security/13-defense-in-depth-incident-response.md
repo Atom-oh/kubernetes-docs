@@ -1,7 +1,7 @@
 # Defense in Depth and Incident Response from Real Incidents
 
 > **Review basis**: Official AWS, Kubernetes, Palo Alto Networks and Fortinet documentation, CISA alerts and NIST SP 800-61r3. Publication dates are distinct from the research date.
-> **Last Updated**: October 15, 2026
+> **Last Updated**: December 15, 2026
 
 A security design must cover entry, lateral movement, exfiltration and recovery. This chapter connects perimeter controls and incident handling to the existing [EKS security](./06-eks-security-best-practices.md), [NetworkPolicy](./04-network-policies.md) and [runtime security](./08-runtime-security.md) guides. Operational criteria and sequencing below are **design proposals** for this guide, not a guarantee provided by installing a product.
 
@@ -41,7 +41,7 @@ The [WAF resource list][S09] and [GWLB documentation][S24] establish their scope
 2. **Policy**: Which rule, signature, decryption policy and exception applied?
 3. **Outcome**: Do allow/deny decisions and application behavior match expectations?
 
-## 3. Inventory traffic first
+## 3. Inventory traffic first {#traffic-inventory}
 
 Use this threat-model template, fill in actual principals, CIDRs and resource IDs, and mark unobserved paths as unverified.
 
@@ -56,6 +56,17 @@ Use this threat-model template, fill in actual principals, CIDRs and resource ID
 | CI/CD → cluster | OIDC roles, registry, GitOps controller | Signatures/digests, least privilege and audited changes |
 
 Central TGW inspection covers **traffic routed through TGW**. Do not assume it includes same-node Pod traffic, VPC-local routes, peering or separate endpoint paths. Check routing and the CNI together. [S29] [S30] [S34]
+
+### December 2026 Update: Security Hub Network Scanning tests actual internet reachability
+
+Security Hub Network Scanning, [introduced on July 8, 2026](https://aws.amazon.com/about-aws/whats-new/2026/07/aws-security-hub-network-scanning/), probes resources from AWS-owned IP addresses outside your accounts and reports each reachable port as an OCSF finding with evidence: TCP banner, HTTP metadata, TLS certificate and detected service. The [user guide](https://docs.aws.amazon.com/securityhub/latest/userguide/securityhub-v2-network-scanning.html) lists EC2 instances with a public IP, Elastic IPs, NLBs, ALBs, CLBs and, since the [November 16, 2026 announcement](https://aws.amazon.com/about-aws/whats-new/2026/11/security-hub-network-scanning-rds/), RDS DB instances that have public access turned on. It became available in AWS GovCloud (US) on [November 5, 2026](https://aws.amazon.com/about-aws/whats-new/2026/11/security-hub-network-scanning-govcloud/). The announcements say it is on by default for new Security Hub customers and included in Security Hub Essentials at no additional cost; the user guide calls it an opt-in feature that existing accounts enable individually or through a configuration policy, and member accounts cannot turn it off when a policy enabled it.
+
+Use it as evidence for the table above:
+
+- Under this guide's convention (CloudFront is the only public entry, load balancers are internal, compute has no public IP), the expected result is **no reachable-port findings** in your accounts. A reachable port on an EC2 instance, EIP, load balancer or RDS instance is a path missing from the inventory.
+- It does not replace the direct-origin test. CloudFront distributions are not a supported resource type, and only IPv4 addresses are scanned, so IPv6 exposure needs its own check.
+- Existing resources are scanned within about 24 hours of enabling and rescanned about every 12 hours; short-lived resources may be missed. No finding for a supported resource means it has not been scanned yet, not that it is closed.
+- The tag `SecurityHubNetworkScanExclusion` stops scanning and closes active findings for that resource. Treat adding it as an inspection exception with an owner and an expiry (section 4).
 
 ## 4. Architecture ownership
 
@@ -73,7 +84,7 @@ An example division of ownership:
 
 Separate authority to change default paths from authority to grant inspection exceptions. Record emergency bypass scope, reason, expiration and recovery owner. This is an organizational proposal, not a finding from an inspected AWS account.
 
-## 5. Detection evidence
+## 5. Detection evidence {#detection-evidence}
 
 | Behavior | Correlate | Limitation of a single source |
 |---|---|---|
@@ -86,6 +97,18 @@ Separate authority to change default paths from authority to grant inspection ex
 Fortinet documents administrator creation and configuration changes. EKS documents the metadata nature of Flow Logs and attribution difficulties when Pod addresses change. [S05] [S33]
 
 GuardDuty threat detection, Inspector vulnerability management, Security Hub exposure/correlation and CSPM configuration checks have different purposes. Verify the coverage of services already in use, then correlate network, appliance and application records by time and resource identity. See [EKS security practices](./06-eks-security-best-practices.md) for service details.
+
+### December 2026 Update: runtime context for prioritizing findings
+
+These Security Hub, Inspector and GuardDuty changes help decide which detection or vulnerability to handle first. They are prioritization signals, not proof of compromise or of safety.
+
+| Change | What it adds | Use in this chapter | Limitation |
+|---|---|---|---|
+| [GuardDuty optional detection rules for Runtime Monitoring](https://aws.amazon.com/about-aws/whats-new/2026/10/guardduty-runtime-optional-detection-rules/) (2026-10-19) | More than 50 rules for process, file and network activity that is routine in one environment and suspicious in another, such as modifying sudoers files or disabling audit logging. Covers EC2 instances, Amazon EKS, and Amazon ECS (on both EC2 and Fargate); 13 finding types mapped to MITRE ATT&CK, including the new `CredentialAccess:Runtime/SensitiveFileRead` and `Exfiltration:Runtime/SuspiciousCommand` | The "controller compromise followed by Secret access" row: evaluate the sensitive-file-read and suspicious-command rules on nodes that run ingress and admission controllers | [Dry run](https://docs.aws.amazon.com/guardduty/latest/ug/custom-detection-rules.html) emits CloudWatch metrics but no findings and expires after 14 days. The node needs Runtime Monitoring coverage ([runtime security](./08-runtime-security.md)) |
+| [Security Hub detects vulnerable software running on EC2](https://aws.amazon.com/about-aws/whats-new/2026/11/security-hub-detects-vulnerable-software/) (2026-11-16) | Exposure trait "The EC2 instance is running software with a known vulnerability", rated higher than the same vulnerability in software that is not running. Correlates GuardDuty Runtime Monitoring with the Inspector VM Scanner | Patch order for EKS worker nodes on EC2 | EC2 instances only, and only where both data sources exist |
+| [Inspector runtime reachability for ECR and EC2](https://aws.amazon.com/about-aws/whats-new/2026/11/inspector-runtime-reachability/) (2026-11-23) | Container images: whether the vulnerable package is within the paths defined by `WORKDIR`, `ENTRYPOINT` or `CMD`. EC2: whether the package was observed running as a process in the most recent scan (agent-based Inspector VM Scanner) | Order image fixes for EKS workloads; see [image security](./07-image-security.md) | "Potentially reachable" for images is a layout heuristic. New findings get it first; existing findings are backfilled over time |
+| [Security Hub infers resource criticality from installed software and usage](https://aws.amazon.com/about-aws/whats-new/2026/11/security-hub-resource-criticality/) (2026-11-17) | Installed software and resource usage join tags and names as criticality signals used to rank exposures | Fewer resources with Unknown criticality in the exposure list | Criticality is inferred; confirm it for the resources your business depends on |
+| [Security Hub SBOM inventory](https://aws.amazon.com/about-aws/whats-new/2026/11/security-hub-sbom-inventory/) (2026-11-06) | Organization-wide package inventory built from the SBOMs Inspector generates for EC2 instances, ECR images and Lambda functions, filterable by account and Region and queryable through the API | The classify step in section 6: answer "where is the affected package installed?" | Populates only where Inspector is enabled; resources Inspector does not scan are absent |
 
 ## 6. Response to suspected compromise
 
@@ -100,6 +123,12 @@ NIST SP 800-61r3 connects detection, response and recovery to broader risk manag
 7. **Improve**: Analyze causes, exposure duration, exceptions, detection delays and change permissions; update controls and playbooks.
 
 Fortinet recommends treating the system/configuration as compromised when indicators are confirmed, restoring or auditing configuration and rotating connected credentials. Its persistence analysis also requires configuration review. [S05] [S07]
+
+### December 2026 Update: remediation plans and AWS Continuum
+
+Security Hub [remediation plans](https://aws.amazon.com/about-aws/whats-new/2026/10/aws-security-hub-remediation-plans/) (2026-10-01) group exposure findings that share a root cause, so fixing one underlying resource, such as an overly permissive policy, resolves or lowers several exposures. Each plan carries a Critical, High, Medium or Low priority, an impact assessment and step-by-step instructions with AWS CLI, Terraform, CloudFormation, Python and CDK examples, and AI agents can read plans through the API. Use them in step 7 to group fixes. Review any generated change against this guide's conventions before applying it: no internet-facing load balancer, no public IP on compute, no `0.0.0.0/0` or `::/0` ingress.
+
+AWS Continuum validates which findings are exploitable and proposes patches through your review process. Continuum for threats, in gated preview in US East (N. Virginia), US West (Oregon) and Europe (Frankfurt) (Asia Pacific (Seoul) is not listed), investigates GuardDuty, CloudTrail and AWS Config signals and, per the [December 1, 2026 announcement](https://aws.amazon.com/about-aws/whats-new/2026/12/aws-continuum-for-threats-gated-preview/), can quarantine compromised IAM credentials and isolate EC2 instances, with each response type starting in learn mode where a person approves every action. Automated containment does not replace evidence preservation (step 2) or secret replacement (step 5). See [AWS Continuum](./18-aws-continuum.md).
 
 ## 7. Adoption sequence and completion criteria
 
@@ -119,11 +148,12 @@ Do not use blocking percentage alone. Track **inspection-path coverage, origin b
 - [WAF, Edge and API Security](./14-waf-edge-api-security.md)
 - [Palo Alto and Fortinet NGFW](./15-ngfw-paloalto-fortinet.md)
 - [GWLB and GENEVE Inspection](./16-gwlb-geneve-inspection.md)
+- [AWS Continuum](./18-aws-continuum.md)
 - [Chapter quiz](../quizzes/security/13-defense-in-depth-incident-response-quiz.md)
 
 ## References and Research Basis
 
-Primary sources accessed on 2026-10-15. Recheck advisories and constraints for the selected product/branch before changes.
+Primary sources S01 to S34 accessed on 2026-10-15; the December 2026 updates cite their sources inline, accessed on 2026-12-15. Recheck advisories and constraints for the selected product/branch before changes.
 
 - [S01: Kubernetes: CVE-2025-1974][S01]
 - [S02: Kubernetes: ingress-nginx retirement statement][S02]

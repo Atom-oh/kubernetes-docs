@@ -1,7 +1,8 @@
 # Amazon VPC CNI
 
 > **Review baseline**: VPC CNI / Helm chart 1.23.2; network policy agent 1.4.3.
-> **Last reviewed**: October 16, 2026.
+> **Last reviewed**: October 16, 2026 (version baseline).
+> **Last Updated**: December 15, 2026.
 >
 > **Current EKS add-on listing**: AWS lists `v1.23.1-eksbuild.1` for Kubernetes 1.31–1.37.
 >
@@ -562,6 +563,26 @@ IPAMD introspection defaults to loopback port **61679**; Prometheus metrics use 
 
 Restarting IPAMD, enlarging an instance or granting more node-role permissions is not a universal remedy. Capture evidence first and apply a reviewed change to the component that actually owns the failing operation.
 
+### December 2026 Update: Pod identity in VPC Flow Logs and AWS network path health
+
+**EKS metadata in VPC Flow Logs.** Per the [November 19, 2026 announcement](https://aws.amazon.com/about-aws/whats-new/2026/11/amazon-vpc-flow-logs-amazon-eks-metadata/), flow log records can name the Pod behind an address, which addresses the warm-pool and prefix reuse problem in this chapter: by the time you investigate, the same IP may belong to another Pod. The fields are available for Pods on EC2 instances that use the Amazon VPC CNI (EKS Auto Mode, managed node groups and self-managed nodes), in all Regions where EKS is available, at no charge beyond standard flow log delivery and storage. Per [Flow log records](https://docs.aws.amazon.com/vpc/latest/userguide/flow-log-records.html), they are version 12 custom-format fields:
+
+| Fields | Content |
+|---|---|
+| `eks-cluster-arn`, `eks-pod-name`, `eks-pod-uid`, `eks-pod-namespace`, `eks-node-name` | Cluster, Pod identity (the UID separates a replaced Pod with the same name) and node |
+| `eks-label-app`, `eks-label-app-kubernetes-io-name`, `-instance`, `-managed-by`, `-version`, `-component` | Six common labels as `key=value` |
+| `eks-label-1` to `eks-label-4` | Further labels in alphabetical key order, excluding the six above and Kubernetes system labels such as `pod-template-hash`; keys over 128 bytes are truncated |
+
+The Pod is the one whose address is in `pkt-srcaddr` for egress and `pkt-dstaddr` for ingress; if that address does not belong to a Pod, the field is `-`. Including these fields needs permission to call `eks:ListClusters`. AWS describes metadata fields as best-effort approximations that can be missing or inaccurate, so correlate with the IPAMD and event evidence above rather than replacing it.
+
+```text
+${version} ${interface-id} ${pkt-srcaddr} ${pkt-dstaddr} ${srcport} ${dstport} ${protocol} ${action} ${eks-pod-namespace} ${eks-pod-name} ${eks-pod-uid} ${eks-node-name}
+```
+
+SNAT hides the Pod. The flow log reference resolves the Pod for egress from the address in `pkt-srcaddr` and writes `-` when that address does not belong to a Pod. Traffic that the node source-NATs to its primary address (the default for destinations outside the VPC CIDR, see the SGPP table above) carries the node address, so its Pod fields read `-` even though a Pod sent it. This follows from the two documented behaviors; it was not observed on a cluster while writing.
+
+**CloudWatch Network Monitoring performance monitors.** Per the [November 18, 2026 announcement](https://aws.amazon.com/about-aws/whats-new/2026/11/cloudwatch-network-path-monitoring/), a performance monitor reports per-path latency, a network impact score and traffic volume for the VPCs you select, covering paths within and across Availability Zones, across Regions and to AWS services for TCP, UDP and ICMP, without agents and from telemetry AWS already collects. Each path is scored against its own history and against other paths measured at the same time. It complements flow monitors, which use agents on EC2 and EKS to find affected connections. The [Regions list](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-PerformanceMonitor-Regions.html) includes Asia Pacific (Seoul). Use it in the classification step above: a high impact score on the path between two Pods' Availability Zones points to the AWS network (engage AWS Support), while a healthy path sends you back to IPAMD, NetworkPolicy and the application.
+
 ## Best Practices
 
 Plan subnet capacity from expected Pods, warm pools, growth and failure/replacement overlap. A `/19` or RFC 6598 range is an example design choice, not a universal requirement. Associate new CIDRs, create the necessary subnets/routes and plan CNI/workload adoption together.
@@ -671,6 +692,8 @@ The pool ratio is limited to IPv4 and a positive observed denominator. It is an 
 - [EKS network policy conditions](https://docs.aws.amazon.com/eks/latest/userguide/cni-network-policy.html)
 - [Enable EKS network policy](https://docs.aws.amazon.com/eks/latest/userguide/cni-network-policy-configure.html)
 - [Prefix allocation and Pod-capacity limits](https://docs.aws.amazon.com/eks/latest/userguide/cni-increase-ip-addresses-procedure.html)
+- [VPC Flow Logs: flow log records](https://docs.aws.amazon.com/vpc/latest/userguide/flow-log-records.html) (EKS metadata fields)
+- [CloudWatch Network Monitoring performance monitors](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-PerformanceMonitor.html)
 
 ## Quiz
 

@@ -133,6 +133,8 @@
   docs: [security/16-gwlb-geneve-inspection.md]
 - keywords: [eks pod identity, pod identity agent, irsa, iam roles for service accounts, eks auth]
   docs: [security/17-eks-workload-identity-migration.md, eks/05-eks-security-pod-identity.md, eks/05-eks-security-irsa-oidc.md]
+- keywords: [aws continuum, continuum for code vulnerabilities, continuum penetration testing, aws security agent, continuum software supply chain]
+  docs: [security/18-aws-continuum.md]
 
 - keywords: [helm]
   docs: [platform-engineering/01-helm.md]

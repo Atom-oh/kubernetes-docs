@@ -314,6 +314,7 @@
 15. [Palo Alto·Fortinet NGFW](./security/15-ngfw-paloalto-fortinet.md) | [퀴즈](./quizzes/security/15-ngfw-paloalto-fortinet-quiz.md)
 16. [GWLB·GENEVE 검사 경로와 장애 검증](./security/16-gwlb-geneve-inspection.md) | [퀴즈](./quizzes/security/16-gwlb-geneve-inspection-quiz.md)
 17. [EKS 노드 IAM 권한을 IRSA와 Pod Identity로 이전하기](./security/17-eks-workload-identity-migration.md) | [퀴즈](./quizzes/security/17-eks-workload-identity-migration-quiz.md) | [실습](./labs/security/17-eks-workload-identity-migration-lab.md)
+18. [AWS Continuum: EKS 팀을 위한 검증 기반 노출 관리](./security/18-aws-continuum.md) | [퀴즈](./quizzes/security/18-aws-continuum-quiz.md)
 
 ### GitOps
 1. [GitOps 개요](./gitops/README.md)

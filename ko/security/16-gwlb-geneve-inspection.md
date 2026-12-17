@@ -1,7 +1,7 @@
 # GWLB·GENEVE: 대칭 검사 경로와 장애 검증
 
 > **검토 기준**: AWS Gateway Load Balancer·PrivateLink·TGW·NAT 공식 문서, RFC 8926, 제조사 GWLB 통합 문서.
-> **마지막 업데이트**: 2026년 10월 15일
+> **마지막 업데이트**: 2026년 12월 15일
 
 GWLB(Gateway Load Balancer)는 원래 IP 흐름을 GENEVE 호환 보안 장비에 분배하는 서비스입니다. GWLBE(Gateway Load Balancer endpoint)는 소비 VPC의 route target이며, 보안 정책 자체는 장비에 있습니다. 이 장은 [Palo Alto·Fortinet](./15-ngfw-paloalto-fortinet.md) 선택 이후 실제 검사 경로·세션·장애를 검증하기 위한 가이드입니다. Route 표와 수용 기준은 설계 예시이며 완성된 IaC나 실제 배포 결과가 아닙니다. [S24] [S27]
 
@@ -78,6 +78,48 @@ TGW attachment subnet, endpoint subnet와 NAT subnet의 route table이 서로 �
 요청은 검사 후 NAT로, 응답은 NAT의 역변환 후 검사를 거쳐 TGW로 돌아오는 구조입니다. NAT subnet의 return route를 빠뜨리면 요청만 검사하거나 stateful 세션이 끊길 수 있습니다. NAT 위치를 다른 곳으로 변경하면 tuple·route 설계도 다시 검토합니다. [S29] [S30]
 
 중앙 검사 attachment에서 TGW appliance mode를 확인합니다. 이는 flow별 inspection attachment ENI/AZ를 양방향에 일관되게 선택하며, TGW의 기본 origin-AZ 선호를 대신해 cross-AZ 라우팅을 허용합니다. 같은 firewall instance의 세션 복제까지 제공하지 않습니다. GWLB target 선택과 별도로 검증합니다. [S29] [S25] [S32]
+
+<a id="tgw-network-function-attachment"></a>
+
+### 2026년 12월 업데이트: Transit Gateway 네트워크 기능 attachment와 context 공유
+
+[2026년 11월 17일][S70]부터 Transit Gateway는 appliance fleet 앞의 GWLB VPC endpoint service에 바로 붙을 수 있습니다. Transit Gateway가 고른 가용 영역마다 GWLBE를 하나씩 만들고 관리하므로, 위 표의 GWLBE subnet과 그 route table을 inspection VPC에 따로 만들 필요가 없습니다. endpoint service는 다른 계정에 있어도 됩니다. 발표는 두 서비스가 모두 제공되는 상용 리전 중 중동(바레인)과 중동(UAE)을 뺀 곳, 그리고 GovCloud (US) 리전을 제공 범위로 밝힙니다. [S70] [S71]
+
+위 표의 NAT 관련 두 행은 inspection VPC 안에 GWLBE가 있고 그 옆에 NAT Gateway가 있다고 가정합니다. 이번에 읽은 페이지는 네트워크 기능 attachment의 egress 참조 설계를 제시하지 않으므로, 그 배치를 그대로 옮기지 말고 NAT 위치와 return route를 따로 설계합니다.
+
+| 검토 항목 | Transit Gateway 가이드의 설명 |
+|---|---|
+| Attachment 유형 | **Network function**. Network Firewall 유형은 Network Firewall에서 만들고, Gateway Load Balancer 유형은 Transit Gateway 소유자가 Transit Gateway에서 만듭니다. [S71] [S72] |
+| 사전 조건 | 정상 target을 가진 GWLB와 endpoint service가 있어야 합니다. Transit Gateway의 Encryption Support는 **꺼져** 있어야 하며, `enabled`·`enabling`·`disabling` 상태이면 생성 요청이 거부됩니다. 호출 주체에는 `ec2:DescribeVpcEndpointServices` 권한이 필요합니다. [S72] |
+| 계정 간 연결 | endpoint service 소유자가 `aws ec2 modify-vpc-endpoint-service-permissions --permission-type transit-gateway-attachment`로 허용하며, principal은 계정 root ARN만 받습니다. 서비스가 수락을 요구하면 소유자가 수락할 때까지 attachment는 `pendingAcceptance`에 머뭅니다. [S72] |
+| 가용 영역 | attachment당 최대 16개이며 Transit Gateway와 endpoint service가 모두 지원하는 AZ여야 합니다. `use1-az3`은 지원하지 않습니다. AZ를 더하거나 빼면 관리형 GWLBE도 함께 생기거나 사라지고, 지원하지 않는 AZ를 넣으면 변경이 롤백됩니다. [S72] |
+| 라우팅 | route table 연결과 **정적 경로만** 지원하며, attachment에서의 경로 전파는 지원하지 않습니다. [S71] [S73] |
+| 삭제 | 먼저 이 attachment를 가리키는 경로를 지우거나 바꿉니다. 남겨 두면 `blackhole`이 되어 해당 트래픽이 버려집니다. Network Firewall attachment는 attachment가 아니라 Network Firewall에서 방화벽을 삭제합니다. [S72] |
+| 쿼터 | 별도 쿼터가 없고 Transit Gateway attachment 쿼터에 포함됩니다. [S72] |
+
+```bash
+# 기존 설계를 읽기만 하는 점검(변경 없음).
+# 네트워크 기능 attachment도 목록에 나옵니다. 이 API 문서의 resource-type
+# 필터 값 목록에는 network function 값이 없으므로 TGW ID로 거릅니다.
+aws ec2 describe-transit-gateway-attachments \
+  --filters Name=transit-gateway-id,Values=<tgw-id>
+aws ec2 search-transit-gateway-routes \
+  --transit-gateway-route-table-id <tgw-rtb-id> \
+  --filters Name=type,Values=static
+```
+
+가이드의 생성 명령은 `aws ec2 create-transit-gateway-network-function-attachment`이며 `--service-name`과 `--availability-zone-ids`(또는 `--availability-zones`)를 받습니다. 이 attachment는 GWLBE가 놓이는 위치를 바꿀 뿐, 이 장이 요구하는 증거를 바꾸지 않습니다. 6~8절의 stickiness, health, fail open, return path는 여전히 따로 검증합니다. 이번에 읽은 가이드 페이지는 네트워크 기능 attachment의 appliance mode나 flow 대칭을 설명하지 않으므로, 위의 appliance mode 동작이 그대로 적용된다고 가정하지 말고 테스트 환경에서 확인합니다. [S72] [S73]
+
+**Context 공유.** Transit Gateway는 방화벽으로 보내는 트래픽에 리소스 context(Transit Gateway attachment, VPC, subnet, security group)를 붙일 수 있어, 정책이 IP 주소와 함께 AWS 리소스 정체성을 쓸 수 있습니다. AWS Network Manager에서 context store를 만들고 Transit Gateway를 연결하며, 발표는 AWS Network Firewall과 Palo Alto Networks Software Firewalls를 소비자로 듭니다. Network Manager 가이드의 제약은 다음과 같습니다. [S74] [S75]
+
+- global network당 context store는 하나, Transit Gateway당 context store도 하나입니다. Transit Gateway를 먼저 global network에 등록해야 합니다.
+- context는 Network Firewall 또는 Gateway Load Balancer 유형의 네트워크 기능 attachment로 라우팅된 트래픽에만 공유됩니다.
+- context에는 security group이 최대 5개까지 들어갑니다. security group이 5개를 넘는 리소스는 security group context가 **전혀** 없으므로, 그 security group을 기준으로 한 규칙이 해당 트래픽에 더 이상 맞지 않습니다.
+- 리전 내 peering에서는 양쪽 Transit Gateway가 같은 context store를 쓸 때만 context가 유지됩니다. 리전 간 peering에서는 전혀 공유되지 않고, 트래픽은 peering attachment의 context를 갖습니다.
+
+AWS Network Firewall 쪽에서는 [context-aware 규칙][S76]이 VPC, subnet, security group, Transit Gateway attachment ID(context ID)를 참조합니다. 규칙의 source에는 모든 프로토콜에서, destination에는 TCP 기반 규칙에서만 쓸 수 있는데, 방화벽이 목적지를 응답 트래픽으로 알아내기 때문입니다. Transit Gateway에 연결되고 context store가 있는 방화벽에서만 동작하며, flow·alert 로그에 context ID가 남습니다. VPC나 subnet 기준 규칙은 나중에 생긴 리소스도 덮는데, 그것이 장점이자 넓은 CIDR만큼 신중히 검토해야 하는 이유입니다. [S76] [S77]
+
+이 설계와 관련된 Transit Gateway 변경이 두 가지 더 있습니다. appliance mode가 켜진 VPC attachment에는 TGW 1:1 NAT를 켤 수 없으므로, 이 절이 appliance mode를 권하는 중앙 inspection attachment에는 NAT 매핑을 둘 수 없습니다. 정책 기반 라우팅은 고른 5-tuple만 inspection attachment로 보낼 수 있습니다. 둘 다 [WAN·하이브리드 연결](../networking/expert/07-wan-hybrid-connectivity.md#tgw-2026-updates)에 정리했습니다. [S78]
 
 ### Internet ingress는 별도의 설계다
 
@@ -197,7 +239,7 @@ aws ec2 describe-transit-gateway-vpc-attachments \
 
 ## 참고 자료와 조사 기준
 
-아래 공식 자료는 2026-10-15에 조회했습니다. 변경 시 해당 제품·브랜치의 최신 경보와 제약을 다시 확인합니다.
+아래 공식 자료는 2026-10-15에 조회했고, S70~S78은 2026-12-15에 조회했습니다. 변경 시 해당 제품·브랜치의 최신 경보와 제약을 다시 확인합니다.
 
 - [S24: AWS: Gateway Load Balancers][S24]
 - [S25: AWS GWLB: Target group attributes][S25]
@@ -214,6 +256,15 @@ aws ec2 describe-transit-gateway-vpc-attachments \
 - [S40: AWS EC2 API: CreateVpcEndpoint parameters][S40]
 - [S42: AWS GWLB: Target groups][S42]
 - [S44: EKS: Outbound internet access and SNAT][S44]
+- [S70: AWS What's New: Transit Gateway의 Gateway Load Balancer 네이티브 통합(2026-11-17)][S70]
+- [S71: AWS Transit Gateway: Network function attachments][S71]
+- [S72: AWS Transit Gateway: Gateway Load Balancer 유형 네트워크 기능 attachment 관리][S72]
+- [S73: AWS Transit Gateway: 네트워크 기능 attachment로 트래픽 라우팅][S73]
+- [S74: AWS What's New: Transit Gateway의 방화벽 리소스 context 공유(2026-11-17)][S74]
+- [S75: AWS Network Manager: Context sharing with security services][S75]
+- [S76: AWS What's New: Transit Gateway 연결 방화벽의 Network Firewall context-aware 규칙(2026-11-16)][S76]
+- [S77: AWS Network Firewall: Context-aware rules][S77]
+- [S78: AWS Transit Gateway: 1:1 NAT][S78]
 
 [S24]: https://docs.aws.amazon.com/elasticloadbalancing/latest/gateway/gateway-load-balancers.html
 [S25]: https://docs.aws.amazon.com/elasticloadbalancing/latest/gateway/edit-target-group-attributes.html
@@ -230,3 +281,12 @@ aws ec2 describe-transit-gateway-vpc-attachments \
 [S40]: https://docs.aws.amazon.com/AWSEC2/latest/APIReference/API_CreateVpcEndpoint.html
 [S42]: https://docs.aws.amazon.com/elasticloadbalancing/latest/gateway/target-groups.html
 [S44]: https://docs.aws.amazon.com/eks/latest/userguide/external-snat.html
+[S70]: https://aws.amazon.com/about-aws/whats-new/2026/11/transit-gateway-gwlb-integration/
+[S71]: https://docs.aws.amazon.com/vpc/latest/tgw/tgw-nf-fw.html
+[S72]: https://docs.aws.amazon.com/vpc/latest/tgw/manage-nf-attachment-gwlb.html
+[S73]: https://docs.aws.amazon.com/vpc/latest/tgw/route-traffic-nf-attachment.html
+[S74]: https://aws.amazon.com/about-aws/whats-new/2026/11/transit-gateway-firewall-context-sharing/
+[S75]: https://docs.aws.amazon.com/network-manager/latest/tgwnm/context-stores.html
+[S76]: https://aws.amazon.com/about-aws/whats-new/2026/11/network-firewall-context-aware-rules/
+[S77]: https://docs.aws.amazon.com/network-firewall/latest/developerguide/context-aware-rules.html
+[S78]: https://docs.aws.amazon.com/vpc/latest/tgw/tgw-nat.html

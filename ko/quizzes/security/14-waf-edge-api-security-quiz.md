@@ -1,6 +1,6 @@
 # WAF·origin 보호 퀴즈
 
-> **마지막 업데이트**: 2026년 10월 15일
+> **마지막 업데이트**: 2026년 12월 15일
 
 [본문과 공식 출처 보기](../../security/14-waf-edge-api-security.md)
 
@@ -40,15 +40,15 @@
 
 - A) ALB는 항상 64 KB 검사
 - B) 모든 리소스 한도가 동일
-- C) ALB는 고정 8 KB, CloudFront는 기본 16 KB·지원 설정 최대 64 KB
+- C) ALB는 기본 8 KB(AppSync는 고정 8 KB), CloudFront는 기본 16 KB이며 ALB·CloudFront 모두 최대 64 KB까지 설정 가능
 - D) 검사 한도와 업로드 한도는 같다
 
 <details>
 <summary>정답 보기</summary>
 
-**정답: C) ALB는 고정 8 KB, CloudFront는 기본 16 KB·지원 설정 최대 64 KB**
+**정답: C) ALB는 기본 8 KB(AppSync는 고정 8 KB), CloudFront는 기본 16 KB이며 ALB·CloudFront 모두 최대 64 KB까지 설정 가능**
 
-**설명:** 검사 크기는 앱 업로드 한도와 다릅니다. AWS 문서는 gRPC body 검사도 제외합니다.
+**설명:** AWS WAF body 검사 문서 기준으로 ALB는 기본 8 KB이고 16·32·48·64 KB로 설정할 수 있으며, AppSync는 8 KB 고정입니다. 검사 크기는 앱 업로드 한도와 다릅니다. AWS 문서는 gRPC body 검사도 제외합니다.
 
 </details>
 

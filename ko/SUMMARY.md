@@ -350,6 +350,7 @@
 * [Palo Alto·Fortinet NGFW](security/15-ngfw-paloalto-fortinet.md)
 * [GWLB·GENEVE 검사 경로와 장애 검증](security/16-gwlb-geneve-inspection.md)
 * [EKS 노드 IAM 권한을 IRSA와 Pod Identity로 이전하기](security/17-eks-workload-identity-migration.md)
+* [AWS Continuum: EKS 팀을 위한 검증 기반 노출 관리](security/18-aws-continuum.md)
 
 ## GitOps
 
@@ -732,6 +733,7 @@
   * [Palo Alto·Fortinet NGFW 퀴즈](quizzes/security/15-ngfw-paloalto-fortinet-quiz.md)
   * [GWLB·GENEVE 퀴즈](quizzes/security/16-gwlb-geneve-inspection-quiz.md)
   * [EKS 워크로드 IAM 이전 퀴즈](quizzes/security/17-eks-workload-identity-migration-quiz.md)
+  * [AWS Continuum 퀴즈](quizzes/security/18-aws-continuum-quiz.md)
 * Container Registry
   * [Docker Hub 퀴즈](quizzes/container-registry/01-docker-hub-quiz.md)
   * [Amazon ECR 퀴즈](quizzes/container-registry/02-amazon-ecr-quiz.md)
