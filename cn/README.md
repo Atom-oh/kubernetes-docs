@@ -3,27 +3,27 @@
 # Kubernetes 和 Amazon EKS 培训内容
 [![GitBook](https://img.shields.io/static/v1?message=Documented%20on%20GitBook&logo=gitbook&logoColor=ffffff&label=%20&labelColor=5c5c5c&color=3F89A1)](https://www.gitbook.com/preview?utm_source=gitbook_readme_badge&utm_medium=organic&utm_campaign=preview_documentation&utm_content=link)
 
-本仓库是一份全面的云计算指南，涵盖 Linux 和容器基础知识、Kubernetes 和 Amazon EKS、网络、服务网格、存储、数据库、数据管道、AI/ML 以及安全与运维。除了学习资料外，还提供在真实 AWS 环境中测得的基准数据、各主题测验以及精选的动手实验。
+本仓库是一本全面的云技术指南，涵盖 Linux 和容器基础知识、Kubernetes 和 Amazon EKS、网络、服务网格、存储、数据库、数据管道、AI/ML 以及安全与运维。除学习材料外，还提供在真实 AWS 环境中测量的基准数据、主题测验以及精选的动手实验。
 
-## 学习资料和测验
+## 学习材料和测验
 
-本培训内容为每个主题提供配套测验和学习资料。你可以通过测验检验并巩固所学内容。每份测验都采用可切换显示答案的形式，答案默认隐藏，因此你可以先尝试答题，再揭晓答案。
+本培训内容为每个主题提供相应的测验和学习材料。你可以通过测验检验并巩固所学知识。每套测验都采用可切换显示的答案，默认隐藏答案，让你先尝试回答问题，再揭晓答案。
 
-- [学习资料目录](#table-of-contents) - 按主题划分的学习资料
-- [测验合集](./quizzes/README.md) - 按主题划分的测验
+- [学习材料目录](#table-of-contents) - 按主题分类的学习材料
+- [测验合集](./quizzes/README.md) - 按主题分类的测验
 - [指南路线图](./roadmap.md) - 完整的学习地图和推荐学习路径 | [测验](./quizzes/roadmap-quiz.md)
 - [使用 LLM 阅读](./llm-guide.md) - 通过 llms.txt、清单和 MCP 查找并阅读源材料 | [测验](./quizzes/llm-guide-quiz.md)
 
 ## 目录
 
 ### 新闻
-- [每周新闻](./news/README.md) - Kubernetes/EKS 生态系统最新新闻摘要
+- [每周新闻](./news/README.md) - 最新 Kubernetes/EKS 生态新闻摘要
 
 ### Linux 和容器
 1. [Linux 基础知识](./basics/01-linux-basics.md) | [测验](./quizzes/basics/01-linux-basics-quiz.md) | [实验](./labs/basics/01-linux-basics-lab.md)
 2. [Linux 运维技能](./basics/02-linux-advanced.md) | [测验](./quizzes/basics/02-linux-advanced-quiz.md) | [实验](./labs/basics/02-linux-advanced-lab.md)
 3. [容器技术](./basics/03-container-technology.md) | [测验](./quizzes/basics/03-container-technology-quiz.md) | [实验](./labs/basics/03-container-technology-lab.md)
-4. [eBPF 基础知识与实际应用](./basics/05-ebpf-fundamentals.md) | [测验](./quizzes/basics/05-ebpf-fundamentals-quiz.md)
+4. [eBPF 基础与实践应用](./basics/05-ebpf-fundamentals.md) | [测验](./quizzes/basics/05-ebpf-fundamentals-quiz.md)
 
 ### Linux 内核
 1. [Linux 内核概览](./kernel/README.md)
@@ -45,7 +45,7 @@
 11. [Kubernetes 中的 Windows](./core/10-windows-in-kubernetes.md) | [测验](./quizzes/core/10-windows-in-kubernetes-quiz.md)
 12. [扩展 Kubernetes](./core/11-extending-kubernetes.md) | [测验](./quizzes/core/11-extending-kubernetes-quiz.md)
 13. 自定义调度器
-   - [第 1 部分：自定义调度器基础知识](./scheduling/01-custom-scheduler-part1.md) | [测验](./quizzes/scheduling/02-custom-scheduler-part1-quiz.md)
+   - [第 1 部分：自定义调度器基础](./scheduling/01-custom-scheduler-part1.md) | [测验](./quizzes/scheduling/02-custom-scheduler-part1-quiz.md)
    - [第 2 部分：调度器扩展和框架](./scheduling/02-custom-scheduler-part2.md) | [测验](./quizzes/scheduling/02-custom-scheduler-part2-quiz.md)
    - [第 3 部分：自定义调度器实现示例和监控](./scheduling/03-custom-scheduler-part3.md) | [测验](./quizzes/scheduling/02-custom-scheduler-part3-quiz.md)
 14. 自动扩缩
@@ -63,7 +63,7 @@
    - [第 5 部分：集群访问、验证、升级和删除](./eks/02-eks-cluster-creation-part5.md) | [测验](./quizzes/eks/02-eks-cluster-creation-part5-quiz.md)
 3. EKS 网络
    - [第 1 部分：基本概念和 VPC 配置](./eks/03-eks-networking-part1.md) | [测验](./quizzes/eks/03-eks-networking-part1-quiz.md)
-   - [第 2 部分：Service、负载均衡和网络策略](./eks/03-eks-networking-part2.md) | [测验](./quizzes/eks/03-eks-networking-part2-quiz.md)
+   - [第 2 部分：Service 和负载均衡、网络策略](./eks/03-eks-networking-part2.md) | [测验](./quizzes/eks/03-eks-networking-part2-quiz.md)
    - [第 3 部分：性能优化、故障排查和高级用例](./eks/03-eks-networking-part3.md) | [测验](./quizzes/eks/03-eks-networking-part3-quiz.md)
 4. EKS 存储
    - [第 1 部分：基本概念、EBS、EFS](./eks/04-eks-storage-part1.md) | [测验](./quizzes/eks/04-eks-storage-part1-quiz.md)
@@ -92,10 +92,10 @@
 7. [工作负载放置策略](./eks-hybrid-nodes/06-workload-placement.md) | [测验](./quizzes/eks-hybrid-nodes/06-workload-placement-quiz.md)
 8. [节点生命周期管理](./eks-hybrid-nodes/07-node-lifecycle.md) | [测验](./quizzes/eks-hybrid-nodes/07-node-lifecycle-quiz.md)
 9. [运维和维护](./eks-hybrid-nodes/08-operations.md) | [测验](./quizzes/eks-hybrid-nodes/08-operations-quiz.md)
-10. [裸金属操作系统设置](./eks-hybrid-nodes/09-bare-metal-os-setup.md) | [测验](./quizzes/eks-hybrid-nodes/09-bare-metal-os-setup-quiz.md)
+10. [裸机操作系统设置](./eks-hybrid-nodes/09-bare-metal-os-setup.md) | [测验](./quizzes/eks-hybrid-nodes/09-bare-metal-os-setup-quiz.md)
 11. [混合节点网关](./eks-hybrid-nodes/10-hybrid-nodes-gateway.md) | [测验](./quizzes/eks-hybrid-nodes/10-hybrid-nodes-gateway-quiz.md)
 12. [网络隔离安全审查](./eks-hybrid-nodes/11-network-separation-security.md) | [测验](./quizzes/eks-hybrid-nodes/11-network-separation-security-quiz.md)
-13. [无 SNAT 和 PrivateLink 的 Pod 连通性](./eks-hybrid-nodes/12-connectivity-validation.md) | [测验](./quizzes/eks-hybrid-nodes/12-connectivity-validation-quiz.md)
+13. [不使用 SNAT 和 PrivateLink 的 Pod 连接](./eks-hybrid-nodes/12-connectivity-validation.md) | [测验](./quizzes/eks-hybrid-nodes/12-connectivity-validation-quiz.md)
 
 ### EKS Auto Mode
 1. [EKS Auto Mode 简介](./eks-auto-mode/README.md)
@@ -111,32 +111,34 @@
 
 ### 网络
 
-1. [从头开始学习 Linux 网络](./networking/beginner/README.md)
+1. [从零开始学习 Linux 网络](./networking/beginner/README.md)
    - [1. Linux 和 CLI](./networking/beginner/01-linux-cli.md) | [测验](./quizzes/networking/beginner/01-linux-cli-quiz.md)
    - [2. 地址和接口](./networking/beginner/02-addressing-interfaces.md) | [测验](./quizzes/networking/beginner/02-addressing-interfaces-quiz.md)
    - [3. 持久化网络配置](./networking/beginner/03-persistent-configuration.md) | [测验](./quizzes/networking/beginner/03-persistent-configuration-quiz.md)
-   - [4. DNS 和连通性](./networking/beginner/04-dns-connectivity.md) | [测验](./quizzes/networking/beginner/04-dns-connectivity-quiz.md)
-   - [5. 使用 SSH 进行远程访问](./networking/beginner/05-ssh-access.md) | [测验](./quizzes/networking/beginner/05-ssh-access-quiz.md)
+   - [4. DNS 和连接](./networking/beginner/04-dns-connectivity.md) | [测验](./quizzes/networking/beginner/04-dns-connectivity-quiz.md)
+   - [5. 使用 SSH 远程访问](./networking/beginner/05-ssh-access.md) | [测验](./quizzes/networking/beginner/05-ssh-access-quiz.md)
    - [6. 防火墙和主机安全](./networking/beginner/06-firewalls-host-security.md) | [测验](./quizzes/networking/beginner/06-firewalls-host-security-quiz.md)
    - [7. 监控和性能](./networking/beginner/07-monitoring-performance.md) | [测验](./quizzes/networking/beginner/07-monitoring-performance-quiz.md)
-   - [8. 综合项目和云连接](./networking/beginner/08-container-cloud-capstone.md) | [测验](./quizzes/networking/beginner/08-container-cloud-capstone-quiz.md)
+   - [8. 综合实践和云连接](./networking/beginner/08-container-cloud-capstone.md) | [测验](./quizzes/networking/beginner/08-container-cloud-capstone-quiz.md)
 2. [网络专家学习路径](./networking/expert/README.md)
    - [1. 协议项目](./networking/expert/01-protocol-projects.md) | [测验](./quizzes/networking/expert/01-protocol-projects-quiz.md)
    - [2. 路由策略和收敛](./networking/expert/02-routing-policy-convergence.md) | [测验](./quizzes/networking/expert/02-routing-policy-convergence-quiz.md)
    - [3. 数据中心 EVPN/VXLAN](./networking/expert/03-datacenter-evpn.md) | [测验](./quizzes/networking/expert/03-datacenter-evpn-quiz.md)
    - [4. Linux 数据包路径和性能](./networking/expert/04-linux-performance.md) | [测验](./quizzes/networking/expert/04-linux-performance-quiz.md)
    - [5. 云和 CNI 设计](./networking/expert/05-cloud-cni-design.md) | [测验](./quizzes/networking/expert/05-cloud-cni-design-quiz.md)
-   - [6. 自动化和最终评估](./networking/expert/06-automation-capstone.md) | [测验](./quizzes/networking/expert/06-automation-capstone-quiz.md)
+   - [6. 自动化和综合评估](./networking/expert/06-automation-capstone.md) | [测验](./quizzes/networking/expert/06-automation-capstone-quiz.md)
    - [7. WAN 和混合连接设计](./networking/expert/07-wan-hybrid-connectivity.md) | [测验](./quizzes/networking/expert/07-wan-hybrid-connectivity-quiz.md)
    - [8. CDN 和边缘交付设计](./networking/expert/08-cdn-edge-delivery.md) | [测验](./quizzes/networking/expert/08-cdn-edge-delivery-quiz.md)
    - [9. 边缘安全：WAF 和 DDoS 防御](./networking/expert/09-edge-security-waf-ddos.md) | [测验](./quizzes/networking/expert/09-edge-security-waf-ddos-quiz.md)
+   - [10. L3 交换机和 L4 交换机：转发硬件和负载均衡](./networking/expert/10-l3-l4-switching-load-balancing.md) | [测验](./quizzes/networking/expert/10-l3-l4-switching-load-balancing-quiz.md)
+   - [11. WAF 规则工程：规则结构、OWASP CRS 和 AWS WAF 调优](./networking/expert/11-waf-rule-engineering.md) | [测验](./quizzes/networking/expert/11-waf-rule-engineering-quiz.md)
 3. [Kubernetes 网络概览](./networking/README.md) | [测验](./quizzes/networking/00-networking-overview-quiz.md)
-4. [网络基础知识：25 种协议](./basics/06-network-fundamentals-part1.md)
+4. [网络基础：25 种协议](./basics/06-network-fundamentals-part1.md)
    - [第 1 部分：分层模型、链路层和路由层](./basics/06-network-fundamentals-part1.md) | [测验](./quizzes/basics/06-network-fundamentals-part1-quiz.md)
    - [第 2 部分：传输层和 TLS](./basics/06-network-fundamentals-part2.md) | [测验](./quizzes/basics/06-network-fundamentals-part2-quiz.md)
    - [第 3 部分：应用层协议](./basics/06-network-fundamentals-part3.md) | [测验](./quizzes/basics/06-network-fundamentals-part3-quiz.md)
    - [第 4 部分：请求的旅程和云](./basics/06-network-fundamentals-part4.md) | [测验](./quizzes/basics/06-network-fundamentals-part4-quiz.md)
-   - [第 5 部分：网络设备、LAN 和 WAN 基础知识](./basics/06-network-fundamentals-part5.md) | [测验](./quizzes/basics/06-network-fundamentals-part5-quiz.md)
+   - [第 5 部分：网络设备、LAN 和 WAN 基础](./basics/06-network-fundamentals-part5.md) | [测验](./quizzes/basics/06-network-fundamentals-part5-quiz.md)
 5. [Linux 网络诊断实践](./networking/07-linux-network-diagnostics.md) | [测验](./quizzes/networking/07-linux-network-diagnostics-quiz.md)
 6. [VPC CNI](./networking/01-vpc-cni.md) | [测验](./quizzes/networking/01-vpc-cni-quiz.md)
 7. **深入了解 Cilium**
@@ -171,8 +173,9 @@
 9. [VPC Lattice](./networking/02-vpc-lattice.md) | [测验](./quizzes/networking/02-vpc-lattice-quiz.md)
 10. [AWS Load Balancer Controller](./networking/03-aws-lb-controller.md) | [测验](./quizzes/networking/03-aws-lb-controller-quiz.md)
 11. [Gateway API](./networking/04-gateway-api.md) | [测验](./quizzes/networking/04-gateway-api-quiz.md)
-12. [跨组织 VPC 连接](./networking/05-cross-org-vpc-connectivity.md) | [测验](./quizzes/networking/05-cross-org-vpc-connectivity-quiz.md)
-13. [Pod 网络基准测试](./networking/06-pod-network-benchmark.md) | [测验](./quizzes/networking/06-pod-network-benchmark-quiz.md)
+12. [Envoy 的 ELB](./networking/08-elb-for-envoy.md) | [测验](./quizzes/networking/08-elb-for-envoy-quiz.md)
+13. [跨组织 VPC 连接](./networking/05-cross-org-vpc-connectivity.md) | [测验](./quizzes/networking/05-cross-org-vpc-connectivity-quiz.md)
+14. [Pod 网络基准测试](./networking/06-pod-network-benchmark.md) | [测验](./quizzes/networking/06-pod-network-benchmark-quiz.md)
 
 ### 服务网格
 1. [Istio](./service-mesh/istio/README.md) | [测验](./quizzes/service-mesh/02-istio-quiz.md)
@@ -191,26 +194,26 @@
    - [流量管理](./service-mesh/cilium-service-mesh/02-traffic-management.md) | [测验](./quizzes/service-mesh/cilium-service-mesh/traffic-management.md)
    - [安全](./service-mesh/cilium-service-mesh/03-security.md) | [测验](./quizzes/service-mesh/cilium-service-mesh/security.md)
    - [可观测性](./service-mesh/cilium-service-mesh/04-observability.md) | [测验](./quizzes/service-mesh/cilium-service-mesh/observability.md)
-   - [入口网关](./service-mesh/cilium-service-mesh/05-ingress-gateway.md) | [测验](./quizzes/service-mesh/cilium-service-mesh/ingress-gateway.md)
+   - [Ingress Gateway](./service-mesh/cilium-service-mesh/05-ingress-gateway.md) | [测验](./quizzes/service-mesh/cilium-service-mesh/ingress-gateway.md)
    - [最佳实践](./service-mesh/cilium-service-mesh/06-best-practices.md)
 
 4. **深入了解 VPC Lattice**
-   - [VPC Lattice 深入解析概览](./service-mesh/vpc-lattice/README.md)
+   - [深入了解 VPC Lattice：概览](./service-mesh/vpc-lattice/README.md)
    - [App Mesh 与 VPC Lattice 架构对比](./service-mesh/vpc-lattice/01-appmesh-vs-lattice.md) | [测验](./quizzes/service-mesh/vpc-lattice/01-appmesh-vs-lattice-quiz.md)
    - [延迟影响分析](./service-mesh/vpc-lattice/02-latency.md) | [测验](./quizzes/service-mesh/vpc-lattice/02-latency-quiz.md)
    - [IAM 身份验证流程](./service-mesh/vpc-lattice/03-auth-flow.md) | [测验](./quizzes/service-mesh/vpc-lattice/03-auth-flow-quiz.md)
    - [基础知识：链路本地和 SNI](./service-mesh/vpc-lattice/04-networking-basics.md) | [测验](./quizzes/service-mesh/vpc-lattice/04-networking-basics-quiz.md)
    - [工作负载身份迁移](./service-mesh/vpc-lattice/05-spiffe-to-iam.md) | [测验](./quizzes/service-mesh/vpc-lattice/05-spiffe-to-iam-quiz.md)
-   - [约束和决策点](./service-mesh/vpc-lattice/06-constraints.md) | [测验](./quizzes/service-mesh/vpc-lattice/06-constraints-quiz.md)
+   - [约束和决策要点](./service-mesh/vpc-lattice/06-constraints.md) | [测验](./quizzes/service-mesh/vpc-lattice/06-constraints-quiz.md)
    - [内核数据路径](./service-mesh/vpc-lattice/07-kernel-datapath.md) | [测验](./quizzes/service-mesh/vpc-lattice/07-kernel-datapath-quiz.md)
 
 ### 存储
 1. [存储概览](./storage/README.md)
-2. [EBS gp2 与 gp3 实测基准测试](./storage/01-ebs-gp2-gp3-benchmark.md) | [测验](./quizzes/storage/01-ebs-gp2-gp3-benchmark-quiz.md)
+2. [EBS gp2 与 gp3 实测基准](./storage/01-ebs-gp2-gp3-benchmark.md) | [测验](./quizzes/storage/01-ebs-gp2-gp3-benchmark-quiz.md)
 
 ### 数据库
 1. [Kubernetes 上的数据库概览](./database/README.md)
-2. [EKS 上 ClickHouse 实测基准测试](./database/01-clickhouse-on-eks.md) | [测验](./quizzes/database/01-clickhouse-on-eks-quiz.md)
+2. [EKS 上 ClickHouse 的实测基准](./database/01-clickhouse-on-eks.md) | [测验](./quizzes/database/01-clickhouse-on-eks-quiz.md)
 
 ### 区块链
 1. [区块链概览](./blockchain/README.md)
@@ -234,7 +237,7 @@
    - [第 6 部分：MSK 集成](./data-on-eks/kafka/06-msk-integration.md) | [测验](./quizzes/data-on-eks/kafka/06-msk-integration-quiz.md)
    - [第 7 部分：监控](./data-on-eks/kafka/07-monitoring.md) | [测验](./quizzes/data-on-eks/kafka/07-monitoring-quiz.md)
    - [第 8 部分：最佳实践](./data-on-eks/kafka/08-best-practices.md) | [测验](./quizzes/data-on-eks/kafka/08-best-practices-quiz.md)
-   - [第 9 部分：Kafka 实测基准测试](./data-on-eks/kafka/09-kafka-benchmark.md) | [测验](./quizzes/data-on-eks/kafka/09-kafka-benchmark-quiz.md)
+   - [第 9 部分：Kafka 实测基准](./data-on-eks/kafka/09-kafka-benchmark.md) | [测验](./quizzes/data-on-eks/kafka/09-kafka-benchmark-quiz.md)
 3. **深入了解 EKS 上的 Spark**
    - [EKS 上的 Spark 简介](./data-on-eks/spark/README.md)
    - [第 1 部分：Kubernetes 上的 Spark 基础知识](./data-on-eks/spark/01-spark-fundamentals.md) | [测验](./quizzes/data-on-eks/spark/01-spark-fundamentals-quiz.md)
@@ -286,19 +289,19 @@
 11. **SageMaker AI Qwen PII 指南**
    - [指南简介](./ai-ml/sagemaker-ai/README.md)
    - [第 1 部分：平台架构](./ai-ml/sagemaker-ai/01-platform-architecture.md) | [测验](./quizzes/ai-ml/sagemaker-ai/01-platform-architecture-quiz.md)
-   - [第 2 部分：合成 PII 数据和令牌化](./ai-ml/sagemaker-ai/02-pii-data-tokenization.md) | [测验](./quizzes/ai-ml/sagemaker-ai/02-pii-data-tokenization-quiz.md)
+   - [第 2 部分：合成 PII 数据和 Tokenization](./ai-ml/sagemaker-ai/02-pii-data-tokenization.md) | [测验](./quizzes/ai-ml/sagemaker-ai/02-pii-data-tokenization-quiz.md)
    - [第 3 部分：SageMaker AI 和 MLflow 执行](./ai-ml/sagemaker-ai/03-sagemaker-mlflow-execution.md) | [测验](./quizzes/ai-ml/sagemaker-ai/03-sagemaker-mlflow-execution-quiz.md)
    - [第 4 部分：Unified Studio 治理](./data-on-eks/sagemaker-unified-studio/01-domains-projects-governance.md) | [测验](./quizzes/data-on-eks/sagemaker-unified-studio/01-domains-projects-governance-quiz.md)
    - [第 5 部分：事实验证结果](./ai-ml/sagemaker-ai/04-validation-results.md) | [测验](./quizzes/ai-ml/sagemaker-ai/04-validation-results-quiz.md)
 12. [深入了解 LLM Gateway（推理网关）](./ai-ml/08-llm-gateway.md) | [测验](./quizzes/ai-ml/08-llm-gateway-quiz.md)
 13. [EKS 上的 Agent Sandbox](./ai-ml/09-agent-sandbox.md) | [测验](./quizzes/ai-ml/09-agent-sandbox-quiz.md)
 
-### 安全与策略
+### 安全和策略
 1. [使用 Kyverno 管理策略](./security/01-kyverno-policy-management.md) | [测验](./quizzes/security/01-kyverno-policy-management-quiz.md)
 2. [Kubernetes 身份验证和授权](./security/02-kubernetes-auth-authz.md) | [测验](./quizzes/security/02-kubernetes-auth-authz-quiz.md)
 3. [Pod 安全标准](./security/03-pod-security-standards.md) | [测验](./quizzes/security/03-pod-security-standards-quiz.md)
 4. [网络策略](./security/04-network-policies.md) | [测验](./quizzes/security/04-network-policies-quiz.md)
-5. [Secret 管理](./security/05-secrets-management.md) | [测验](./quizzes/security/05-secrets-management-quiz.md)
+5. [密钥管理](./security/05-secrets-management.md) | [测验](./quizzes/security/05-secrets-management-quiz.md)
 6. [EKS 安全最佳实践](./security/06-eks-security-best-practices.md) | [测验](./quizzes/security/06-eks-security-best-practices-quiz.md)
 7. [镜像安全](./security/07-image-security.md) | [测验](./quizzes/security/07-image-security-quiz.md)
 8. [运行时安全](./security/08-runtime-security.md) | [测验](./quizzes/security/08-runtime-security-quiz.md)
@@ -306,11 +309,12 @@
 10. [cert-manager](./security/10-cert-manager.md) | [测验](./quizzes/security/10-cert-manager-quiz.md)
 11. [Kubescape](./security/11-kubescape.md) | [测验](./quizzes/security/11-kubescape-quiz.md)
 12. [SPIFFE/SPIRE](./security/12-spiffe-spire.md) | [测验](./quizzes/security/12-spiffe-spire-quiz.md)
-13. [基于事件的纵深防御和响应](./security/13-defense-in-depth-incident-response.md) | [测验](./quizzes/security/13-defense-in-depth-incident-response-quiz.md)
+13. [以事件为驱动的纵深防御和响应](./security/13-defense-in-depth-incident-response.md) | [测验](./quizzes/security/13-defense-in-depth-incident-response-quiz.md)
 14. [WAF、边缘、API 和源站防护](./security/14-waf-edge-api-security.md) | [测验](./quizzes/security/14-waf-edge-api-security-quiz.md)
 15. [Palo Alto 和 Fortinet NGFW](./security/15-ngfw-paloalto-fortinet.md) | [测验](./quizzes/security/15-ngfw-paloalto-fortinet-quiz.md)
 16. [GWLB 和 GENEVE 路径及故障验证](./security/16-gwlb-geneve-inspection.md) | [测验](./quizzes/security/16-gwlb-geneve-inspection-quiz.md)
 17. [将 EKS 节点 IAM 权限迁移到 IRSA 和 Pod Identity](./security/17-eks-workload-identity-migration.md) | [测验](./quizzes/security/17-eks-workload-identity-migration-quiz.md) | [实验](./labs/security/17-eks-workload-identity-migration-lab.md)
+18. [AWS Continuum：面向 EKS 团队的已验证暴露面管理](./security/18-aws-continuum.md) | [测验](./quizzes/security/18-aws-continuum-quiz.md)
 
 ### GitOps
 1. [GitOps 概览](./gitops/README.md)
@@ -327,7 +331,7 @@
    - [最佳实践](./gitops/argocd/09-best-practices.md) | [测验](./quizzes/gitops/argocd/09-best-practices-quiz.md)
    - [深入了解 Rollouts 实验](./gitops/argocd/10-rollouts-experiment.md) | [测验](./quizzes/gitops/argocd/10-rollouts-experiment-quiz.md)
 3. [FluxCD](./gitops/02-fluxcd.md) | [测验](./quizzes/gitops/02-fluxcd-quiz.md)
-4. [GitOps 工具对比](./gitops/03-gitops-comparison.md) | [测验](./quizzes/gitops/03-gitops-comparison-quiz.md)
+4. [GitOps 工具比较](./gitops/03-gitops-comparison.md) | [测验](./quizzes/gitops/03-gitops-comparison-quiz.md)
 5. [Flagger 渐进式交付](./gitops/04-flagger.md) | [测验](./quizzes/gitops/04-flagger-quiz.md)
 6. [功能标志和 OpenFeature](./gitops/05-feature-flags.md) | [测验](./quizzes/gitops/05-feature-flags-quiz.md)
 
@@ -343,8 +347,8 @@
 ### 平台工程
 0. [平台工程概览](./platform-engineering/00-platform-engineering-overview.md) | [测验](./quizzes/platform-engineering/00-platform-engineering-overview-quiz.md)
 1. [Helm](./platform-engineering/01-helm.md) | [测验](./quizzes/platform-engineering/01-helm-quiz.md)
-2. [Kubernetes 的 AWS 控制器 (ACK)](./platform-engineering/02-ack.md) | [测验](./quizzes/platform-engineering/02-ack-quiz.md)
-3. [Kubernetes Resource Operator (KRO)](./platform-engineering/03-kro.md) | [测验](./quizzes/platform-engineering/03-kro-quiz.md)
+2. [Kubernetes 的 AWS Controllers（ACK）](./platform-engineering/02-ack.md) | [测验](./quizzes/platform-engineering/02-ack-quiz.md)
+3. [Kubernetes Resource Operator（KRO）](./platform-engineering/03-kro.md) | [测验](./quizzes/platform-engineering/03-kro-quiz.md)
 4. [Kubernetes 扩展机制](./platform-engineering/04-kubernetes-extensions.md) | [测验](./quizzes/platform-engineering/04-kubernetes-extensions-quiz.md)
 5. [ExampleCorp：ACK + KRO 集成示例](./platform-engineering/05-example-corp-app.md)
 6. [Backstage IDP](./platform-engineering/06-backstage-idp.md) | [测验](./quizzes/platform-engineering/06-backstage-idp-quiz.md)
@@ -373,7 +377,7 @@
    - [OpenSearch](./observability/logging/02-opensearch.md) | [测验](./quizzes/observability/logging/02-opensearch-quiz.md)
    - [CloudWatch Logs](./observability/logging/03-cloudwatch-logs.md) | [测验](./quizzes/observability/logging/03-cloudwatch-logs-quiz.md)
    - [ClickHouse](./observability/logging/04-clickhouse.md) | [测验](./quizzes/observability/logging/04-clickhouse-quiz.md)
-   - [日志采集器](./observability/logging/05-collectors.md) | [测验](./quizzes/observability/logging/05-collectors-quiz.md)
+   - [日志收集器](./observability/logging/05-collectors.md) | [测验](./quizzes/observability/logging/05-collectors-quiz.md)
 4. **追踪**
    - [追踪概览](./observability/tracing/README.md)
    - [Grafana Tempo](./observability/tracing/01-tempo.md) | [测验](./quizzes/observability/tracing/01-tempo-quiz.md)
@@ -405,15 +409,15 @@
 14. [Tekton Pipelines](./ops/14-tekton-pipelines.md) | [测验](./quizzes/ops/14-tekton-pipelines-quiz.md)
 15. [可用区集群运维](./ops/15-zonal-operations-guide.md) | [测验](./quizzes/ops/15-zonal-operations-guide-quiz.md)
 16. [故障排查手册](./ops/16-troubleshooting-playbook.md) | [测验](./quizzes/ops/16-troubleshooting-playbook-quiz.md)
-17. [EKS Spot 生产环境实验和结果评估](./ops/17-spot-production-experiments.md) | [测验](./quizzes/ops/17-spot-production-experiments-quiz.md)
+17. [EKS Spot 生产实验和结果评估](./ops/17-spot-production-experiments.md) | [测验](./quizzes/ops/17-spot-production-experiments-quiz.md)
 
 ## 实验指南
 
-我们提供动手实验指南，帮助你在学习理论后于真实环境中进行实践。
+我们提供动手实验指南，帮助你在学习理论后于真实环境中进行练习。
 
 - [实验指南列表](./labs/README.md)
-- 基础知识：Linux 基础、Linux 运维、容器实验
-- 核心概念：Pod、Service、存储、ConfigMap 实验
+- 基础：Linux 基础知识、Linux 运维、容器实验
+- 核心：Pod、Service、存储、ConfigMap 实验
 - EKS：集群创建实验
 
 ### 可观测性端到端实验
@@ -429,26 +433,26 @@
 
 ### 初学者学习路径
 1. 按以下顺序学习：**Linux 和容器** -> **Kubernetes 核心概念** -> **Amazon EKS**
-2. 阅读每章后，完成相应测验以检查理解情况
-3. 在实践环境中亲自执行命令和示例代码
+2. 阅读每章后，完成相应的测验以检验理解程度
+3. 在练习环境中动手执行命令和示例代码
 
 ### 高级用户学习路径
-1. 按以下顺序学习：**Amazon EKS** -> **AI/ML** -> **服务网格** -> **安全与策略**
+1. 按以下顺序学习：**Amazon EKS** -> **AI/ML** -> **服务网格** -> **安全和策略**
 2. 通过 **Cilium** 部分深入学习网络
-3. 针对特定工具或技术开展深入学习
+3. 针对特定工具或技术进行深入学习
 
 ### 如何使用测验
-- 点击每份文档末尾的测验链接来检查学习情况
-- 在揭晓答案前，先思考可切换显示的答案
+- 点击每份文档末尾的测验链接，检查学习情况
+- 揭晓答案前，先思考采用切换显示方式呈现的答案
 - 对答错的问题，复习相应文档
 
 ## 贡献
 
-如果你想为本项目做出贡献：
+如果你想为此项目做出贡献：
 1. 发现拼写错误或内容错误时，请提交 issue
-2. 提出新主题或改进建议
-3. 提出测验题目的新增或改进建议
+2. 提出新增主题或改进建议
+3. 提出新增或改进测验题目的建议
 
-## 许可
+## 许可证
 
 本培训材料可免费用于学习。

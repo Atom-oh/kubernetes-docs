@@ -1,50 +1,54 @@
 # Kyvernoによるポリシー管理
 
-> **検証ベースライン**: Kyverno/CLI 1.19.1、Helm chart 3.9.1。現在のリリースガイドでは Kubernetes 1.33～1.35 がテスト対象として掲載されています。chart のより広範なインストール制約は互換性の保証ではありません。
-> **最終更新**: 2026年10月19日
+> **検証ベースライン**: Kyverno/CLI 1.19.1、Helm Chart 3.9.1。現行のリリースガイドでは、Kubernetes 1.33～1.35がテスト済みとされています。Chartが定める、より広いインストール制約は互換性を保証するものではありません。
+> **最終更新日**: 2026年12月7日
 
-Kyverno は Kubernetes policy を評価し、明示的に設定された mutation、generation、deletion を実行します。これらの例は、実際の CLI とリリース済みの schema/chart を使用してローカルで確認しました。live cluster へのインストール、admission、network isolation、cleanup、AWS integration は実行していません。
+KyvernoはKubernetesポリシーを評価し、明示的に構成された変更、生成、削除を実行します。以下の例は、実際のCLIとリリース済みのスキーマ／Chartを使ってローカルで検証しました。稼働中のクラスターへのインストール、アドミッション、ネットワーク分離、クリーンアップ、AWSとの統合は実行していません。
 
-元の `ClusterPolicy` の例は、`policies.kyverno.io/v1` CEL policy に更新されています。公式の 1.19 migration guide では、ClusterPolicy/Policy、CleanupPolicy、従来の `kyverno.io` PolicyException は非推奨とされ、1.20 での削除が予定されています。これらは 1.19 ですでに存在しないわけではありません。単に apiVersion string を置き換えるのではなく、アップグレード前に migrate と test を実施してください。
+元の`ClusterPolicy`の例は、`policies.kyverno.io/v1`のCELポリシーに更新されています。公式の1.19移行ガイドでは、ClusterPolicy/Policy、CleanupPolicy、従来の`kyverno.io` PolicyExceptionは非推奨とされ、1.20での削除が予定されています。これらは1.19ですでに存在しないわけではありません。apiVersion文字列を置き換えるだけではなく、アップグレード前に移行してテストしてください。
 
-## Lab環境のセットアップ
+## ラボ環境のセットアップ
 
 ### 必要なツール
 
-target API server でサポートされる version skew の kubectl、OCI 対応のサポート対象 Helm release、およびこれらのローカルテスト用に検証済みの Kyverno 1.19.1 CLI を使用します。CLI と一致する OS/architecture の archive を取得し、公開済み checksum/signature を検証してください。1.10.0 の archive を再利用したり、未検証の download を root installation に pipe したりしないでください。
+対象のAPIサーバーがサポートするバージョンスキューの範囲内のkubectl、OCI対応のサポート対象Helmリリース、およびこのローカルテストで検証済みのKyverno 1.19.1 CLIを使用します。CLIに対応するOS／アーキテクチャのアーカイブを入手し、公開されているチェックサム／署名を検証してください。1.10.0のアーカイブを使い回したり、未検証のダウンロードをroot権限でのインストールにパイプしたりしないでください。
 
-まずローカルファイルから始めます。以下の policy は一括適用するセットではなく、独立した例です。Pod の例は `policy-lab` を対象とし、generation にはさらに明示的な label が必要です。これらの policy、namespace label、Role、PolicyException を変更できるユーザーを制限してください。これらの selector 自体は RBAC security boundary ではありません。
+まずローカルファイルから始めてください。以下のポリシーはそれぞれ独立した例であり、すべてを一括適用するためのセットではありません。Podの例は`policy-lab`を対象とします。生成ポリシーでは、さらに明示的なラベルが必要です。これらのポリシー、namespaceラベル、Role、PolicyExceptionを変更できるユーザーを制限してください。これらのセレクターだけでは、RBACのセキュリティ境界にはなりません。
 
 ### Kyvernoのインストール
 
-専用の `kyverno` namespace を準備します。共有 cluster を変更する前に、選択した EKS/Kubernetes version、API-server-to-webhook connectivity、DNS、admission failure/timeout の動作、CRD upgrade procedure を確認してください。Kubernetes ServiceAccounts/RBAC が controller を認可します。Kyverno のインストール自体には AWS administrator role は必要ありません。
+専用の`kyverno` namespaceを用意します。共有クラスターを変更する前に、選択したEKS/Kubernetesのバージョン、APIサーバーとWebhook間の接続性、DNS、アドミッションの失敗／タイムアウト時の動作、CRDのアップグレード手順を確認してください。コントローラーの認可にはKubernetesのServiceAccount/RBACを使用します。Kyvernoのインストール自体にAWS管理者ロールは必要ありません。
 
 ## Kyvernoの概要
 
-### Kyvernoアーキテクチャと仕組み
+### Kyvernoのアーキテクチャと仕組み
 
-| コンポーネント | 責任 |
+| コンポーネント | 役割 |
 |---|---|
-| Admission controller | 一致する admission request と policy validation/mutation/image check。すべての GET/list request ではありません |
-| Background controller | Generate と明示的に有効化された mutate-existing 作業 |
-| Reports controller | Policy result の集計/reporting |
-| Cleanup controller | Scheduled deletion policy と許可された cleanup 操作 |
+| アドミッションコントローラー | 該当するアドミッションリクエストへの対応、ポリシーの検証／変更、イメージチェック。すべてのGET/listリクエストが対象ではありません |
+| バックグラウンドコントローラー | 生成、および明示的に有効化された既存リソースの変更処理 |
+| レポートコントローラー | ポリシー結果の集約／レポート |
+| クリーンアップコントローラー | スケジュールされた削除ポリシーと、許可されたクリーンアップ操作 |
 
-validating policy は、既存の非準拠 resource を削除または修復しません。Background reporting、mutate-existing、generate-existing、scheduled deletion は、それぞれ異なる権限を必要とする別個の mechanism です。Generation は asynchronous になり得ます。namespace の作成と生成された NetworkPolicy の enforcement は atomic operation ではありません。
+検証ポリシーは、既存の非準拠リソースを削除したり修復したりしません。バックグラウンドレポート、既存リソースの変更、生成、スケジュールされた削除は、それぞれ権限の異なる別個の仕組みです。生成は非同期になる場合があり、namespaceの作成と、生成されたNetworkPolicyによる適用はアトミックな操作ではありません。
 
 ### KyvernoとOPA Gatekeeperの比較
 
-Kyverno の現行 policy では YAML/JSON manifest 内で CEL を使用します。従来の policy では pattern と JMESPath も使用します。Kubernetes-native packaging により policy expression の学習が不要になるわけではありません。Gatekeeper は ConstraintTemplates/Constraints と、その version でサポートされる policy engine を使用し、admission/audit/mutation 機能はそれぞれ別です。必要な feature、expression language、policy test、controller availability、測定済みの workload impact を比較してください。以前の「easy/complex」と「good/very good performance」という評価は、benchmark ではなく根拠のない比較でした。
+現行のKyvernoポリシーは、YAML/JSONマニフェスト内でCELを使用します。従来のポリシーでは、パターンとJMESPathも使用されます。Kubernetesネイティブなパッケージングでも、ポリシー式を学ぶ必要がなくなるわけではありません。GatekeeperではConstraintTemplate/Constraintと、そのバージョンでサポートされているポリシーエンジンを使用し、アドミッション／監査／変更の機能はそれぞれ別に提供されます。必要な機能、式言語、ポリシーテスト、コントローラーの可用性、測定済みのワークロードへの影響を比較してください。従来の「簡単／複雑」「良好／非常に良好なパフォーマンス」という評価は、ベンチマークではなく、裏付けのない比較でした。
 
-### 2026年10月の更新: Admission を超えるランタイムでのポリシー適用
+### 2026年10月の更新：アドミッションを超えたランタイム適用
 
-[10月15日の CNCF 投稿](https://www.cncf.io/blog/2026/10/15/extending-kubernetes-policy-enforcement-to-runtime-security-for-ai-workloads/)で、Kyverno の開発元である Nirmata は Admission control の限界を説明しています。Admission control が判断するのは「この spec は適切に見えるか」までであり、起動後に取得される第2段階のペイロードや未承認の宛先への通信など、実行中の workload が spec から逸脱する動作は検出できません。この投稿では、eBPF と Linux Security Modules (LSM) を使用してカーネルレベルでポリシーを適用するオープンソース実装 **Nirmata Runtime for Kyverno** が紹介されています。この方式は、AI agent のような非決定的な workload のランタイムセキュリティを対象とします。本章の Admission/background policy とは異なる、独自の権限を必要とする別コンポーネントです。また、この投稿はベンダーである Nirmata による紹介であるため、採用前に機能の対象範囲とカーネル/プラットフォームの要件を確認してください。
+[10月15日のCNCF記事](https://www.cncf.io/blog/2026/10/15/extending-kubernetes-policy-enforcement-to-runtime-security-for-ai-workloads/)で、Kyvernoの開発元であるNirmataは、アドミッション制御の限界について説明しています。アドミッション制御で答えられるのは「このspecは適切に見えるか」だけであり、実行中のワークロードがspecから逸脱しても検知できません（起動後に取得される第2段階のペイロードや、未承認の宛先への通信など）。また、eBPFとLinux Security Modules（LSM）を使用してカーネルレベルでポリシーを適用するオープンソース実装、**Nirmata Runtime for Kyverno**を紹介しています。この手法は、AIエージェントのような非決定的なワークロードのランタイムセキュリティを対象としています。これはこの章のアドミッション／バックグラウンドポリシーとは別のコンポーネントで、独自の権限が必要です。また、この記事はベンダーであるNirmataによる紹介です。採用する前に、機能の範囲とカーネル／プラットフォーム要件を確認してください。
+
+### 2026年11月の更新：FalcoとKyvernoでランタイムアラートからマージリクエストへ
+
+[11月30日のCNCF記事](https://www.cncf.io/blog/2026/11/30/from-runtime-alert-to-merge-request-an-ai-agent-that-mitigates-kubernetes-threats-with-falco-and-kyverno/)では、Falcoのランタイムアラートを緩和策の提案に変換するAIエージェントが紹介されています。Falcoが実行中のワークロードで不審な動作を検知すると、このエージェントはそれに対応するKyvernoポリシーの草案を作成し、変更を直接適用するのではなく、人間によるレビュー用のマージリクエストを開きます。これはコミュニティの執筆者によるアーキテクチャ解説であり、Kyvernoの機能ではありません。この章のアドミッション／バックグラウンドポリシーは、この仕組みの有無にかかわらず同じように動作します。また、自動生成されたポリシーにも、手書きのポリシーと同じレビューおよびテストが必要です。
 
 ## Kyvernoのインストール
 
 ### Helmを使用したインストール
 
-これを `kyverno-values.yaml` として保存します。これは single-replica の **lab** profile です。ServiceMonitor CRD と、実際の namespace/label を選択する Prometheus installation がすでに存在している必要があります。例の `release: kube-prom` label をその installation の selector に置き換えるか、準備が整うまで ServiceMonitor を無効にしてください。
+以下を`kyverno-values.yaml`として保存します。これはレプリカ1つの**ラボ用**プロファイルです。ServiceMonitor CRDと、実際のnamespace／ラベルを選択するPrometheusのインストールがすでに必要です。例の`release: kube-prom`ラベルは、そのインストールのセレクターに置き換えるか、準備ができるまでServiceMonitorを無効にしてください。
 
 ```yaml
 admissionController:
@@ -86,17 +90,17 @@ helm upgrade --install kyverno kyverno/kyverno --version 3.9.1 \
   --values kyverno-values.yaml
 ```
 
-render には 4 つの controller Deployment と 4 つの metrics ServiceMonitor が含まれます。replica を増やすには topology、disruption、resource sizing、webhook availability の計画が必要です。controller あたり 1 replica は HA design ではありません。chart version label を application version と解釈するのではなく、現行 chart の default と実際に render された image tag を確認してください。
+レンダリング結果には、4つのコントローラーDeploymentと4つのメトリクスServiceMonitorが含まれます。レプリカを増やす場合は、トポロジー、停止時の影響、リソースサイジング、Webhookの可用性を計画する必要があります。各コントローラー1レプリカはHA設計ではありません。Chartのバージョンラベルをアプリケーションのバージョンと解釈せず、現行Chartのデフォルトと、実際にレンダリングされたイメージタグを確認してください。
 
-### YAML Manifestを使用したインストール
+### YAMLマニフェストを使用したインストール
 
-GitOps が YAML を管理する場合は、固定した chart を render し、その CRD、RBAC、certificate、hook を管理対象のセットとして review してください。render の raw `kubectl apply` は Helm の hook/upgrade semantics を実行しません。新しい release の上に古い 1.10.0 install.yaml を適用したり、同じ controller を複数の owner で管理したりしないでください。
+GitOpsでYAMLを管理する場合は、固定したバージョンのChartをレンダリングし、そのCRD、RBAC、証明書、フックを一式としてレビューしてください。レンダリング結果に対する単純な`kubectl apply`では、Helmのフック／アップグレードのセマンティクスは実行されません。古い1.10.0のinstall.yamlを新しいリリースに適用したり、同じコントローラーに複数の管理元を混在させたりしないでください。
 
-## Policyタイプ
+## ポリシーの種類
 
-### 1. Validation Policy
+### 1. 検証ポリシー
 
-この独立した例を `require-limits.yaml` として保存します。これは **normal container と init container** の空でない CPU/memory limit をチェックします。ephemeral container は resource request/limit を宣言できません。以下の security check で別途カバーします。これは選択された per-container policy であり、すべての Kubernetes workload がこの resource strategy を使用すべきだという主張ではありません。
+この独立した例を`require-limits.yaml`として保存します。**通常のコンテナとinitコンテナ**に、空でないCPU／メモリのlimitsがあることを確認します。Ephemeral containerはリソースのrequests/limitsを宣言できません。セキュリティチェックについては、以下で別途扱います。これはコンテナーごとに選択したポリシーであり、すべてのKubernetesワークロードが必ずこのリソース戦略を使うべきだという主張ではありません。
 
 ```yaml
 apiVersion: policies.kyverno.io/v1
@@ -129,11 +133,11 @@ spec:
     expression: object.spec.containers + object.spec.?initContainers.orValue([])
 ```
 
-`validationActions: [Audit]` は、一致する admission request を許可しながら violation を記録します。`[Deny]` は staging/impact review 後にそれらを拒否します。`Warn` は client warning を提供できます。Webhook の `failurePolicy` は evaluation/transport failure を制御する別の設定です。offline CLI failure result は、Audit policy が live request を拒否したことを示すものではありません。
+`validationActions: [Audit]`は違反を記録しつつ、該当するアドミッションリクエストを許可します。[Deny]は、段階的な導入と影響のレビュー後にリクエストを拒否します。`Warn`を使えば、クライアントに警告を返せます。Webhookの`failurePolicy`は、評価／通信に失敗した場合の動作を定めるもので、別の設定です。オフラインCLIの失敗結果は、Auditポリシーが実際のリクエストを拒否したことの証明にはなりません。
 
-### 2. Mutation Policy
+### 2. 変更ポリシー
 
-`add-default-label.yaml` として保存します。明示的に空の値を含む既存の `environment` label は保持されます。これは Kyverno 内で Helm Go-template の `if`/`hasKey` syntax ではなく、CEL ApplyConfiguration を使用します。
+`add-default-label.yaml`として保存します。明示的に空の値が設定されている場合も含め、すでに存在する`environment`ラベルは保持されます。これはCEL ApplyConfigurationを使用しており、Kyverno内でHelm Go-templateの`if`/`hasKey`構文を使うものではありません。
 
 ```yaml
 apiVersion: policies.kyverno.io/v1
@@ -167,11 +171,11 @@ spec:
         : Object{metadata: Object.metadata{labels: {"environment": object.metadata.namespace}}}
 ```
 
-この例では mutate-existing を無効にしています。admission mutation は一致する CREATE/UPDATE request には引き続き影響する可能性があります。JSONPatch の代替では、child key を追加する前に存在しない labels map を作成し、JSON Pointer path の `/` を `~1` として escape する必要があります。独立した policy 間で mutation order は保証されません。
+この例では、既存リソースの変更を無効にしています。アドミッション時の変更は、条件に一致するCREATE/UPDATEリクエストに引き続き適用されます。JSONPatchを使う場合は、子キーを追加する前に、labelsのマップが存在しなければ作成する必要があります。また、JSON Pointerのパスでは`/`を`~1`にエスケープしてください。独立したポリシー同士の変更順序は保証されません。
 
-### 3. Generation Policy
+### 3. 生成ポリシー
 
-`generate-networkpolicy.yaml` として保存します。`training.example.com/managed: "true"` を持つ `policy-lab` という名前の Namespace のみがこの例を trigger します。Namespace object の場合は、`metadata.namespace` や従来の namespace exclusion list ではなく、その **name/label** に一致させます。
+`generate-networkpolicy.yaml`として保存します。この例は、`training.example.com/managed: "true"`が設定された`policy-lab`という名前のNamespaceだけを対象とします。Namespaceオブジェクトでは、`metadata.namespace`や従来のnamespace除外リストではなく、**名前／ラベル**を照合してください。
 
 ```yaml
 apiVersion: policies.kyverno.io/v1
@@ -211,25 +215,25 @@ spec:
       }])
 ```
 
-workload がこの namespace に依存する前に、必要な DNS/API/application allow rule を準備してください。Kubernetes NetworkPolicy isolation には enforcement を行う CNI が必要です。他の allow policy は additive であり、host-network behavior を考慮する必要があります。ローカルで生成された manifest は、traffic が block された証拠ではありません。
+ワークロードがこのnamespaceに依存する前に、必要なDNS／API／アプリケーションの許可ルールを用意してください。Kubernetes NetworkPolicyによる分離には、それを適用するCNIが必要です。その他の許可ポリシーは追加で適用され、host-networkの動作も考慮する必要があります。ローカルで生成したマニフェストは、通信がブロックされた証拠にはなりません。
 
-ここでは synchronization と generate-existing を無効にしています。この policy をインストールしても、すでに存在する Namespace は自動的に backfill されません。後続の一致する trigger を使用するか、その設定を変更する前に generate-existing の有効化を明示的に review してください。synchronization を有効にすると、downstream lifecycle は data と clone source、trigger change、`orphanDownstreamOnPolicyDelete` に依存します。これは汎用的な backup/rollback mechanism ではありません。Secret の共有には、新しい namespace ごとに copy するのではなく、明示的な source/target allowlist と RBAC/credential-lifecycle review が必要です。
+ここでは同期と既存リソースの生成を無効にしています。このポリシーをインストールしたときに、既存のNamespaceが自動的に補完されることはありません。後から条件に一致するトリガーを使うか、この設定を変更する前に既存リソースの生成を有効にすることを明示的に検討してください。同期を有効にした場合、下流リソースのライフサイクルは、データかクローン元か、トリガーの変更内容、`orphanDownstreamOnPolicyDelete`の設定に依存します。これはあらゆる状況に使えるバックアップ／ロールバックの仕組みではありません。Secretの共有には、すべての新しいnamespaceへのコピーではなく、明示的なソース／ターゲットの許可リストと、RBAC／認証情報のライフサイクルのレビューが必要です。
 
-### 4. Scheduled Deletion
+### 4. スケジュールされた削除
 
-`DeletingPolicy` は `spec.schedule` と CEL condition を使用します。これは validation とは別で、validationActions Audit switch はありません。cleanup controller には明示的な deletion permission が必要です。狭い namespace/object label と明確な age/status retention requirement を優先し、選択された candidate を確認してから、schedule を有効にする前に recovery を test してください。任意の quiz 例は、マークされた完了済み Pod を選択します。これは「24 時間より古い」ことを意味するものではなく、ここでは scheduled deletion は実行していません。
+`DeletingPolicy`は`spec.schedule`とCEL条件を使用します。検証とは別の機能で、validationActionsのAuditスイッチはありません。クリーンアップコントローラーには、明示的な削除権限が必要です。対象を狭く限定したnamespace／オブジェクトラベルと、明確な経過時間／ステータスの保持要件を設定し、スケジュールを有効にする前に対象候補を確認して、復旧をテストしてください。任意のクイズ例が対象とするのは、マークされた完了済みPodです。「24時間より古い」という意味ではなく、ここではスケジュールされた削除は実行していません。
 
-## EKSにおけるKyvernoユースケース
+## EKSでのKyvernoのユースケース
 
 ### EKSとKyvernoの統合アーキテクチャ
 
-EKS API server は、設定された Kubernetes network/RBAC path を使用して一致する admission webhook を呼び出します。CloudWatch export は、独自の IAM と retention を持つ別途設定された collector/integration です。Kyverno をインストールしても、すべての PolicyReport が自動的に CloudWatch に送信されるわけではありません。secret を含む可能性のある raw admission payload を出力しないでください。
+EKSのAPIサーバーは、構成済みのKubernetesネットワーク／RBAC経路を使って、一致するアドミッションWebhookを呼び出します。CloudWatchへのエクスポートは、独自のIAMと保持期間設定を持つ、別途構成されたコレクター／統合です。Kyvernoをインストールしても、すべてのPolicyReportが自動的にCloudWatchへ送信されるわけではありません。Secretを含む可能性のあるアドミッションペイロードをそのまま出力しないでください。
 
-### 1. Security Hardening
+### 1. セキュリティ強化
 
-#### Privileged Containerの防止
+#### 特権コンテナの防止
 
-存在しない `privileged` は false として扱われます。この check は normal、init、ephemeral container を対象とします。宣言された `pods/ephemeralcontainers` matching については、target environment で live admission/subresource test が引き続き必要です。
+`privileged`が指定されていない場合はfalseとして扱われます。このチェックは通常のコンテナ、initコンテナ、ephemeral containerを対象とします。`pods/ephemeralcontainers`との照合を宣言しても、対象環境でライブアドミッション／サブリソースのテストが必要です。
 
 ```yaml
 apiVersion: policies.kyverno.io/v1
@@ -262,9 +266,9 @@ spec:
     expression: object.spec.containers + object.spec.?initContainers.orValue([]) + object.spec.?ephemeralContainers.orValue([])
 ```
 
-#### Root User実行の防止
+#### rootユーザーでの実行防止
 
-この policy は、各 container の override または Pod-level default を使用し、有効な runAsNonRoot を必須とし、明示的な有効 UID 0 を拒否します。これは宣言を validation します。runtime では kubelet/image behavior も引き続き重要です。
+このポリシーは、コンテナ単位の設定かPodレベルのデフォルトを使い、実効値としての`runAsNonRoot`を必須にし、実効UIDとして明示的な0を拒否します。これは宣言内容を検証するものです。実行時にはkubelet／イメージの動作も関係します。
 
 ```yaml
 apiVersion: policies.kyverno.io/v1
@@ -298,11 +302,11 @@ spec:
     expression: object.spec.containers + object.spec.?initContainers.orValue([]) + object.spec.?ephemeralContainers.orValue([])
 ```
 
-### 2. Cost Optimization
+### 2. コスト最適化
 
-#### Resource Limitの設定
+#### リソース制限の設定
 
-`default-resources.yaml` として保存します。この CREATE-only の例は、通常の update 中に実行中の Pod resource を変更することを避け、normal container に **request も limit もない** 場合にのみ default を提供します。workload sizing を上書きしたり、既存の小さな limit より大きい request を生成したりする代わりに、完全または部分的な既存 resource setting を保持します。部分的な setting は別途 review してください。これは欠落するすべての field を補完するものでも、init/ephemeral resource を default 化するものでもありません。
+`default-resources.yaml`として保存します。このCREATEのみを対象とする例は、通常の更新時に実行中のPodリソースを変更せず、通常のコンテナにrequestsもlimitsも**存在しない場合だけ**デフォルト値を設定します。ワークロードのサイジングを上書きしたり、既存の小さいlimitより大きいrequestを設定したりせず、既存の完全な設定と部分的な設定を保持します。部分的な設定は別途レビューしてください。すべての未設定フィールドを補完するものではなく、init／ephemeralリソースにもデフォルトを設定しません。
 
 ```yaml
 apiVersion: policies.kyverno.io/v1
@@ -341,9 +345,9 @@ spec:
         )}}
 ```
 
-#### 特定Instance Typeの強制
+#### 特定のインスタンスタイプの強制
 
-元の instance name は説明用の allowlist であり、現在の推奨ではありません。明示的な nodeSelector は必須の scheduling constraint です。この admission-only CREATE policy は指定された nodeName を拒否します。scheduled Pod は正当に nodeName を取得するため、background scanning は無効です。node label、scheduler/binding permission、利用可能な capacity への信頼は別の問題です。宣言の check では、Pod の bind または Node の変更を許可された principal に対する placement を保証できません。
+元のインスタンス名は許可リストの例であり、現行の推奨ではありません。明示的なnodeSelectorは、スケジューリングに必須の制約です。このアドミッション専用のCREATEポリシーは、指定されたnodeNameを拒否します。スケジュール済みPodには正当にnodeNameが設定されるため、バックグラウンドスキャンは無効にしています。ノードラベルへの信頼、スケジューラー／バインド権限、利用可能な容量は別途考慮してください。宣言内容のチェックだけでは、PodのバインドやNodeの変更を許可されたプリンシパルによる配置を保証できません。
 
 ```yaml
 apiVersion: policies.kyverno.io/v1
@@ -375,11 +379,11 @@ spec:
       enabled: false
 ```
 
-### 3. Compliance
+### 3. コンプライアンス
 
 #### PodDisruptionBudgetの自動生成
 
-この opt-in Deployment の例では、少なくとも 2 つの desired replica が必要であり、存在しない可能性のある top-level app label ではなく、matchExpressions を含む **完全な spec.selector** を copy します。これは 2 replica が Ready であることを証明するものではありません。この static lab budget には、特に synchronization を無効にしている場合、scaling または selector change 後に別途 ownership/review の判断が必要です。PDB は eligible な voluntary eviction を制約しますが、すべての rollout や involuntary failure を制約するものではありません。
+このオプトイン形式のDeployment例では、希望レプリカ数が少なくとも2つである必要があります。また、存在しない可能性があるトップレベルのappラベルではなく、matchExpressionsを含む**spec.selector全体**をコピーします。レプリカが2つReadyであることを保証するものではありません。この静的なラボ用予算については、特に同期を無効にしている場合、スケール変更やセレクター変更後に別途、所有権とレビューの方針を決めてください。PDBが制限するのは、条件を満たす自発的な退避であり、すべてのロールアウトや非自発的な障害ではありません。
 
 ```yaml
 apiVersion: policies.kyverno.io/v1
@@ -418,7 +422,7 @@ spec:
       }])
 ```
 
-background controller には、生成される resource を作成する実際の permission が必要です。render された `kyverno` release について、この追加の namespace Role/Binding は狭い PDB grant を例示しています。chart にはすでに他の controller permission が含まれています。これを controller の全有効 RBAC policy と呼ばないでください。ServiceAccount name を render に合わせ、target cluster で authorization を検証してください。
+バックグラウンドコントローラーには、生成対象のリソースを実際に作成する権限が必要です。レンダリングされた`kyverno`リリースに対し、以下の追加namespace Role/Bindingは、PDBに限定した権限付与の例です。Chartにはすでに他のコントローラー権限が含まれています。これをコントローラーの実効RBACポリシー全体と呼ばないでください。ServiceAccount名をレンダリング結果に合わせ、対象クラスターで認可を確認してください。
 
 ```yaml
 apiVersion: rbac.authorization.k8s.io/v1
@@ -457,7 +461,7 @@ roleRef:
 
 #### Namespace ResourceQuotaの自動生成
 
-同じ明示的な Namespace opt-in が適用されます。Quota value は lab policy であり、AWS budget や cost cap ではありません。有効にする前に workload request、init container、limit、既存 quota を考慮してください。
+同様に、Namespaceの明示的なオプトインを適用します。クォータ値はラボ用のポリシーであり、AWSの予算やコスト上限ではありません。有効にする前に、ワークロードのrequests、initコンテナ、limits、既存のクォータを考慮してください。
 
 ```yaml
 apiVersion: policies.kyverno.io/v1
@@ -497,17 +501,17 @@ spec:
       }])
 ```
 
-## Policy TestingとValidation
+## ポリシーのテストと検証
 
-### Policy適用ワークフロー
+### ポリシー適用のワークフロー
 
-policy ownership と scope を review し、positive/negative/skip case をローカルで test して、生成/変更された object を確認した後、live admission と controller permission を stage してください。Audit は validation action であり、mutation、generation、deletion を無害にするものではありません。Pod-controller autogeneration と native ValidatingAdmissionPolicy/MutatingAdmissionPolicy generation は、互換性の制限がある別個の opt-in です。すべての controller template が対象になると想定するのではなく、生成された policy status を確認してください。
+ポリシーの所有者と適用範囲を確認し、ローカルで正常／異常／スキップのケースをテストして、生成／変更されたオブジェクトを確認してから、ライブアドミッションとコントローラーの権限を段階的に導入してください。Auditは検証アクションです。変更、生成、削除を無害にするものではありません。Podコントローラーの自動生成と、ネイティブのValidatingAdmissionPolicy/MutatingAdmissionPolicyの生成は、互換性上の制約を持つ別々のオプトイン機能です。すべてのコントローラーテンプレートが対象だと決めつけず、生成されたポリシーのステータスを確認してください。
 
-### Policy Simulation
+### ポリシーのシミュレーション
 
-`policy-lab-tests/` を作成し、以下の 4 ファイルをそこに保存します。この test は意図的に `missing-label` の violation を期待します。test suite が pass しても、すべての input が準拠しているのではなく、expectation が一致したことを意味します。
+`policy-lab-tests/`を作成し、以下の4つのファイルをそこに保存します。このテストでは意図的に`missing-label`の違反を期待しています。テストスイートの合格は、期待した結果と一致したことを意味するのであり、すべての入力が準拠していたことを意味するのではありません。
 
-`require-team.yaml`:
+`require-team.yaml`：
 
 ```yaml
 apiVersion: policies.kyverno.io/v1
@@ -536,7 +540,7 @@ spec:
     message: A nonempty team label is required.
 ```
 
-`pod.yaml`（ローカル fixture。image は pull されません）:
+`pod.yaml`（ローカルのフィクスチャ。イメージはpullされません）：
 
 ```yaml
 apiVersion: v1
@@ -552,7 +556,7 @@ spec:
     image: registry.example.com/app:fixture
 ```
 
-`pod-missing.yaml`:
+`pod-missing.yaml`：
 
 ```yaml
 apiVersion: v1
@@ -566,7 +570,7 @@ spec:
     image: registry.example.com/app:fixture
 ```
 
-`kyverno-test.yaml`:
+`kyverno-test.yaml`：
 
 ```yaml
 apiVersion: cli.kyverno.io/v1alpha1
@@ -602,17 +606,17 @@ kyverno apply ./policy-lab-tests/require-team.yaml \
 kyverno apply add-default-label.yaml --resource ./policy-lab-tests/pod.yaml --output ./mutated/
 ```
 
-### Policy Validation
+### ポリシーの検証
 
-`kyverno test` は test manifest を含む directory を受け取ります。`kyverno apply` は、指定された resource に対して policy を評価します。`--cluster` は evaluation のために選択された cluster から resource を読み取ります。これは policy installation command ではありません。review 済みの policy をインストールするには kubectl/GitOps を使用し、cluster を変更します。固定した CLI help を参照してください。汎用的な `kyverno validate` または `kyverno create disallow-latest-tag` のワークフローは test 済み interface ではありません。`create` はサポート対象の Kyverno helper resource に対しては存在します。
+`kyverno test`はテストマニフェストを含むディレクトリを受け取り、`kyverno apply`は指定されたリソースに対してポリシーを評価します。`--cluster`は選択したクラスターからリソースを読み取って評価します。ポリシーをインストールするコマンドではありません。レビュー済みのポリシーをインストールするにはkubectl/GitOpsを使い、クラスターを変更します。固定したバージョンのCLIヘルプを参照してください。汎用的な`kyverno validate`や`kyverno create disallow-latest-tag`の手順は、テスト済みのインターフェースではありません。サポート対象のKyvernoヘルパーリソースに対する`create`コマンドは存在します。
 
-## Policy MonitoringとReporting
+## ポリシーの監視とレポート
 
-### Policy Report
+### ポリシーレポート
 
-default profile は Policy WG の `PolicyReport`/`ClusterPolicyReport` API を使用します。PolicyReport は namespaced です。ClusterPolicyReport は、単にすべての namespace をまとめたものではなく、cluster-scoped resource を対象とします。reporting configuration とサポートされる rule type が重要です。Background scan は validation result を report します。既存 object を遡って deny、mutate、delete するものではありません。background scanning が無効でも、既存 object は update 時に一致する admission check の対象であり続けます。
+デフォルトのプロファイルでは、Policy WGの`PolicyReport`/`ClusterPolicyReport` APIを使用します。PolicyReportはnamespace単位です。ClusterPolicyReportはクラスター範囲のリソースを対象とし、単に全namespaceをまとめたものではありません。レポートの構成と、サポートされるルールの種類が重要です。バックグラウンドスキャンは検証結果をレポートしますが、既存オブジェクトを遡って拒否、変更、削除するものではありません。バックグラウンドスキャンが無効でも、既存オブジェクトは更新時に、条件に一致するアドミッションチェックの対象となります。
 
-これは cluster から収集した report ではなく、**synthetic schema example** です。result には `resource`/`status` ではなく `resources` と `result` を使用します。timestamp を指定する場合は integer seconds/nanos を使用します。summary count は entry と一致する必要があります。
+以下は**スキーマを示す合成例**であり、クラスターから収集したレポートではありません。結果では`resource`/`status`ではなく`resources`と`result`を使用します。タイムスタンプを指定する場合は、秒／ナノ秒を整数で指定します。サマリーの件数はエントリーと一致している必要があります。
 
 ```yaml
 apiVersion: wgpolicyk8s.io/v1alpha2
@@ -646,32 +650,32 @@ results:
   message: A nonempty team label is required.
 ```
 
-実際の report は `kubectl get policyreports -n policy-lab` と `kubectl get clusterpolicyreports` で query します。Reports Server/OpenReports は別個の任意 installation/configuration です。backend を想定する前に、実際にインストールされた API を確認してください。
+実際のレポートは`kubectl get policyreports -n policy-lab`と`kubectl get clusterpolicyreports`で確認してください。Reports Server/OpenReportsは別途インストール／構成するオプション機能です。バックエンドがあると決めつける前に、APIが実際にインストールされていることを確認してください。
 
-### Prometheus Metrics
+### Prometheusメトリクス
 
-上記の test 済み values から、chart が作成する metrics Service と controller ごとの ServiceMonitor を使用します。これらの Service port name は 8000 の `metrics-port` であり、`app: kyverno` ではなく component/instance/part-of selector を使用します。render はこれらを `kyverno` に配置し、`namespaceSelector.matchNames: [kyverno]` を設定します。Prometheus はそれらの monitor と namespace を選択する必要があります。resource の存在は scraping や CloudWatch export の証明ではありません。
+上記のテスト済みの値を使い、Chartが作成するメトリクスServiceと、コントローラーごとのServiceMonitorを使用してください。Serviceのポート名は8000番の`metrics-port`で、セレクターにはコンポーネント／インスタンス／part-ofを使用します。`app: kyverno`ではありません。レンダリング結果ではこれらは`kyverno`に配置され、`namespaceSelector.matchNames: [kyverno]`が設定されます。Prometheusがそれらのモニターとnamespaceを選択する必要があります。リソースが存在しても、スクレイピングやCloudWatchへのエクスポートが行われている証拠にはなりません。
 
 ## ベストプラクティス
 
-### 1. 段階的ロールアウト
+### 1. 段階的なロールアウト
 
-新しい validation を Audit で stage し、実際の report と exception を review してから、適切な箇所で Deny を選択してください。webhook failure policy、timeout、replica availability、emergency recovery を確認します。generation、mutation-existing、destructive deletion の review は分けてください。
+新しい検証はAuditで段階的に導入し、実際のレポートと例外を確認してから、適切な場合にDenyを選択してください。Webhookのfailure policy、タイムアウト、レプリカの可用性、緊急時の復旧手順を確認してください。生成、既存リソースの変更、破壊的な削除については、個別にレビューしてください。
 
-### 2. Exception Handling
+### 2. 例外の取り扱い
 
-狭い matchConstraints/matchConditions は無制限の exemption と同等ではありません。namespace scope、name、kind、admission/user information availability を review してください。user/role information に依存する classic rule は、background scan で評価可能であると想定できません。CEL PolicyException は `policies.kyverno.io/v1`、明示的な policyRefs/matchConditions、および必要に応じて expiresAt を使用します。これを作成できるユーザーを制限し、installation/configuration support を検証してください。exception は authorization-sensitive object であり、すべての application team に付与すべき admission bypass ではありません。
+狭く設定されたmatchConstraints/matchConditionsは、無制限の免除と同じではありません。namespaceの適用範囲、名前、種類、アドミッションでのユーザー情報の可用性を確認してください。ユーザー／ロール情報に依存する従来のルールは、バックグラウンドスキャンで評価できると決めつけないでください。CEL PolicyExceptionは`policies.kyverno.io/v1`を使い、policyRefs/matchConditionsを明示し、必要に応じてexpiresAtを設定します。作成できるユーザーを制限し、インストール環境／構成でサポートされていることを確認してください。例外は認可に関わるオブジェクトであり、すべてのアプリケーションチームに与えるべきアドミッションのバイパス手段ではありません。
 
-### 3. Policy Organization
+### 3. ポリシーの構成
 
-test と owner を伴う versioned validation、mutation、generation、deletion policy を維持してください。従来の ClusterPolicy pattern/JMESPath は CEL と異なります。output comparison を行いながら rule 単位で migrate してください。image signature verification は現行 API では `ImageValidatingPolicy` です。attestor/registry/trust prerequisite については、[image security guide](./07-image-security.md) を参照してください。signature verification は vulnerability scanning や包括的な registry allowlist ではありません。
+バージョン管理された検証、変更、生成、削除のポリシーを、テストと所有者の情報とともに管理してください。従来のClusterPolicyにおけるパターン／JMESPathはCELとは異なります。出力を比較しながら、ルールごとに移行してください。イメージ署名検証は、現行APIでは`ImageValidatingPolicy`を使用します。アテスター／レジストリ／信頼に関する前提条件は、[イメージセキュリティガイド](./07-image-security.md)を参照してください。署名検証は、脆弱性スキャンでも、あらゆるイメージを対象にした包括的なレジストリ許可リストでもありません。
 
 ## 結論
 
-ローカル validation では、実際の Kyverno 1.19.1 policy evaluation と output preservation、リリース済み API schema、chart rendering を対象にしました。live webhook ordering/autogeneration、controller RBAC、networking、image trust、destructive lifecycle action は実行していません。これらは deployment acceptance check として残ります。
+ローカル検証では、実際のKyverno 1.19.1によるポリシー評価と出力保持、リリース済みAPIスキーマ、Chartのレンダリングを確認しました。ライブ環境でのWebhookの順序／自動生成、コントローラーのRBAC、ネットワーク、イメージの信頼、破壊的なライフサイクル操作は実行していません。これらは、デプロイ時に引き続き受け入れ確認が必要です。
 
-- [Kyvernoのリリースとテスト済みKubernetes version](https://kyverno.io/docs/installation/releases/)
-- [インストールとcontrollerの責任](https://kyverno.io/docs/installation/installation/)
+- [Kyvernoのリリースとテスト済みKubernetesバージョン](https://kyverno.io/docs/installation/releases/)
+- [インストールとコントローラーの役割](https://kyverno.io/docs/installation/installation/)
 - [CELへの移行](https://kyverno.io/docs/guides/migration-to-cel/)
 - [ValidatingPolicy](https://kyverno.io/docs/policy-types/validating-policy/)
 - [MutatingPolicy](https://kyverno.io/docs/policy-types/mutating-policy/)
@@ -681,4 +685,4 @@ test と owner を伴う versioned validation、mutation、generation、deletion
 
 ## クイズ
 
-[Kyverno Policy Management Quiz](../quizzes/security/01-kyverno-policy-management-quiz.md) を試してください。
+[Kyvernoポリシー管理クイズ](../quizzes/security/01-kyverno-policy-management-quiz.md)に挑戦してください。
