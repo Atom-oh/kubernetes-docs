@@ -204,7 +204,7 @@ StringEquals would match /api/* literally. This policy concerns canonical paths;
 
 </details>
 
-## 13. Describe an IRSA installation of AWS Gateway API Controller v2.1.3.
+## 13. Describe an IRSA installation of AWS Gateway API Controller v2.4.0.
 
 <details>
 <summary>Show answer</summary>
@@ -213,7 +213,7 @@ Verify the cluster's supported Kubernetes version, Gateway API compatibility, IA
 
 ```bash
 curl --fail --location --output controller-policy-upstream.json \
-  https://raw.githubusercontent.com/aws/aws-application-networking-k8s/v2.1.3/files/controller-installation/recommended-inline-policy.json
+  https://raw.githubusercontent.com/aws/aws-application-networking-k8s/v2.4.0/files/controller-installation/recommended-inline-policy.json
 
 # Use the policy reviewed for this account and the enabled controller features.
 export REVIEWED_POLICY_FILE=controller-policy-reviewed.json
@@ -239,11 +239,11 @@ curl --fail --location --output gateway-api-v1.5.0.yaml \
 kubectl apply --server-side -f gateway-api-v1.5.0.yaml
 
 helm pull oci://public.ecr.aws/aws-application-networking-k8s/aws-gateway-controller-chart \
-  --version v2.1.3
-helm show crds ./aws-gateway-controller-chart-v2.1.3.tgz > lattice-crds.yaml
+  --version v2.4.0
+helm show crds ./aws-gateway-controller-chart-v2.4.0.tgz > lattice-crds.yaml
 kubectl apply --server-side -f lattice-crds.yaml
 
-helm install gateway-api-controller ./aws-gateway-controller-chart-v2.1.3.tgz \
+helm install gateway-api-controller ./aws-gateway-controller-chart-v2.4.0.tgz \
   --namespace aws-application-networking-system --create-namespace \
   --set serviceAccount.create=false \
   --set serviceAccount.name=gateway-api-controller \
@@ -351,6 +351,20 @@ There is no broad AllowGeneralAccess statement. In this policy, other roles and 
 
 </details>
 
-Score: 13–15 indicates strong understanding of this chapter, 10–12 suggests reviewing missed topics, and 0–9 suggests rereading the guide. A quiz score does not establish production operating experience.
+## 16. With controller v2.4.0, an HTTPRoute in namespace `frontend` has a `backendRef` to a Service in namespace `backend`, and no ReferenceGrant exists. What happens?
+
+- A) The reference works, and the controller only logs a warning, as in every v2 release
+- B) The route gets `ResolvedRefs=False` (`RefNotPermitted`); that backend receives no traffic
+- C) The route is rejected with `Accepted=False`, and its Lattice service is deleted
+- D) Traffic flows normally, because ReferenceGrant applies only to Gateway listeners that reference TLS Secrets in other namespaces
+
+<details>
+<summary>Show answer</summary>
+
+B. Since v2.3.0, the controller enforces ReferenceGrant for cross-namespace `backendRefs` on HTTPRoute, GRPCRoute, and TLSRoute. The route stays `Accepted`, but `ResolvedRefs` becomes `False` with reason `RefNotPermitted`, and a rule whose backends are all blocked returns HTTP 500. A describes v2.2.0, which only emitted a `CrossNamespaceRefNotPermitted` Warning Event. To allow the reference, create a ReferenceGrant in the **target** namespace (`backend`) whose `from` names HTTPRoute in `frontend`, or repoint the `backendRef`. Same-namespace references never need a grant.
+
+</details>
+
+Score: 14–16 indicates strong understanding of this chapter, 11–13 suggests reviewing missed topics, and 0–10 suggests rereading the guide. A quiz score does not establish production operating experience.
 
 [Return to the guide](../../networking/02-vpc-lattice.md)

@@ -1,6 +1,6 @@
 # Gateway API 퀴즈
 
-v1.6 API 기준과 본문의 구현체별 사전 요구사항을 따릅니다. 각 코드 예제는 별도 시나리오입니다.
+v1.7 API 기준과 본문의 구현체별 사전 요구사항을 따릅니다. 각 코드 예제는 별도 시나리오입니다.
 
 ## 1. Gateway API의 설계 목표가 아닌 것은 무엇인가요?
 
@@ -163,7 +163,7 @@ shared-api Service가 backend-services에 있어야 하며 to.name이 그 Servic
 
 </details>
 
-## 6. Gateway API v1.6 Standard 번들에 속하지 않는 리소스는 무엇인가요?
+## 6. Gateway API v1.7 Standard 번들에 속하지 않는 리소스는 무엇인가요?
 
 - A. GatewayClass
 - B. GRPCRoute
@@ -173,7 +173,7 @@ shared-api Service가 backend-services에 있어야 하며 to.name이 그 Servic
 <details>
 <summary>정답 보기</summary>
 
-D. VirtualService는 Istio API입니다. v1.6 Standard 번들에는 HTTPRoute, GRPCRoute, TCPRoute, TLSRoute, UDPRoute 등이 있습니다. TCPRoute가 Experimental이라는 기존 정답은 현재 맞지 않습니다. 채널과 API 버전은 다릅니다. Standard에서도 ReferenceGrant v1beta1과 v1을 함께 제공하고, Experimental 번들의 v1 리소스에 실험 필드가 추가될 수 있습니다.
+D. VirtualService는 Istio API입니다. v1.7 Standard 번들에는 HTTPRoute, GRPCRoute, TCPRoute, TLSRoute, UDPRoute 등이 있습니다. TCPRoute가 Experimental이라는 기존 정답은 현재 맞지 않습니다. 채널과 API 버전은 다릅니다. Standard에서도 ReferenceGrant v1beta1과 v1을 함께 제공하고, Experimental 번들의 v1 리소스에 실험 필드가 추가될 수 있습니다.
 
 </details>
 
@@ -341,6 +341,20 @@ spec:
 <summary>정답 보기</summary>
 
 D. Gateway API는 여러 리소스 유형을 도입합니다. Ingress에도 IngressClass와 RBAC/admission 제어가 있으므로 인가·소유권 제어가 전혀 없다고 설명하면 부정확합니다. Gateway API는 여러 책임과 네임스페이스 간 상호 허용을 더 명시적으로 표현합니다. 모든 필드가 어디서나 동일하게 동작한다고 가정하지 말고 컨트롤러/버전 지원을 확인하세요.
+
+</details>
+
+## 13. Gateway API v1.7 Standard CRD에서 HTTPRoute 규칙의 `retry.attempts: 0`은 무엇을 뜻하나요?
+
+- A. 최소값이 1이므로 API 서버가 거부
+- B. 해당 규칙의 재시도를 끔
+- C. `timeouts.request`가 만료될 때까지 계속 재시도한 뒤 오류를 반환
+- D. Experimental 번들을 설치해야만 필드가 수락됨
+
+<details>
+<summary>정답 보기</summary>
+
+B. v1.7.0부터 HTTPRoute `retry`는 Extended 지원 수준으로 Standard 채널에 포함됩니다. `attempts`의 기본값은 1이고 최소값이 1에서 0으로 낮아졌으며, 0을 명시하면 재시도를 반드시 꺼야 합니다. 이전 Experimental v1.6 필드의 최소값은 1이었습니다. CRD가 필드를 수락한다고 컨트롤러 구현이 증명되지는 않으므로 적합성 보고서가 `HTTPRouteRetryCodes` 또는 `HTTPRouteRetryConnectionError`를 지원 기능으로 나열하는지 확인하세요.
 
 </details>
 

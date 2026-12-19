@@ -2,7 +2,7 @@
 
 Amazon VPC Lattice connects applications across VPCs and AWS accounts. This chapter explains the resource model, an EKS integration, routing, IAM authorization, monitoring, and troubleshooting.
 
-> **Last Updated**: September 11, 2026 against AWS Gateway API Controller **v2.1.3** and Gateway API **v1.5.0**. The examples describe configuration and validation steps; they have not been deployed to an AWS account as part of this review.
+> **Last Updated**: December 19, 2026 against AWS Gateway API Controller **v2.4.0** and Gateway API **v1.5.0**. The examples describe configuration and validation steps; they have not been deployed to an AWS account as part of this review.
 
 ## Table of Contents
 
@@ -88,7 +88,7 @@ The examples below use an externally managed network and VPC association. They l
 
 ### Prerequisites
 
-The controller's v2.1 upgrade guide requires **Kubernetes 1.31 or later** and Gateway API **1.5 or later**. This example pins the version against which v2.1 was built, **1.5.0**. This minimum is not an EKS support matrix or proof of compatibility with every newer Gateway API release. Check the EKS version lifecycle and all controllers that share the Gateway API CRDs before changing them. In particular, a v2.0 controller can fail after the TLSRoute storage/API transition introduced with Gateway API 1.5.
+The controller's v2.1 upgrade guide requires **Kubernetes 1.31 or later** and Gateway API **1.5 or later**. Controller v2.4.0 is still built against Gateway API **1.5.0** (its `go.mod` pins `sigs.k8s.io/gateway-api v1.5.0`), so this example pins that version. Upstream has since released Gateway API 1.6 and 1.7 (v1.7.1 on December 18, 2026); the controller release notes through v2.4.0 do not claim support for them. This minimum is not an EKS support matrix or proof of compatibility with every newer Gateway API release. Check the EKS version lifecycle and all controllers that share the Gateway API CRDs before changing them. In particular, a v2.0 controller can fail after the TLSRoute storage/API transition introduced with Gateway API 1.5.
 
 Use a supported EKS cluster, matching `kubectl`, Helm, AWS CLI v2, and an operator role permitted to configure the intended resources. The sample backend assumes Linux pods with IPs reachable by VPC Lattice. Confirm the cluster's CNI, subnet capacity, endpoint readiness, DNS, and network-policy configuration.
 
@@ -116,7 +116,7 @@ The release's recommended controller policy includes broad `vpc-lattice:*` and l
 
 ```bash
 curl --fail --location --output controller-policy-upstream.json \
-  https://raw.githubusercontent.com/aws/aws-application-networking-k8s/v2.1.3/files/controller-installation/recommended-inline-policy.json
+  https://raw.githubusercontent.com/aws/aws-application-networking-k8s/v2.4.0/files/controller-installation/recommended-inline-policy.json
 
 # Use the policy reviewed for this account and the enabled controller features.
 export REVIEWED_POLICY_FILE=controller-policy-reviewed.json
@@ -146,11 +146,11 @@ curl --fail --location --output gateway-api-v1.5.0.yaml \
 kubectl apply --server-side -f gateway-api-v1.5.0.yaml
 
 helm pull oci://public.ecr.aws/aws-application-networking-k8s/aws-gateway-controller-chart \
-  --version v2.1.3
-helm show crds ./aws-gateway-controller-chart-v2.1.3.tgz > lattice-crds.yaml
+  --version v2.4.0
+helm show crds ./aws-gateway-controller-chart-v2.4.0.tgz > lattice-crds.yaml
 kubectl apply --server-side -f lattice-crds.yaml
 
-helm install gateway-api-controller ./aws-gateway-controller-chart-v2.1.3.tgz \
+helm install gateway-api-controller ./aws-gateway-controller-chart-v2.4.0.tgz \
   --namespace aws-application-networking-system --create-namespace \
   --set serviceAccount.create=false \
   --set serviceAccount.name=gateway-api-controller \
@@ -168,6 +168,19 @@ kubectl -n aws-application-networking-system logs \
 For an existing Helm release, use a reviewed `helm upgrade` plan with its saved values. Helm does not automatically upgrade CRDs in `crds/`; review their changes separately. Do not remove shared Gateway API CRDs or admission policies to make an upgrade pass.
 
 For manifest-based delivery, render this **same chart** with `helm template --include-crds`, using the same values and service-account choice, then review and apply the resulting manifest. This preserves the released RBAC, EndpointSlice watches, leader-election permissions, and webhook configuration. Do not use the obsolete hand-written v1.0 deployment. The chart generates webhook certificates unless supplied explicitly or managed through its cert-manager option; keep the webhook Secret and CA bundle consistent during upgrades instead of independently regenerating one.
+
+### December 2026 Update: Controller changes from v2.1.4 to v2.4.0
+
+[v2.4.0](https://github.com/aws/aws-application-networking-k8s/releases/tag/v2.4.0) (December 16, 2026) is the latest controller release. Moving from v2.1.3 crosses releases with upgrade actions; per the release notes and the v2.4.0 API reference:
+
+- **ReferenceGrant is enforced from v2.3.0.** Cross-namespace `backendRefs` on HTTPRoute, GRPCRoute, and TLSRoute need a `ReferenceGrant` in the backend's namespace. Without one, the route gets `ResolvedRefs=False` with reason `RefNotPermitted` and that backend receives no traffic. A rule whose backends are all blocked returns HTTP 500, and a TLSRoute whose backends are all blocked gets no listener. v2.2.0 only emitted a `CrossNamespaceRefNotPermitted` Warning Event. Before upgrading, list cross-namespace references with the script in the controller's ReferenceGrant upgrade guide, then add grants or repoint the `backendRef`. Enforcement needs the `ReferenceGrant` CRD from Gateway API 1.5 or later; if that CRD is missing when the controller starts, every cross-namespace reference is blocked. This chapter keeps each Route and its Services in `lattice-demo`, so it needs no grant.
+- **RBAC (v2.2.0).** The controller `ClusterRole` adds `get`/`list`/`watch` on `referencegrants`. Apply the RBAC from the chart or release manifest together with the new image.
+- **`target-group-arn` restriction (v2.3.0).** A ServiceImport using this annotation can no longer name a target group tagged `application-networking.k8s.aws/ManagedBy`. Use a `backendRef` with a ReferenceGrant, or a ServiceExport and ServiceImport, instead. External target groups are unaffected.
+- **VpcAssociationPolicy private DNS (v2.3.0).** New `privateDnsEnabled` and `dnsOptions` fields control whether VPC Lattice provisions private hosted zones in the cluster VPC for the custom domain names of resource configurations. Helm does not upgrade CRDs, so apply the updated CRD with the `helm show crds` step above. Per the controller's VpcAssociationPolicy reference, private DNS takes effect only for resources associated with the service network afterwards; for existing resource associations, [recreate the VPC association](https://github.com/aws/aws-application-networking-k8s/blob/v2.4.0/docs/api-types/vpc-association-policy.md#recreating-the-vpc-association) or the resource association. On a RAM-shared service network, the controller only updates associations it created; for any other association it leaves the settings unchanged and sets `Programmed=False` with reason `PrivateDnsMismatch`. This chapter's example attaches no VpcAssociationPolicy.
+- **IAMAuthPolicy status.** From v2.1.4, a Route-targeted policy is written only to VPC Lattice services this controller manages; any other service gets `Accepted=False` with reason `Conflicted`. A policy whose target resource was deleted now reports `Accepted=False`. From v2.4.0, a policy document that VPC Lattice rejects (for example, a principal that does not exist) shows `Accepted=False` with reason `Invalid`, and the previously accepted policy stays in effect. Check the status after every policy edit.
+- **Route annotations.** `application-networking.k8s.aws/idle-timeout-seconds` (v2.1.4, on HTTPRoute, GRPCRoute, and TLSRoute) sets the idle connection timeout of the route's service; the controller documents a range of 60 to 600 seconds and a VPC Lattice default of 60. Removing the annotation leaves the last applied value in place. `application-networking.k8s.aws/dns-endpoint: disabled` (v2.2.0) stops the controller from managing the route's `DNSEndpoint` and deletes an existing controller-owned one; ExternalDNS removes the DNS record only with `--policy=sync`.
+
+The recommended IAM policy file is identical at v2.1.3 and v2.4.0, and the only CRD that changed between them is VpcAssociationPolicy.
 
 ### Create the Service Network
 
@@ -727,6 +740,14 @@ With Organizations sharing enabled, consumers inside the organization receive ac
 
 Owners can share services, networks, and resource configurations, not individual IAM roles as RAM consumers. Stopping a share prevents new associations but **does not remove existing associations**. Review them explicitly when revoking access.
 
+### November 2026 Update: Resource gateways in shared subnets and editable private DNS
+
+The VPC Lattice User Guide [document history](https://docs.aws.amazon.com/vpc-lattice/latest/ug/doc-history.html) records these changes to the resource access model:
+
+- **Resource gateways in shared VPC subnets (November 10, 2026).** A participant account that a subnet is shared with can create a resource gateway in it, and only the gateway's owner can create resource configurations for that gateway. The participant must specify at least one security group that it owns; the VPC's default security group and shared security groups are rejected. IP and CIDR targets must lie within the subnets shared with that participant (each CIDR within one subnet), an RDS target by ARN must be in the gateway owner's account, and a resource outside the shared subnets is reached through a domain-name target. The VPC owner cannot view or modify these gateways, and the per-VPC resource gateway quota is counted, and can only be raised, at the VPC owner account.
+- **Private DNS settings after creation (November 17, 2026).** You can now enable or disable private DNS, and change the private DNS preference and specified domains, on resource VPC endpoints, service-network VPC endpoints, and service network VPC associations after creation. For an association, use `aws vpc-lattice update-service-network-vpc-association` with `--private-dns-enabled` or `--no-private-dns-enabled` and `--dns-options`. When you pass `--dns-options`, include every option you want to keep, because omitted options reset to their defaults. Disabling private DNS affects resource configurations connected afterwards; existing records stay until the resource configuration is disconnected or the association is deleted. A resource gateway's Resource Config DNS Resolution setting can also be changed after creation.
+- **The network owner's setting wins.** The private DNS setting of the service network resource association overrides that of the service network endpoint or VPC association. If the owner leaves it disabled, VPC Lattice provisions no private hosted zone for that resource configuration in any connected VPC (clarified in the guide on November 26, 2026).
+
 ### TLS and Custom Domains
 
 The sample Gateway exposes only HTTPS. For a custom hostname, create the service with that hostname, obtain a matching ACM certificate, and configure DNS to the actual assigned domain. Only one custom domain is supported per service and it cannot be changed after service creation.
@@ -803,6 +824,16 @@ aws cloudwatch put-metric-alarm --alarm-name LatticeApi5xx \
 ```
 
 The alarm means **more than five 5xx responses per minute in two of three periods**, not a 5% error rate. Configure reviewed alarm actions separately if notifications are required. The missing-data choice is explicit: metrics are published after traffic begins, and NoData must not be silently treated as proof of health. Dashboard and alarm settings are examples, not workload-specific SLOs.
+
+### November 2026 Update: CloudWatch metrics for VPC resources
+
+Per the [November 20, 2026 announcement](https://aws.amazon.com/about-aws/whats-new/2026/11/vpc-lattice-cloudwatch-metrics/), VPC Lattice now publishes CloudWatch metrics for TCP traffic through the resource access model, which was previously visible mainly through resource access logs. The metrics use the same `AWS/VpcLattice` namespace as the service metrics above, but with different dimensions:
+
+- **Resource owners.** The account that owns the resource gateway receives `BytesProcessed`, `NewFlows`, `ActiveFlows`, `PacketsDropped`, and `PortAllocationErrors`. For a gateway in a shared subnet, that is the participant account, not the VPC owner. The dimension sets are `Resource Gateway Id`, `Resource Configuration Id`, `Service Network Resource Association Id`, or `VPC Endpoint Association Id`, each optionally with `AvailabilityZone`; dimensions from different sets cannot be combined.
+- **Consumers.** The account that owns the resource VPC endpoint, service-network VPC endpoint, or service network VPC association receives `BytesProcessed`, `NewFlows`, `ActiveFlows`, and `PacketsDropped` by `VPC Endpoint Id` or `Service Network VPC Association Id`, each optionally with `AvailabilityZone`. The announcement suggests alarms for new flows dropping to zero or dropped packets increasing. Service network owners receive neither set.
+- **Interpretation.** These resource metrics are reported only for one-minute periods with traffic, so choose missing-data handling deliberately, as with the alarm above. The announcement ties `PortAllocationErrors` to needing more IPv4 addresses per ENI; the User Guide's metric reference says rising values usually mean the resource gateway needs more IPv4 addresses per ENI or more Availability Zones, and that neither can be changed on an existing gateway. Create a new gateway with the needed settings and re-create the resource configurations on it.
+
+The metrics are available in all Regions where VPC Lattice is available.
 
 ### Access Logging
 
@@ -920,10 +951,10 @@ For an AWS service incident, consult AWS Health and relevant account events. Acc
 
 - [VPC Lattice overview](https://docs.aws.amazon.com/vpc-lattice/latest/ug/what-is-vpc-lattice.html)
 - [Service network associations](https://docs.aws.amazon.com/vpc-lattice/latest/ug/service-network-associations.html)
-- [Controller v2.1.3 installation](https://github.com/aws/aws-application-networking-k8s/blob/v2.1.3/docs/guides/deploy.md)
-- [Controller v2.1 upgrade requirements](https://github.com/aws/aws-application-networking-k8s/blob/v2.1.3/docs/guides/upgrading-v2-0-x-to-v2-1-y.md)
-- [Controller API reference](https://github.com/aws/aws-application-networking-k8s/tree/v2.1.3/docs/api-types)
-- [Controller HTTPS and backend TLS](https://github.com/aws/aws-application-networking-k8s/blob/v2.1.3/docs/guides/https.md)
+- [Controller v2.4.0 installation](https://github.com/aws/aws-application-networking-k8s/blob/v2.4.0/docs/guides/deploy.md)
+- [Controller v2.1 upgrade requirements](https://github.com/aws/aws-application-networking-k8s/blob/v2.4.0/docs/guides/upgrading-v2-0-x-to-v2-1-y.md)
+- [Controller API reference](https://github.com/aws/aws-application-networking-k8s/tree/v2.4.0/docs/api-types)
+- [Controller HTTPS and backend TLS](https://github.com/aws/aws-application-networking-k8s/blob/v2.4.0/docs/guides/https.md)
 - [VPC Lattice auth policies](https://docs.aws.amazon.com/vpc-lattice/latest/ug/auth-policies.html)
 - [Signing requests](https://docs.aws.amazon.com/vpc-lattice/latest/ug/sigv4-authenticated-requests.html)
 - [Sharing entities](https://docs.aws.amazon.com/vpc-lattice/latest/ug/sharing.html)
@@ -931,6 +962,16 @@ For an AWS service incident, consult AWS Health and relevant account events. Acc
 - [Access logs](https://docs.aws.amazon.com/vpc-lattice/latest/ug/monitoring-access-logs.html)
 - [CloudWatch Logs delivery permissions](https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/AWS-logs-infrastructure-CWL.html)
 - [S3 delivery permissions](https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/AWS-logs-infrastructure-S3.html)
+- Controller release notes: [v2.1.4](https://github.com/aws/aws-application-networking-k8s/releases/tag/v2.1.4), [v2.2.0](https://github.com/aws/aws-application-networking-k8s/releases/tag/v2.2.0), [v2.3.0](https://github.com/aws/aws-application-networking-k8s/releases/tag/v2.3.0), [v2.4.0](https://github.com/aws/aws-application-networking-k8s/releases/tag/v2.4.0) (accessed 2026-12-19)
+- [Controller v2.4.0 `go.mod` (Gateway API dependency)](https://github.com/aws/aws-application-networking-k8s/blob/v2.4.0/go.mod) (accessed 2026-12-19)
+- [Controller ReferenceGrant and upgrade guide](https://github.com/aws/aws-application-networking-k8s/blob/v2.4.0/docs/api-types/reference-grant.md) (accessed 2026-12-19)
+- [Controller IAMAuthPolicy status](https://github.com/aws/aws-application-networking-k8s/blob/v2.4.0/docs/api-types/iam-auth-policy.md) (accessed 2026-12-19)
+- [Controller HTTPRoute annotations](https://github.com/aws/aws-application-networking-k8s/blob/v2.4.0/docs/api-types/http-route.md) (accessed 2026-12-19)
+- [Controller VpcAssociationPolicy](https://github.com/aws/aws-application-networking-k8s/blob/v2.4.0/docs/api-types/vpc-association-policy.md) (accessed 2026-12-19)
+- [Gateway API releases](https://github.com/kubernetes-sigs/gateway-api/releases) (accessed 2026-12-19)
+- [VPC Lattice CloudWatch metrics for VPC resources announcement](https://aws.amazon.com/about-aws/whats-new/2026/11/vpc-lattice-cloudwatch-metrics/) (accessed 2026-12-19)
+- [VPC Lattice User Guide document history](https://docs.aws.amazon.com/vpc-lattice/latest/ug/doc-history.html) (accessed 2026-12-19)
+- [Resource gateways, shared subnet considerations](https://docs.aws.amazon.com/vpc-lattice/latest/ug/resource-gateway.html) and the [PrivateLink Guide version](https://docs.aws.amazon.com/vpc/latest/privatelink/resource-gateway.html) (accessed 2026-12-19)
 
 ## Quiz
 

@@ -1,7 +1,7 @@
 # Kubernetes Gateway API
 
-> **API 기준**: Gateway API v1.6 Standard. 정확한 번들은 컨트롤러 지원 버전에 맞춰 선택하세요.
-> **마지막 업데이트**: 2026년 10월 16일
+> **API 기준**: Gateway API v1.7 Standard(최신 패치 v1.7.1). 정확한 번들은 컨트롤러 지원 버전에 맞춰 선택하세요.
+> **마지막 업데이트**: 2026년 12월 19일
 
 ## 개요
 
@@ -60,7 +60,7 @@ spec:
 
 GatewayClass는 이미 설치된 컨트롤러를 선택하며, 클래스 생성이 컨트롤러를 설치하지는 않습니다. 아래 정의는 대안들입니다. `Accepted` 조건이 true인 클래스를 사용하고 예제 클래스 이름은 실제 수락된 이름에 맞추세요.
 
-`parametersRef` 지원 여부와 group/kind는 구현체에 따라 다릅니다. Istio 1.31의 Gateway별 ConfigMap은 Gateway와 같은 네임스페이스에 두고 `Gateway.spec.infrastructure.parametersRef`에서 참조합니다. 클래스 전체 기본값은 Istio 루트 네임스페이스에서 `gateway.istio.io/defaults-for-class` 레이블이 있는 ConfigMap을 사용합니다. 뒤의 ALB→Istio 예제가 Gateway별 구성을 보여줍니다.
+`parametersRef` 지원 여부와 group/kind는 구현체에 따라 다릅니다. Istio 1.32(release-1.32 Gateway API 문서로 재확인)의 Gateway별 ConfigMap은 Gateway와 같은 네임스페이스에 두고 `Gateway.spec.infrastructure.parametersRef`에서 참조합니다. 클래스 전체 기본값은 Istio 루트 네임스페이스에서 `gateway.istio.io/defaults-for-class` 레이블이 있는 ConfigMap을 사용합니다. 뒤의 ALB→Istio 예제가 Gateway별 구성을 보여줍니다.
 
 ### 주요 구현체별 GatewayClass
 
@@ -122,7 +122,7 @@ Gateway는 트래픽 처리 인프라와 리스너를 정의합니다. 프록시
 
 아래는 개별 구성 시나리오이며 모든 Route를 함께 적용하는 하나의 묶음이 아닙니다. 같은 호스트/리스너의 겹치는 Route는 우선순위를 바꿀 수 있습니다. 선택한 컨트롤러와 호환 CRD를 먼저 설치하고 `gateway-system`, 이름이 지정된 Service, 준비된 엔드포인트와 TLS Secret을 준비하세요. 인증서는 구성한 DNS 이름을 포함해야 합니다. 플랫폼에 맞는 데이터 플레인 Service 노출, DNS와 네트워크 제어도 필요합니다. GatewayClass나 요청한 IP 주소만으로 외부 주소가 예약되지는 않습니다.
 
-HTTP/gRPC/TCP/TLS 예제는 Istio 1.31을 사용합니다. Istio 1.31은 UDP 리스너를 명시적으로 거부하므로 UDP 예제는 별도 Envoy Gateway를 사용합니다. Envoy Gateway 1.9에는 Gateway API 1.6.1과 공식 Kubernetes 버전 조합이 필요합니다. 공유 CRD의 버전/채널을 변경하기 전에 다른 컨트롤러를 검토하세요.
+HTTP/gRPC/TCP/TLS 예제는 Istio 1.32를 사용합니다. Istio는 `UDP` 리스너 프로토콜을 거부하므로(1.32.2 소스로 재확인) UDP 예제는 별도 Envoy Gateway 1.10을 사용합니다. Envoy Gateway 1.10은 Gateway API 1.6.1로 컴파일되며 Kubernetes 1.34–1.37을 명시합니다. Istio 1.32는 Gateway API 1.7.0 기준으로 빌드되고 문서도 v1.7.0 CRD를 설치하며, v1.7.1의 `safe-upgrades` admission 정책은 더 오래된 CRD 번들을 거부합니다. Gateway API CRD는 클러스터 전역이므로 두 컨트롤러를 함께 운영하는 클러스터에는 두 구현체가 모두 문서화한 번들 하나가 필요합니다. 여기서 확인한 버전에는 공통으로 문서화된 번들이 없으므로 UDP 예제는 별도 클러스터에서 실행하세요. 공유 CRD의 버전/채널을 변경하기 전에 다른 컨트롤러를 검토하세요.
 
 기본 예제의 Namespace에는 `gateway-access: "true"`가 있습니다. 이는 **Namespace 레이블**이며 변경 권한은 Gateway 접근을 관리하는 운영자가 통제해야 합니다. `allowedRoutes`는 애플리케이션 클라이언트를 인증하지 않습니다.
 
@@ -551,9 +551,9 @@ spec:
 
 ### 타임아웃 및 재시도
 
-v1.6 Standard 스키마에는 `timeouts`가 있지만 `HTTPRoute.rules.retry`는 없습니다. Experimental 스키마에는 재시도 필드가 추가되며 별도의 admission·구현체 요구사항이 있습니다. 아래 예제는 GET 요청의 시간 예산만 설정합니다. `backendRequest`는 0이 아닌 전체 `request` 예산을 넘을 수 없습니다.
+Gateway API v1.7.0부터 Standard 스키마에 `timeouts`와 `HTTPRoute.rules.retry`가 모두 포함됩니다. v1.6 Standard 스키마에는 `timeouts`만 있었습니다. 재시도는 Extended 지원 수준입니다. `attempts`의 기본값은 `1`, 최소값은 `0`이며 `0`을 명시하면 해당 규칙의 재시도가 꺼집니다. `codes`는 400-599 값을 받으며 구현체는 500, 502, 503, 504를 반드시 지원해야 합니다. `backoff`는 구현체별로 동작하는 기본 간격입니다. `timeouts.request`를 설정하면 최초 요청과 모든 재시도가 그 시간 안에 끝나야 합니다. 이 필드에 의존하기 전에 컨트롤러의 적합성 보고서가 `HTTPRouteRetryCodes` 또는 `HTTPRouteRetryConnectionError`를 지원 기능으로 나열하고 관련 테스트를 `skippedTests`에 두지 않았는지 확인하세요. 아래 예제는 GET 요청의 시간 예산만 설정합니다. `backendRequest`는 0이 아닌 전체 `request` 예산을 넘을 수 없습니다.
 
-재시도 필드를 생략했다고 클라이언트, Gateway, 메시 프록시나 SDK가 재시도하지 않는다는 뜻은 아닙니다. 특히 비멱등 쓰기의 경우 적용되는 각 계층을 구성·검증하세요. Experimental v1.6의 `retry.attempts` 최소값은 1이므로 0을 넣어 재시도를 비활성화할 수 없습니다. 구현체의 문서화된 제어와 애플리케이션 멱등성 동작을 사용하세요.
+재시도 필드를 생략했다고 클라이언트, Gateway, 메시 프록시나 SDK가 재시도하지 않는다는 뜻은 아닙니다. 특히 비멱등 쓰기의 경우 적용되는 각 계층을 구성·검증하세요. v1.7 명세는 연결 오류 재시도를 안전한 경우에만 하도록 권고합니다. 구현체의 문서화된 제어와 애플리케이션 멱등성 동작을 사용하세요.
 
 ```yaml
 apiVersion: gateway.networking.k8s.io/v1
@@ -794,23 +794,31 @@ API 릴리스 채널, 기능의 Core/Extended/구현체별 지원 수준, 컨트
 
 | 확인한 구현체 | 검증된 범위와 주요 제약 |
 |---|---|
-| Istio **1.31.2** | HTTP/gRPC와 v1 TCP/TLS Route. UDP 리스너는 명시적으로 미지원. 구성 가능한 Envoy 데이터 플레인이지만 모든 Gateway API 확장 지원을 보장하지 않음 |
-| Cilium **1.20.3** | TCPRoute/UDPRoute를 포함한 Gateway API **1.6.3**. Cilium 네트워킹과 L7 처리용 Envoy를 함께 사용 |
-| Envoy Gateway **1.9.2** | Gateway API **1.6.1**, 공개된 Kubernetes 매트릭스는 **1.33–1.36**. 문서화된 전송 동작에 따른 UDP 라우팅과 TLS passthrough 지원 |
-| AWS Load Balancer Controller **3.6.0** | Gateway API **1.6.0**. ALB는 HTTP/gRPC, NLB는 L4 Route 처리. NLB 리스너별 가장 오래된 L4 Route만 적격이므로 리스너당 Route 하나 사용 |
-| AWS Gateway API Controller **2.1.3** | VPC Lattice 연동. v2.1은 Gateway API **1.5 이상** 요구. HTTPRoute, GRPCRoute, TLSRoute 지원. TCP 리소스 접근은 별도 Lattice 리소스 구성 모델이며 일반 TCPRoute/UDPRoute 지원을 의미하지 않음 |
-| Contour **1.33.7** | Gateway API **1.3.0**으로 빌드되고 릴리스에서 Kubernetes **1.32–1.34** 시험. HTTP/gRPC/TCP/TLS Route를 문서화하며 최신 번들을 임의 적용하지 말고 맞는 채널/프로비저닝 구성 사용 |
-| NGINX Gateway Fabric **2.8.0** | Gateway API **1.6.3**, 문서상 최소 Kubernetes **1.32**. v1 TCPRoute/UDPRoute 지원(2.7.0에서 추가). 지원 종료된 community ingress-nginx와 별도 제품 |
+| Istio **1.32.2** | Gateway API **1.7.0**으로 빌드. 1.32의 공식 지원 Kubernetes는 **1.33–1.37**. HTTP/gRPC와 v1 TCP/TLS Route. Istio 소스에 UDPRoute 미지원이 명시되어 있고 v1.7의 리스너 필터, 주소 routability, ClusterTrustBundle 기능도 건너뜀. v1.7 적합성 보고서(1.32.1, Experimental 채널)에 `HTTPRouteRetryCodes`와 `ListenerSet` 포함. 1.32.0에서 실험적 `XBackend` 지원 추가. 구성 가능한 Envoy 데이터 플레인이지만 모든 Gateway API 확장 지원을 보장하지 않음 |
+| Cilium **1.20.6** | TCPRoute/UDPRoute를 포함한 Gateway API **1.6.3**. Cilium 네트워킹과 L7 처리용 Envoy를 함께 사용 |
+| Envoy Gateway **1.10.1** | Gateway API **1.6.1**, v1.10의 공개 Kubernetes 매트릭스는 **1.34–1.37**. 문서화된 전송 동작에 따른 UDP 라우팅과 TLS passthrough 지원 |
+| AWS Load Balancer Controller **3.8.0** | Gateway API CRD **1.6.0** 기준으로 빌드(v3.6.0 이후 변경 없음). ALB는 HTTP/gRPC, NLB는 L4 Route 처리. NLB 리스너별 가장 오래된 L4 Route만 적격이며 컨트롤러는 TLSRoute에도 같은 규칙을 적용하므로 리스너당 Route 하나 사용 |
+| AWS Gateway API Controller **2.4.0** | VPC Lattice 연동. Gateway API **1.5** CRD 번들 지원. HTTPRoute, GRPCRoute, TLSRoute 지원이며 v2.3.0부터 네임스페이스 간 `backendRefs`에 ReferenceGrant 필요. TCP 리소스 접근은 별도 Lattice 리소스 구성 모델이며 일반 TCPRoute/UDPRoute 지원을 의미하지 않음 |
+| Contour **1.33.8** | Gateway API **1.3.0**으로 빌드되고 릴리스에서 Kubernetes **1.35–1.37** 시험. HTTP/gRPC/TCP/TLS Route를 문서화하며 최신 번들을 임의 적용하지 말고 맞는 채널/프로비저닝 구성 사용 |
+| NGINX Gateway Fabric **2.9.2** | Gateway API **1.7.0**(2.9.0부터), 문서상 최소 Kubernetes **1.32**. v1 TCPRoute/UDPRoute 지원(2.7.0에서 추가). v1.7 적합성 보고서(2.9.0, Experimental 채널)에 UDP 프로파일 포함. 지원 종료된 community ingress-nginx와 별도 제품 |
 
-버전 없는 지원/미지원 표 대신 확인한 버전의 범위를 제시합니다. 개별 필터, TLS 정책, 확장과 운영 요구사항은 구현체 문서를 확인하세요. Contour에 포함된 호환성 페이지에는 1.33.7 전용 행이 없어, 위 API 의존성과 Kubernetes 범위는 정확한 릴리스의 모듈 파일과 릴리스 노트에서 확인했습니다.
+버전 없는 지원/미지원 표 대신 확인한 버전의 범위를 제시합니다. 개별 필터, TLS 정책, 확장과 운영 요구사항은 구현체 문서를 확인하세요. Contour 1.33.8의 API 의존성은 해당 릴리스의 `go.mod`, Kubernetes 범위는 릴리스 노트에서 확인했습니다. 적합성 보고서는 보고서에 적힌 구현체 버전과 채널에 대한 결과이며 이후 패치를 자동으로 보증하지 않습니다.
 
 ## AWS Load Balancer Controller의 Gateway API 지원
 
-Gateway API는 **2026-01-23의 LBC v3.0.0**에서 GA가 되었습니다. 기존 Ingress/Service API도 계속 지원하므로 컨트롤러 업그레이드와 Gateway 마이그레이션은 별도로 계획할 수 있습니다. 현재 v3.6.0의 호환 Gateway API 및 LBC Gateway CRD 요구사항은 [LBC 설치 문서](./03-aws-lb-controller.md)를 따르세요. EKS Auto Mode는 별도 관리형 구현이며 직접 관리하는 LBC의 기능을 그대로 Auto Mode 설명으로 사용할 수 없습니다.
+Gateway API는 **2026-01-23의 LBC v3.0.0**에서 GA가 되었습니다. 기존 Ingress/Service API도 계속 지원하므로 컨트롤러 업그레이드와 Gateway 마이그레이션은 별도로 계획할 수 있습니다. 현재 v3.8.0도 Gateway API CRD v1.6.0 기준으로 빌드되며 Gateway 가이드는 v1.6.0 Standard 번들을 설치합니다. 호환 LBC Gateway CRD 요구사항은 [LBC 설치 문서](./03-aws-lb-controller.md)를 따르세요. EKS Auto Mode는 별도 관리형 구현이며 직접 관리하는 LBC의 기능을 그대로 Auto Mode 설명으로 사용할 수 없습니다.
 
-지원이 종료된 컨트롤러는 2026년 3월 유지보수가 끝난 Kubernetes community **ingress-nginx**입니다. Kubernetes Ingress API나 F5의 다른 NGINX 제품이 종료되었다는 뜻은 아닙니다.
+지원이 종료된 컨트롤러는 2026년 3월 유지보수가 끝난 Kubernetes community **ingress-nginx**이며 GitHub 저장소는 현재 보관(읽기 전용) 상태입니다. Kubernetes Ingress API나 F5의 다른 NGINX 제품이 종료되었다는 뜻은 아닙니다.
 
 v3.0 릴리스 노트의 `keepTLSSecret=false` 우회 방법은 cert-manager 소유권 버그가 있는 **이전 버전을 계속 사용하는 사용자**에게 적용되었습니다. v3.0으로 업그레이드하면 추가 작업 없이 수정이 포함됩니다. 과거의 우회 방법을 모든 업그레이드에 적용하지 말고 현재 차트의 인증서 관리 옵션을 따르세요.
+
+### 2026년 12월 업데이트: LBC v3.7 및 v3.8
+
+- **CRD와 IAM**: v3.7.0과 v3.8.0 모두 LBC CRD를 갱신하므로 업그레이드할 때 AWS 제공 CRD 정의를 적용하세요. v3.7.0은 `ec2:ValidateSecurityGroupQuotasForInterface` 권한을, v3.8.0은 NLB QUIC 연결 ID 암호화를 위해 `elasticloadbalancing-nlb*` 시크릿으로 범위를 제한한 `secretsmanager:CreateSecret` 권한을 추가합니다.
+- **v3.7.0 알려진 문제**: `EnhancedDefaultBehavior`가 켜져 있으면 ALB mTLS 리스너 생성·갱신에 실패하며, Gateway 컨트롤러에서는 이 옵션이 기본으로 켜져 있습니다. v3.7.1 이상을 사용하세요.
+- **v3.7.0 NLB 기능**: 클라이언트 인증서 ID 필터를 포함한 NLB 상호 TLS, 소스 IP 리스너 규칙을 이용한 듀얼 스택 NLB 라우팅용 새 어노테이션. 릴리스 노트는 이를 Gateway API 기능으로 설명하지 않습니다.
+- **v3.8.0 관리형 보안 그룹 변경**: v3.8.0 이전에는 `LoadBalancerConfiguration`에 `sourceRanges` 없이 `securityGroupPrefixes`만 설정해도 각 리스너 포트에 `0.0.0.0/0`, `::/0`이 함께 열렸고, v3.8.0부터는 이 규칙이 조정 시 회수됩니다. v3.8.0 `LoadBalancerConfiguration` 문서에 따르면 관리형 보안 그룹은 `sourceRanges`가 설정되었거나 `securityGroupPrefixes`가 비어 있지 않은 경우를 제외하면 모든 인바운드(`0.0.0.0/0`, 듀얼 스택은 `::/0`도)를 허용합니다. 빈 `sourceRanges` 목록도 설정된 것으로 보며 어떤 CIDR도 허용하지 않습니다. 이전 버전에서는 `securityGroupPrefixes`와 함께 `sourceRanges: []`를 지정하면 같은 제한을 얻습니다. 모든 Gateway에 `sourceRanges`를 사설 CIDR로 지정하거나 CloudFront origin-facing 관리형 접두사 목록 `com.amazonaws.global.cloudfront.origin-facing` 같은 비어 있지 않은 `securityGroupPrefixes`를 지정하고, `0.0.0.0/0`은 절대 쓰지 마세요. 이 접두사 목록은 VPC 보안 그룹 할당량에 단일 규칙과 다르게 계산되므로 할당량을 먼저 확인하세요.
+- **v3.8.0 QUIC CID 암호화**: `TargetGroupConfiguration`의 `quicCidEncryption`, `quicCidEncryptionKeyDelivery`. 암호화 여부는 대상 그룹 생성 시 고정되므로 변경하면 대상 그룹이 교체됩니다.
 
 ### LBC v3.4.0 마이그레이션 도구
 
@@ -828,7 +836,7 @@ lbc-migrate -f ingress.yaml --output-dir ./gateway-output/
 
 변환기는 기존 Deployment/Service를 만들거나 모든 Ingress 어노테이션을 재검증하지 않습니다. 미지원 어노테이션, Service/IngressClassParams 재정의, 네임스페이스 간 IngressGroup 구성원, 규칙 우선순위와 TLS를 검토하세요. 기존 ALB에 연결된 외부 대상 그룹을 새 ALB에도 그대로 동시에 연결할 수 없으므로 호환되는 복제/전환 전략이 필요합니다.
 
-도구는 마이그레이션 절차를 제공하며 무중단을 보장하지 않습니다. [버전 고정 마이그레이션 가이드](https://github.com/kubernetes-sigs/aws-load-balancer-controller/blob/v3.6.0/docs/guide/ingress2gateway/migrate_from_ingress.md)와 [CLI 참조](https://github.com/kubernetes-sigs/aws-load-balancer-controller/blob/v3.6.0/docs/guide/ingress2gateway/lbc_migrate_reference.md)를 확인하세요.
+도구는 마이그레이션 절차를 제공하며 무중단을 보장하지 않습니다. [버전 고정 마이그레이션 가이드](https://github.com/kubernetes-sigs/aws-load-balancer-controller/blob/v3.8.0/docs/guide/ingress2gateway/migrate_from_ingress.md)와 [CLI 참조](https://github.com/kubernetes-sigs/aws-load-balancer-controller/blob/v3.8.0/docs/guide/ingress2gateway/lbc_migrate_reference.md)를 확인하세요.
 
 ## Ingress에서 Gateway API로 마이그레이션
 
@@ -1029,7 +1037,7 @@ HTTPRoute 백엔드 가중치는 **선택된 Gateway 내부**의 트래픽을 �
 
 ### AWS Gateway API Controller (VPC Lattice)
 
-[VPC Lattice 문서](./02-vpc-lattice.md)의 설치된 컨트롤러, 검토된 `AWS_IAM` 정책이 있는 `my-network` 서비스 네트워크, 호출자 권한과 `service-stable:8080` 백엔드를 사용합니다. Gateway 이름은 네트워크를 선택하며 생성하지 않습니다. 이 별도 Route에는 고유 Lattice 서비스와 도메인이 생깁니다. 아래 IAMAuthPolicy는 해당 서비스를 보호하며 조정 중 네트워크 정책도 유지해야 합니다. Route의 할당 도메인을 조회하고 본문의 서명된 HTTPS 클라이언트를 사용하세요. `unused` 인증서 참조는 이 컨트롤러의 문서화된 AWS 관리형 인증서 동작이며 일반적인 Kubernetes Secret 로딩 방식이 아닙니다.
+[VPC Lattice 문서](./02-vpc-lattice.md)의 설치된 컨트롤러, 검토된 `AWS_IAM` 정책이 있는 `my-network` 서비스 네트워크, 호출자 권한과 `service-stable:8080` 백엔드를 사용합니다. Gateway 이름은 네트워크를 선택하며 생성하지 않습니다. 이 별도 Route에는 고유 Lattice 서비스와 도메인이 생깁니다. 아래 IAMAuthPolicy는 해당 서비스를 보호하며 조정 중 네트워크 정책도 유지해야 합니다. Route의 할당 도메인을 조회하고 본문의 서명된 HTTPS 클라이언트를 사용하세요. `unused` 인증서 참조는 이 컨트롤러의 문서화된 AWS 관리형 인증서 동작이며 일반적인 Kubernetes Secret 로딩 방식이 아닙니다. 이 예제의 백엔드는 Route와 같은 네임스페이스에 있습니다. 컨트롤러 v2.3.0부터 HTTPRoute, GRPCRoute, TLSRoute의 네임스페이스 간 `backendRef`에는 ReferenceGrant가 필요하며, 없으면 Route가 `ResolvedRefs=False`(`RefNotPermitted`)를 보고하고 해당 백엔드로 트래픽이 가지 않습니다.
 
 ```yaml
 apiVersion: gateway.networking.k8s.io/v1
@@ -1175,20 +1183,31 @@ spec:
 
 ### 채널과 API 버전의 구분
 
-| Gateway API v1.6.0 번들 | 포함 리소스/필드 |
+| Gateway API v1.7.1 번들 | 포함 리소스/필드 |
 |---|---|
-| Standard | GatewayClass, Gateway, HTTPRoute, GRPCRoute, TLSRoute, TCPRoute, UDPRoute, ReferenceGrant, BackendTLSPolicy, ListenerSet |
-| Experimental | Standard 내용에 HTTPRoute retry/session persistence 같은 실험 필드와 XBackend, XBackendTrafficPolicy, XMesh 추가 |
+| Standard | GatewayClass, Gateway, HTTPRoute(v1.7.0부터 `retry` 포함), GRPCRoute, TLSRoute, TCPRoute, UDPRoute, ReferenceGrant, BackendTLSPolicy, ListenerSet |
+| Experimental | Standard 내용에 HTTPRoute session persistence, Gateway 리스너 `filters`와 주소 `routability` 같은 실험 필드와 XBackend, XBackendTrafficPolicy, XMesh, XTelemetryPolicy 추가 |
 
-현재 Standard 예제의 Route 유형은 `v1`을 사용합니다. v1.6.0 Standard 번들은 이전 TLSRoute/TCPRoute/UDPRoute alpha 버전을 더 이상 **제공하지 않습니다**. Experimental 번들은 일부 deprecated 버전을 계속 제공하므로 거기에서 동작하는 매니페스트가 Standard에서도 동작한다고 판단할 수 없습니다.
+현재 Standard 예제의 Route 유형은 `v1`을 사용합니다. v1.6.0과 v1.7.1 Standard 번들은 이전 TLSRoute/TCPRoute/UDPRoute alpha 버전을 **제공하지 않습니다**. Experimental 번들은 일부 deprecated 버전을 계속 제공하므로 거기에서 동작하는 매니페스트가 Standard에서도 동작한다고 판단할 수 없습니다.
 
-ReferenceGrant는 “Standard이면 v1만 사용한다”의 반례입니다. v1.6.0 번들은 `v1`과 `v1beta1`을 모두 제공하며 저장 버전은 `v1beta1`입니다. 이 문서의 ReferenceGrant 예제는 제공 중인 beta 버전을 유지합니다.
+ReferenceGrant는 “Standard이면 v1만 사용한다”의 반례입니다. v1.7.1 번들도 v1.6.0처럼 `v1`과 `v1beta1`을 모두 제공하며 저장 버전은 `v1beta1`입니다. 이 문서의 ReferenceGrant 예제는 제공 중인 beta 버전을 유지합니다.
 
 새 실험적 X 리소스는 `gateway.networking.x-k8s.io`를 사용합니다. 기존 리소스의 실험 필드는 여전히 `gateway.networking.k8s.io`에 있을 수 있으므로 Experimental 전체가 다른 그룹으로 옮겨진 것은 아닙니다. Standard와 호환성 보장도 다르며 admission 정책이 채널/필드 경계를 보호합니다. 변경을 강제하려고 공유 CRD나 admission 정책을 삭제하지 말고 공개된 업그레이드 절차를 검토하세요.
 
 ### v1.6 릴리스 맥락
 
 Gateway API v1.6.0은 **UTC 2026-06-29 / KST 2026-06-30**에 공개되었습니다. TCPRoute와 UDPRoute가 Standard `v1`으로 승격되었고 GRPCRoute와 TLSRoute도 현재 Standard 번들에 포함됩니다. 최신 카탈로그 버전을 호환성과 동일시하지 말고 선택한 구현체가 지원하는 번들/채널을 사용하세요.
+
+### 2026년 12월 업데이트: Gateway API v1.7
+
+Gateway API v1.7.0은 **UTC 2026-10-29**, v1.7.1은 **UTC 2026-12-18**에 공개되었습니다. v1.7.1은 BackendTLSPolicy 적합성 테스트의 오타를 고치고 ExternalAuth 보안 수정을 릴리스 브랜치에 백포트했으며, 릴리스 노트에는 수정 내용이 더 자세히 나와 있지 않습니다.
+
+- **v1.7.0에서 Standard로 이동**: HTTPRoute 재시도 구성(`codes`, `attempts`, 구현체별 `backoff`)과 `HTTPRouteRetryCodes`, `HTTPRouteRetryConnectionError` 기능, HTTPRoute·GRPCRoute 규칙 `name` 고유성 검증, BackendTLSPolicy SAN과 TLS 옵션, `TLSRouteMixedMode` 기능.
+- **새 실험 필드와 API**: 주소별 Gateway `routability`, Gateway와 ListenerSet 리스너의 라우팅 전 `filters`, BackendTLSPolicy와 프런트엔드 TLS 검증의 `caCertificateRefs`를 통한 ClusterTrustBundle 참조, 분산 트레이싱용 `XTelemetryPolicy`. session persistence는 이제 `XBackend`에서 구성하며 Route 인라인과 BackendTrafficPolicy 연결 지점은 deprecated입니다.
+- **Experimental 호환성 깨짐**: SessionPersistence의 `sessionName`이 `cookie.name` 또는 `header.name`으로 이동했고 쿠키 경로 기본값이 `/`가 되었습니다. `XBackend`의 `spec.port.port`는 `spec.port.number`로 바뀌었습니다. Standard 채널에는 영향이 없습니다.
+- **적합성 기능**: `HTTPRouteRetry`, `HTTPRouteRetryBackendTimeout`이 제거되고 `HTTPRouteRetryCodes`가 추가되었습니다.
+- **다운그레이드 방지**: v1.7.1 번들의 `safe-upgrades.gateway.networking.k8s.io` ValidatingAdmissionPolicy는 번들 버전이 v1.7.0보다 오래된 CRD를 거부합니다. 공유 CRD를 클러스터의 컨트롤러보다 먼저 올리지 마세요. 예를 들어 LBC v3.8.0은 여전히 v1.6.0 번들을 안내합니다.
+- **2026-12-19 기준 구현체 반영 현황**: Istio 1.32와 NGINX Gateway Fabric 2.9는 v1.7.0 기준으로 빌드됩니다. Envoy Gateway 1.10(v1.6.1), Cilium 1.20.6(v1.6.3), LBC v3.8.0(v1.6.0), AWS Gateway API Controller 2.4.0(v1.5 번들), Contour 1.33.8(v1.3.0)은 아직 옮기지 않았습니다.
 
 ## Ingress API 비교
 
@@ -1258,15 +1277,28 @@ spec:
 - [Gateway API 공식 문서](https://gateway-api.sigs.k8s.io/)
 - [Gateway API GitHub](https://github.com/kubernetes-sigs/gateway-api)
 - [Istio Gateway API 지원](https://istio.io/latest/docs/tasks/traffic-management/ingress/gateway-api/)
-- [Cilium Gateway API](https://github.com/cilium/cilium/blob/v1.20.3/Documentation/network/servicemesh/gateway-api/gateway-api.rst)
-- [AWS Gateway API Controller](https://github.com/aws/aws-application-networking-k8s/tree/v2.1.3/docs)
+- [Cilium Gateway API](https://github.com/cilium/cilium/blob/v1.20.6/Documentation/network/servicemesh/gateway-api/gateway-api.rst) (2026-12-19 확인)
+- [AWS Gateway API Controller](https://github.com/aws/aws-application-networking-k8s/tree/v2.4.0/docs) (2026-12-19 확인)
 - [Envoy Gateway](https://gateway.envoyproxy.io/)
 
-- [Gateway API 1.6 versioning](https://github.com/kubernetes-sigs/gateway-api/blob/v1.6.0/site/content/en/docs/concepts/versioning.md)
-- [ReferenceGrant and attachment exceptions](https://github.com/kubernetes-sigs/gateway-api/blob/v1.6.0/site/content/en/reference/api-types/referencegrant.md)
-- [Envoy Gateway compatibility](https://github.com/envoyproxy/gateway/blob/v1.9.2/site/content/en/news/releases/matrix.md)
-- [NGINX Gateway Fabric 2.8 release](https://github.com/nginx/nginx-gateway-fabric/blob/v2.8.0/CHANGELOG.md)
-- [Contour 1.33.7 release](https://github.com/projectcontour/contour/releases/tag/v1.33.7)
+- [Gateway API 1.7 versioning](https://github.com/kubernetes-sigs/gateway-api/blob/v1.7.1/site/content/en/docs/concepts/versioning.md) (2026-12-19 확인)
+- [ReferenceGrant and attachment exceptions](https://github.com/kubernetes-sigs/gateway-api/blob/v1.7.1/site/content/en/reference/api-types/referencegrant.md) (2026-12-19 확인)
+- [Gateway API v1.7.0 릴리스 노트](https://github.com/kubernetes-sigs/gateway-api/releases/tag/v1.7.0) (2026-12-19 확인)
+- [Gateway API v1.7.1 릴리스 노트](https://github.com/kubernetes-sigs/gateway-api/releases/tag/v1.7.1) (2026-12-19 확인)
+- [Gateway API v1.7 적합성 보고서](https://github.com/kubernetes-sigs/gateway-api/tree/main/conformance/reports/v1.7) (2026-12-19 확인)
+- [Istio 1.32 발표](https://istio.io/latest/news/releases/1.32.x/announcing-1.32/) (2026-12-19 확인)
+- [Istio 1.32.0 변경 사항](https://istio.io/latest/news/releases/1.32.x/announcing-1.32/change-notes/) (2026-12-19 확인)
+- [Istio 1.32.2에서 건너뛰는 Gateway API 기능](https://github.com/istio/istio/blob/1.32.2/pilot/pkg/config/kube/gateway/supported_features.go) (2026-12-19 확인)
+- [Envoy Gateway compatibility](https://github.com/envoyproxy/gateway/blob/v1.10.1/site/content/en/news/releases/matrix.md) (2026-12-19 확인)
+- [NGINX Gateway Fabric 2.9 release](https://github.com/nginx/nginx-gateway-fabric/blob/v2.9.2/CHANGELOG.md) (2026-12-19 확인)
+- [Contour 1.33.8 release](https://github.com/projectcontour/contour/releases/tag/v1.33.8) (2026-12-19 확인)
+- [AWS Load Balancer Controller v3.8.0 릴리스](https://github.com/kubernetes-sigs/aws-load-balancer-controller/releases/tag/v3.8.0) (2026-12-19 확인)
+- [AWS Load Balancer Controller v3.7.0 릴리스](https://github.com/kubernetes-sigs/aws-load-balancer-controller/releases/tag/v3.7.0) (2026-12-19 확인)
+- [AWS Load Balancer Controller v3.7.1 릴리스](https://github.com/kubernetes-sigs/aws-load-balancer-controller/releases/tag/v3.7.1) (2026-12-19 확인)
+- [LBC Gateway LoadBalancerConfiguration (v3.8.0)](https://github.com/kubernetes-sigs/aws-load-balancer-controller/blob/v3.8.0/docs/guide/gateway/loadbalancerconfig.md) (2026-12-19 확인)
+- [AWS Gateway API Controller v2.3.0 릴리스](https://github.com/aws/aws-application-networking-k8s/releases/tag/v2.3.0) (2026-12-19 확인)
+- [CloudFront 관리형 접두사 목록](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/LocationsOfEdgeServers.html) (2026-12-19 확인)
+- [보관된 kubernetes/ingress-nginx 저장소](https://github.com/kubernetes/ingress-nginx) (2026-12-19 확인)
 - [Community ingress-nginx retirement](https://kubernetes.io/blog/2025/11/11/ingress-nginx-retirement/)
 
 - [Legacy ingress-nginx redirect and rewrite behavior](https://github.com/kubernetes/ingress-nginx/blob/main/docs/user-guide/nginx-configuration/annotations.md)
