@@ -1,6 +1,6 @@
 # Palo Alto and Fortinet NGFW Quiz
 
-> **Last Updated**: October 15, 2026
+> **Last Updated**: December 19, 2026
 
 [Read the chapter and primary sources](../../security/15-ngfw-paloalto-fortinet.md)
 
@@ -129,5 +129,69 @@
 **Answer: A) Measured business traffic with actual security/decryption profiles, N-1 capacity and latency/errors**
 
 **Explanation:** Control traffic mix, licensing, features, AZ paths and session conditions. No performance result was measured in this documentation update.
+
+</details>
+
+### 9. A new account must send VPC-to-VPC traffic through the central inspection firewall. Which connection supports that?
+
+- A) VPC peering to the inspection VPC, with routes that point at the firewall
+- B) A Transit Gateway attachment, with TGW route tables that send the flow through the inspection VPC
+- C) A separate Direct Connect gateway associated with the new VPC's virtual private gateway
+- D) AWS PrivateLink interface endpoints to an NLB endpoint service in each destination VPC
+
+<details>
+<summary>Show Answer</summary>
+
+**Answer: B) A Transit Gateway attachment, with TGW route tables that send the flow through the inspection VPC**
+
+**Explanation:** Peering is not transitive and does not support edge-to-edge routing, so traffic cannot hairpin through the inspection VPC. With a TGW, the TGW route tables decide whether the flow is inspected. PrivateLink (NLB endpoint service) exposes one service, and its endpoint-to-service hop does not pass central inspection.
+
+</details>
+
+### 10. A TGW is associated with a Direct Connect gateway. What does the data center learn about a newly attached VPC?
+
+- A) The new VPC CIDR, which the TGW advertises automatically
+- B) Nothing until a Site-to-Site VPN attachment is added
+- C) Only the allowed prefixes configured on that association
+- D) Every VPC CIDR attached to the shared TGW
+
+<details>
+<summary>Show Answer</summary>
+
+**Answer: C) Only the allowed prefixes configured on that association**
+
+**Explanation:** Route advertisement is separate from inspection: an existing `/8` or `/16` summary prefix can already cover the new range and make it routable from the first day, and the TGW route-table association and propagation decide whether the traffic arrives. Use a dedicated route table to keep the range separate.
+
+</details>
+
+### 11. A Direct Connect gateway is already associated with the shared TGW. The new VPC must reach the data center through its own virtual private gateway. What does it need?
+
+- A) An association between its virtual private gateway and the existing Direct Connect gateway
+- B) Only a change to the allowed prefixes on the existing TGW association
+- C) Nothing more, as long as its CIDR does not overlap the other VPCs
+- D) A separate Direct Connect gateway for its virtual private gateway
+
+<details>
+<summary>Show Answer</summary>
+
+**Answer: D) A separate Direct Connect gateway for its virtual private gateway**
+
+**Explanation:** A Direct Connect gateway that is already associated with a TGW cannot also take a virtual private gateway, and VPCs on one Direct Connect gateway cannot have overlapping CIDRs. On that path on-premises traffic enters the VPC directly over the private virtual interface and skips TGW-based inspection, so the data center firewall or controls inside the VPC must inspect the flow.
+
+</details>
+
+### 12. An account offers one internal API through AWS PrivateLink. Which hop never passes central inspection?
+
+- A) The hop from the interface endpoint to the service
+- B) The client's hop to the interface endpoint through the TGW
+- C) No hop; every PrivateLink flow passes the inspection VPC
+- D) Every hop, because PrivateLink traffic cannot cross the TGW
+
+<details>
+<summary>Show Answer</summary>
+
+**Answer: A) The hop from the interface endpoint to the service**
+
+**Explanation:** The endpoint-to-service hop does not pass central inspection, but clients that reach the interface endpoint through the TGW can still pass the inspection VPC on the way to it. Only the service's listener ports are exposed, connections start from the consumer side only, and CIDRs may overlap. Record in the PoC plan which hop the firewall logs cover.
 
 </details>

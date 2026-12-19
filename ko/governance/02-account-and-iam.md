@@ -1,6 +1,6 @@
 # Account 구성과 IAM 경계
 
-> **마지막 업데이트**: 2026년 9월 13일
+> **마지막 업데이트**: 2026년 12월 19일
 
 ## 1. Account partitioning: 무엇을 기준으로 나눌 것인가
 
@@ -86,6 +86,22 @@ Static access key는 role이나 federation을 지원하지 않는 legacy 연동�
 
 Pod Identity의 기본 association role은 클러스터 Account에 있습니다. targetRoleArn을 지정하면 두 role을 연결하지만, 지원 서비스의 resource policy가 이 source role을 직접 허용하는 방식도 가능합니다. IRSA는 대상 Account OIDC provider/role로 직접 연합할 수도 있습니다. role 재사용과 session tag·policy 설계에 따라 role 수가 달라지므로 “워크로드마다 반드시 2개”라는 산식을 사용하지 않습니다. AWS API용 workload role은 Kubernetes API 접근용 Access Entry와 별도로 계산합니다.
 
+### 계정 보안 기준선: 연락처, IMDS, access key
+
+흔히 놓치는 기준선 공백은 다음 네 가지입니다. 계정 생성 시 한 번이 아니라 모든 Account(IMDS는 사용하는 모든 Region)에 대해 정기적으로 확인합니다.
+
+| 공백 | 찾는 방법 | 조치와 가드레일 |
+|---|---|---|
+| Security 대체 연락처 미설정 | Security Hub CSPM control `Account.1`(AWS Config rule `security-account-information-provided`) 또는 `aws account get-alternate-contact --account-id <member> --alternate-contact-type SECURITY` | Organization의 all features와 AWS Account Management trusted access를 켠 뒤, management 또는 delegated admin Account에서 `aws account put-alternate-contact --account-id <member> --alternate-contact-type SECURITY ...`로 member 연락처를 설정합니다. management Account는 자기 ID를 지정할 수 없으므로 `--account-id` 없이 해당 Account에서 직접 설정합니다. 개인이 아닌 상시 확인되는 배포 목록을 사용합니다 |
+| 보안 이벤트 담당자 부재 | root 이메일, security 연락처, AWS Health abuse 이벤트, Security Incident Response case를 누가 읽는지 목록화 | detail-type `AWS Health Abuse Event`인 `aws.health` 이벤트를 EventBridge로 담당 큐·채널에 전달합니다. Health organizational view를 켜면 management 또는 delegated admin Account가 전체 Account 이벤트를 단일 feed로 받습니다. Security Incident Response는 incident response team 구성원에게 case 알림 이메일을 보내고 `aws.security-ir` 이벤트를 발행합니다 |
+| IMDSv1을 허용하는 instance | `ImdsV1Enabled` metric 또는 `describe-instances --filters Name=metadata-options.http-tokens,Values=optional`; 실제 IMDSv1 호출 수는 `MetadataNoToken` | `MetadataNoToken`이 계속 0이 될 때까지 소프트웨어를 갱신한 뒤 `modify-instance-metadata-options --http-tokens required`를 적용합니다. 새 instance에는 Region마다 `aws ec2 modify-instance-metadata-defaults --http-tokens required`, `--http-tokens-enforced enabled`, AMI `--imds-support v2.0`을 적용하고, 조직 전체에는 EC2 declarative policy(`instance_metadata_defaults`) 또는 `ec2:MetadataHttpTokens` 조건 SCP를 사용합니다 |
+| 미사용·미교체 IAM user access key | IAM credential report, `aws iam get-access-key-last-used`, IAM Access Analyzer unused access finding | 미사용 key는 비활성화 후 삭제합니다. 사람은 Identity Center(3절), 워크로드는 role(위 표)로 옮기고, 문서화된 예외만 남겨 교체합니다 |
+
+- **연락처**: 대체 연락처는 root 이메일에 추가되는 것이며, root 이메일은 계속 모든 연락을 받습니다. Security 연락처는 AWS Support와 다른 서비스 팀이 보내는 보안 관련 알림을 받습니다.
+- **IMDS 기본값**: Account 기본값은 새 instance에만 적용되고 실행 시 재정의할 수 있습니다. `--http-tokens-enforced enabled`는 조건에 맞지 않는 실행을 실패시킵니다. 두 설정 모두 기존 instance를 바꾸지 않습니다. AMI의 `imds-support v2.0`은 되돌릴 수 없습니다. declarative policy는 설정을 잠가 Account 관리자가 바꿀 수 없게 하며, SCP나 IAM policy에 `"Effect": "Deny"`와 `"NumericLessThan": {"ec2:RoleDelivery": "2.0"}` 조건을 두면 IMDSv1으로 받은 EC2 role credential로 서명한 API 호출이 거부됩니다. AWS 예시는 container host에 hop limit 2를 사용합니다. 일반 Pod가 노드 credential에 도달해도 되는지는 EKS 설계 결정이며 [워크로드 IAM 이전 실습 단계 6](../labs/security/17-eks-workload-identity-migration-lab.md)과 [Auto Mode NodeClass](../eks-auto-mode/02-nodepool-configuration.md)에서 다룹니다.
+- **Access key**: credential report는 Account 단위이며 최대 4시간마다 새로 생성되고, user당 처음 두 개의 access key만 포함하며 service-specific credential은 제외합니다. Unused access finding은 delegated admin Account에서 조직 전체로 실행할 수 있습니다. Well-Architected SEC02-BP05는 불가피한 장기 key를 최대 90일마다 교체하도록 권장합니다.
+- **대응**: 이벤트를 전달하기 전에 [사고 사례로 설계하는 다층 보안과 침해 대응](../security/13-defense-in-depth-incident-response.md)의 사고 대응 역할과 runbook을 먼저 지정합니다.
+
 ## 5. Kubernetes API 접근
 
 | 방식 | 구성 | 상태 |
@@ -113,3 +129,19 @@ Account와 IAM 경계가 정해졌다면, 그 위에서 EKS 클러스터를 몇 
 - [EKS shared subnet requirements](https://docs.aws.amazon.com/eks/latest/userguide/network-reqs.html)
 - [Unsharing subnets](https://docs.aws.amazon.com/vpc/latest/userguide/vpc-sharing-share-subnet-working-with.html)
 - [EKS resource-policy patterns](https://docs.aws.amazon.com/eks/latest/best-practices/subnets.html)
+- [Update the alternate contacts for your AWS account](https://docs.aws.amazon.com/accounts/latest/reference/manage-acct-update-contact-alternate.html) (2026-12-19 조회)
+- [PutAlternateContact API: management account `AccountId` 규칙](https://docs.aws.amazon.com/accounts/latest/APIReference/API_PutAlternateContact.html) (2026-12-19 조회)
+- [Security Hub CSPM controls for AWS accounts (Account.1)](https://docs.aws.amazon.com/securityhub/latest/userguide/account-controls.html) (2026-12-19 조회)
+- [AWS Health events in EventBridge](https://docs.aws.amazon.com/eventbridge/latest/ref/events-ref-health.html) (2026-12-19 조회)
+- [Aggregating AWS Health events across accounts](https://docs.aws.amazon.com/health/latest/ug/aggregate-events.html) (2026-12-19 조회)
+- [Validating your AWS Security Incident Response configuration](https://docs.aws.amazon.com/security-ir/latest/userguide/config-validation.html) (2026-12-19 조회)
+- [Using AWS Security Incident Response events](https://docs.aws.amazon.com/security-ir/latest/userguide/using-events.html) (2026-12-19 조회)
+- [Transition to IMDSv2](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/instance-metadata-transition-to-version-2.html) (2026-12-19 조회)
+- [EC2 example policies: require role credentials from IMDSv2](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ExamplePolicies_EC2.html) (2026-12-19 조회)
+- [Configure instance metadata options for new instances](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configuring-IMDS-new-instances.html) (2026-12-19 조회)
+- [AWS Organizations EC2 policies: Instance Metadata](https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_ec2_syntax.html) (2026-12-19 조회)
+- [IAM credential reports](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_getting-report.html) (2026-12-19 조회)
+- [get-access-key-last-used](https://docs.aws.amazon.com/cli/latest/reference/iam/get-access-key-last-used.html) (2026-12-19 조회)
+- [IAM Access Analyzer unused access findings](https://docs.aws.amazon.com/IAM/latest/UserGuide/access-analyzer-concepts.html) (2026-12-19 조회)
+- [IAM security best practices](https://docs.aws.amazon.com/IAM/latest/UserGuide/best-practices.html) (2026-12-19 조회)
+- [Well-Architected SEC02-BP05: Audit and rotate credentials periodically](https://docs.aws.amazon.com/wellarchitected/latest/security-pillar/sec_identities_audit.html) (2026-12-19 조회)

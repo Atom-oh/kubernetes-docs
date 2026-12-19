@@ -1,7 +1,7 @@
 # Kubernetes Gateway API
 
-> **API baseline**: Gateway API v1.6 Standard; select the exact bundle supported by your controller.
-> **Last Updated**: October 16, 2026
+> **API baseline**: Gateway API v1.7 Standard (latest patch v1.7.1); select the exact bundle supported by your controller.
+> **Last Updated**: December 19, 2026
 
 ## Overview
 
@@ -60,7 +60,7 @@ spec:
 
 A GatewayClass selects an already installed controller; creating the class does not install that controller. The definitions below are alternatives. Use a class whose `Accepted` condition is true, and replace the example class names with the accepted names in your cluster.
 
-`parametersRef` support and its group/kind depend on the implementation. For Istio 1.31, a per-Gateway ConfigMap goes under `Gateway.spec.infrastructure.parametersRef` in the Gateway's namespace. Class-wide defaults use a ConfigMap labeled `gateway.istio.io/defaults-for-class` in Istio's root namespace. The ALB→Istio example below demonstrates the per-Gateway form.
+`parametersRef` support and its group/kind depend on the implementation. For Istio 1.32 (rechecked against its release-1.32 Gateway API docs), a per-Gateway ConfigMap goes under `Gateway.spec.infrastructure.parametersRef` in the Gateway's namespace. Class-wide defaults use a ConfigMap labeled `gateway.istio.io/defaults-for-class` in Istio's root namespace. The ALB→Istio example below demonstrates the per-Gateway form.
 
 ### GatewayClass by Implementation
 
@@ -122,7 +122,7 @@ Gateway describes traffic-handling infrastructure and listeners. Its mapping to 
 
 These are separate configuration scenarios, not a single set of Routes to apply together. Overlapping Routes on the same host/listener can change precedence. Install the selected controller and its compatible CRDs first, create `gateway-system`, and provide the named Services, ready endpoints, and TLS Secrets. Certificates must cover the configured DNS names. Configure the data-plane Service exposure, DNS and network controls for the platform; a GatewayClass or a requested IP address does not reserve an external address by itself.
 
-The HTTP/gRPC/TCP/TLS examples use Istio 1.31. The UDP example uses a separate Envoy Gateway instance because Istio 1.31 explicitly rejects UDP listeners. Envoy Gateway 1.9 requires Gateway API 1.6.1 and its published Kubernetes version combination. Review shared CRDs before changing their version/channel.
+The HTTP/gRPC/TCP/TLS examples use Istio 1.32. The UDP example uses a separate Envoy Gateway 1.10 instance because Istio rejects the `UDP` listener protocol (rechecked in the 1.32.2 source). Envoy Gateway 1.10 is compiled against Gateway API 1.6.1 and lists Kubernetes 1.34–1.37. Istio 1.32 is built against Gateway API 1.7.0 and its docs install the v1.7.0 CRDs, and the v1.7.1 `safe-upgrades` admission policy rejects older CRD bundles. Gateway API CRDs are cluster-wide, so a cluster running both controllers needs one bundle that both document. The versions checked here do not document a common bundle, so run the UDP example in a separate cluster. Review shared CRDs before changing their version/channel.
 
 The Namespace in the basic example has `gateway-access: "true"`. This is a **Namespace label**, and permission to change it should stay with the administrators controlling Gateway access. `allowedRoutes` does not authenticate application clients.
 
@@ -551,9 +551,9 @@ spec:
 
 ### Timeouts and Retries
 
-The v1.6 Standard schema includes `timeouts`; it does not include `HTTPRoute.rules.retry`. Experimental schemas add retry fields and have separate admission/implementation requirements. The example below only sets budgets for GET requests: `backendRequest` must not exceed the nonzero total `request` budget.
+Since Gateway API v1.7.0, the Standard schema includes both `timeouts` and `HTTPRoute.rules.retry`; the v1.6 Standard schema had only `timeouts`. Retry has Extended support: `attempts` defaults to `1` and has a minimum of `0`, and an explicit `0` disables retries for that rule. `codes` accepts 400-599, and implementations must support 500, 502, 503 and 504. `backoff` is an implementation-specific base interval. When `timeouts.request` is set, the initial request and all retries must fit inside it. Before relying on the field, check that your controller's conformance report lists `HTTPRouteRetryCodes` or `HTTPRouteRetryConnectionError` as a supported feature and does not list the related tests under `skippedTests`. The example below only sets budgets for GET requests: `backendRequest` must not exceed the nonzero total `request` budget.
 
-Omitting a retry field does not prove that a client, gateway, mesh proxy or SDK will never retry. Configure and verify each applicable layer, especially for non-idempotent writes. A retry count of zero is not a valid way to disable the experimental v1.6 `retry.attempts` field, whose minimum is one. Use the implementation's documented controls and application idempotency behavior.
+Omitting a retry field does not prove that a client, gateway, mesh proxy or SDK will never retry. Configure and verify each applicable layer, especially for non-idempotent writes. The v1.7 specification says implementations should retry on connection errors only when it is safe to do so. Use the implementation's documented controls and application idempotency behavior.
 
 ```yaml
 apiVersion: gateway.networking.k8s.io/v1
@@ -794,23 +794,31 @@ The API's release channel, a feature's Core/Extended/implementation-specific sup
 
 | Implementation checked | Verified scope and important limits |
 |---|---|
-| Istio **1.31.2** | HTTP/gRPC and v1 TCP/TLS routes; UDP listeners are explicitly unsupported. Configurable Envoy data plane, not a guarantee that every Gateway API extension is supported |
-| Cilium **1.20.3** | Gateway API **1.6.3**, including TCPRoute/UDPRoute; combines Cilium networking with Envoy for L7 processing |
-| Envoy Gateway **1.9.2** | Gateway API **1.6.1**; published Kubernetes matrix is **1.33–1.36**. Supports UDP routing and TLS passthrough with their documented transport behavior |
-| AWS Load Balancer Controller **3.6.0** | Gateway API **1.6.0**; ALB handles HTTP/gRPC and NLB handles L4 routes. Only the oldest attached L4 Route is eligible per NLB listener; use one Route per listener |
-| AWS Gateway API Controller **2.1.3** | VPC Lattice integration; v2.1 requires Gateway API **1.5+**. HTTPRoute, GRPCRoute and TLSRoute are supported. TCP resource access is a separate Lattice resource-configuration model, not generic TCPRoute/UDPRoute support |
-| Contour **1.33.7** | Built with Gateway API **1.3.0** and release-tested on Kubernetes **1.32–1.34**. Documents HTTP/gRPC/TCP/TLS routes; use its matching channel/provisioning configuration rather than applying a newer bundle blindly |
-| NGINX Gateway Fabric **2.8.0** | Gateway API **1.6.3**, published Kubernetes minimum **1.32**; v1 TCPRoute/UDPRoute support (added in 2.7.0). Separate product from retired community ingress-nginx |
+| Istio **1.32.2** | Built against Gateway API **1.7.0**; 1.32 is supported on Kubernetes **1.33–1.37**. HTTP/gRPC and v1 TCP/TLS routes; Istio's source states it does not support UDPRoute, and it also skips the v1.7 listener filters, address routability and ClusterTrustBundle features. The v1.7 conformance report (1.32.1, Experimental channel) lists `HTTPRouteRetryCodes` and `ListenerSet`. 1.32.0 added experimental `XBackend` support. Configurable Envoy data plane, not a guarantee that every Gateway API extension is supported |
+| Cilium **1.20.6** | Gateway API **1.6.3**, including TCPRoute/UDPRoute; combines Cilium networking with Envoy for L7 processing |
+| Envoy Gateway **1.10.1** | Gateway API **1.6.1**; published Kubernetes matrix for v1.10 is **1.34–1.37**. Supports UDP routing and TLS passthrough with their documented transport behavior |
+| AWS Load Balancer Controller **3.8.0** | Built against Gateway API CRDs **1.6.0** (unchanged since v3.6.0); ALB handles HTTP/gRPC and NLB handles L4 routes. Only the oldest attached L4 Route is eligible per NLB listener, and the controller applies the same rule to TLSRoutes; use one Route per listener |
+| AWS Gateway API Controller **2.4.0** | VPC Lattice integration; supports the Gateway API **1.5** CRD bundle. HTTPRoute, GRPCRoute and TLSRoute are supported, and since v2.3.0 cross-namespace `backendRefs` require a ReferenceGrant. TCP resource access is a separate Lattice resource-configuration model, not generic TCPRoute/UDPRoute support |
+| Contour **1.33.8** | Built with Gateway API **1.3.0** and release-tested on Kubernetes **1.35–1.37**. Documents HTTP/gRPC/TCP/TLS routes; use its matching channel/provisioning configuration rather than applying a newer bundle blindly |
+| NGINX Gateway Fabric **2.9.2** | Gateway API **1.7.0** (since 2.9.0), published Kubernetes minimum **1.32**; v1 TCPRoute/UDPRoute support (added in 2.7.0). Its v1.7 conformance report (2.9.0, Experimental channel) includes the UDP profile. Separate product from retired community ingress-nginx |
 
-These notes replace a versionless yes/no feature grid. Consult each implementation's documentation for individual filters, TLS policies, extensions, supported versions and operating requirements. Contour's bundled compatibility page does not have a 1.33.7-specific row; the API dependency and Kubernetes range above are taken from that exact release's module file and release notes.
+These notes replace a versionless yes/no feature grid. Consult each implementation's documentation for individual filters, TLS policies, extensions, supported versions and operating requirements. For Contour 1.33.8, the API dependency comes from that release's `go.mod` and the Kubernetes range from its release notes. A conformance report covers the implementation version and channel it names; it does not certify later patches automatically.
 
 ## AWS Load Balancer Controller Gateway API Support
 
-Gateway API reached GA in **LBC v3.0.0 on 2026-01-23**. Existing Ingress and Service APIs remain supported, so a Gateway migration can be planned independently of the controller upgrade. Current v3.6.0 requires the compatible Gateway API and LBC Gateway CRDs described in the [LBC installation guide](./03-aws-lb-controller.md). EKS Auto Mode has a separate managed implementation; self-managed LBC features do not automatically describe Auto Mode.
+Gateway API reached GA in **LBC v3.0.0 on 2026-01-23**. Existing Ingress and Service APIs remain supported, so a Gateway migration can be planned independently of the controller upgrade. Current v3.8.0 is still built against Gateway API CRDs v1.6.0, and its Gateway guide installs the v1.6.0 Standard bundle. It also requires the compatible LBC Gateway CRDs described in the [LBC installation guide](./03-aws-lb-controller.md). EKS Auto Mode has a separate managed implementation; self-managed LBC features do not automatically describe Auto Mode.
 
-The retired controller is the Kubernetes community **ingress-nginx** project, whose maintenance ended in March 2026. This does not mean the Kubernetes Ingress API or F5's other NGINX products were retired.
+The retired controller is the Kubernetes community **ingress-nginx** project, whose maintenance ended in March 2026; its GitHub repository is now archived (read-only). This does not mean the Kubernetes Ingress API or F5's other NGINX products were retired.
 
 The `keepTLSSecret=false` workaround in v3.0 release notes applied to users **staying on older versions** affected by the cert-manager ownership bug. Users upgrading to v3.0 received the fix without that extra action. Follow the current chart's certificate-management options rather than applying the historical mitigation to every upgrade.
+
+### December 2026 Update: LBC v3.7 and v3.8
+
+- **CRDs and IAM**: v3.7.0 and v3.8.0 both update the LBC CRDs, so apply the AWS-vended CRD definitions when upgrading. v3.7.0 adds the `ec2:ValidateSecurityGroupQuotasForInterface` permission, and v3.8.0 adds `secretsmanager:CreateSecret` scoped to `elasticloadbalancing-nlb*` secrets for NLB QUIC connection ID encryption.
+- **v3.7.0 known issue**: v3.7.0 fails to create and update ALB mTLS listeners when `EnhancedDefaultBehavior` is enabled, which is the default for the Gateway controllers. Use v3.7.1 or later.
+- **v3.7.0 NLB features**: NLB mutual TLS with client certificate identity filters, and a new annotation for dual-stack NLB routing through source IP listener rules. The release notes do not describe them as Gateway API features.
+- **v3.8.0 managed security group change**: before v3.8.0, a `LoadBalancerConfiguration` that set `securityGroupPrefixes` without `sourceRanges` also opened `0.0.0.0/0` and `::/0` on each listener port; from v3.8.0 those rules are revoked on reconcile. Per the v3.8.0 `LoadBalancerConfiguration` docs, the managed security group allows all inbound traffic (`0.0.0.0/0`, and `::/0` for dual-stack load balancers) unless `sourceRanges` is set or `securityGroupPrefixes` is non-empty. An empty `sourceRanges` list counts as set and allows no CIDRs. On earlier versions, set `sourceRanges: []` next to `securityGroupPrefixes` to get the same restriction. For every Gateway, set `sourceRanges` to private CIDRs or a non-empty `securityGroupPrefixes`, for example the CloudFront origin-facing managed prefix list `com.amazonaws.global.cloudfront.origin-facing`, and never `0.0.0.0/0`. That prefix list counts against VPC security group quotas differently from a single rule, so check the quota first.
+- **v3.8.0 QUIC CID encryption**: `quicCidEncryption` and `quicCidEncryptionKeyDelivery` on `TargetGroupConfiguration`. Encryption is fixed at target group creation, so changing it replaces the target group.
 
 ### LBC v3.4.0 Migration Tools
 
@@ -828,7 +836,7 @@ lbc-migrate -f ingress.yaml --output-dir ./gateway-output/
 
 The converter does not generate the existing Deployments/Services or revalidate all Ingress annotations. Review unsupported annotations, Service/IngressClassParams overrides, cross-namespace IngressGroup membership, rule precedence and TLS settings. External target groups already associated with the old ALB cannot simply be attached to the new ALB simultaneously; plan a compatible duplicate/cutover strategy.
 
-The tools provide a migration workflow, not a zero-downtime guarantee. See the [versioned migration guide](https://github.com/kubernetes-sigs/aws-load-balancer-controller/blob/v3.6.0/docs/guide/ingress2gateway/migrate_from_ingress.md) and [CLI reference](https://github.com/kubernetes-sigs/aws-load-balancer-controller/blob/v3.6.0/docs/guide/ingress2gateway/lbc_migrate_reference.md).
+The tools provide a migration workflow, not a zero-downtime guarantee. See the [versioned migration guide](https://github.com/kubernetes-sigs/aws-load-balancer-controller/blob/v3.8.0/docs/guide/ingress2gateway/migrate_from_ingress.md) and [CLI reference](https://github.com/kubernetes-sigs/aws-load-balancer-controller/blob/v3.8.0/docs/guide/ingress2gateway/lbc_migrate_reference.md).
 
 ## Migrating from Ingress to Gateway API
 
@@ -1029,7 +1037,7 @@ HTTPRoute backend weights control traffic **inside the chosen Gateway**; the ded
 
 ### AWS Gateway API Controller (VPC Lattice)
 
-Use the installed controller, `my-network` service network with its reviewed `AWS_IAM` policy, caller permissions, and `service-stable:8080` backend from the [VPC Lattice guide](./02-vpc-lattice.md). The Gateway name selects the network; it does not create it. This separate Route has its own Lattice service and domain. The IAMAuthPolicy below secures that service; retain the network-level policy during reconciliation. Retrieve the assigned Route domain and use the guide's signed HTTPS client. The `unused` certificate reference follows this controller's documented AWS-managed-certificate behavior, not generic Kubernetes Secret loading.
+Use the installed controller, `my-network` service network with its reviewed `AWS_IAM` policy, caller permissions, and `service-stable:8080` backend from the [VPC Lattice guide](./02-vpc-lattice.md). The Gateway name selects the network; it does not create it. This separate Route has its own Lattice service and domain. The IAMAuthPolicy below secures that service; retain the network-level policy during reconciliation. Retrieve the assigned Route domain and use the guide's signed HTTPS client. The `unused` certificate reference follows this controller's documented AWS-managed-certificate behavior, not generic Kubernetes Secret loading. The backend here is in the Route's namespace. Since controller v2.3.0, a cross-namespace `backendRef` on HTTPRoute, GRPCRoute or TLSRoute needs a ReferenceGrant; without one the Route reports `ResolvedRefs=False` (`RefNotPermitted`) and that backend receives no traffic.
 
 ```yaml
 apiVersion: gateway.networking.k8s.io/v1
@@ -1175,20 +1183,31 @@ spec:
 
 ### Channel and API Version Are Separate
 
-| Gateway API v1.6.0 bundle | Included resources/fields |
+| Gateway API v1.7.1 bundle | Included resources/fields |
 |---|---|
-| Standard | GatewayClass, Gateway, HTTPRoute, GRPCRoute, TLSRoute, TCPRoute, UDPRoute, ReferenceGrant, BackendTLSPolicy and ListenerSet |
-| Experimental | The Standard content plus experimental fields such as HTTPRoute retry/session persistence, and XBackend, XBackendTrafficPolicy and XMesh |
+| Standard | GatewayClass, Gateway, HTTPRoute (including `retry` since v1.7.0), GRPCRoute, TLSRoute, TCPRoute, UDPRoute, ReferenceGrant, BackendTLSPolicy and ListenerSet |
+| Experimental | The Standard content plus experimental fields such as HTTPRoute session persistence and Gateway listener `filters` and address `routability`, and XBackend, XBackendTrafficPolicy, XMesh and XTelemetryPolicy |
 
-Current Standard examples use `v1` for the Route types. The v1.6.0 Standard bundle no longer **serves** the older TLSRoute/TCPRoute/UDPRoute alpha versions. The Experimental bundle still serves some deprecated versions, so a manifest working there does not prove it works with Standard.
+Current Standard examples use `v1` for the Route types. The v1.6.0 and v1.7.1 Standard bundles do not **serve** the older TLSRoute/TCPRoute/UDPRoute alpha versions. The Experimental bundle still serves some deprecated versions, so a manifest working there does not prove it works with Standard.
 
-ReferenceGrant is a useful counterexample to “Standard always means v1 only”: the v1.6.0 bundle serves both `v1` and `v1beta1`, with `v1beta1` as its storage version. The ReferenceGrant examples here retain the served beta version.
+ReferenceGrant is a useful counterexample to “Standard always means v1 only”: the v1.7.1 bundle, like v1.6.0, serves both `v1` and `v1beta1`, with `v1beta1` as its storage version. The ReferenceGrant examples here retain the served beta version.
 
 New experimental X resources use `gateway.networking.x-k8s.io`. Experimental fields on established resources can still be in `gateway.networking.k8s.io`; the entire Experimental channel did not move to another group. Its compatibility guarantees differ from Standard, and admission policies protect channel/field boundaries. Review the published upgrade procedure instead of deleting shared CRDs or admission policies to force a change.
 
 ### v1.6 Release Context
 
 Gateway API v1.6.0 was published on **2026-06-29 UTC / 2026-06-30 KST**. TCPRoute and UDPRoute graduated to Standard `v1`. GRPCRoute and TLSRoute are also in the current Standard bundle. Choose the bundle/channel supported by the selected implementation, rather than equating the newest catalog version with compatibility.
+
+### December 2026 Update: Gateway API v1.7
+
+Gateway API v1.7.0 was published on **2026-10-29 UTC**, and v1.7.1 on **2026-12-18 UTC**. v1.7.1 fixes a typo in a BackendTLSPolicy conformance test and backports ExternalAuth security fixes to the release branch; its release notes do not describe those fixes further.
+
+- **Moved to Standard in v1.7.0**: HTTPRoute retry configuration (`codes`, `attempts` and the implementation-specific `backoff`) with the `HTTPRouteRetryCodes` and `HTTPRouteRetryConnectionError` features; rule `name` uniqueness validation for HTTPRoute and GRPCRoute; BackendTLSPolicy SANs and TLS options; and the `TLSRouteMixedMode` feature.
+- **New experimental fields and APIs**: per-address Gateway `routability`, pre-routing listener `filters` on Gateway and ListenerSet listeners, ClusterTrustBundle references through `caCertificateRefs` in BackendTLSPolicy and frontend TLS validation, and `XTelemetryPolicy` for distributed tracing. Session persistence is now configured on `XBackend`, and the route-inline and BackendTrafficPolicy attachment points are deprecated.
+- **Experimental breaking changes**: SessionPersistence `sessionName` moved to `cookie.name` or `header.name`, and the cookie path now defaults to `/`. `XBackend` `spec.port.port` was renamed to `spec.port.number`. The Standard channel is not affected.
+- **Conformance features**: `HTTPRouteRetry` and `HTTPRouteRetryBackendTimeout` were removed, and `HTTPRouteRetryCodes` was added.
+- **Downgrade guard**: the v1.7.1 bundle's `safe-upgrades.gateway.networking.k8s.io` ValidatingAdmissionPolicy denies CRDs whose bundle version is older than v1.7.0. Do not upgrade shared CRDs ahead of the controllers in the cluster. For example, LBC v3.8.0 still documents the v1.6.0 bundle.
+- **Implementation adoption as of 2026-12-19**: Istio 1.32 and NGINX Gateway Fabric 2.9 are built against v1.7.0. Envoy Gateway 1.10 (v1.6.1), Cilium 1.20.6 (v1.6.3), LBC v3.8.0 (v1.6.0), the AWS Gateway API Controller 2.4.0 (v1.5 bundle) and Contour 1.33.8 (v1.3.0) have not moved yet.
 
 ## Comparison with Ingress API
 
@@ -1258,15 +1277,28 @@ spec:
 - [Gateway API Official Documentation](https://gateway-api.sigs.k8s.io/)
 - [Gateway API GitHub](https://github.com/kubernetes-sigs/gateway-api)
 - [Istio Gateway API Support](https://istio.io/latest/docs/tasks/traffic-management/ingress/gateway-api/)
-- [Cilium Gateway API](https://github.com/cilium/cilium/blob/v1.20.3/Documentation/network/servicemesh/gateway-api/gateway-api.rst)
-- [AWS Gateway API Controller](https://github.com/aws/aws-application-networking-k8s/tree/v2.1.3/docs)
+- [Cilium Gateway API](https://github.com/cilium/cilium/blob/v1.20.6/Documentation/network/servicemesh/gateway-api/gateway-api.rst) (accessed 2026-12-19)
+- [AWS Gateway API Controller](https://github.com/aws/aws-application-networking-k8s/tree/v2.4.0/docs) (accessed 2026-12-19)
 - [Envoy Gateway](https://gateway.envoyproxy.io/)
 
-- [Gateway API 1.6 versioning](https://github.com/kubernetes-sigs/gateway-api/blob/v1.6.0/site/content/en/docs/concepts/versioning.md)
-- [ReferenceGrant and attachment exceptions](https://github.com/kubernetes-sigs/gateway-api/blob/v1.6.0/site/content/en/reference/api-types/referencegrant.md)
-- [Envoy Gateway compatibility](https://github.com/envoyproxy/gateway/blob/v1.9.2/site/content/en/news/releases/matrix.md)
-- [NGINX Gateway Fabric 2.8 release](https://github.com/nginx/nginx-gateway-fabric/blob/v2.8.0/CHANGELOG.md)
-- [Contour 1.33.7 release](https://github.com/projectcontour/contour/releases/tag/v1.33.7)
+- [Gateway API 1.7 versioning](https://github.com/kubernetes-sigs/gateway-api/blob/v1.7.1/site/content/en/docs/concepts/versioning.md) (accessed 2026-12-19)
+- [ReferenceGrant and attachment exceptions](https://github.com/kubernetes-sigs/gateway-api/blob/v1.7.1/site/content/en/reference/api-types/referencegrant.md) (accessed 2026-12-19)
+- [Gateway API v1.7.0 release notes](https://github.com/kubernetes-sigs/gateway-api/releases/tag/v1.7.0) (accessed 2026-12-19)
+- [Gateway API v1.7.1 release notes](https://github.com/kubernetes-sigs/gateway-api/releases/tag/v1.7.1) (accessed 2026-12-19)
+- [Gateway API v1.7 conformance reports](https://github.com/kubernetes-sigs/gateway-api/tree/main/conformance/reports/v1.7) (accessed 2026-12-19)
+- [Istio 1.32 announcement](https://istio.io/latest/news/releases/1.32.x/announcing-1.32/) (accessed 2026-12-19)
+- [Istio 1.32.0 change notes](https://istio.io/latest/news/releases/1.32.x/announcing-1.32/change-notes/) (accessed 2026-12-19)
+- [Istio 1.32.2 skipped Gateway API features](https://github.com/istio/istio/blob/1.32.2/pilot/pkg/config/kube/gateway/supported_features.go) (accessed 2026-12-19)
+- [Envoy Gateway compatibility](https://github.com/envoyproxy/gateway/blob/v1.10.1/site/content/en/news/releases/matrix.md) (accessed 2026-12-19)
+- [NGINX Gateway Fabric 2.9 release](https://github.com/nginx/nginx-gateway-fabric/blob/v2.9.2/CHANGELOG.md) (accessed 2026-12-19)
+- [Contour 1.33.8 release](https://github.com/projectcontour/contour/releases/tag/v1.33.8) (accessed 2026-12-19)
+- [AWS Load Balancer Controller v3.8.0 release](https://github.com/kubernetes-sigs/aws-load-balancer-controller/releases/tag/v3.8.0) (accessed 2026-12-19)
+- [AWS Load Balancer Controller v3.7.0 release](https://github.com/kubernetes-sigs/aws-load-balancer-controller/releases/tag/v3.7.0) (accessed 2026-12-19)
+- [AWS Load Balancer Controller v3.7.1 release](https://github.com/kubernetes-sigs/aws-load-balancer-controller/releases/tag/v3.7.1) (accessed 2026-12-19)
+- [LBC Gateway LoadBalancerConfiguration (v3.8.0)](https://github.com/kubernetes-sigs/aws-load-balancer-controller/blob/v3.8.0/docs/guide/gateway/loadbalancerconfig.md) (accessed 2026-12-19)
+- [AWS Gateway API Controller v2.3.0 release](https://github.com/aws/aws-application-networking-k8s/releases/tag/v2.3.0) (accessed 2026-12-19)
+- [CloudFront managed prefix list](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/LocationsOfEdgeServers.html) (accessed 2026-12-19)
+- [Archived kubernetes/ingress-nginx repository](https://github.com/kubernetes/ingress-nginx) (accessed 2026-12-19)
 - [Community ingress-nginx retirement](https://kubernetes.io/blog/2025/11/11/ingress-nginx-retirement/)
 
 - [Legacy ingress-nginx redirect and rewrite behavior](https://github.com/kubernetes/ingress-nginx/blob/main/docs/user-guide/nginx-configuration/annotations.md)
