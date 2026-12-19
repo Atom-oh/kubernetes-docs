@@ -1,7 +1,7 @@
 # ClickHouse on EKS Measured Benchmark
 
 > **Recorded Test Environment**: ClickHouse 24.8 (as measured; the 24.x series is now end-of-life, see the version note under Test environment), Kubernetes 1.36 (Amazon EKS)
-> **Last Updated**: October 12, 2026
+> **Last Updated**: December 19, 2026
 
 Every benchmark report says "ClickHouse is fast", but it's surprisingly hard to find numbers measured on **an ordinary EKS node with a default gp3 volume**. This document loads 100 million Kubernetes log rows into a deliberately modest environment (a 4 vCPU node and a default-configuration gp3 100 GiB volume) and measures what happens. These are reported historical results. This page does not include the complete original query_log, every exact query or cache state, so identical numbers are not guaranteed. Preserve exact SQL, settings, versions and raw results for the new-run examples below.
 
@@ -38,7 +38,7 @@ The environment is intentionally unglamorous. The question this benchmark asks i
 
 ### Deployment manifest
 
-This **rerun** example uses supported LTS 26.3.33.24; historical 24.8 measurements remain unchanged. It requires regular EC2 EBS CSI/IAM and PVC provisioning. Preserve the default user's network restriction and benchmark through a localhost client inside `kubectl exec`. Record the image digest, EBS configuration and actual CPU/memory usage.
+This **rerun** example uses supported LTS 26.3.79.6; historical 24.8 measurements remain unchanged. It requires regular EC2 EBS CSI/IAM and PVC provisioning. Preserve the default user's network restriction and benchmark through a localhost client inside `kubectl exec`. Record the image digest, EBS configuration and actual CPU/memory usage.
 
 ```yaml
 apiVersion: v1
@@ -83,7 +83,7 @@ spec:
     node.kubernetes.io/instance-type: m5.xlarge
   containers:
     - name: clickhouse
-      image: clickhouse/clickhouse-server:26.3.33.24
+      image: clickhouse/clickhouse-server:26.3.79.6
       resources:
         requests: { cpu: "2500m", memory: 9Gi }
         limits: { cpu: "3500m", memory: 12Gi }
@@ -309,3 +309,4 @@ Export results outside the cluster before deleting the dedicated `bench-database
 - [Data skipping indexes](https://clickhouse.com/docs/optimize/skipping-indexes)
 - [Partial count optimization](https://github.com/ClickHouse/ClickHouse/pull/60463)
 - [EBS pricing](https://aws.amazon.com/ebs/pricing/)
+- [ClickHouse 26.3 LTS release v26.3.79.6-lts](https://github.com/ClickHouse/ClickHouse/releases/tag/v26.3.79.6-lts) (accessed 2026-12-19)

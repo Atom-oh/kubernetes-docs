@@ -1,7 +1,7 @@
 # ClickHouse on EKS 실측 벤치마크
 
 > **기존 측정 환경**: ClickHouse 24.8 (측정 당시 버전이며 24.x 계열은 현재 지원 종료, 테스트 환경의 버전 안내 참고), Kubernetes 1.36 (Amazon EKS)
-> **마지막 업데이트**: 2026년 10월 12일
+> **마지막 업데이트**: 2026년 12월 19일
 
 "ClickHouse는 빠르다"는 말은 벤치마크 보고서마다 나오지만, **EKS의 평범한 노드 하나와 기본 gp3 볼륨**에서 어느 정도인지 직접 잰 숫자는 찾기 어렵습니다. 이 문서는 4 vCPU 노드 + 기본 설정 gp3 100 GiB라는 의도적으로 소박한 환경에 Kubernetes 로그 1억 행을 넣고 측정한 결과입니다. 수치는 기존 실행의 보고값입니다. 원시 query_log와 당시의 모든 쿼리·캐시 상태가 이 문서에 포함된 것은 아니므로 동일한 숫자의 재현을 보장하지 않습니다. 아래 새 실행 예제에서는 실제 SQL·설정·버전·원시 결과를 함께 보관합니다.
 
@@ -38,7 +38,7 @@
 
 ### 배포 매니페스트
 
-아래는 **재실행용** 예제이며 검토 시점 지원 LTS인 26.3.33.24를 사용합니다. 원래 24.8 측정값은 유지합니다. 일반 EC2 노드의 EBS CSI 드라이버·IAM 권한과 PVC 프로비저닝이 필요합니다. 기본 사용자의 외부 접근 제한을 유지하고 `kubectl exec` 안의 localhost 클라이언트로 측정합니다. 이미지 digest·fio/EBS 설정·실제 CPU/메모리 사용도 기록합니다.
+아래는 **재실행용** 예제이며 검토 시점 지원 LTS인 26.3.79.6을 사용합니다. 원래 24.8 측정값은 유지합니다. 일반 EC2 노드의 EBS CSI 드라이버·IAM 권한과 PVC 프로비저닝이 필요합니다. 기본 사용자의 외부 접근 제한을 유지하고 `kubectl exec` 안의 localhost 클라이언트로 측정합니다. 이미지 digest·fio/EBS 설정·실제 CPU/메모리 사용도 기록합니다.
 
 ```yaml
 apiVersion: v1
@@ -83,7 +83,7 @@ spec:
     node.kubernetes.io/instance-type: m5.xlarge
   containers:
     - name: clickhouse
-      image: clickhouse/clickhouse-server:26.3.33.24
+      image: clickhouse/clickhouse-server:26.3.79.6
       resources:
         requests: { cpu: "2500m", memory: 9Gi }
         limits: { cpu: "3500m", memory: 12Gi }
@@ -309,3 +309,4 @@ kubectl exec -i -n bench-database clickhouse -- \
 - [Data skipping indexes](https://clickhouse.com/docs/optimize/skipping-indexes)
 - [Partial count optimization](https://github.com/ClickHouse/ClickHouse/pull/60463)
 - [EBS pricing](https://aws.amazon.com/ebs/pricing/)
+- [ClickHouse 26.3 LTS 릴리스 v26.3.79.6-lts](https://github.com/ClickHouse/ClickHouse/releases/tag/v26.3.79.6-lts) (2026-12-19 확인)

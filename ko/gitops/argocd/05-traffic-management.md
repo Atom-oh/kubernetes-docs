@@ -1,7 +1,7 @@
 # ArgoCD 트래픽 관리
 
-> **검토 기준**: Argo CD 3.5.2, Argo Rollouts 1.10.0, Helm chart 2.43.1. 릴리스 노트 검토 후 Argo CD 3.5.4와 chart 2.43.6(Rollouts는 1.10.0 유지)으로 갱신(예제 재실행 안 함)
-> **마지막 업데이트**: 2026년 10월 12일
+> **검토 기준**: Argo CD 3.5.2, Argo Rollouts 1.10.2, Helm chart 2.43.12(Rollouts와 chart는 1.10.0, 2.43.6에서 갱신, 예제 재실행 안 함)
+> **마지막 업데이트**: 2026년 12월 19일
 
 ## 목차
 
@@ -38,7 +38,7 @@ Argo Rollouts는 Kubernetes를 위한 프로그레시브 딜리버리(Progressiv
 
 ```bash
 set -euo pipefail
-ROLLOUTS_VERSION=v1.10.0
+ROLLOUTS_VERSION=v1.10.2
 kubectl create namespace argo-rollouts --dry-run=client -o yaml | kubectl apply -f -
 kubectl apply --server-side -n argo-rollouts \
   -f "https://github.com/argoproj/argo-rollouts/releases/download/${ROLLOUTS_VERSION}/install.yaml"
@@ -49,7 +49,7 @@ kubectl rollout status deployment/argo-rollouts -n argo-rollouts --timeout=180s
 
 ```bash
 set -euo pipefail
-ROLLOUTS_VERSION=v1.10.0
+ROLLOUTS_VERSION=v1.10.2
 case "$(uname -s)" in
   Linux) plugin_os=linux ;;
   Darwin) plugin_os=darwin ;;
@@ -108,11 +108,11 @@ dashboard:
 helm repo add argo https://argoproj.github.io/argo-helm
 helm repo update argo
 helm upgrade --install argo-rollouts argo/argo-rollouts \
-  --version 2.43.6 --namespace argo-rollouts --create-namespace \
+  --version 2.43.12 --namespace argo-rollouts --create-namespace \
   --values rollouts-values.yaml --wait --timeout 5m
 ```
 
-ServiceMonitor를 활성화하려면 CRD와 Prometheus의 selector를 먼저 준비합니다. Dashboard를 공유해야 한다면 인증·인가 계층을 별도로 구성합니다. CLI `dashboard`는 1.10.0에서 모든 인터페이스에 바인딩하고 현재 kubeconfig 권한으로 동작합니다. 출력의 localhost URL이 접근을 제한하지는 않습니다.
+ServiceMonitor를 활성화하려면 CRD와 Prometheus의 selector를 먼저 준비합니다. Dashboard를 공유해야 한다면 인증·인가 계층을 별도로 구성합니다. CLI `dashboard`는 1.10.0에서 모든 인터페이스에 바인딩하고(1.10.2에서는 재확인하지 않음) 현재 kubeconfig 권한으로 동작합니다. 출력의 localhost URL이 접근을 제한하지는 않습니다.
 
 ### Dashboard 접근 (Helm 설치)
 
@@ -120,7 +120,7 @@ Helm 설치를 선택한 경우 읽기 전용 ClusterIP Dashboard를 활성화�
 
 ```bash
 helm upgrade --install argo-rollouts argo/argo-rollouts \
-  --version 2.43.6 --namespace argo-rollouts --create-namespace \
+  --version 2.43.12 --namespace argo-rollouts --create-namespace \
   --values rollouts-values.yaml \
   --set dashboard.enabled=true --set dashboard.readonly=true \
   --set dashboard.service.type=ClusterIP --set dashboard.ingress.enabled=false \
@@ -1397,8 +1397,8 @@ spec:
 
 ## 참고 자료
 
-- [1.10.0 분석 컨트롤러의 실패 한도 구현](https://github.com/argoproj/argo-rollouts/blob/v1.10.0/analysis/analysis.go)
-- [CloudWatch 결과 처리 구현](https://github.com/argoproj/argo-rollouts/blob/v1.10.0/metricproviders/cloudwatch/cloudwatch.go)
+- [1.10.2 분석 컨트롤러의 실패 한도 구현](https://github.com/argoproj/argo-rollouts/blob/v1.10.2/analysis/analysis.go)
+- [CloudWatch 결과 처리 구현](https://github.com/argoproj/argo-rollouts/blob/v1.10.2/metricproviders/cloudwatch/cloudwatch.go)
 - [Gateway API 플러그인 0.17.0](https://github.com/argoproj-labs/rollouts-plugin-trafficrouter-gatewayapi/releases/tag/v0.17.0)
 - [Argo Rollouts 문서](https://argoproj.github.io/argo-rollouts/)
 - [블루/그린 배포](https://argoproj.github.io/argo-rollouts/features/bluegreen/)

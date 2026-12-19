@@ -1,7 +1,7 @@
 # ArgoCD 모범 사례
 
-> **검토 기준**: Argo CD 3.5.2 / Helm Chart 10.8.4 / Kustomize 5.8.1. 매니페스트 예제는 릴리스 노트 검토 후 패치 3.5.5(Kustomize 5.8.1 동일)로 갱신(예제 재실행 안 함)
-> **마지막 업데이트**: 2026년 10월 16일
+> **검토 기준**: Argo CD 3.5.2 / Helm Chart 10.8.4 / Kustomize 5.8.1. 매니페스트 예제는 패치 3.5.13(3.5.13은 Kustomize 5.8.3 포함)로 갱신(예제 재실행 안 함)
+> **마지막 업데이트**: 2026년 12월 19일
 
 ## 목차
 
@@ -268,8 +268,8 @@ jobs:
           mkdir -p "$tool_dir"
           cd "$tool_dir"
           curl -fsSL -o kustomize.tar.gz \
-            https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize/v5.8.1/kustomize_v5.8.1_linux_amd64.tar.gz
-          echo "029a7f0f4e1932c52a0476cf02a0fd855c0bb85694b82c338fc648dcb53a819d  kustomize.tar.gz" | sha256sum -c -
+            https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize/v5.8.3/kustomize_v5.8.3_linux_amd64.tar.gz
+          echo "cb9e31198d3f63b44848bd0afc4c8efc56e6cfef9c93a4a39a211940e6decd61  kustomize.tar.gz" | sha256sum -c -
           tar -xzf kustomize.tar.gz kustomize
           echo "$tool_dir" >> "$GITHUB_PATH"
       - name: Update production overlay
@@ -283,7 +283,7 @@ jobs:
           kustomize edit set image "my-app=my-registry/my-app@${IMAGE_DIGEST}"
           kustomize build . > /dev/null
       - name: Create reviewed promotion PR
-        uses: peter-evans/create-pull-request@5f6978faf089d4d20b00c7766989d076bb2fc7f1 # v8.1.1
+        uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
         with:
           token: ${{ secrets.GITOPS_PR_TOKEN }}
           branch: promote-production
@@ -532,14 +532,14 @@ argocd admin import -n argocd "$ARGO_RESTORE_DIR/data.yaml"
 
 ### 버전과 설치 주체
 
-아래는 3.5.x patch 수준에서 3.5.5로 가는 예시입니다. 2.x/이전 minor에서 바로 안전하게 전환된다는 뜻이 아닙니다. 지나가는 모든 minor/major migration note, 지원 Kubernetes 조합, CRD·RBAC·SSO·CMP 변경을 검토하고 비프로덕션에서 검증합니다. manifest/Helm/GitOps 중 기존 관리 방식을 유지하며 EKS 관리형 Argo CD capability에 이 절차를 겹치지 않습니다.
+아래는 3.5.x patch 수준에서 3.5.13으로 가는 예시입니다. 2.x/이전 minor에서 바로 안전하게 전환된다는 뜻이 아닙니다. 지나가는 모든 minor/major migration note, 지원 Kubernetes 조합, CRD·RBAC·SSO·CMP 변경을 검토하고 비프로덕션에서 검증합니다. manifest/Helm/GitOps 중 기존 관리 방식을 유지하며 EKS 관리형 Argo CD capability에 이 절차를 겹치지 않습니다.
 
 ```bash
-# Example: reviewed 3.5.x patch upgrade to 3.5.5, manifest-managed non-HA install.
+# Example: reviewed 3.5.x patch upgrade to 3.5.13, manifest-managed non-HA install.
 kubectl config current-context
 argocd version
 kubectl apply --server-side -n argocd \
-  -f https://raw.githubusercontent.com/argoproj/argo-cd/v3.5.5/manifests/install.yaml
+  -f https://raw.githubusercontent.com/argoproj/argo-cd/v3.5.13/manifests/install.yaml
 kubectl rollout status deployment/argocd-server -n argocd --timeout=5m
 kubectl rollout status deployment/argocd-repo-server -n argocd --timeout=5m
 kubectl rollout status statefulset/argocd-application-controller -n argocd --timeout=5m
@@ -553,7 +553,7 @@ HA manifest 설치는 `manifests/ha/install.yaml`을 사용하고, 사용자 ove
 
 ### Helm 설치의 대안 절차
 
-검토한 chart 10.8.4는 Argo CD v3.5.2를 배포하므로 이 Helm 절차로는 위의 패치 3.5.5에 도달하지 않습니다. Argo CD 3.5.5는 chart 10.10.3부터 포함되며, 이 문서는 그 chart minor 업데이트를 검토하지 않았습니다.
+검토한 chart 10.8.4는 Argo CD v3.5.2를 배포하므로 이 Helm 절차로는 위의 패치 3.5.13에 도달하지 않습니다. 3.5.13을 배포하는 argo-cd chart는 없습니다. 3.5.x의 마지막 chart는 10.11.7(v3.5.7)이고 10.12 이상은 Argo CD 3.6을 배포하므로, 검토된 minor 업그레이드 없이는 Helm 경로로 이 패치에 도달할 수 없습니다.
 
 ```bash
 helm repo add argo https://argoproj.github.io/argo-helm
@@ -698,10 +698,10 @@ WAF는 같은 리전의 검토된 regional Web ACL ARN을 별도 annotation으�
 
 - [Best practices](https://argo-cd.readthedocs.io/en/release-3.5/user-guide/best_practices/)
 - [High availability and scaling](https://argo-cd.readthedocs.io/en/release-3.5/operator-manual/high_availability/)
-- [Backup implementation and scope](https://github.com/argoproj/argo-cd/blob/v3.5.5/cmd/argocd/commands/admin/backup.go)
+- [Backup implementation and scope](https://github.com/argoproj/argo-cd/blob/v3.5.13/cmd/argocd/commands/admin/backup.go)
 - [Upgrade guide](https://argo-cd.readthedocs.io/en/release-3.5/operator-manual/upgrading/overview/)
 - [Chart 10.8.4 values](https://github.com/argoproj/argo-helm/blob/argo-cd-10.8.4/charts/argo-cd/values.yaml)
-- [Kustomize bundled version](https://github.com/argoproj/argo-cd/blob/v3.5.5/hack/tool-versions.sh)
+- [Kustomize bundled version](https://github.com/argoproj/argo-cd/blob/v3.5.13/hack/tool-versions.sh)
 - [Velero schedules](https://velero.io/docs/main/backup-reference/#schedule-a-backup)
 
 ## 퀴즈

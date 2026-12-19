@@ -1,8 +1,8 @@
 # MLflow on EKS 딥다이브
 
 > **검토 기준**: MLflow 3.16.0
-> **최신 릴리스 확인**: MLflow 3.17.1 (2026년 10월 13일); 3.16 계열 최신 패치 3.16.1 (2026년 9월 17일)
-> **마지막 업데이트**: 2026년 10월 16일
+> **최신 릴리스 확인**: MLflow 3.18.2 (2026년 12월 17일); 3.16 계열 최신 패치 3.16.1 (2026년 9월 17일)
+> **마지막 업데이트**: 2026년 12월 19일
 
 ## 개요
 
@@ -40,7 +40,7 @@ Model Registry 등록은 선택적인 수명주기 단계입니다. 모델 URI/a
 
 ## 공식 근거
 
-- [MLflow 3.17.1 릴리스](https://github.com/mlflow/mlflow/releases/tag/v3.17.1)
+- [MLflow 3.18.2 릴리스](https://github.com/mlflow/mlflow/releases/tag/v3.18.2)
 - [MLflow 3.17.0 릴리스(DB 업그레이드 안내)](https://github.com/mlflow/mlflow/releases/tag/v3.17.0)
 - [MLflow 3.16.1 릴리스](https://github.com/mlflow/mlflow/releases/tag/v3.16.1)
 - [MLflow 3.16.0 검토 기준 릴리스](https://github.com/mlflow/mlflow/releases/tag/v3.16.0)

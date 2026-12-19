@@ -1,7 +1,7 @@
 # KEDA (Kubernetes Event-driven Autoscaling)
 
-> **예제 버전**: KEDA/Helm 차트 2.21.0; Kubernetes 테스트 호환 범위는 아래 참고.
-> **마지막 업데이트**: 2026년 10월 16일
+> **예제 버전**: KEDA/Helm 차트 2.21.2; Kubernetes 테스트 호환 범위는 아래 참고.
+> **마지막 업데이트**: 2026년 12월 19일
 
 ## 목차
 - [소개](#소개)
@@ -76,7 +76,7 @@ Kubernetes 1.37은 object/external 메트릭의 HPA 제로 스케일링을 beta�
 ### 사전 요구 사항
 
 - 공급자와 선택한 KEDA 릴리스가 지원하는 Kubernetes를 선택하세요. KEDA 2.21 설치 문서가 밝힌 **테스트 호환 범위는 1.34–1.36**입니다. 이 표가 1.37 호환성을 입증하지는 않으므로 별도 검증이 필요합니다.
-- KEDA 2.20에서 업그레이드한다면 [2.21 마이그레이션 가이드](https://keda.sh/docs/2.21/migration/#upgrading-from-keda-220-to-221)를 먼저 검토하세요. 2.21은 CVE-2026-77524 수정으로 Vault Kubernetes 인증과 `boundServiceAccountToken`에 서비스 계정 토큰 audience를 기본 강제(`operator.serviceAccountTokens.mode: enforce-audience`)하며, Temporal 스케일러의 폐기 설정 제거와 Azure Pipelines `scaleOnInFlight` 기본값 변경도 포함합니다. 이 장의 예제는 해당 인증·스케일러를 사용하지 않습니다.
+- KEDA 2.20에서 업그레이드한다면 [2.21 마이그레이션 가이드](https://keda.sh/docs/2.21/migration/#upgrading-from-keda-220-to-221)를 먼저 검토하세요. 2.21은 CVE-2026-77524 수정으로 Vault Kubernetes 인증과 `boundServiceAccountToken`에 서비스 계정 토큰 audience를 기본 강제(`operator.serviceAccountTokens.mode: enforce-audience`)하며, Temporal 스케일러의 폐기 설정 제거와 Azure Pipelines `scaleOnInFlight` 기본값 변경도 포함합니다. 이 장의 예제는 해당 인증·스케일러를 사용하지 않습니다. 2.21.2는 보안 릴리스로, MySQL `allowAllFiles` 처리와 `KEDA_RESTRICT_SECRET_ACCESS=true` 설정 시 Secret 조회 방식을 변경합니다. 업그레이드 전에 릴리스 노트를 검토하세요(예제는 기본 설정의 네임스페이스 TriggerAuthentication을 사용합니다). 직접 제공한 TLS 인증서를 사용한다면 KEDA 인증서 Secret의 `ca.crt`에 `tls.crt`를 발급한 CA가 있어야 합니다. 시스템 인증서 저장소에만 있는 CA는 오퍼레이터와 메트릭 서버 사이에서 더 이상 신뢰되지 않습니다. 두 구성 요소에 `KEDA_SERVICE_TRUST_SYSTEM_CA_POOL=true`를 설정하면 이전 동작으로 되돌릴 수 있으나 권장하지 않습니다. 예제는 기본 자체 서명 인증서를 사용합니다.
 - kubectl 설정
 - Helm (선택 사항)
 
@@ -87,13 +87,13 @@ Kubernetes 1.37은 object/external 메트릭의 HPA 제로 스케일링을 beta�
 ```bash
 helm repo add kedacore https://kedacore.github.io/charts
 helm repo update
-helm install keda kedacore/keda --version 2.21.0 --namespace keda --create-namespace
+helm install keda kedacore/keda --version 2.21.2 --namespace keda --create-namespace
 ```
 
 #### 2. YAML 매니페스트를 사용한 설치
 
 ```bash
-kubectl apply --server-side -f https://github.com/kedacore/keda/releases/download/v2.21.0/keda-2.21.0.yaml
+kubectl apply --server-side -f https://github.com/kedacore/keda/releases/download/v2.21.2/keda-2.21.2.yaml
 ```
 
 #### 3. 설치 확인
@@ -116,7 +116,7 @@ keda-admission-webhooks-<hash>-<id>        1/1     Running   0          1m
 
 뒤의 IRSA 값은 같은 고정 버전 Helm 값에 병합한 뒤 업그레이드에 적용해야 합니다. 결과 ServiceAccount 주석을 확인하고 인증을 변경하면 정상 롤아웃 절차로 오퍼레이터 Pod를 재생성하세요.
 
-다음 값은 Helm 차트 2.21.0에 맞습니다. 오퍼레이터 2개는 리더 선출 대기 복제본을 제공하며 동시에 두 조정자가 활성화되는 것은 아닙니다. 메트릭 서버 이중화도 API 집계 라우팅에 영향을 받으며 전체 경로의 완전한 고가용성을 보장하지 않습니다. 리소스 값은 출발점이며 실측 사이징 결과가 아닙니다.
+다음 값은 Helm 차트 2.21.2에 맞습니다. 오퍼레이터 2개는 리더 선출 대기 복제본을 제공하며 동시에 두 조정자가 활성화되는 것은 아닙니다. 메트릭 서버 이중화도 API 집계 라우팅에 영향을 받으며 전체 경로의 완전한 고가용성을 보장하지 않습니다. 리소스 값은 출발점이며 실측 사이징 결과가 아닙니다.
 
 #### Helm 값 파일을 사용한 사용자 정의 구성
 
@@ -155,7 +155,7 @@ logging:
 ```
 
 ```bash
-helm upgrade --install keda kedacore/keda --version 2.21.0 --namespace keda --create-namespace -f values.yaml
+helm upgrade --install keda kedacore/keda --version 2.21.2 --namespace keda --create-namespace -f values.yaml
 ```
 
 ## 스케일러
@@ -1408,6 +1408,7 @@ KEDA를 사용하면 애플리케이션을 더 효율적으로 스케일링하�
 
 ## 참고 자료
 
+- [KEDA 2.21.2 릴리스](https://github.com/kedacore/keda/releases/tag/v2.21.2) (2026-12-19 확인)
 - [KEDA 공식 문서](https://keda.sh/docs/)
 - [KEDA GitHub 저장소](https://github.com/kedacore/keda)
 - [KEDA 스케일러 목록](https://keda.sh/docs/latest/scalers/)

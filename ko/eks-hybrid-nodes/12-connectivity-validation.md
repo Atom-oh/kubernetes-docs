@@ -1,7 +1,7 @@
 # SNAT 없는 Pod 연결과 PrivateLink 검증
 
-> **지원 버전**: EKS 1.36, Cilium 1.18.13 (AWS 빌드), CoreDNS add-on v1.14.7-eksbuild.10, VPC CNI 기본 구성
-> **마지막 업데이트**: 2026년 10월 19일
+> **지원 버전**: EKS 1.36, Cilium 1.18.13-1 (AWS 빌드), CoreDNS add-on v1.14.7-eksbuild.10, VPC CNI 기본 구성
+> **마지막 업데이트**: 2026년 12월 19일
 
 방화벽이 온프레미스 Pod를 노드 IP가 아니라 **Pod IP로 식별**해야 하는 경우가 있습니다. 이 글은 그 요구사항을 맞추려고 Cilium을 native routing과 masquerade 해제로 바꾼 뒤, 클러스터 안팎의 연결 38가지를 실제로 시험한 기록입니다. 온프레미스 Pod가 인터넷을 거치지 않고 AWS API(STS, S3)를 쓰는 PrivateLink 경로와, 링크가 끊겼을 때의 DNS 동작도 함께 확인했습니다.
 
@@ -197,4 +197,5 @@ TGW 라우트 테이블에 blackhole 라우트(온프레미스 노드와 Pod 대
 * [Best practices for stability through network disconnections](https://docs.aws.amazon.com/eks/latest/best-practices/hybrid-nodes-network-disconnection-best-practices.html)
 * [AWS PrivateLink for Amazon S3](https://docs.aws.amazon.com/AmazonS3/latest/userguide/privatelink-interface-endpoints.html)
 * [Access AWS services through AWS PrivateLink](https://docs.aws.amazon.com/vpc/latest/privatelink/privatelink-access-aws-services.html)
+* [Amazon EKS Cilium chart on Amazon ECR Public](https://gallery.ecr.aws/eks/cilium/cilium): `1.18.13-1`은 존재하고 `1.18.13-0`은 존재하지 않음 (`helm show chart oci://public.ecr.aws/eks/cilium/cilium --version` 확인) (2026-12-19 확인)
 * [Hybrid Nodes Gateway](10-hybrid-nodes-gateway.md), [네트워크 구성](02-network-configuration.md), [보안팀 관점의 망분리 검토](11-network-separation-security.md)

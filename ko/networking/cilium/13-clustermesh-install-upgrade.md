@@ -1,7 +1,7 @@
 # Part 13: 버전, 설치/업그레이드, Cluster Mesh
 
 > **검토 기준**: Cilium 1.20.2 (안정, 2026-09-16); Cilium CLI 0.20.1; Hubble CLI 1.20.2. **[1.21 pre-release]** 표시 항목은 v1.21.0-pre.3 기준이며 GA 전에 바뀔 수 있습니다.
-> **마지막 업데이트**: 2026년 10월 15일
+> **마지막 업데이트**: 2026년 12월 19일
 
 이 장은 앞선 파트에서 간단히만 다룬 세 가지 운영 질문에 답합니다. 어떤 버전에 어떤 기능이 어떤 성숙도로 들어 있는지, 안전하게 설치하고 업그레이드하는 방법(EKS 세부 사항 포함), 그리고 Cluster Mesh가 control plane부터 어떻게 동작하는지입니다. 저장소에는 [IPAM 및 네트워크 정책](04-ipam-policy.md) 안의 짧은 Cluster Mesh 절만 있었고, 이 장이 상세 가이드입니다.
 
@@ -46,10 +46,12 @@ Cilium CLI는 agent와 별도의 릴리스 트레인입니다. 특정 agent 버�
 |---|---|---|
 | v1.20.0 | 2026-07-29 | 2660 commits (릴리스 본문) |
 | v1.20.1 | 2026-08-18 | Cluster Mesh 문서 개편, agent 재시작 후 CIDR 정책 처리 endpoint 수정 |
-| v1.20.2 | 2026-09-16 | 최신 stable, 3절 참고 |
+| v1.20.2 | 2026-09-16 | stable 패치, 3절 참고 |
 | v1.21.0-pre.0 | 2026-08-03 | |
 | v1.21.0-pre.2 | 2026-09-09 | |
-| v1.21.0-pre.3 | 2026-10-02 | 최신 pre-release |
+| v1.21.0-pre.3 | 2026-10-02 | |
+| v1.21.0-pre.5 | 2026-12-03 | 최신 pre-release |
+| v1.20.6 | 2026-12-17 | 최신 stable |
 
 1.21.0-pre.x는 미리보기입니다. 옵션 이름, 기본값, 업그레이드 노트가 아직 바뀔 수 있습니다.
 
@@ -747,6 +749,7 @@ upstream의 `eks-clustermesh-prep.rst`는 `eksctl`, 겹치지 않는 CIDR의 VPC
 - [v1.21.0-pre.3 업그레이드 노트](https://github.com/cilium/cilium/blob/v1.21.0-pre.3/Documentation/operations/upgrade-next.inc), [values.yaml](https://github.com/cilium/cilium/blob/v1.21.0-pre.3/install/kubernetes/cilium/values.yaml)
 - 릴리스 노트: [v1.20.2](https://github.com/cilium/cilium/releases/tag/v1.20.2), [v1.20.0](https://github.com/cilium/cilium/releases/tag/v1.20.0), [v1.19.0](https://github.com/cilium/cilium/releases/tag/v1.19.0), [v1.18.0](https://github.com/cilium/cilium/releases/tag/v1.18.0), [v1.17.0](https://github.com/cilium/cilium/releases/tag/v1.17.0), [v1.21.0-pre.3](https://github.com/cilium/cilium/releases/tag/v1.21.0-pre.3)
 - AWS: alternate CNI plugins, Auto Mode 네트워킹, hybrid nodes CNI에 관한 EKS 사용자 가이드 페이지.
+- v1.20.6, v1.20.2, v1.21.0-pre.5 행의 Cilium 릴리스 목록: `gh release list -R cilium/cilium --limit 10` (2026-12-19 확인).
 
 ## 퀴즈
 

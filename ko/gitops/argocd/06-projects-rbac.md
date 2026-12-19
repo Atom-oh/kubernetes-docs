@@ -1,7 +1,7 @@
 # ArgoCD 프로젝트와 RBAC
 
-> **검토 기준**: Argo CD 3.5.2. 릴리스 노트 검토 후 패치 3.5.5로 갱신(예제 재실행 안 함)
-> **마지막 업데이트**: 2026년 10월 16일
+> **검토 기준**: Argo CD 3.5.2. 패치 3.5.13으로 갱신(예제 재실행 안 함)
+> **마지막 업데이트**: 2026년 12월 19일
 
 ## 목차
 
@@ -616,7 +616,7 @@ jobs:
       shell: bash
       run: |
         set -euo pipefail
-        ARGOCD_VERSION=v3.5.5
+        ARGOCD_VERSION=v3.5.13
         case "$(uname -m)" in
           x86_64) cli_arch=amd64 ;;
           aarch64|arm64) cli_arch=arm64 ;;
@@ -897,10 +897,10 @@ validate는 내장 role:admin이 사용자 CSV에 없다는 경고를 낼 수 �
 
 ## 참고 자료
 
-- [Argo CD 3.5.4 RBAC](https://github.com/argoproj/argo-cd/blob/v3.5.4/docs/operator-manual/rbac.md)
-- [Project matching and validation](https://github.com/argoproj/argo-cd/blob/v3.5.4/pkg/apis/application/v1alpha1/app_project_types.go)
-- [Source Integrity](https://github.com/argoproj/argo-cd/blob/v3.5.4/docs/user-guide/source-integrity-git-gpg.md)
-- [Project token CLI](https://github.com/argoproj/argo-cd/blob/v3.5.4/cmd/argocd/commands/project_role.go)
+- [Argo CD 3.5.13 RBAC](https://github.com/argoproj/argo-cd/blob/v3.5.13/docs/operator-manual/rbac.md)
+- [Project matching and validation](https://github.com/argoproj/argo-cd/blob/v3.5.13/pkg/apis/application/v1alpha1/app_project_types.go)
+- [Source Integrity](https://github.com/argoproj/argo-cd/blob/v3.5.13/docs/user-guide/source-integrity-git-gpg.md)
+- [Project token CLI](https://github.com/argoproj/argo-cd/blob/v3.5.13/cmd/argocd/commands/project_role.go)
 
 - [ArgoCD RBAC](https://argo-cd.readthedocs.io/en/stable/operator-manual/rbac/)
 - [프로젝트 문서](https://argo-cd.readthedocs.io/en/stable/user-guide/projects/)

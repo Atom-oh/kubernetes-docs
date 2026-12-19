@@ -1,7 +1,7 @@
 # KEDA (Kubernetes Event-driven Autoscaling)
 
-> **Example Version**: KEDA/Helm chart 2.21.0; see the tested Kubernetes matrix below.
-> **Last Updated**: October 16, 2026
+> **Example Version**: KEDA/Helm chart 2.21.2; see the tested Kubernetes matrix below.
+> **Last Updated**: December 19, 2026
 
 ## Table of Contents
 - [Introduction](#introduction)
@@ -76,7 +76,7 @@ Kubernetes 1.37 introduced beta HPA scale-to-zero for object/external metrics, e
 ### Prerequisites
 
 - Choose a Kubernetes version supported by your provider and the selected KEDA release. KEDA 2.21 deployment docs publish a **tested matrix of 1.34–1.36**. That matrix does not establish compatibility with 1.37; validate that combination separately.
-- If you are upgrading from KEDA 2.20, review the [2.21 migration guide](https://keda.sh/docs/2.21/migration/#upgrading-from-keda-220-to-221) first. As the fix for CVE-2026-77524, 2.21 enforces service account token audiences by default (`operator.serviceAccountTokens.mode: enforce-audience`) for Vault Kubernetes authentication and `boundServiceAccountToken`. It also removes the Temporal scaler's deprecated settings and changes the Azure Pipelines `scaleOnInFlight` default. The examples in this chapter do not use those authentication methods or scalers.
+- If you are upgrading from KEDA 2.20, review the [2.21 migration guide](https://keda.sh/docs/2.21/migration/#upgrading-from-keda-220-to-221) first. As the fix for CVE-2026-77524, 2.21 enforces service account token audiences by default (`operator.serviceAccountTokens.mode: enforce-audience`) for Vault Kubernetes authentication and `boundServiceAccountToken`. It also removes the Temporal scaler's deprecated settings and changes the Azure Pipelines `scaleOnInFlight` default. The examples in this chapter do not use those authentication methods or scalers. 2.21.2 is a security release that also changes MySQL `allowAllFiles` handling and, with `KEDA_RESTRICT_SECRET_ACCESS=true`, secret resolution; review its release notes before upgrading (the examples use namespaced TriggerAuthentication with the default settings). With your own TLS certificates, `ca.crt` in the KEDA certificates secret must contain the CA that issued `tls.crt`; a CA present only in the system store is no longer trusted between the operator and the metrics server. `KEDA_SERVICE_TRUST_SYSTEM_CA_POOL=true` on both components restores the old behavior but is not recommended. The examples use default self-generated certificates.
 - kubectl configured
 - Helm (optional)
 
@@ -87,13 +87,13 @@ Kubernetes 1.37 introduced beta HPA scale-to-zero for object/external metrics, e
 ```bash
 helm repo add kedacore https://kedacore.github.io/charts
 helm repo update
-helm install keda kedacore/keda --version 2.21.0 --namespace keda --create-namespace
+helm install keda kedacore/keda --version 2.21.2 --namespace keda --create-namespace
 ```
 
 #### 2. Installation Using YAML Manifests
 
 ```bash
-kubectl apply --server-side -f https://github.com/kedacore/keda/releases/download/v2.21.0/keda-2.21.0.yaml
+kubectl apply --server-side -f https://github.com/kedacore/keda/releases/download/v2.21.2/keda-2.21.2.yaml
 ```
 
 #### 3. Verify Installation
@@ -116,7 +116,7 @@ keda-admission-webhooks-<hash>-<id>        1/1     Running   0          1m
 
 The IRSA values shown later must be merged into the same pinned Helm values before applying an upgrade. Verify the resulting ServiceAccount annotation and restart the operator Pods through your normal rollout when changing identity.
 
-The following values match Helm chart 2.21.0. Two operator replicas provide leader-election standby, not two active reconcilers. Metrics-server redundancy also depends on API aggregation routing and does not imply complete end-to-end high availability. Resource values are a starting point, not measured sizing.
+The following values match Helm chart 2.21.2. Two operator replicas provide leader-election standby, not two active reconcilers. Metrics-server redundancy also depends on API aggregation routing and does not imply complete end-to-end high availability. Resource values are a starting point, not measured sizing.
 
 #### Custom Configuration Using Helm Values File
 
@@ -155,7 +155,7 @@ logging:
 ```
 
 ```bash
-helm upgrade --install keda kedacore/keda --version 2.21.0 --namespace keda --create-namespace -f values.yaml
+helm upgrade --install keda kedacore/keda --version 2.21.2 --namespace keda --create-namespace -f values.yaml
 ```
 
 ## Scalers
@@ -1418,4 +1418,4 @@ Using KEDA, you can scale applications more efficiently, optimize resource usage
 
 To test what you've learned in this chapter, try the [topic quiz](../quizzes/autoscaling/05-keda-quiz.md).
 
-Verified references for this revision: [KEDA compatibility](https://keda.sh/docs/2.21/operate/cluster/), [ScaledObject](https://keda.sh/docs/2.21/reference/scaledobject-spec/), [ScaledJob](https://keda.sh/docs/2.21/reference/scaledjob-spec/), [AWS authentication](https://keda.sh/docs/2.21/authentication-providers/aws/), [External scaler gRPC](https://keda.sh/docs/2.21/concepts/external-scalers/), [X counts](https://docs.x.com/x-api/posts/counts/quickstart), [Calendar events](https://developers.google.com/workspace/calendar/api/v3/reference/events/list), [HPA](https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/).
+Verified references for this revision: [KEDA 2.21.2 release](https://github.com/kedacore/keda/releases/tag/v2.21.2) (accessed 2026-12-19), [KEDA compatibility](https://keda.sh/docs/2.21/operate/cluster/), [ScaledObject](https://keda.sh/docs/2.21/reference/scaledobject-spec/), [ScaledJob](https://keda.sh/docs/2.21/reference/scaledjob-spec/), [AWS authentication](https://keda.sh/docs/2.21/authentication-providers/aws/), [External scaler gRPC](https://keda.sh/docs/2.21/concepts/external-scalers/), [X counts](https://docs.x.com/x-api/posts/counts/quickstart), [Calendar events](https://developers.google.com/workspace/calendar/api/v3/reference/events/list), [HPA](https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/).

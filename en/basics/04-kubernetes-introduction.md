@@ -1,9 +1,9 @@
 # Introduction to Kubernetes
 
-> **Supported Versions**: Upstream Kubernetes 1.35–1.37; EKS standard support 1.34–1.37 (as of October 12, 2026)
-> **Last Updated**: October 16, 2026
+> **Supported Versions**: Upstream Kubernetes 1.36–1.38; EKS standard support 1.35–1.37 (as of December 19, 2026)
+> **Last Updated**: December 19, 2026
 
-The Kubernetes project maintains release branches for the three most recent minor releases (1.35–1.37). Upstream 1.34 is in maintenance mode and still receives patch releases until its end of life on **October 27, 2026**; that date is separate from AWS's EKS support end date. Check the [AWS EKS lifecycle](https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions.html) for EKS coverage and dates.
+The Kubernetes project maintains release branches for the three most recent minor releases (1.36–1.38). Upstream 1.35 still receives patch releases until its end of life on **February 28, 2027**, and upstream 1.34 reached end of life on **October 27, 2026**. Those upstream dates are separate from AWS's EKS support end dates. Check the [AWS EKS lifecycle](https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions.html) for EKS coverage and dates; as of December 19, 2026, EKS 1.34 (end of standard support December 2, 2026) is in extended support.
 
 Kubernetes (K8s) is an open-source container orchestration platform that automates the deployment, scaling, and management of containerized applications. This document explains the basic concepts, architecture, main components, and features of Kubernetes.
 
@@ -1817,6 +1817,8 @@ To test what you learned in this chapter, take the [Introduction to Kubernetes Q
 
 ## Verification References
 
+- https://kubernetes.io/releases/ (accessed 2026-12-19)
+- https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions.html (accessed 2026-12-19)
 - https://kubernetes.io/releases/version-skew-policy/
 - https://kubernetes.io/docs/tasks/tools/install-kubectl-windows/
 - https://kubernetes.io/docs/setup/production-environment/container-runtimes/

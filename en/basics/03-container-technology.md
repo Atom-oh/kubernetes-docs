@@ -1,6 +1,6 @@
 # Container Technology
 
-> **Supported Versions**: Maintained Linux Docker/CRI releases; Kubernetes CRI v1; Node.js 24 build examples **Last Updated**: October 16, 2026
+> **Supported Versions**: Maintained Linux Docker/CRI releases; Kubernetes CRI v1; Node.js 24 build examples **Last Updated**: December 19, 2026
 
 Containers are a technology that packages applications and their dependencies together, enabling consistent execution across various environments. This document explains the fundamental concepts of containers, how they work, and their relationship with Kubernetes.
 
@@ -353,7 +353,7 @@ Container security must be considered at multiple layers including images, conta
 1. **Vulnerability scanning**: Scan images for vulnerabilities with tools like Trivy, Clair
 2. **Trusted base images**: Use official or verified images
 3. **Principle of least privilege**: Include only necessary packages and permissions
-4. **Image signing**: Use a maintained image-signing workflow such as Cosign. Docker Content Trust is being retired; Docker’s Notary v1 service is scheduled to shut down on December 8, 2026.
+4. **Image signing**: Use a maintained image-signing workflow such as Cosign. Docker Content Trust is being retired; Docker’s Notary v1 service was scheduled to shut down on December 8, 2026, which has passed as of December 19, 2026 (Docker docs still use future tense; confirm the current status before relying on it).
 
 ### Runtime Security
 
@@ -715,6 +715,8 @@ To test what you've learned in this chapter, take the [Container Technology Quiz
 * [AWS Container Services](https://aws.amazon.com/containers/)
 
 ## Verification References
+
+- https://docs.docker.com/engine/security/trust/ (accessed 2026-12-19)
 
 - https://kubernetes.io/docs/setup/production-environment/container-runtimes/
 - https://docs.docker.com/reference/cli/docker/container/pause/
