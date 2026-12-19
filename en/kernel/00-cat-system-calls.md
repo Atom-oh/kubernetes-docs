@@ -91,11 +91,11 @@ Yes. The kernel processed the request and denied access. The program received no
 
 [Review descriptors and return values in the quiz](../quizzes/kernel/00-cat-system-calls-quiz.md)
 
-## Containers and Day 2 virtual memory
+## Containers and the next concept: virtual memory
 
 Running `cat /data/note.txt` in two containers can produce different results. If different file systems are mounted at `/data`, the kernel may resolve the same path to different files. Mount namespaces separate the sets of mount points visible to processes. [Kernel Features Behind Containers](./01-container-primitives.md) explores this mechanism.
 
-Today we stopped at the buffer that received the bytes. If two processes pass the same numeric buffer address, will they write to the same memory? **Day 2 covers virtual memory** and how addresses in each process map to physical memory.
+Today we stopped at the buffer that received the bytes. If two processes pass the same numeric buffer address, will they write to the same memory? Answering that takes the next concept, **virtual memory**. The kernel gives each process its own address space and maps each address to a location in physical memory separately. Two processes that pass the same address usually point to different memory.
 
 ## References
 
