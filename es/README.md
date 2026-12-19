@@ -3,16 +3,16 @@
 # Contenido de formación sobre Kubernetes y Amazon EKS
 [![GitBook](https://img.shields.io/static/v1?message=Documented%20on%20GitBook&logo=gitbook&logoColor=ffffff&label=%20&labelColor=5c5c5c&color=3F89A1)](https://www.gitbook.com/preview?utm_source=gitbook_readme_badge&utm_medium=organic&utm_campaign=preview_documentation&utm_content=link)
 
-Este repositorio es una guía completa sobre la nube que abarca los fundamentos de Linux y los contenedores, Kubernetes y Amazon EKS, redes, service mesh, almacenamiento, bases de datos, canalizaciones de datos, IA/ML, seguridad y operaciones. Además de los materiales de aprendizaje, ofrece datos de referencia medidos en entornos reales de AWS, así como cuestionarios temáticos y laboratorios prácticos seleccionados.
+Este repositorio es una guía completa sobre la nube que abarca los fundamentos de Linux y los contenedores, Kubernetes y Amazon EKS, redes, service mesh, almacenamiento, bases de datos, canalizaciones de datos, IA/ML y seguridad y operaciones. Junto con los materiales de aprendizaje, ofrece datos de referencia medidos en entornos reales de AWS, además de cuestionarios por tema y una selección de laboratorios prácticos.
 
 ## Materiales de aprendizaje y cuestionarios
 
-Este contenido de formación incluye cuestionarios para cada tema junto con los materiales de aprendizaje. Puedes poner a prueba y reforzar lo que has aprendido con los cuestionarios. Cada cuestionario utiliza respuestas desplegables que permanecen ocultas, para que puedas intentar responder primero y revelarlas después.
+Este contenido de formación incluye cuestionarios para cada tema, junto con los materiales de aprendizaje. Puedes poner a prueba y reforzar lo que has aprendido mediante los cuestionarios. Cada cuestionario ofrece respuestas ocultas que se muestran al desplegarlas, para que puedas intentar responder primero las preguntas y revelar las respuestas después.
 
-- [Índice de los materiales de aprendizaje](#table-of-contents) - Materiales de aprendizaje organizados por tema
+- [Índice de los materiales de aprendizaje](#table-of-contents) - Materiales de aprendizaje por tema
 - [Colección de cuestionarios](./quizzes/README.md) - Cuestionarios por tema
-- [Hoja de ruta de la guía](./roadmap.md) - El mapa de aprendizaje completo y las rutas de aprendizaje recomendadas | [Cuestionario](./quizzes/roadmap-quiz.md)
-- [Lectura con LLM](./llm-guide.md) - Busca y lee material de origen mediante llms.txt, el manifiesto y MCP | [Cuestionario](./quizzes/llm-guide-quiz.md)
+- [Hoja de ruta de la guía](./roadmap.md) - Mapa completo de aprendizaje y rutas recomendadas | [Cuestionario](./quizzes/roadmap-quiz.md)
+- [Lectura con LLM](./llm-guide.md) - Encontrar y leer material de origen mediante llms.txt, el manifiesto y MCP | [Cuestionario](./quizzes/llm-guide-quiz.md)
 
 ## Índice
 
@@ -21,7 +21,7 @@ Este contenido de formación incluye cuestionarios para cada tema junto con los 
 
 ### Linux y contenedores
 1. [Fundamentos de Linux](./basics/01-linux-basics.md) | [Cuestionario](./quizzes/basics/01-linux-basics-quiz.md) | [Laboratorio](./labs/basics/01-linux-basics-lab.md)
-2. [Habilidades de operaciones de Linux](./basics/02-linux-advanced.md) | [Cuestionario](./quizzes/basics/02-linux-advanced-quiz.md) | [Laboratorio](./labs/basics/02-linux-advanced-lab.md)
+2. [Habilidades operativas de Linux](./basics/02-linux-advanced.md) | [Cuestionario](./quizzes/basics/02-linux-advanced-quiz.md) | [Laboratorio](./labs/basics/02-linux-advanced-lab.md)
 3. [Tecnología de contenedores](./basics/03-container-technology.md) | [Cuestionario](./quizzes/basics/03-container-technology-quiz.md) | [Laboratorio](./labs/basics/03-container-technology-lab.md)
 4. [Fundamentos de eBPF y aplicaciones prácticas](./basics/05-ebpf-fundamentals.md) | [Cuestionario](./quizzes/basics/05-ebpf-fundamentals-quiz.md)
 
@@ -47,7 +47,7 @@ Este contenido de formación incluye cuestionarios para cada tema junto con los 
 13. Planificador personalizado
    - [Parte 1: Fundamentos de los planificadores personalizados](./scheduling/01-custom-scheduler-part1.md) | [Cuestionario](./quizzes/scheduling/02-custom-scheduler-part1-quiz.md)
    - [Parte 2: Extensiones del planificador y framework](./scheduling/02-custom-scheduler-part2.md) | [Cuestionario](./quizzes/scheduling/02-custom-scheduler-part2-quiz.md)
-   - [Parte 3: Ejemplos de implementación y supervisión de un planificador personalizado](./scheduling/03-custom-scheduler-part3.md) | [Cuestionario](./quizzes/scheduling/02-custom-scheduler-part3-quiz.md)
+   - [Parte 3: Ejemplos de implementación y monitorización de planificadores personalizados](./scheduling/03-custom-scheduler-part3.md) | [Cuestionario](./quizzes/scheduling/02-custom-scheduler-part3-quiz.md)
 14. Escalado automático
    - [KEDA](./autoscaling/01-keda.md) | [Cuestionario](./quizzes/autoscaling/05-keda-quiz.md)
    - [Karpenter](./autoscaling/02-karpenter.md) | [Cuestionario](./quizzes/autoscaling/06-karpenter-quiz.md)
@@ -63,39 +63,39 @@ Este contenido de formación incluye cuestionarios para cada tema junto con los 
    - [Parte 5: Acceso al clúster, validación, actualización y eliminación](./eks/02-eks-cluster-creation-part5.md) | [Cuestionario](./quizzes/eks/02-eks-cluster-creation-part5-quiz.md)
 3. Redes de EKS
    - [Parte 1: Conceptos básicos y configuración de VPC](./eks/03-eks-networking-part1.md) | [Cuestionario](./quizzes/eks/03-eks-networking-part1-quiz.md)
-   - [Parte 2: Services, balanceo de carga y políticas de red](./eks/03-eks-networking-part2.md) | [Cuestionario](./quizzes/eks/03-eks-networking-part2-quiz.md)
-   - [Parte 3: Optimización del rendimiento, solución de problemas y casos de uso avanzados](./eks/03-eks-networking-part3.md) | [Cuestionario](./quizzes/eks/03-eks-networking-part3-quiz.md)
+   - [Parte 2: Services y balanceo de carga, políticas de red](./eks/03-eks-networking-part2.md) | [Cuestionario](./quizzes/eks/03-eks-networking-part2-quiz.md)
+   - [Parte 3: Optimización del rendimiento, resolución de problemas y casos de uso avanzados](./eks/03-eks-networking-part3.md) | [Cuestionario](./quizzes/eks/03-eks-networking-part3-quiz.md)
 4. Almacenamiento de EKS
    - [Parte 1: Conceptos básicos, EBS y EFS](./eks/04-eks-storage-part1.md) | [Cuestionario](./quizzes/eks/04-eks-storage-part1-quiz.md)
    - [Parte 2: FSx for Lustre, S3, instantáneas, ampliación de volúmenes y optimización del rendimiento](./eks/04-eks-storage-part2.md) | [Cuestionario](./quizzes/eks/04-eks-storage-part2-quiz.md)
-   - [Parte 3: Supervisión, solución de problemas, optimización de costes y seguridad](./eks/04-eks-storage-part3.md) | [Cuestionario](./quizzes/eks/04-eks-storage-part3-quiz.md)
+   - [Parte 3: Monitorización, resolución de problemas, optimización de costes y seguridad](./eks/04-eks-storage-part3.md) | [Cuestionario](./quizzes/eks/04-eks-storage-part3-quiz.md)
 5. [Seguridad de EKS](./eks/05-eks-security.md) | [Cuestionario](./quizzes/eks/05-eks-security-quiz.md)
-   - [Autenticación para el acceso al clúster: IAM y entradas de acceso](./eks/05-eks-security-cluster-access.md) | [Cuestionario](./quizzes/eks/05-eks-security-cluster-access-quiz.md)
+   - [Autenticación de acceso al clúster: IAM y entradas de acceso](./eks/05-eks-security-cluster-access.md) | [Cuestionario](./quizzes/eks/05-eks-security-cluster-access-quiz.md)
    - [IRSA y el proveedor OIDC](./eks/05-eks-security-irsa-oidc.md) | [Cuestionario](./quizzes/eks/05-eks-security-irsa-oidc-quiz.md)
    - [Pod Identity de EKS](./eks/05-eks-security-pod-identity.md) | [Cuestionario](./quizzes/eks/05-eks-security-pod-identity-quiz.md)
-6. [Supervisión y registro de EKS](./eks/06-eks-monitoring-logging.md) | [Cuestionario](./quizzes/eks/06-eks-monitoring-logging-quiz.md)
+6. [Monitorización y registro de EKS](./eks/06-eks-monitoring-logging.md) | [Cuestionario](./quizzes/eks/06-eks-monitoring-logging-quiz.md)
 7. [Optimización de costes de EKS](./eks/07-eks-cost-optimization.md) | [Cuestionario](./quizzes/eks/07-eks-cost-optimization-quiz.md)
 8. [Actualizaciones de EKS](./eks/08-eks-upgrades.md) | [Cuestionario](./quizzes/eks/08-eks-upgrades-quiz.md)
-9. [Solución de problemas de EKS](./eks/09-eks-troubleshooting.md) | [Cuestionario](./quizzes/eks/09-eks-troubleshooting-quiz.md)
+9. [Resolución de problemas de EKS](./eks/09-eks-troubleshooting.md) | [Cuestionario](./quizzes/eks/09-eks-troubleshooting-quiz.md)
 10. [Resiliencia y alta disponibilidad de EKS](./eks/10-eks-resiliency.md) | [Cuestionario](./quizzes/eks/10-eks-resiliency-quiz.md)
 11. [Depuración avanzada de EKS](./eks/11-eks-advanced-debugging.md) | [Cuestionario](./quizzes/eks/11-eks-advanced-debugging-quiz.md)
 12. [Funciones y hoja de ruta de las versiones de Kubernetes](./eks/12-kubernetes-version-roadmap.md) | [Cuestionario](./quizzes/eks/12-kubernetes-version-roadmap-quiz.md)
-13. [Capacidades de EKS: Argo CD administrado, kro y ACK](./eks/13-eks-capabilities.md) | [Cuestionario](./quizzes/eks/13-eks-capabilities-quiz.md)
+13. [Capacidades de EKS: Argo CD gestionado, kro y ACK](./eks/13-eks-capabilities.md) | [Cuestionario](./quizzes/eks/13-eks-capabilities-quiz.md)
 
 ### Nodos híbridos de EKS
 1. [Introducción a los nodos híbridos de EKS](./eks-hybrid-nodes/README.md)
 2. [Requisitos previos](./eks-hybrid-nodes/01-prerequisites.md) | [Cuestionario](./quizzes/eks-hybrid-nodes/01-prerequisites-quiz.md)
 3. [Configuración de red](./eks-hybrid-nodes/02-network-configuration.md) | [Cuestionario](./quizzes/eks-hybrid-nodes/02-network-configuration-quiz.md)
 4. [Configuración con acceso restringido a Internet](./eks-hybrid-nodes/03-airgap-setup.md) | [Cuestionario](./quizzes/eks-hybrid-nodes/03-airgap-setup-quiz.md)
-5. [Bootstrap de nodos](./eks-hybrid-nodes/04-node-bootstrap.md) | [Cuestionario](./quizzes/eks-hybrid-nodes/04-node-bootstrap-quiz.md)
+5. [Arranque de nodos](./eks-hybrid-nodes/04-node-bootstrap.md) | [Cuestionario](./quizzes/eks-hybrid-nodes/04-node-bootstrap-quiz.md)
 6. [Integración de servidores GPU](./eks-hybrid-nodes/05-gpu-integration.md) | [Cuestionario](./quizzes/eks-hybrid-nodes/05-gpu-integration-quiz.md)
-7. [Estrategias de colocación de cargas de trabajo](./eks-hybrid-nodes/06-workload-placement.md) | [Cuestionario](./quizzes/eks-hybrid-nodes/06-workload-placement-quiz.md)
+7. [Estrategias de ubicación de cargas de trabajo](./eks-hybrid-nodes/06-workload-placement.md) | [Cuestionario](./quizzes/eks-hybrid-nodes/06-workload-placement-quiz.md)
 8. [Gestión del ciclo de vida de los nodos](./eks-hybrid-nodes/07-node-lifecycle.md) | [Cuestionario](./quizzes/eks-hybrid-nodes/07-node-lifecycle-quiz.md)
 9. [Operaciones y mantenimiento](./eks-hybrid-nodes/08-operations.md) | [Cuestionario](./quizzes/eks-hybrid-nodes/08-operations-quiz.md)
 10. [Configuración del sistema operativo en bare metal](./eks-hybrid-nodes/09-bare-metal-os-setup.md) | [Cuestionario](./quizzes/eks-hybrid-nodes/09-bare-metal-os-setup-quiz.md)
 11. [Gateway de nodos híbridos](./eks-hybrid-nodes/10-hybrid-nodes-gateway.md) | [Cuestionario](./quizzes/eks-hybrid-nodes/10-hybrid-nodes-gateway-quiz.md)
 12. [Revisión de seguridad de la separación de redes](./eks-hybrid-nodes/11-network-separation-security.md) | [Cuestionario](./quizzes/eks-hybrid-nodes/11-network-separation-security-quiz.md)
-13. [Conectividad de Pods sin SNAT ni PrivateLink](./eks-hybrid-nodes/12-connectivity-validation.md) | [Cuestionario](./quizzes/eks-hybrid-nodes/12-connectivity-validation-quiz.md)
+13. [Conectividad de Pods sin SNAT y PrivateLink](./eks-hybrid-nodes/12-connectivity-validation.md) | [Cuestionario](./quizzes/eks-hybrid-nodes/12-connectivity-validation-quiz.md)
 
 ### EKS Auto Mode
 1. [Introducción a EKS Auto Mode](./eks-auto-mode/README.md)
@@ -111,33 +111,35 @@ Este contenido de formación incluye cuestionarios para cada tema junto con los 
 
 ### Redes
 
-1. [Redes Linux desde cero](./networking/beginner/README.md)
+1. [Redes de Linux desde cero](./networking/beginner/README.md)
    - [1. Linux y la CLI](./networking/beginner/01-linux-cli.md) | [Cuestionario](./quizzes/networking/beginner/01-linux-cli-quiz.md)
    - [2. Direcciones e interfaces](./networking/beginner/02-addressing-interfaces.md) | [Cuestionario](./quizzes/networking/beginner/02-addressing-interfaces-quiz.md)
-   - [3. Configuración de red persistente](./networking/beginner/03-persistent-configuration.md) | [Cuestionario](./quizzes/networking/beginner/03-persistent-configuration-quiz.md)
+   - [3. Configuración persistente de la red](./networking/beginner/03-persistent-configuration.md) | [Cuestionario](./quizzes/networking/beginner/03-persistent-configuration-quiz.md)
    - [4. DNS y conectividad](./networking/beginner/04-dns-connectivity.md) | [Cuestionario](./quizzes/networking/beginner/04-dns-connectivity-quiz.md)
    - [5. Acceso remoto con SSH](./networking/beginner/05-ssh-access.md) | [Cuestionario](./quizzes/networking/beginner/05-ssh-access-quiz.md)
    - [6. Firewalls y seguridad del host](./networking/beginner/06-firewalls-host-security.md) | [Cuestionario](./quizzes/networking/beginner/06-firewalls-host-security-quiz.md)
-   - [7. Supervisión y rendimiento](./networking/beginner/07-monitoring-performance.md) | [Cuestionario](./quizzes/networking/beginner/07-monitoring-performance-quiz.md)
-   - [8. Proyecto final y conexiones con la nube](./networking/beginner/08-container-cloud-capstone.md) | [Cuestionario](./quizzes/networking/beginner/08-container-cloud-capstone-quiz.md)
-2. [Itinerario avanzado de redes](./networking/expert/README.md)
+   - [7. Monitorización y rendimiento](./networking/beginner/07-monitoring-performance.md) | [Cuestionario](./quizzes/networking/beginner/07-monitoring-performance-quiz.md)
+   - [8. Proyecto final y conexiones a la nube](./networking/beginner/08-container-cloud-capstone.md) | [Cuestionario](./quizzes/networking/beginner/08-container-cloud-capstone-quiz.md)
+2. [Ruta avanzada de redes](./networking/expert/README.md)
    - [1. Proyectos de protocolos](./networking/expert/01-protocol-projects.md) | [Cuestionario](./quizzes/networking/expert/01-protocol-projects-quiz.md)
    - [2. Política de enrutamiento y convergencia](./networking/expert/02-routing-policy-convergence.md) | [Cuestionario](./quizzes/networking/expert/02-routing-policy-convergence-quiz.md)
    - [3. EVPN/VXLAN para centros de datos](./networking/expert/03-datacenter-evpn.md) | [Cuestionario](./quizzes/networking/expert/03-datacenter-evpn-quiz.md)
    - [4. Rutas de paquetes y rendimiento en Linux](./networking/expert/04-linux-performance.md) | [Cuestionario](./quizzes/networking/expert/04-linux-performance-quiz.md)
-   - [5. Diseño de nube y CNI](./networking/expert/05-cloud-cni-design.md) | [Cuestionario](./quizzes/networking/expert/05-cloud-cni-design-quiz.md)
+   - [5. Diseño de la nube y CNI](./networking/expert/05-cloud-cni-design.md) | [Cuestionario](./quizzes/networking/expert/05-cloud-cni-design-quiz.md)
    - [6. Automatización y evaluación final](./networking/expert/06-automation-capstone.md) | [Cuestionario](./quizzes/networking/expert/06-automation-capstone-quiz.md)
    - [7. Diseño de conectividad WAN e híbrida](./networking/expert/07-wan-hybrid-connectivity.md) | [Cuestionario](./quizzes/networking/expert/07-wan-hybrid-connectivity-quiz.md)
-   - [8. Diseño de distribución CDN y perimetral](./networking/expert/08-cdn-edge-delivery.md) | [Cuestionario](./quizzes/networking/expert/08-cdn-edge-delivery-quiz.md)
-   - [9. Seguridad perimetral: WAF y defensa contra DDoS](./networking/expert/09-edge-security-waf-ddos.md) | [Cuestionario](./quizzes/networking/expert/09-edge-security-waf-ddos-quiz.md)
+   - [8. Diseño de CDN y distribución en el borde](./networking/expert/08-cdn-edge-delivery.md) | [Cuestionario](./quizzes/networking/expert/08-cdn-edge-delivery-quiz.md)
+   - [9. Seguridad en el borde: defensa con WAF y contra DDoS](./networking/expert/09-edge-security-waf-ddos.md) | [Cuestionario](./quizzes/networking/expert/09-edge-security-waf-ddos-quiz.md)
+   - [10. Switches L3 y L4: hardware de reenvío y balanceo de carga](./networking/expert/10-l3-l4-switching-load-balancing.md) | [Cuestionario](./quizzes/networking/expert/10-l3-l4-switching-load-balancing-quiz.md)
+   - [11. Diseño de reglas WAF: estructura de las reglas, OWASP CRS y ajuste de AWS WAF](./networking/expert/11-waf-rule-engineering.md) | [Cuestionario](./quizzes/networking/expert/11-waf-rule-engineering-quiz.md)
 3. [Introducción a las redes de Kubernetes](./networking/README.md) | [Cuestionario](./quizzes/networking/00-networking-overview-quiz.md)
 4. [Fundamentos de redes: 25 protocolos](./basics/06-network-fundamentals-part1.md)
-   - [Parte 1: El modelo por capas y las capas de enlace y enrutamiento](./basics/06-network-fundamentals-part1.md) | [Cuestionario](./quizzes/basics/06-network-fundamentals-part1-quiz.md)
+   - [Parte 1: El modelo de capas, las capas de enlace y de enrutamiento](./basics/06-network-fundamentals-part1.md) | [Cuestionario](./quizzes/basics/06-network-fundamentals-part1-quiz.md)
    - [Parte 2: La capa de transporte y TLS](./basics/06-network-fundamentals-part2.md) | [Cuestionario](./quizzes/basics/06-network-fundamentals-part2-quiz.md)
    - [Parte 3: Protocolos de aplicación](./basics/06-network-fundamentals-part3.md) | [Cuestionario](./quizzes/basics/06-network-fundamentals-part3-quiz.md)
-   - [Parte 4: El recorrido de una solicitud y la nube](./basics/06-network-fundamentals-part4.md) | [Cuestionario](./quizzes/basics/06-network-fundamentals-part4-quiz.md)
+   - [Parte 4: Recorrido de una solicitud y la nube](./basics/06-network-fundamentals-part4.md) | [Cuestionario](./quizzes/basics/06-network-fundamentals-part4-quiz.md)
    - [Parte 5: Dispositivos de red y fundamentos de LAN y WAN](./basics/06-network-fundamentals-part5.md) | [Cuestionario](./quizzes/basics/06-network-fundamentals-part5-quiz.md)
-5. [Práctica de diagnóstico de redes Linux](./networking/07-linux-network-diagnostics.md) | [Cuestionario](./quizzes/networking/07-linux-network-diagnostics-quiz.md)
+5. [Prácticas de diagnóstico de redes en Linux](./networking/07-linux-network-diagnostics.md) | [Cuestionario](./quizzes/networking/07-linux-network-diagnostics-quiz.md)
 6. [VPC CNI](./networking/01-vpc-cni.md) | [Cuestionario](./quizzes/networking/01-vpc-cni-quiz.md)
 7. **Análisis en profundidad de Cilium**
    - [Introducción a Cilium](./networking/cilium/README.md)
@@ -145,11 +147,11 @@ Este contenido de formación incluye cuestionarios para cada tema junto con los 
    - [Parte 2: eBPF](./networking/cilium/02-ebpf.md) | [Cuestionario](./quizzes/networking/cilium/02-ebpf-quiz.md)
    - [Parte 3: Redes](./networking/cilium/03-networking.md) | [Cuestionario](./quizzes/networking/cilium/03-networking-quiz.md)
    - [Parte 4: IPAM y políticas](./networking/cilium/04-ipam-policy.md) | [Cuestionario](./quizzes/networking/cilium/04-ipam-policy-quiz.md)
-   - [Parte 5: Redes de L2 a L7](./networking/cilium/05-l2-l7-networking.md) | [Cuestionario](./quizzes/networking/cilium/05-l2-l7-networking-quiz.md)
+   - [Parte 5: Redes L2-L7](./networking/cilium/05-l2-l7-networking.md) | [Cuestionario](./quizzes/networking/cilium/05-l2-l7-networking-quiz.md)
    - [Parte 6: Seguridad y visibilidad](./networking/cilium/06-security-visibility.md) | [Cuestionario](./quizzes/networking/cilium/06-security-visibility-quiz.md)
    - [Parte 7: Temas avanzados](./networking/cilium/07-advanced-topics.md) | [Cuestionario](./quizzes/networking/cilium/07-advanced-topics-quiz.md)
    - [Parte 8: Internals del datapath de eBPF](./networking/cilium/08-ebpf-datapath-internals.md) | [Cuestionario](./quizzes/networking/cilium/08-ebpf-datapath-internals-quiz.md)
-   - [Parte 9: Enrutamiento overlay y nativo](./networking/cilium/09-overlay-native-routing.md) | [Cuestionario](./quizzes/networking/cilium/09-overlay-native-routing-quiz.md)
+   - [Parte 9: Overlay y enrutamiento nativo](./networking/cilium/09-overlay-native-routing.md) | [Cuestionario](./quizzes/networking/cilium/09-overlay-native-routing-quiz.md)
    - [Parte 10: Análisis en profundidad de IPAM](./networking/cilium/10-ipam-deep-dive.md) | [Cuestionario](./quizzes/networking/cilium/10-ipam-deep-dive-quiz.md)
    - [Parte 11: BGP, direcciones IP de Load Balancer y salida](./networking/cilium/11-bgp-lb-egress-edge.md) | [Cuestionario](./quizzes/networking/cilium/11-bgp-lb-egress-edge-quiz.md)
    - [Parte 12: mTLS, cifrado e identidad](./networking/cilium/12-mtls-encryption-identity.md) | [Cuestionario](./quizzes/networking/cilium/12-mtls-encryption-identity-quiz.md)
@@ -162,8 +164,8 @@ Este contenido de formación incluye cuestionarios para cada tema junto con los 
    - [Parte 2: Arquitectura](./networking/calico/02-architecture.md) | [Cuestionario](./quizzes/networking/calico/02-architecture-quiz.md)
    - [Parte 3: Modos de red](./networking/calico/03-networking-modes.md) | [Cuestionario](./quizzes/networking/calico/03-networking-modes-quiz.md)
    - [Parte 4: Análisis en profundidad de BGP](./networking/calico/04-bgp-deep-dive.md) | [Cuestionario](./quizzes/networking/calico/04-bgp-deep-dive-quiz.md)
-   - [Parte 5: Política de red](./networking/calico/05-network-policy.md) | [Cuestionario](./quizzes/networking/calico/05-network-policy-quiz.md)
-   - [Parte 6: Plano de datos eBPF](./networking/calico/06-ebpf-dataplane.md) | [Cuestionario](./quizzes/networking/calico/06-ebpf-dataplane-quiz.md)
+   - [Parte 5: Políticas de red](./networking/calico/05-network-policy.md) | [Cuestionario](./quizzes/networking/calico/05-network-policy-quiz.md)
+   - [Parte 6: Dataplane eBPF](./networking/calico/06-ebpf-dataplane.md) | [Cuestionario](./quizzes/networking/calico/06-ebpf-dataplane-quiz.md)
    - [Parte 7: Temas avanzados](./networking/calico/07-advanced-topics.md) | [Cuestionario](./quizzes/networking/calico/07-advanced-topics-quiz.md)
    - [Parte 8: Integración con EKS](./networking/calico/08-eks-integration.md) | [Cuestionario](./quizzes/networking/calico/08-eks-integration-quiz.md)
    - [Parte 9: Operaciones](./networking/calico/09-operations.md) | [Cuestionario](./quizzes/networking/calico/09-operations-quiz.md)
@@ -171,8 +173,9 @@ Este contenido de formación incluye cuestionarios para cada tema junto con los 
 9. [VPC Lattice](./networking/02-vpc-lattice.md) | [Cuestionario](./quizzes/networking/02-vpc-lattice-quiz.md)
 10. [AWS Load Balancer Controller](./networking/03-aws-lb-controller.md) | [Cuestionario](./quizzes/networking/03-aws-lb-controller-quiz.md)
 11. [Gateway API](./networking/04-gateway-api.md) | [Cuestionario](./quizzes/networking/04-gateway-api-quiz.md)
-12. [Conectividad entre VPC de distintas organizaciones](./networking/05-cross-org-vpc-connectivity.md) | [Cuestionario](./quizzes/networking/05-cross-org-vpc-connectivity-quiz.md)
-13. [Prueba de rendimiento de red de Pods](./networking/06-pod-network-benchmark.md) | [Cuestionario](./quizzes/networking/06-pod-network-benchmark-quiz.md)
+12. [ELB para Envoy](./networking/08-elb-for-envoy.md) | [Cuestionario](./quizzes/networking/08-elb-for-envoy-quiz.md)
+13. [Conectividad de VPC entre organizaciones](./networking/05-cross-org-vpc-connectivity.md) | [Cuestionario](./quizzes/networking/05-cross-org-vpc-connectivity-quiz.md)
+14. [Evaluación comparativa de redes de Pods](./networking/06-pod-network-benchmark.md) | [Cuestionario](./quizzes/networking/06-pod-network-benchmark-quiz.md)
 
 ### Service Mesh
 1. [Istio](./service-mesh/istio/README.md) | [Cuestionario](./quizzes/service-mesh/02-istio-quiz.md)
@@ -183,7 +186,7 @@ Este contenido de formación incluye cuestionarios para cada tema junto con los 
    - [Gestión del tráfico](./service-mesh/linkerd/03-traffic-management.md) | [Cuestionario](./quizzes/service-mesh/linkerd/traffic-management.md)
    - [Seguridad](./service-mesh/linkerd/04-security.md) | [Cuestionario](./quizzes/service-mesh/linkerd/security.md)
    - [Observabilidad](./service-mesh/linkerd/05-observability.md) | [Cuestionario](./quizzes/service-mesh/linkerd/observability.md)
-   - [Multiclúster](./service-mesh/linkerd/06-multi-cluster.md) | [Cuestionario](./quizzes/service-mesh/linkerd/multi-cluster.md)
+   - [Varios clústeres](./service-mesh/linkerd/06-multi-cluster.md) | [Cuestionario](./quizzes/service-mesh/linkerd/multi-cluster.md)
    - [Prácticas recomendadas](./service-mesh/linkerd/07-best-practices.md)
 3. **Cilium Service Mesh**
    - [Introducción a Cilium Service Mesh](./service-mesh/cilium-service-mesh/README.md)
@@ -195,27 +198,27 @@ Este contenido de formación incluye cuestionarios para cada tema junto con los 
    - [Prácticas recomendadas](./service-mesh/cilium-service-mesh/06-best-practices.md)
 
 4. **Análisis en profundidad de VPC Lattice**
-   - [Introducción al análisis en profundidad de VPC Lattice](./service-mesh/vpc-lattice/README.md)
+   - [Descripción general del análisis en profundidad de VPC Lattice](./service-mesh/vpc-lattice/README.md)
    - [Arquitectura de App Mesh frente a VPC Lattice](./service-mesh/vpc-lattice/01-appmesh-vs-lattice.md) | [Cuestionario](./quizzes/service-mesh/vpc-lattice/01-appmesh-vs-lattice-quiz.md)
    - [Análisis del impacto en la latencia](./service-mesh/vpc-lattice/02-latency.md) | [Cuestionario](./quizzes/service-mesh/vpc-lattice/02-latency-quiz.md)
    - [Flujo de autenticación de IAM](./service-mesh/vpc-lattice/03-auth-flow.md) | [Cuestionario](./quizzes/service-mesh/vpc-lattice/03-auth-flow-quiz.md)
-   - [Fundamentos: enlace local y SNI](./service-mesh/vpc-lattice/04-networking-basics.md) | [Cuestionario](./quizzes/service-mesh/vpc-lattice/04-networking-basics-quiz.md)
+   - [Fundamentos: link-local y SNI](./service-mesh/vpc-lattice/04-networking-basics.md) | [Cuestionario](./quizzes/service-mesh/vpc-lattice/04-networking-basics-quiz.md)
    - [Migración de identidad de cargas de trabajo](./service-mesh/vpc-lattice/05-spiffe-to-iam.md) | [Cuestionario](./quizzes/service-mesh/vpc-lattice/05-spiffe-to-iam-quiz.md)
    - [Restricciones y puntos de decisión](./service-mesh/vpc-lattice/06-constraints.md) | [Cuestionario](./quizzes/service-mesh/vpc-lattice/06-constraints-quiz.md)
    - [Datapath del kernel](./service-mesh/vpc-lattice/07-kernel-datapath.md) | [Cuestionario](./quizzes/service-mesh/vpc-lattice/07-kernel-datapath-quiz.md)
 
 ### Almacenamiento
-1. [Introducción al almacenamiento](./storage/README.md)
-2. [Prueba de rendimiento medida de EBS gp2 frente a gp3](./storage/01-ebs-gp2-gp3-benchmark.md) | [Cuestionario](./quizzes/storage/01-ebs-gp2-gp3-benchmark-quiz.md)
+1. [Descripción general del almacenamiento](./storage/README.md)
+2. [Evaluación comparativa medida de EBS gp2 frente a gp3](./storage/01-ebs-gp2-gp3-benchmark.md) | [Cuestionario](./quizzes/storage/01-ebs-gp2-gp3-benchmark-quiz.md)
 
 ### Bases de datos
 1. [Introducción a las bases de datos en Kubernetes](./database/README.md)
-2. [Prueba de rendimiento medida de ClickHouse en EKS](./database/01-clickhouse-on-eks.md) | [Cuestionario](./quizzes/database/01-clickhouse-on-eks-quiz.md)
+2. [Evaluación comparativa medida de ClickHouse en EKS](./database/01-clickhouse-on-eks.md) | [Cuestionario](./quizzes/database/01-clickhouse-on-eks-quiz.md)
 
 ### Blockchain
-1. [Introducción a blockchain](./blockchain/README.md)
-2. [Fundamentos de blockchain](./blockchain/01-fundamentals.md) | [Cuestionario](./quizzes/blockchain/01-fundamentals-quiz.md)
-3. [Ejecución de nodos de blockchain en EKS](./blockchain/02-nodes-on-eks.md) | [Cuestionario](./quizzes/blockchain/02-nodes-on-eks-quiz.md)
+1. [Introducción a Blockchain](./blockchain/README.md)
+2. [Fundamentos de Blockchain](./blockchain/01-fundamentals.md) | [Cuestionario](./quizzes/blockchain/01-fundamentals-quiz.md)
+3. [Ejecución de nodos de Blockchain en EKS](./blockchain/02-nodes-on-eks.md) | [Cuestionario](./quizzes/blockchain/02-nodes-on-eks-quiz.md)
 4. [Amazon Managed Blockchain](./blockchain/03-managed-blockchain.md) | [Cuestionario](./quizzes/blockchain/03-managed-blockchain-quiz.md)
 5. [Perspectiva de los servicios financieros](./blockchain/04-financial-services.md) | [Cuestionario](./quizzes/blockchain/04-financial-services-quiz.md)
 
@@ -232,9 +235,9 @@ Este contenido de formación incluye cuestionarios para cada tema junto con los 
    - [Parte 4: Schema Registry](./data-on-eks/kafka/04-schema-registry.md) | [Cuestionario](./quizzes/data-on-eks/kafka/04-schema-registry-quiz.md)
    - [Parte 5: Kafka Connect y MirrorMaker](./data-on-eks/kafka/05-kafka-connect-mirrormaker.md) | [Cuestionario](./quizzes/data-on-eks/kafka/05-kafka-connect-mirrormaker-quiz.md)
    - [Parte 6: Integración con MSK](./data-on-eks/kafka/06-msk-integration.md) | [Cuestionario](./quizzes/data-on-eks/kafka/06-msk-integration-quiz.md)
-   - [Parte 7: Supervisión](./data-on-eks/kafka/07-monitoring.md) | [Cuestionario](./quizzes/data-on-eks/kafka/07-monitoring-quiz.md)
+   - [Parte 7: Monitorización](./data-on-eks/kafka/07-monitoring.md) | [Cuestionario](./quizzes/data-on-eks/kafka/07-monitoring-quiz.md)
    - [Parte 8: Prácticas recomendadas](./data-on-eks/kafka/08-best-practices.md) | [Cuestionario](./quizzes/data-on-eks/kafka/08-best-practices-quiz.md)
-   - [Parte 9: Prueba de rendimiento medida de Kafka](./data-on-eks/kafka/09-kafka-benchmark.md) | [Cuestionario](./quizzes/data-on-eks/kafka/09-kafka-benchmark-quiz.md)
+   - [Parte 9: Evaluación comparativa medida de Kafka](./data-on-eks/kafka/09-kafka-benchmark.md) | [Cuestionario](./quizzes/data-on-eks/kafka/09-kafka-benchmark-quiz.md)
 3. **Análisis en profundidad de Spark en EKS**
    - [Introducción a Spark en EKS](./data-on-eks/spark/README.md)
    - [Parte 1: Fundamentos de Spark en Kubernetes](./data-on-eks/spark/01-spark-fundamentals.md) | [Cuestionario](./quizzes/data-on-eks/spark/01-spark-fundamentals-quiz.md)
@@ -245,25 +248,25 @@ Este contenido de formación incluye cuestionarios para cada tema junto con los 
 4. **Análisis en profundidad de Airflow en EKS**
    - [Introducción a Airflow en EKS](./data-on-eks/airflow/README.md)
    - [Parte 1: Arquitectura de Airflow en Kubernetes](./data-on-eks/airflow/01-architecture.md) | [Cuestionario](./quizzes/data-on-eks/airflow/01-architecture-quiz.md)
-   - [Parte 2: Despliegue con Helm y elección del executor](./data-on-eks/airflow/02-helm-deployment.md) | [Cuestionario](./quizzes/data-on-eks/airflow/02-helm-deployment-quiz.md)
-   - [Parte 3: Patrones de DAG y KubernetesPodOperator](./data-on-eks/airflow/03-dag-patterns.md) | [Cuestionario](./quizzes/data-on-eks/airflow/03-dag-patterns-quiz.md)
+   - [Parte 2: Implementación con Helm y elección del ejecutor](./data-on-eks/airflow/02-helm-deployment.md) | [Cuestionario](./quizzes/data-on-eks/airflow/02-helm-deployment-quiz.md)
+   - [Parte 3: Patrones DAG y KubernetesPodOperator](./data-on-eks/airflow/03-dag-patterns.md) | [Cuestionario](./quizzes/data-on-eks/airflow/03-dag-patterns-quiz.md)
    - [Parte 4: Integración con Amazon MWAA](./data-on-eks/airflow/04-mwaa-integration.md) | [Cuestionario](./quizzes/data-on-eks/airflow/04-mwaa-integration-quiz.md)
    - [Parte 5: Operaciones y seguridad](./data-on-eks/airflow/05-operations.md) | [Cuestionario](./quizzes/data-on-eks/airflow/05-operations-quiz.md)
 5. **Análisis en profundidad de Flink en EKS**
    - [Introducción a Flink en EKS](./data-on-eks/flink/README.md)
    - [Parte 1: Arquitectura de Flink en Kubernetes](./data-on-eks/flink/01-architecture.md) | [Cuestionario](./quizzes/data-on-eks/flink/01-architecture-quiz.md)
    - [Parte 2: Flink Kubernetes Operator](./data-on-eks/flink/02-flink-kubernetes-operator.md) | [Cuestionario](./quizzes/data-on-eks/flink/02-flink-kubernetes-operator-quiz.md)
-   - [Parte 3: Estado, checkpoints y patrones de streaming](./data-on-eks/flink/03-state-checkpointing-streaming.md) | [Cuestionario](./quizzes/data-on-eks/flink/03-state-checkpointing-streaming-quiz.md)
-   - [Parte 4: Operaciones, alta disponibilidad y Flink administrado](./data-on-eks/flink/04-operations-ha.md) | [Cuestionario](./quizzes/data-on-eks/flink/04-operations-ha-quiz.md)
+   - [Parte 3: Estado, puntos de control y patrones de streaming](./data-on-eks/flink/03-state-checkpointing-streaming.md) | [Cuestionario](./quizzes/data-on-eks/flink/03-state-checkpointing-streaming-quiz.md)
+   - [Parte 4: Operaciones, alta disponibilidad y Flink gestionado](./data-on-eks/flink/04-operations-ha.md) | [Cuestionario](./quizzes/data-on-eks/flink/04-operations-ha-quiz.md)
 
 ### IA/ML
 1. [Cargas de trabajo de IA/ML](./ai-ml/01-ai-ml-workloads.md) | [Cuestionario](./quizzes/ai-ml/03-ai-ml-workloads-quiz.md)
 2. [Infraestructura de IA](./ai-ml/06-ai-infrastructure.md) | [Cuestionario](./quizzes/ai-ml/06-ai-infrastructure-quiz.md)
 3. [Entrenamiento de modelos en EKS](./ai-ml/05-model-training.md) | [Cuestionario](./quizzes/ai-ml/05-model-training-quiz.md)
 4. [Frameworks de inferencia](./ai-ml/04-inference-frameworks.md) | [Cuestionario](./quizzes/ai-ml/04-inference-frameworks-quiz.md)
-5. [Despliegue y optimización de vLLM](./ai-ml/02-vllm-deployment.md) | [Cuestionario](./quizzes/ai-ml/04-vllm-deployment-quiz.md)
+5. [Implementación y optimización de vLLM](./ai-ml/02-vllm-deployment.md) | [Cuestionario](./quizzes/ai-ml/04-vllm-deployment-quiz.md)
 6. [Plataforma de IA agéntica en EKS](./ai-ml/03-agentic-ai-platform.md) | [Cuestionario](./quizzes/ai-ml/08-agentic-ai-platform-quiz.md)
-7. [Prácticas recomendadas de IA/ML](./ai-ml/07-ai-ml-best-practices.md) | [Cuestionario](./quizzes/ai-ml/07-ai-ml-best-practices-quiz.md)
+7. [Prácticas recomendadas para IA/ML](./ai-ml/07-ai-ml-best-practices.md) | [Cuestionario](./quizzes/ai-ml/07-ai-ml-best-practices-quiz.md)
 8. **Análisis en profundidad de Ray en EKS**
    - [Introducción a Ray en EKS](./ai-ml/ray/README.md)
    - [Parte 1: Arquitectura de Ray](./ai-ml/ray/01-architecture.md) | [Cuestionario](./quizzes/ai-ml/ray/01-architecture-quiz.md)
@@ -280,13 +283,13 @@ Este contenido de formación incluye cuestionarios para cada tema junto con los 
    - [Parte 6: KServe (serving de modelos en Kubernetes)](./ai-ml/kubeflow/06-kserve.md) | [Cuestionario](./quizzes/ai-ml/kubeflow/06-kserve-quiz.md)
 10. **Análisis en profundidad de MLflow en EKS**
    - [Introducción a MLflow en EKS](./ai-ml/mlflow/README.md)
-   - [Parte 1: Seguimiento con MLflow](./ai-ml/mlflow/01-tracking.md) | [Cuestionario](./quizzes/ai-ml/mlflow/01-tracking-quiz.md)
+   - [Parte 1: Seguimiento de MLflow](./ai-ml/mlflow/01-tracking.md) | [Cuestionario](./quizzes/ai-ml/mlflow/01-tracking-quiz.md)
    - [Parte 2: Registro de modelos de MLflow](./ai-ml/mlflow/02-model-registry.md) | [Cuestionario](./quizzes/ai-ml/mlflow/02-model-registry-quiz.md)
-   - [Parte 3: Despliegue de MLflow en EKS](./ai-ml/mlflow/03-eks-deployment.md) | [Cuestionario](./quizzes/ai-ml/mlflow/03-eks-deployment-quiz.md)
-11. **Guía de SageMaker AI Qwen sobre información de identificación personal (PII)**
+   - [Parte 3: Implementación de MLflow en EKS](./ai-ml/mlflow/03-eks-deployment.md) | [Cuestionario](./quizzes/ai-ml/mlflow/03-eks-deployment-quiz.md)
+11. **Guía de SageMaker AI Qwen para datos personales identificables (PII)**
    - [Introducción a la guía](./ai-ml/sagemaker-ai/README.md)
    - [Parte 1: Arquitectura de la plataforma](./ai-ml/sagemaker-ai/01-platform-architecture.md) | [Cuestionario](./quizzes/ai-ml/sagemaker-ai/01-platform-architecture-quiz.md)
-   - [Parte 2: Datos sintéticos de PII y tokenización](./ai-ml/sagemaker-ai/02-pii-data-tokenization.md) | [Cuestionario](./quizzes/ai-ml/sagemaker-ai/02-pii-data-tokenization-quiz.md)
+   - [Parte 2: Datos PII sintéticos y tokenización](./ai-ml/sagemaker-ai/02-pii-data-tokenization.md) | [Cuestionario](./quizzes/ai-ml/sagemaker-ai/02-pii-data-tokenization-quiz.md)
    - [Parte 3: Ejecución de SageMaker AI y MLflow](./ai-ml/sagemaker-ai/03-sagemaker-mlflow-execution.md) | [Cuestionario](./quizzes/ai-ml/sagemaker-ai/03-sagemaker-mlflow-execution-quiz.md)
    - [Parte 4: Gobernanza de Unified Studio](./data-on-eks/sagemaker-unified-studio/01-domains-projects-governance.md) | [Cuestionario](./quizzes/data-on-eks/sagemaker-unified-studio/01-domains-projects-governance-quiz.md)
    - [Parte 5: Resultados de validación factual](./ai-ml/sagemaker-ai/04-validation-results.md) | [Cuestionario](./quizzes/ai-ml/sagemaker-ai/04-validation-results-quiz.md)
@@ -295,7 +298,7 @@ Este contenido de formación incluye cuestionarios para cada tema junto con los 
 
 ### Seguridad y políticas
 1. [Gestión de políticas con Kyverno](./security/01-kyverno-policy-management.md) | [Cuestionario](./quizzes/security/01-kyverno-policy-management-quiz.md)
-2. [Autenticación y autorización de Kubernetes](./security/02-kubernetes-auth-authz.md) | [Cuestionario](./quizzes/security/02-kubernetes-auth-authz-quiz.md)
+2. [Autenticación y autorización en Kubernetes](./security/02-kubernetes-auth-authz.md) | [Cuestionario](./quizzes/security/02-kubernetes-auth-authz-quiz.md)
 3. [Estándares de seguridad de Pods](./security/03-pod-security-standards.md) | [Cuestionario](./quizzes/security/03-pod-security-standards-quiz.md)
 4. [Políticas de red](./security/04-network-policies.md) | [Cuestionario](./quizzes/security/04-network-policies-quiz.md)
 5. [Gestión de Secrets](./security/05-secrets-management.md) | [Cuestionario](./quizzes/security/05-secrets-management-quiz.md)
@@ -306,11 +309,12 @@ Este contenido de formación incluye cuestionarios para cada tema junto con los 
 10. [cert-manager](./security/10-cert-manager.md) | [Cuestionario](./quizzes/security/10-cert-manager-quiz.md)
 11. [Kubescape](./security/11-kubescape.md) | [Cuestionario](./quizzes/security/11-kubescape-quiz.md)
 12. [SPIFFE/SPIRE](./security/12-spiffe-spire.md) | [Cuestionario](./quizzes/security/12-spiffe-spire-quiz.md)
-13. [Defensa en profundidad y respuesta impulsadas por incidentes](./security/13-defense-in-depth-incident-response.md) | [Cuestionario](./quizzes/security/13-defense-in-depth-incident-response-quiz.md)
-14. [Protección de WAF, perímetro, API y origen](./security/14-waf-edge-api-security.md) | [Cuestionario](./quizzes/security/14-waf-edge-api-security-quiz.md)
+13. [Defensa en profundidad y respuesta ante incidentes](./security/13-defense-in-depth-incident-response.md) | [Cuestionario](./quizzes/security/13-defense-in-depth-incident-response-quiz.md)
+14. [Protección de WAF, borde, API y origen](./security/14-waf-edge-api-security.md) | [Cuestionario](./quizzes/security/14-waf-edge-api-security-quiz.md)
 15. [NGFW de Palo Alto y Fortinet](./security/15-ngfw-paloalto-fortinet.md) | [Cuestionario](./quizzes/security/15-ngfw-paloalto-fortinet-quiz.md)
 16. [Validación de rutas y fallos de GWLB y GENEVE](./security/16-gwlb-geneve-inspection.md) | [Cuestionario](./quizzes/security/16-gwlb-geneve-inspection-quiz.md)
 17. [Migrar los permisos IAM de los nodos de EKS a IRSA y Pod Identity](./security/17-eks-workload-identity-migration.md) | [Cuestionario](./quizzes/security/17-eks-workload-identity-migration-quiz.md) | [Laboratorio](./labs/security/17-eks-workload-identity-migration-lab.md)
+18. [AWS Continuum: gestión validada de la exposición para equipos de EKS](./security/18-aws-continuum.md) | [Cuestionario](./quizzes/security/18-aws-continuum-quiz.md)
 
 ### GitOps
 1. [Introducción a GitOps](./gitops/README.md)
@@ -338,7 +342,7 @@ Este contenido de formación incluye cuestionarios para cada tema junto con los 
 4. [Arquitectura de EKS con varias cuentas y varios clústeres](./governance/03-eks-multi-account-multi-cluster.md) | [Cuestionario](./quizzes/governance/03-eks-multi-account-multi-cluster-quiz.md)
 5. [VPC compartida y conectividad](./governance/04-shared-vpc-and-connectivity.md) | [Cuestionario](./quizzes/governance/04-shared-vpc-and-connectivity-quiz.md)
 6. [Límites de datos y seguridad](./governance/05-data-security-boundaries.md) | [Cuestionario](./quizzes/governance/05-data-security-boundaries-quiz.md)
-7. [Marco de toma de decisiones y diseño de PoC](./governance/06-decision-framework-and-poc.md) | [Cuestionario](./quizzes/governance/06-decision-framework-and-poc-quiz.md)
+7. [Marco de decisión y diseño de PoC](./governance/06-decision-framework-and-poc.md) | [Cuestionario](./quizzes/governance/06-decision-framework-and-poc-quiz.md)
 
 ### Ingeniería de plataformas
 0. [Introducción a la ingeniería de plataformas](./platform-engineering/00-platform-engineering-overview.md) | [Cuestionario](./quizzes/platform-engineering/00-platform-engineering-overview-quiz.md)
@@ -392,7 +396,7 @@ Este contenido de formación incluye cuestionarios para cada tema junto con los 
 1. [Configuración de la infraestructura](./ops/01-infrastructure-setup.md) | [Cuestionario](./quizzes/ops/01-infrastructure-setup-quiz.md)
 2. [Infraestructura avanzada](./ops/02-infrastructure-advanced.md) | [Cuestionario](./quizzes/ops/02-infrastructure-advanced-quiz.md)
 3. [Canalizaciones de CI](./ops/03-ci-pipelines.md) | [Cuestionario](./quizzes/ops/03-ci-pipelines-quiz.md)
-4. [GitOps multiclúster](./ops/04-gitops-multi-cluster.md) | [Cuestionario](./quizzes/ops/04-gitops-multi-cluster-quiz.md)
+4. [GitOps en varios clústeres](./ops/04-gitops-multi-cluster.md) | [Cuestionario](./quizzes/ops/04-gitops-multi-cluster-quiz.md)
 5. [Automatización de GitOps](./ops/05-gitops-automation.md) | [Cuestionario](./quizzes/ops/05-gitops-automation-quiz.md)
 6. [Estrategias de escalado](./ops/06-scaling-strategies.md) | [Cuestionario](./quizzes/ops/06-scaling-strategies-quiz.md)
 7. [Alertas de observabilidad](./ops/07-observability-alerts.md) | [Cuestionario](./quizzes/ops/07-observability-alerts-quiz.md)
@@ -400,16 +404,16 @@ Este contenido de formación incluye cuestionarios para cada tema junto con los 
 9. [Pila de observabilidad](./ops/09-observability-stack.md) | [Cuestionario](./quizzes/ops/09-observability-stack-quiz.md)
 10. [Optimización de recursos](./ops/10-resource-optimization.md) | [Cuestionario](./quizzes/ops/10-resource-optimization-quiz.md)
 11. [Operaciones de actualización](./ops/11-upgrade-operations.md) | [Cuestionario](./quizzes/ops/11-upgrade-operations-quiz.md)
-12. [Manual de planificación de capacidad para eventos](./ops/12-event-capacity-planning.md) | [Cuestionario](./quizzes/ops/12-event-capacity-planning-quiz.md)
-13. [Plataforma de visibilidad de costes de FinOps](./ops/13-finops-cost-platform.md) | [Cuestionario](./quizzes/ops/13-finops-cost-platform-quiz.md)
+12. [Guía de planificación de capacidad para eventos](./ops/12-event-capacity-planning.md) | [Cuestionario](./quizzes/ops/12-event-capacity-planning-quiz.md)
+13. [Plataforma FinOps de visibilidad de costes](./ops/13-finops-cost-platform.md) | [Cuestionario](./quizzes/ops/13-finops-cost-platform-quiz.md)
 14. [Tekton Pipelines](./ops/14-tekton-pipelines.md) | [Cuestionario](./quizzes/ops/14-tekton-pipelines-quiz.md)
-15. [Guía de operaciones de clústeres zonales](./ops/15-zonal-operations-guide.md) | [Cuestionario](./quizzes/ops/15-zonal-operations-guide-quiz.md)
-16. [Manual de solución de problemas](./ops/16-troubleshooting-playbook.md) | [Cuestionario](./quizzes/ops/16-troubleshooting-playbook-quiz.md)
+15. [Operaciones de clústeres zonales](./ops/15-zonal-operations-guide.md) | [Cuestionario](./quizzes/ops/15-zonal-operations-guide-quiz.md)
+16. [Guía de resolución de problemas](./ops/16-troubleshooting-playbook.md) | [Cuestionario](./quizzes/ops/16-troubleshooting-playbook-quiz.md)
 17. [Experimentos de producción con Spot en EKS y evaluación de resultados](./ops/17-spot-production-experiments.md) | [Cuestionario](./quizzes/ops/17-spot-production-experiments-quiz.md)
 
 ## Guías de laboratorio
 
-Ofrecemos guías de laboratorio prácticas para ejercitarse en entornos reales después de aprender la teoría.
+Ofrecemos guías de laboratorio práctico para practicar en entornos reales después de aprender la teoría.
 
 - [Lista de guías de laboratorio](./labs/README.md)
 - Fundamentos: fundamentos de Linux, operaciones de Linux y laboratorios de contenedores
@@ -420,7 +424,7 @@ Ofrecemos guías de laboratorio prácticas para ejercitarse en entornos reales d
 1. [Introducción a la serie de laboratorios](./labs/observability/README.md)
 2. [Parte 1: Configuración de la infraestructura](./labs/observability/01-infrastructure-setup-lab.md) | [Cuestionario](./quizzes/observability/labs/01-infrastructure-setup-quiz.md)
 3. [Parte 2: Pila de observabilidad](./labs/observability/02-observability-stack-lab.md) | [Cuestionario](./quizzes/observability/labs/02-observability-stack-quiz.md)
-4. [Parte 3: Despliegue de MSA y canary](./labs/observability/03-msa-deployment-lab.md) | [Cuestionario](./quizzes/observability/labs/03-msa-deployment-quiz.md)
+4. [Parte 3: Implementación de MSA y canary](./labs/observability/03-msa-deployment-lab.md) | [Cuestionario](./quizzes/observability/labs/03-msa-deployment-quiz.md)
 5. [Parte 4: Pruebas de carga y escalado automático](./labs/observability/04-load-testing-scaling-lab.md) | [Cuestionario](./quizzes/observability/labs/04-load-testing-scaling-quiz.md)
 6. [Parte 5: Alertas y AIOps](./labs/observability/05-alerting-aiops-lab.md) | [Cuestionario](./quizzes/observability/labs/05-alerting-aiops-quiz.md)
 7. [Parte 6: Análisis de trazas distribuidas](./labs/observability/06-distributed-tracing-lab.md) | [Cuestionario](./quizzes/observability/labs/06-distributed-tracing-quiz.md)
@@ -429,26 +433,26 @@ Ofrecemos guías de laboratorio prácticas para ejercitarse en entornos reales d
 
 ### Ruta de aprendizaje para principiantes
 1. Estudia en este orden: **Linux y contenedores** -> **Conceptos básicos de Kubernetes** -> **Amazon EKS**
-2. Después de leer cada capítulo, completa el cuestionario correspondiente para comprobar que lo has entendido
-3. Ejecuta los comandos y el código de ejemplo de forma práctica en un entorno de pruebas
+2. Después de leer cada capítulo, realiza el cuestionario correspondiente para comprobar que lo has entendido
+3. Ejecuta los comandos y el código de ejemplo en un entorno de práctica
 
 ### Ruta de aprendizaje para usuarios avanzados
 1. Estudia en este orden: **Amazon EKS** -> **IA/ML** -> **Service Mesh** -> **Seguridad y políticas**
 2. Profundiza en redes con la sección de **Cilium**
-3. Céntrate en herramientas o tecnologías específicas para estudiarlas en profundidad
+3. Céntrate en herramientas o tecnologías concretas para estudiarlas en profundidad
 
-### Cómo usar los cuestionarios
-- Haz clic en el enlace del cuestionario al final de cada documento para comprobar lo que has aprendido
-- Antes de revelar las respuestas desplegables, intenta responder por tu cuenta
-- Revisa el documento correspondiente si has respondido mal alguna pregunta
+### Cómo utilizar los cuestionarios
+- Haz clic en el enlace del cuestionario al final de cada documento para comprobar lo aprendido
+- Antes de mostrar las respuestas desplegables, intenta responder por tu cuenta
+- Consulta el documento correspondiente si has respondido mal alguna pregunta
 
 ## Contribuciones
 
 Si quieres contribuir a este proyecto:
 1. Envía un issue cuando encuentres errores tipográficos o de contenido
-2. Sugiere temas nuevos o mejoras
-3. Propón añadir o mejorar preguntas de los cuestionarios
+2. Sugiere nuevos temas o mejoras
+3. Sugiere preguntas nuevas o mejoras para los cuestionarios
 
 ## Licencia
 
-Este material de formación es de uso gratuito con fines educativos.
+Este material de formación se puede utilizar gratuitamente con fines de aprendizaje.

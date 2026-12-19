@@ -1,87 +1,103 @@
 # Linkerd
 
-> **最終更新日**: 2026年10月16日 · 公開 CLI の例は edge-26.10.1 で確認
+> **最終更新日**: 2026年12月14日 · 公開CLIの例はedge-26.10.1で確認済み
 
-上流プロジェクトは edge 成果物を公開し、stable ディストリビューションとそのサポート期間はベンダーが提供します。Linkerd 2.20 は機能上の節目であり、ダウンロードする CLI に共通するバージョン文字列ではありません。正確なディストリビューション／リリースを選び、Kubernetes および Gateway API との互換性を確認してください。ここで示す最新の公開例は、2026年10月5日公開の edge-26.10.1（proxy v2.370.0）です。multicluster でのリモート認証情報を使う exec-auth-provider の受け入れと、再試行可能な宛先 IP 競合の処理は edge-26.9.1 で修正されました。[リリース](https://github.com/linkerd/linkerd2/releases/tag/edge-26.10.1)と[リリースモデル](https://linkerd.io/releases/)を参照してください。
+上流プロジェクトはedgeアーティファクトを公開しています。安定版ディストリビューションとそのサポートライフサイクルはベンダーが提供します。Linkerd 2.20は機能上のマイルストーンであり、ダウンロードしたCLIに共通するバージョン文字列ではありません。特定のディストリビューション／リリースを選び、KubernetesおよびGateway APIとの互換性を確認してください。ここで示す現在の公開例はedge-26.10.1（proxy v2.370.0）で、2026年10月5日に公開されました。multiclusterでのリモート認証情報を使ったexec-auth-providerの受け入れと、再試行可能な宛先IP競合の処理は、edge-26.9.1で修正されました。詳細は[リリース](https://github.com/linkerd/linkerd2/releases/tag/edge-26.10.1)と[リリースモデル](https://linkerd.io/releases/)を参照してください。
 
-以下の項目は、過去のリリース情報を残しています。edge-26.8.2 でテストされた Kubernetes の最大バージョンが、stable なベンダーディストリビューションのサポート対象バージョンまで自動的に広がるわけではありません。
+以下の項目では、過去のリリースに関する情報を保持しています。edge-26.8.2でテストされたKubernetesの最大バージョンが、安定版ベンダーディストリビューションのサポート対象バージョン一覧に自動的に反映されるわけではありません。
+
+### 2026年12月の更新: フェデレーションアンカーによるmulticlusterの信頼関係の簡素化
+
+2026年12月10日、CNCFブログに[フェデレーションアンカー: Linkerdのmulticlusterにおける信頼関係と証明書ローテーションの簡素化](https://www.cncf.io/blog/2026/12/10/federated-anchors-simplifying-linkerd-multicluster-trust-and-certificate-rotation/)が掲載されました。一般的なmulticlusterモデルでは、共有の信頼アンカーを1つ用意し、クラスターごとにID発行者を設定します。このモデルでは、アンカーをローテーションするたびに、すべてのクラスターにある信頼バンドルのコピーを同期させる必要があります。この記事では、ID発行者のSecretも複数の証明書を保持できるバンドルである点を利用した、フェデレーションアンカーのパターンを提案しています。各クラスターに独自のクラスターアンカーとID発行者を割り当て、各クラスターのID発行者の前にクラスターアンカーを追加します。これにより、すべてのクラスターに手を加えることなく、単一クラスターの場合と同じ手順で信頼アンカーをローテーションできます。これは運用パターンについての解説であり、新しいリリースや機能フラグではありません。
+
+### 2026年12月の更新: edge-26.12.1
+
+2026年12月4日に公開されたedge-26.12.1リリースでは、injectパッチのメタデータ値におけるJSONエスケープの問題を修正し、宛先ストリームが終了した際にフェデレーションエンドポイントを保持するようにし、宛先コントローラーでServer削除のtombstoneを処理するようにしました。また、injectionがnamespaceのbeta版native-sidecarアノテーションを引き継ぐようにし、ビルドをGo 1.26.11に更新しています。詳細は[リリースノート](https://github.com/linkerd/linkerd2/releases/tag/edge-26.12.1)を参照してください。
+
+### 2026年11月の更新: edge-26.11.3
+
+2026年11月27日に公開されたedge-26.11.3リリースは、メンテナンス寄りのedgeリリースです。宛先コントローラーに関する2つの修正（ストリーム終了後もフェデレーションエンドポイントを保持すること、およびServer削除のtombstoneを処理すること）が含まれています。また、アノテーションに不正なポートが含まれている場合にKubernetesレベルの警告を追加し、ビルドをGo 1.26.11に更新するとともに、依存関係を更新しています。詳細は[リリースノート](https://github.com/linkerd/linkerd2/releases/tag/edge-26.11.3)を参照してください。
+
+### 2026年10月の更新: edge-26.10.2
+
+2026年10月29日に公開されたedge-26.10.2リリースでは、GOAWAYを回避するためにpolicy controllerのgRPC HTTP/2接続ウィンドウを拡大し、tap API serverに接続するクライアントがTLSを提供するようにしました。また、proxy v2.372.0を搭載し、ビルドをGo 1.26.9に更新するとともに、proxy-initをv2.4.11、CNI pluginをv1.7.1にアップグレードしています。詳細は[リリースノート](https://github.com/linkerd/linkerd2/releases/tag/edge-26.10.2)を参照してください。
 
 ### 2026年8月の更新: edge-26.8.4
 
-2026年8月25日公開の edge-26.8.4 は、opaque protocol の処理で nil の ExternalWorkload を扱う際の問題を防ぎ、policy controller がクラスターと TLSRoute API バージョンをネゴシエートするようにし、Go を 1.26.7 に更新します。詳しくは[リリースノート](https://github.com/linkerd/linkerd2/releases/tag/edge-26.8.4)を参照してください。
+2026年8月25日に公開されたedge-26.8.4リリースでは、不透明プロトコルの処理でnilのExternalWorkloadが発生するケースに対処し、policy controllerがクラスターとTLSRoute APIバージョンをネゴシエートするようにし、Goを1.26.7に更新しました。詳細は[リリースノート](https://github.com/linkerd/linkerd2/releases/tag/edge-26.8.4)を参照してください。
 
-### 2026年8月の更新: edge-26.8.2（Gateway API 1.5.1 対応）
+### 2026年8月の更新: edge-26.8.2（Gateway API 1.5.1のサポート）
 
-2026年8月14日公開の edge-26.8.2 は、linkerd-kubert 0.27.0 を通じて Gateway API 1.5.1 に対応し、テスト済みの Kubernetes 最大バージョンを 1.36 に引き上げます。また、destination controller の重複した Job informer を削除し、lease watch task が停止した場合に policy controller を終了させる安定性修正も含まれます。詳しくは[リリースノート](https://github.com/linkerd/linkerd2/releases/tag/edge-26.8.2)を参照してください。
+2026年8月14日に公開されたedge-26.8.2リリースでは、linkerd-kubert 0.27.0を介してGateway API 1.5.1のサポートを追加し、テスト済みKubernetesの最大バージョンを1.36に引き上げました。また、宛先コントローラーで重複していたJob informerを削除し、lease watchタスクが停止した場合にpolicy controllerが終了するようにするなど、安定性に関する修正も含まれています。詳細は[リリースノート](https://github.com/linkerd/linkerd2/releases/tag/edge-26.8.2)を参照してください。
 
-### 2026年7月の更新: edge-26.7.1（未定義の Service ポートへのリクエストを拒否）
+### 2026年7月の更新: edge-26.7.1（未定義のServiceポートへのリクエストを拒否）
 
-edge-26.7.1 の GitHub リリースは2026年7月21日に公開されました。ServiceProfile が存在しても、宛先 Service に宣言されていないポートへのリクエストを拒否する、動作に影響する修正が含まれます。アップグレード前に実際の Service ポート宣言を確認してください。このリリースでは Gateway API のインストール確認も追加されました。[リリースノート](https://github.com/linkerd/linkerd2/releases/tag/edge-26.7.1)を参照してください。
+edge-26.7.1のGitHubリリースは、2026年7月21日に公開されました。ServiceProfileが存在していても、宛先Serviceで宣言されていないポートへのリクエストを拒否する、動作変更を伴う修正が含まれています。アップグレード前に、実際のServiceポート宣言を確認してください。また、Gateway APIのインストール確認も追加されています。[リリースノート](https://github.com/linkerd/linkerd2/releases/tag/edge-26.7.1)を参照してください。
 
 ## 概要
 
-Linkerd は Rust 製データプレーンプロキシを備えた、CNCF の卒業プロジェクトであるサービスメッシュです。CNCF の記録では、最初のコミットは2016年、卒業は2021年です。「シンプル」や「軽量」を保証とみなさず、実際のワークロードに照らして運用モデル、プロトコル対応、リソース使用量を評価してください。
+Linkerdは、Rust製のデータプレーンプロキシを備えたCNCF卒業済みサービスメッシュです。CNCFの記録によると、最初のコミットは2016年、卒業は2021年です。「シンプル」や「軽量」という表現を保証とみなすのではなく、実際のワークロードを基準に運用モデル、プロトコルサポート、リソース使用量を評価してください。
 
-### 主な価値と確認事項
+### 中核となる価値提案
 
 | 機能 | 確認事項 |
 |---|---|
-| ワークロードのデフォルト mTLS | 通信する両方の peer が mesh に参加し、proxy を迂回する通信がないこと。mesh に参加していない peer からの平文通信には明示的な認可ポリシーが必要 |
-| Rust proxy | 想定する接続数と通信量におけるメモリ／CPU の requests、limits、実使用量 |
-| HTTP／gRPC ルーティング | 対応する Gateway API の型、attachment、プロトコル検出 |
+| デフォルトのワークロードmTLS | 両方のピアがメッシュに参加しており、トラフィックがプロキシを迂回していないこと。メッシュに参加していない通信の平文を許可するには、明示的な認可ポリシーが必要 |
+| Rust製プロキシ | 想定される接続数とトラフィックにおけるメモリ／CPUのrequests、limits、使用量 |
+| HTTP/gRPCルーティング | サポート対象のGateway APIタイプ、アタッチメント、プロトコル検出 |
 | 運用 | 証明書のライフサイクル、HA、アップグレード互換性、拡張機能の管理主体 |
-| 性能 | ワークロード固有のレイテンシ、エラー、負荷の測定。10 MB やサブミリ秒を普遍的に保証するものではない |
+| パフォーマンス | ワークロード固有のレイテンシ／エラー／負荷の測定。10MBや1ミリ秒未満を普遍的に保証するものではない |
 
-## Linkerd のアーキテクチャ概要
+## Linkerdアーキテクチャの概要
 
 | コンポーネント | 役割 |
 |---|---|
-| Destination／policy controller | エンドポイントを検出し、ルーティング／認可ポリシーを proxy に配布する |
-| Identity | ID 要求を検証し、設定された trust 認証情報を使って有効期間の短いワークロード証明書を発行する |
-| Proxy Injector | 対象となる新規 Pod を変更して proxy を追加する |
-| linkerd-proxy | 設定された TCP 通信を捕捉し、対象の mesh 経路を認証／暗号化して、サポートされる L7 動作を提供する |
-| 任意の拡張機能／バックエンド | Viz のメトリクス／ダッシュボード、multicluster 連携、別途設定するトレース収集／保存を提供する |
+| Destinationおよびpolicy controller | エンドポイントを検出し、ルーティング／認可ポリシーをプロキシに配布する |
+| Identity | IDリクエストを検証し、設定された信頼認証情報を用いて有効期間の短いワークロード証明書を発行する |
+| Proxy Injector | 新たに作成された対象Podを変更し、プロキシを追加する |
+| linkerd-proxy | 設定されたTCPトラフィックをインターセプトし、対象となるメッシュ経路を認証／暗号化するとともに、サポート対象のL7動作を提供する |
+| オプションの拡張機能／バックエンド | Vizのメトリクス／ダッシュボード、multicluster連携、個別に設定するトレース収集／保存 |
 
-このアーキテクチャだけで、メモリ使用量やレイテンシの固定値が決まるわけではありません。選択したワークロードと設定で測定してください。
+このアーキテクチャから、メモリ使用量やレイテンシのオーバーヘッドが一定であるとは言えません。選択したワークロードと構成で、これらの特性を測定してください。
 
 ## サービスメッシュの比較
 
 | 観点 | Linkerd | Istio | Cilium |
 |---|---|---|---|
-| データプレーン | Rust sidecar | Envoy sidecar、または ztunnel と waypoint | eBPF ネットワークと、対応する L7 機能用の Envoy |
-| HTTP ルーティング | Gateway API route。以前からのワークフローでは ServiceProfile も引き続き利用可能 | Istio API またはサポート対象の Gateway API attachment | Gateway API と Cilium の policy／controller 機能 |
-| セキュリティ | mesh に参加する対象 TCP peer 間では自動 mTLS。その他の接続元は認可制御で扱う | Auto mTLS、受信時の強制、認可はそれぞれ別の制御 | peer 認証とペイロード暗号化を別々に評価する |
-| 可観測性 | proxy メトリクスと、設定した Viz／他のバックエンド | モード固有のテレメトリと、設定したバックエンド | Hubble と、設定した L7／メトリクスバックエンド |
-| マルチクラスター | mirroring／federation と、明示的な trust／ネットワーク設定 | トポロジーに応じてサポートされる mesh 構成 | ClusterMesh と、それに必要なプラットフォーム／ネットワーク要件 |
+| データプレーン | Rust製サイドカー | Envoyサイドカー、またはztunnelとwaypoint | eBPFネットワーキングと、サポート対象のL7機能向けEnvoy |
+| HTTPルーティング | Gateway APIルート。従来のワークフローではServiceProfilesも引き続きサポート | Istio APIまたはサポート対象のGateway APIアタッチメント | Gateway APIとCiliumのポリシー／コントローラー機能 |
+| セキュリティ | 対象となるメッシュ参加済みTCPピア間の自動mTLS。他の送信元に対する制御には認可が必要 | Auto mTLS、インバウンドの強制、認可はそれぞれ別の制御 | ピア認証とペイロード暗号化は別々に評価する必要がある |
+| 可観測性 | プロキシメトリクスと、設定したViz／その他のバックエンド | モードごとのテレメトリと、設定したバックエンド | Hubbleと、設定したL7／メトリクスバックエンド |
+| Multicluster | ミラーリング／フェデレーションと、明示的な信頼／ネットワーク設定 | トポロジーごとにサポートされるメッシュ構成 | ClusterMeshと、それに必要なプラットフォーム／ネットワーク要件 |
 | 選定 | 必要な機能と運用をテストする | 必要な機能と運用をテストする | 必要な機能と運用をテストする |
 
-SMI TrafficSplit は旧来のワークフローであり、現在の Linkerd ルーティング全体を説明するものではありません。Linkerd は Gateway API を通じて、リクエストの特性に基づく HTTP／gRPC ルーティングができます。再現可能なワークロードとバージョンを明記した測定がなければ、固定のメモリ使用量、p99、人員配置／複雑さの順位を比較することはできません。
+SMI TrafficSplitは従来のワークフローであり、現在のLinkerdルーティング全体を説明するものではありません。LinkerdはGateway APIを介して、リクエストの属性に基づくHTTP/gRPCルーティングが可能です。再現可能なワークロードとバージョンを明記した測定がなければ、メモリ使用量、p99、運用要員／複雑さのランキングを比較することはできません。
 
-## Linkerd を選ぶ場合
+## Linkerdを選ぶ場合
 
-標準の Kubernetes 統合、ワークロード ID、サポートされる HTTP／gRPC／TCP の動作がアプリケーション要件に合う場合、Linkerd は選択肢になります。現実的な負荷でリソース効率とレイテンシを測定し、CA ローテーション、アクセス制御、アップグレードを計画してください。転送時の暗号化が自動化されるだけで、完全なゼロトラストやコンプライアンスが実現するわけではありません。
+Linkerdは、デフォルトのKubernetes連携、ワークロードID、サポート対象のHTTP/gRPC/TCP動作がアプリケーションのニーズに合う場合に候補となります。現実的な負荷でリソース効率とレイテンシをベンチマークし、CAローテーション、アクセス制御、アップグレードを計画してください。トランスポートの自動暗号化だけでは、ゼロトラストやコンプライアンスへの取り組みとして不十分です。
 
-mesh を選ぶ前に、必要なルーティング、filter、拡張性の機能を正確に検証してください。非 HTTP プロトコルは TCP として proxy できますが、HTTP レベルのルーティングやメトリクスが得られるわけではありません。server-first やアイドル状態の接続には opaque port または appProtocol の設定が必要な場合があり、アプリケーションが開始する TLS は HTTP 検査からは見えません。opaque traffic も proxy を通過しますが、skip port は proxy を迂回します。
+メッシュを選ぶ前に、必要なルーティング／フィルター／拡張機能が正確にサポートされているか確認してください。HTTP以外のプロトコルもTCPとしてプロキシできますが、それによってHTTPレベルのルーティングやメトリクスが利用できるわけではありません。Server-first接続やアイドル接続では、opaque-portまたはappProtocolの設定が必要になる場合があります。また、アプリケーションが開始するTLSはHTTPインスペクションでは不透明です。不透明なトラフィックもプロキシを通過しますが、スキップ対象のポートはプロキシを迂回します。
 
-VM と物理マシンとの統合は、ExternalWorkload の登録と外部 ID／bootstrap 経路を含む[mesh 拡張](https://linkerd.io/docs/tasks/adding-non-kubernetes-workloads/)で利用できます。これは一律に非対応ということではありません。ネットワーク到達性、DNS、proxy のインストール、trust の設計が、通常の Pod 注入にはない要件として加わります。上流チュートリアルの bootstrap を簡略化した手順は、本番環境の設計ではありません。
+VMや物理マシンとの連携は、[メッシュ拡張](https://linkerd.io/docs/tasks/adding-non-kubernetes-workloads/)で利用できます。ExternalWorkloadの登録や、外部ID／ブートストラップ経路も含まれます。これは一律にサポート対象外というわけではありません。ネットワーク到達性、DNS、プロキシのインストール、信頼設計は、通常のPod injectionに加えて要件を増やします。上流チュートリアルにある簡易なブートストラップ手順は、本番環境向けの設計ではありません。
 
 ## ドキュメント構成
 
 | ドキュメント | 説明 |
 |---|---|
-| [インストールと設定](01-installation.md) | 正確なリリース／互換性、CLI／Helm、trust 認証情報、HA、拡張機能 |
-| [アーキテクチャ](02-architecture.md) | controller、proxy、証明書階層 |
-| [トラフィック管理](03-traffic-management.md) | Gateway API、旧 ServiceProfile、再試行／timeout、トラフィック分割 |
-| [セキュリティ](04-security.md) | mTLS の境界、認可、CA ローテーション |
-| [可観測性](05-observability.md) | メトリクス、Viz、外部バックエンド、トレース |
-| [マルチクラスター](06-multi-cluster.md) | mirroring／federation、ネットワーク経路、trust、認証情報 |
-| [ベストプラクティス](07-best-practices.md) | 運用検証、性能、トラブルシューティング |
+| [インストールとセットアップ](01-installation.md) | 正確なリリース／互換性、CLI／Helm、信頼認証情報、HA、拡張機能 |
+| [アーキテクチャ](02-architecture.md) | コントローラー、プロキシ、証明書階層 |
+| [トラフィック管理](03-traffic-management.md) | Gateway API、従来のServiceProfiles、再試行／タイムアウト、トラフィック分割 |
+| [セキュリティ](04-security.md) | mTLSの適用範囲、認可、CAローテーション |
+| [可観測性](05-observability.md) | メトリクス、Viz、外部バックエンド、トレーシング |
+| [マルチクラスター](06-multi-cluster.md) | ミラーリング／フェデレーション、ネットワーク経路、信頼、認証情報 |
+| [ベストプラクティス](07-best-practices.md) | 運用検証、パフォーマンス、トラブルシューティング |
 
 ## クイックスタート
 
-### 1. CLI と前提条件を選ぶ
+### 1. CLIと前提条件を選ぶ
 
-選択した OS／アーキテクチャと正確なリリースに対応する[インストールガイド](01-installation.md)に従ってください。CLI の出力が意図したディストリビューションのものか確認し、バージョンを固定しないインストーラーが古い stable 版をインストールすると想定しないでください。Gateway API CRD は前提条件であり、インストールする bundle はそれを利用するすべての controller と互換でなければなりません。
+選択したOS／アーキテクチャと正確なリリースに対応する[インストールガイド](01-installation.md)に従ってください。CLIの出力が意図したディストリビューションと一致することを確認してください。バージョンを固定しないインストーラーが古い安定版をインストールすると想定してはいけません。Gateway API CRDは前提条件であり、インストール済みのバンドルは、それを使用するすべてのコントローラーと互換性がなければなりません。
 
 ```bash
 linkerd version --client
@@ -90,9 +106,9 @@ kubectl get crd httproutes.gateway.networking.k8s.io   -o 'jsonpath={.metadata.a
 linkerd check --pre
 ```
 
-### 2. マニフェストを生成、確認してインストールする
+### 2. マニフェストを生成し、確認してインストールする
 
-選択した CLI と前提条件を用意した新規の管理されたラボ環境では、CLI がマニフェストを生成します。
+選択したCLIと前提条件を使って新規の管理されたラボ環境を構築する場合、CLIでマニフェストを生成します。
 
 ```bash
 set -euo pipefail
@@ -105,11 +121,11 @@ kubectl apply -f linkerd-control-plane.yaml
 linkerd check
 ```
 
-デフォルトの CLI 設定では、有効期間が限られた trust 認証情報が生成されます。これは共有 trust を使う完成済みの multicluster 設定ではありません。再現可能で長期運用するインストールには、文書化された Helm／CA ライフサイクルの手順に従ってください。このレビューで確認したのはオフラインでのレンダリングと CLI 構文であり、実環境へのインストールではありません。
+デフォルトのCLIセットアップでは、有効期間が有限の信頼認証情報が生成されます。これは、すぐに利用できる共有信頼のmulticlusterセットアップではありません。再現性があり、長期利用できるインストールには、文書化されているHelm／CAライフサイクルの手順に従ってください。この確認ではオフラインでのレンダリングとCLI構文を検証しましたが、実環境へのインストールは検証していません。
 
 ### 3. 対象のアプリケーションを追加する
 
-既存の namespace と Deployment を使う場合は、`my-app` の名前を両方とも実際の対象に置き換えてください。
+既存のnamespaceとDeploymentを選び、両方のmy-appを実際の対象名に置き換えてください。
 
 ```bash
 kubectl annotate namespace my-app linkerd.io/inject=enabled
@@ -118,9 +134,9 @@ kubectl -n my-app rollout status deployment/my-app
 linkerd check --proxy -n my-app
 ```
 
-競合する annotation がすでにある場合は、自動的に上書きせず内容を確認してください。注入されるのは新しい Pod だけです。ローリング再起動には、ワークロードの readiness とキャパシティを守る対策が必要です。手動注入をレビュー済みのアプリケーションマニフェストに対して実施する方法もあります。すべての稼働中 Deployment に対し、一律の修正として inject／apply を往復させないでください。
+既存のアノテーションと競合する場合は、自動的に上書きせず、内容を確認してください。新しいPodにのみinjectionが適用され、ローリング再起動にはワークロードのreadiness／容量に関する保護策が必要です。代わりに、確認済みのアプリケーションマニフェストに対して手動でinjectionを実行することもできます。すべての稼働中Deploymentに対する一律の修正として、inject/applyを介して更新するのは避けてください。
 
-### 4. 必要な場合に Viz を追加する
+### 4. 必要に応じてVizを追加する
 
 ```bash
 linkerd viz install > linkerd-viz.yaml
@@ -130,9 +146,9 @@ linkerd viz check
 linkerd viz dashboard
 ```
 
-Viz は任意の機能で、独自のライフサイクル管理が必要です。デフォルトのメトリクス設定は、あらゆる本番環境に適用できる保持期間／HA 設計ではありません。
+Vizはオプションであり、独自のライフサイクルが必要です。デフォルトのメトリクス設定は、あらゆる本番環境に対応する保持期間／HA設計ではありません。
 
-## Linkerd コンポーネントの状態確認
+## Linkerdコンポーネントの状態確認
 
 ```bash
 # Core installation/control-plane checks.
@@ -144,36 +160,36 @@ linkerd viz stat deploy -n my-app
 linkerd viz tap deploy/my-app -n my-app
 ```
 
-Tap が観測するのはサポート対象の HTTP リクエストイベントです。すべての TCP 経路、パケット、暗号化境界を証明するものではありません。
+Tapはサポート対象のHTTPリクエストイベントを監視するものです。すべてのTCP経路、パケット、暗号化境界を証明するものではありません。
 
 ## 中核概念
 
-### データプレーン proxy
+### データプレーンプロキシ
 
-Rust 製の linkerd-proxy は mesh に参加するワークロードと並んで動作します。設定された TCP 経路を処理しますが、skip port、mesh に参加していないエンドポイント、プラットフォーム上の制約は別途確認してください。HTTP レベルの動作には、HTTP が可視であるか検出されている必要があります。Pod ごとのリソース使用量が一定だと想定せず、使用量とレイテンシを測定してください。
+Rust製のlinkerd-proxyは、メッシュに参加したワークロードとともに実行されます。設定されたTCP経路を処理します。スキップ対象のポート、メッシュに参加していないエンドポイント、プラットフォーム上の制限は、別途確認する必要があります。HTTPレベルの動作には、可視化または検出されたHTTPが必要です。Podごとのリソース使用量が一定だと仮定せず、リソース使用量とレイテンシを測定してください。
 
-### サービス検出
+### サービスディスカバリー
 
-Destination と policy のコンポーネントは Service／endpoint の状態を監視し、ルーティング情報を提供します。ServiceProfile と Gateway API は別々の設定経路であり、優先順位と機能対応はバージョンによって異なります。対象とするすべての Service port を宣言してください。上記の過去の破壊的変更に関する注意も参照してください。
+DestinationおよびpolicyコンポーネントはService／エンドポイントの状態を監視し、ルーティング情報を提供します。ServiceProfilesとGateway APIは別々の設定経路であり、優先順位や機能のサポートはバージョンによって異なります。意図したすべてのServiceポートが宣言されていることを確認してください。上記の過去の破壊的変更に関する注記も参照してください。
 
-### 自動 mTLS
+### 自動mTLS
 
-文書化されたデフォルトでは、ワークロード証明書の有効期間は24時間で、自動更新されます。ID は Pod の ServiceAccount に結び付き、Pod ごとに一意の ID が割り当てられるわけではありません。trust anchor と issuer 認証情報には別々のライフサイクルがあります。デフォルトの CLI が生成する認証情報は1年で期限切れとなるため、計画的なローテーションが必要です。
+文書化されているデフォルトのワークロード証明書の有効期間は24時間で、自動更新されます。IDはPodごとに固有のものではなく、PodのServiceAccountに紐づきます。信頼アンカーと発行者の認証情報には、それぞれ別のライフサイクルがあります。デフォルトでCLIが生成する認証情報は1年で期限切れになるため、計画的なローテーションが必要です。
 
-mesh に参加する TCP peer 間では mTLS が使われますが、mesh に参加していない peer との通信と skip port は、この自動保証の対象外です。受信側のデフォルトポリシーは mesh に参加していない peer からの平文通信を許可します。拒否する必要がある場合は認可ポリシーを使ってください。マルチクラスター通信には、共有 trust と明示的な接続設定が必要です。
+メッシュに参加したTCPピア間ではmTLSが使用されますが、メッシュに参加していないピアとの間のトラフィックや、スキップ対象のポートは、この自動保護の対象外です。デフォルトのインバウンドポリシーでは、メッシュに参加していないピアからの平文通信が許可されます。これを拒否する必要がある場合は、認可ポリシーを使用してください。multicluster通信には、共有の信頼と明示的な接続性が必要です。
 
 ## 次のステップ
 
-1. [インストールと設定](01-installation.md)
+1. [インストールとセットアップ](01-installation.md)
 2. [アーキテクチャ](02-architecture.md)
 3. [インストールクイズ](../../quizzes/service-mesh/linkerd/installation.md)、[アーキテクチャクイズ](../../quizzes/service-mesh/linkerd/architecture.md)、[トラフィッククイズ](../../quizzes/service-mesh/linkerd/traffic-management.md)
-4. [セキュリティクイズ](../../quizzes/service-mesh/linkerd/security.md)、[可観測性クイズ](../../quizzes/service-mesh/linkerd/observability.md)、[マルチクラスタークイズ](../../quizzes/service-mesh/linkerd/multi-cluster.md)
+4. [セキュリティクイズ](../../quizzes/service-mesh/linkerd/security.md)、[可観測性クイズ](../../quizzes/service-mesh/linkerd/observability.md)、[Multiclusterクイズ](../../quizzes/service-mesh/linkerd/multi-cluster.md)
 
 ## 参考資料
 
-- [Linkerd ドキュメント](https://linkerd.io/docs/overview/)
-- [リリース系列](https://linkerd.io/releases/)と[インストール](https://linkerd.io/docs/tasks/install/)
-- [Gateway API](https://linkerd.io/docs/features/gateway-api/)と[リクエストルーティング](https://linkerd.io/docs/features/request-routing/)
-- [自動 mTLS と注意事項](https://linkerd.io/docs/features/automatic-mtls/)と[TCP／プロトコル処理](https://linkerd.io/docs/features/protocol-detection/)
-- [CNCF プロジェクト記録](https://www.cncf.io/projects/linkerd/)
-- [Linkerd GitHub](https://github.com/linkerd/linkerd2)、[コミュニティ](https://slack.linkerd.io/)、[Buoyant ブログ](https://buoyant.io/blog)
+- [Linkerdドキュメント](https://linkerd.io/docs/overview/)
+- [リリーストラック](https://linkerd.io/releases/)および[インストール](https://linkerd.io/docs/tasks/install/)
+- [Gateway API](https://linkerd.io/docs/features/gateway-api/)および[リクエストルーティング](https://linkerd.io/docs/features/request-routing/)
+- [自動mTLSと注意事項](https://linkerd.io/docs/features/automatic-mtls/)および[TCP／プロトコル処理](https://linkerd.io/docs/features/protocol-detection/)
+- [CNCFプロジェクト記録](https://www.cncf.io/projects/linkerd/)
+- [Linkerd GitHub](https://github.com/linkerd/linkerd2)、[コミュニティ](https://slack.linkerd.io/)、[Buoyantブログ](https://buoyant.io/blog)

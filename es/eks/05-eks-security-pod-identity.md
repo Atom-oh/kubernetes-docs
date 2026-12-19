@@ -1,33 +1,37 @@
-# Identidad de Pod en EKS
+# Identidad de Pods de EKS
 
-> **Última actualización**: 21 de noviembre de 2026
+> **Última actualización**: 7 de diciembre de 2026
 
-Esta página desarrolla por separado la sección «Identidad de Pod en EKS» de [Seguridad de Amazon EKS](./05-eks-security.md). Es una referencia de configuración para el agente de identidad de Pod y el flujo de credenciales, la preparación de la relación de confianza y la asociación del rol, y las consideraciones sobre cuentas cruzadas y caché. El cuaderno [Migrar los permisos de IAM de los nodos de EKS a IRSA y a la identidad de Pod](../security/17-eks-workload-identity-migration.md) es la referencia para comparar con IRSA, el orden de migración en producción y la demostración en directo; por eso, esta página solo los resume y enlaza.
+Esta página es la sección «Identidad de Pods de EKS» de [Seguridad de Amazon EKS](./05-eks-security.md), desglosada en detalle. Es una referencia de configuración para el agente de Pod Identity y el flujo de credenciales, la preparación de la relación de confianza y la asociación de roles, y las consideraciones sobre el uso entre cuentas y la caché. El cuaderno de trabajo [Migrar los permisos IAM de los nodos de EKS a IRSA y Pod Identity](../security/17-eks-workload-identity-migration.md) es la referencia para comparar IRSA, establecer el orden de migración en producción y realizar la demostración en vivo, por lo que esta página solo ofrece un resumen y enlaces.
 
 ## Tabla de contenido
 
-1. [Qué proporciona la identidad de Pod](#what-pod-identity-provides)
+1. [Qué ofrece Pod Identity](#what-pod-identity-provides)
 2. [Comparación con IRSA](#comparison-with-irsa)
-3. [Agente y flujo de credenciales](#agent-and-credential-flow)
-4. [Preparación del rol y la asociación](#prepared-role-and-association)
-5. [Consideraciones sobre cuentas cruzadas y caché](#cross-account-and-cache-considerations)
-6. [Procedimiento de migración de IRSA a la identidad de Pod](#irsa-to-pod-identity-migration-procedure)
+3. [Flujo del agente y las credenciales](#agent-and-credential-flow)
+4. [Rol y asociación preparados](#prepared-role-and-association)
+5. [Consideraciones sobre el uso entre cuentas y la caché](#cross-account-and-cache-considerations)
+6. [Procedimiento de migración de IRSA a Pod Identity](#irsa-to-pod-identity-migration-procedure)
 
-## Qué proporciona la identidad de Pod
+## Qué ofrece Pod Identity
 
-La identidad de Pod de EKS proporciona credenciales temporales de AWS mediante el proveedor de credenciales de contenedor del SDK y EKS Auth. Una asociación de identidad de Pod asigna un clúster/espacio de nombres/ServiceAccount a un rol de IAM; no crea el ServiceAccount ni concede permisos de RBAC de Kubernetes.
+EKS Pod Identity proporciona credenciales temporales de AWS a través del proveedor de credenciales de contenedor del SDK y EKS Auth. Una asociación de Pod Identity es una asignación de clúster/espacio de nombres/ServiceAccount a un rol de IAM; no crea el ServiceAccount ni concede permisos de RBAC de Kubernetes.
+
+### Actualización de diciembre de 2026: identidad de agentes y cargas de trabajo (versión preliminar)
+
+El 1 de diciembre de 2026, [Amazon EKS anunció la compatibilidad en versión preliminar con la identidad de agentes y cargas de trabajo de AWS IAM](https://aws.amazon.com/about-aws/whats-new/2026/12/eks-supports-iam-for-agents-preview/): a partir de EKS Pod Identity, cada agente o carga de trabajo obtiene su propia identidad verificable, que permanece asociada a la carga de trabajo independientemente del rol de IAM que utilice. Esto permite conceder permisos con ámbito de carga de trabajo y auditar una identidad única tanto dentro como fuera de AWS. El modelo basado en roles de esta página no cambia; la versión preliminar agrega una capa de identidad sobre este modelo. Consulta la [actualización de diciembre de 2026 del cuaderno de trabajo](../security/17-eks-workload-identity-migration.md) y verifica el alcance y la compatibilidad con la Región en la documentación de EKS antes de adoptar una función en versión preliminar.
 
 ## Comparación con IRSA
 
-La tabla del cuaderno [Comparación entre IRSA y la identidad de Pod](../security/17-eks-workload-identity-migration.md#irsa-and-pod-identity-compared) es la referencia para conocer las diferencias entre ambos mecanismos (configuración por clúster, política de confianza, límites de escala, cuentas cruzadas y separación de funciones). Ten en cuenta estas diferencias al consultar los ejemplos de configuración de esta página:
+La tabla del cuaderno de trabajo sobre [IRSA y Pod Identity](../security/17-eks-workload-identity-migration.md#irsa-and-pod-identity-compared) es la referencia para conocer las diferencias entre ambos mecanismos (configuración por clúster, política de confianza, límites de escala, uso entre cuentas y separación de funciones). Ten presentes estas diferencias al consultar los ejemplos de configuración de esta página:
 
-- **Confianza y vinculación**: IRSA utiliza un proveedor OIDC de IAM con condiciones de confianza de emisor/sujeto/audiencia; la identidad de Pod utiliza la confianza del rol `pods.eks.amazonaws.com` y una asociación de la API de EKS.
-- **Ruta de las credenciales**: con IRSA, el SDK intercambia un token de identidad web con STS ([Cómo funciona IRSA](../security/17-eks-workload-identity-migration.md#irsa-flow)); con la identidad de Pod, el SDK llama al punto de conexión de credenciales de contenedor del agente del nodo, que obtiene las credenciales de EKS Auth ([Cómo funciona la identidad de Pod de EKS](../security/17-eks-workload-identity-migration.md#pod-identity-flow)).
-- **Etiquetas de sesión**: las etiquetas de sesión de Kubernetes de la identidad de Pod están habilitadas de forma predeterminada y se pueden deshabilitar intencionalmente. Las etiquetas de sesión identifican la sesión del rol asumido; no etiquetan automáticamente todos los recursos de AWS que crea una aplicación.
+- **Confianza y vinculación**: IRSA usa un proveedor OIDC de IAM con condiciones de confianza para emisor/sujeto/audiencia; Pod Identity usa una relación de confianza de rol con `pods.eks.amazonaws.com` y una asociación mediante la API de EKS.
+- **Ruta de las credenciales**: con IRSA, el SDK intercambia un token de identidad web con STS ([Cómo funciona IRSA](../security/17-eks-workload-identity-migration.md#irsa-flow)); con Pod Identity, el SDK llama al endpoint de credenciales de contenedor del agente del nodo, que obtiene las credenciales de EKS Auth ([Cómo funciona EKS Pod Identity](../security/17-eks-workload-identity-migration.md#pod-identity-flow)).
+- **Etiquetas de sesión**: las etiquetas de sesión de Kubernetes de Pod Identity están habilitadas de forma predeterminada y pueden deshabilitarse intencionalmente. Las etiquetas de sesión identifican la sesión del rol asumido; no etiquetan automáticamente todos los recursos de AWS que crea una aplicación.
 
-Una configuración más sencilla no elimina los requisitos de validación de IAM, de red, del SDK ni de la aplicación.
+Una configuración más sencilla no elimina los requisitos de validación de IAM, la red, el SDK ni la aplicación.
 
-## Agente y flujo de credenciales
+## Flujo del agente y las credenciales
 
 <!-- Diagram repair pending: SDK calls container credential endpoint; agent calls EKS Auth AssumeRoleForPodIdentity, not STS directly or arbitrary request interception.
 ![Architecture diagram of the six-step EKS Pod Identity flow in which a pod's credential request is intercepted by the node's Pod Identity Agent DaemonSet, the agent checks the Pod Identity Association that maps the service account to an IAM role, calls AssumeRoleForPodIdentity to obtain temporary credentials from AWS STS, and delivers them back to the pod.](../.gitbook/assets/en-eks-05-eks-security-4.png)
@@ -35,13 +39,13 @@ Una configuración más sencilla no elimina los requisitos de validación de IAM
 [🔍 View interactive diagram](https://www.atomai.click/kubernetes-docs/archmaps/en-eks-05-eks-security-4.html)
 -->
 
-Para un Pod recién creado que tenga una asociación, EKS inyecta un token con la audiencia `pods.eks.amazonaws.com`, una variable de entorno con la ruta al archivo del token y un URI de credenciales de contenedor. El SDK llama al punto de conexión del agente, que suele ser `169.254.170.23/v1/credentials`. El agente llama a **AssumeRoleForPodIdentity en EKS Auth** y pone las credenciales devueltas a disposición del SDK. No es un interceptor transparente de todas las solicitudes de la aplicación, que sigue llamando directamente a los servicios de AWS con sus credenciales. Encontrarás un diagrama paso a paso del flujo en [Cómo funciona la identidad de Pod de EKS](../security/17-eks-workload-identity-migration.md#pod-identity-flow).
+Para un Pod asociado que se acaba de crear, EKS inyecta un token con la audiencia `pods.eks.amazonaws.com`, una variable de entorno con la ruta del archivo del token y un URI para las credenciales de contenedor. El SDK llama al endpoint del agente, normalmente `169.254.170.23/v1/credentials`. El agente llama a **AssumeRoleForPodIdentity en EKS Auth** y pone las credenciales devueltas a disposición del SDK. No es un interceptor transparente para todas las solicitudes de la aplicación; esta sigue llamando directamente a los servicios de AWS con sus credenciales. En [Cómo funciona EKS Pod Identity](../security/17-eks-workload-identity-migration.md#pod-identity-flow) hay un diagrama paso a paso del flujo.
 
-Los nodos EC2 estándar compatibles utilizan el complemento/DaemonSet del agente de identidad de Pod. Auto Mode proporciona esta capacidad como parte de sus nodos administrados. Los nodos híbridos la admiten con la configuración documentada del sistema operativo, el agente y las credenciales del nodo (`spec.hybrid.enableCredentialsFile: true` en la configuración `nodeadm` del nodo y `daemonsets.hybrid.create` en el complemento del agente, con ajustes independientes para Bottlerocket; consulta [Ubicación de los complementos y la identidad de Pod en nodos híbridos](../eks-hybrid-nodes/04-node-bootstrap.md#add-on-placement-and-pod-identity)); no reutilices a ciegas una configuración estándar del agente para EC2. EKS Fargate no admite esta ruta del agente de identidad de Pod; tampoco la admiten los nodos de Windows, Outposts ni EKS Anywhere. Verifica la compatibilidad real del cómputo y los permisos/acceso de red del nodo para EKS Auth.
+Los nodos EC2 estándar compatibles usan el complemento/DaemonSet Pod Identity Agent. Auto Mode proporciona esta capacidad como parte de sus nodos administrados. Hybrid Nodes lo admite con la configuración documentada del sistema operativo, el agente y las credenciales del nodo (`spec.hybrid.enableCredentialsFile: true` en la configuración `nodeadm` del nodo y `daemonsets.hybrid.create` en el complemento del agente, con ajustes independientes para Bottlerocket; consulta [Ubicación de complementos de Hybrid Nodes y Pod Identity](../eks-hybrid-nodes/04-node-bootstrap.md#add-on-placement-and-pod-identity)); no reutilices sin más una configuración del agente para EC2 estándar. EKS Fargate no admite esta ruta del agente de Pod Identity, como tampoco la admiten los nodos Windows, Outposts ni EKS Anywhere. Verifica la compatibilidad real del entorno de cómputo y los permisos de EKS Auth y el acceso a la red del nodo.
 
-## Preparación del rol y la asociación
+## Rol y asociación preparados
 
-Para una instalación estándar con agente administrado, consulta con el responsable la versión real del clúster y el catálogo de complementos compatibles. No fijes en el código la versión antigua v1.0.0 ni instales un agente duplicado sobre Auto Mode u otro administrador:
+Para una instalación estándar con agente administrado, consulta con el responsable la versión real del clúster y el catálogo de complementos compatibles. No fijes en el código la versión antigua v1.0.0 ni instales un agente duplicado sobre Auto Mode u otro agente administrado por otro responsable:
 
 ```bash
 set -euo pipefail
@@ -53,7 +57,7 @@ aws eks describe-addon-versions --addon-name eks-pod-identity-agent \
   --kubernetes-version "$EKS_VERSION" --region "$AWS_REGION" --output json
 ```
 
-Prepara un rol de IAM en la misma cuenta con la [política de lectura de S3 de alcance limitado del ejemplo de IRSA](./05-eks-security-irsa-oidc.md#a-scoped-irsa-example) y esta relación de confianza. Sustituye conjuntamente los valores de cuenta y clúster. Este ejemplo utiliza las etiquetas de sesión predeterminadas; si las deshabilitas, tendrás que revisar estas condiciones. Quien realice la llamada necesita los permisos adecuados para la asociación y `iam:PassRole` para el rol previsto:
+Prepara un rol de IAM de la misma cuenta con la [política de lectura de S3 con alcance limitado del ejemplo de IRSA](./05-eks-security-irsa-oidc.md#a-scoped-irsa-example) y la siguiente relación de confianza. Sustituye juntos los valores de cuenta y clúster. Este ejemplo depende de las etiquetas de sesión predeterminadas; si las deshabilitas, tendrás que revisar estas condiciones. Quien realiza la llamada necesita los permisos adecuados para las asociaciones y `iam:PassRole` para el rol previsto:
 
 ```json
 {
@@ -80,7 +84,7 @@ Prepara un rol de IAM en la misma cuenta con la [política de lectura de S3 de a
 }
 ```
 
-El siguiente ejemplo de asociación nueva se niega a sobrescribir una asociación existente. No crea el rol de IAM, no instala el agente ni crea una cuenta de Kubernetes:
+El siguiente ejemplo de asociación nueva se niega a sobrescribir una asociación existente. No crea el rol de IAM, instala el agente ni crea una cuenta de Kubernetes:
 
 ```bash
 set -euo pipefail
@@ -100,7 +104,7 @@ aws eks create-pod-identity-association --cluster-name "$CLUSTER_NAME" --region 
   --namespace security-demo --service-account podid-reader --role-arn "$POD_ID_ROLE_ARN"
 ```
 
-Una vez propagada la asociación, crea el ServiceAccount y un Job de prueba nuevo y acotado. La confianza del rol de IAM, el espacio de nombres, el nombre de la cuenta y el prefijo del bucket deben coincidir. Puede que tengas que recrear un Pod creado antes de la asociación para que reciba la configuración inyectada. Comprueba qué proveedor se seleccionó realmente y valida permisos representativos; no imprimas archivos de credenciales ni de tokens.
+Una vez propagada la asociación, crea el ServiceAccount y un Job de prueba nuevo con límites. La relación de confianza del rol de IAM, el espacio de nombres, el nombre de la cuenta y el prefijo del bucket deben coincidir. Es posible que haya que recrear un Pod creado antes de la asociación para que reciba la configuración inyectada. Comprueba qué proveedor se seleccionó realmente y verifica permisos representativos; no muestres archivos de credenciales ni tokens.
 
 ```yaml
 apiVersion: v1
@@ -174,21 +178,21 @@ spec:
         kubernetes.io/os: linux
 ```
 
-![Diagrama de arquitectura que muestra dos espacios de nombres, cada uno con un ServiceAccount asociado a su propio rol de IAM, mientras que los Pods de ambos espacios solicitan credenciales a un agente de identidad de Pod y un servicio de identidad de Pod compartidos antes de acceder a los servicios de AWS.](../.gitbook/assets/en-eks-05-eks-security-5.png)
+![Diagrama de arquitectura que muestra dos espacios de nombres, cada uno con un ServiceAccount asociado a su propio rol de IAM, mientras los Pods de ambos espacios de nombres solicitan credenciales a un Pod Identity Agent y un servicio de Pod Identity compartidos antes de acceder a los servicios de AWS.](../.gitbook/assets/en-eks-05-eks-security-5.png)
 
 [🔍 Ver el diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-eks-05-eks-security-5.html)
 
-## Consideraciones sobre cuentas cruzadas y caché
+## Consideraciones sobre el uso entre cuentas y la caché
 
-El rol de asociación debe estar en la cuenta del clúster de EKS. Se puede usar un rol de IAM de destino opcional en otra cuenta; la identidad de Pod encadena el rol de la misma cuenta con ese rol de destino, con la confianza y los permisos para asumir el rol configurados en ambos. Esto no permite asociar directamente como rol de asociación cualquier rol de otra cuenta.
+El rol de la asociación debe pertenecer a la cuenta del clúster de EKS. Se puede usar un rol de IAM de destino opcional de otra cuenta; Pod Identity encadena el rol de la misma cuenta con ese rol de destino, con la confianza y los permisos para asumir el rol configurados en ambos. Esto no permite asociar directamente cualquier rol externo como rol de la asociación.
 
-La guía actual para el rol de destino documenta que las credenciales almacenadas en caché duran 6 horas sin un rol de destino y 59 minutos con uno. Los cambios en la asociación no reinician esa caché; recrear los Pods permite obtener antes la nueva configuración. Comprueba el comportamiento real de actualización y revocación en la aplicación. La opción más reciente de política de sesión de asociación requiere que las etiquetas de sesión estén deshabilitadas y restringe el rol de destino cuando se configura uno; no la combines sin revisión con condiciones de confianza que exijan esas etiquetas.
+La guía actual sobre los roles de destino documenta que las credenciales almacenadas en caché duran 6 horas si no se usa un rol de destino y 59 minutos si se usa uno. Los cambios en la asociación no reinician esa caché; recrear los Pods puede hacer que obtengan antes la nueva configuración. Comprueba en la aplicación el comportamiento real de renovación y revocación. La opción más reciente de política de sesión de la asociación requiere que las etiquetas de sesión estén deshabilitadas y restringe el rol de destino cuando se configura uno; no la combines sin revisar con condiciones de confianza que requieran esas etiquetas.
 
-## Procedimiento de migración de IRSA a la identidad de Pod
+## Procedimiento de migración de IRSA a Pod Identity
 
-Sigue el [Orden de migración para clústeres de producción](../security/17-eks-workload-identity-migration.md#migration-order-for-production-clusters) del cuaderno para conocer los pasos y los comandos de canario, y consulta su [demostración en directo](../security/17-eks-workload-identity-migration.md#live-demo) para ver una migración medida de tres réplicas de una aplicación. Esta página solo recoge los aspectos que debes observar antes de migrar.
+Sigue el [Orden de migración para clústeres de producción](../security/17-eks-workload-identity-migration.md#migration-order-for-production-clusters) del cuaderno de trabajo para conocer el orden paso a paso y los comandos de canary, y consulta su [demostración en vivo](../security/17-eks-workload-identity-migration.md#live-demo) para ver una migración medida de tres copias de una aplicación. Esta página conserva solo los aspectos que hay que observar antes de migrar.
 
-Antes de preparar una migración, conserva la configuración actual de confianza de IRSA y del ServiceAccount. Si sustituyes la confianza del rol por el principal de servicio de identidad de Pod únicamente, puedes interrumpir a los consumidores existentes cuando actualicen sus credenciales. Lo siguiente solo registra la configuración:
+Antes de preparar una migración, conserva la configuración existente de confianza de IRSA y del ServiceAccount. Si sustituyes la relación de confianza del rol por otra que solo incluya la entidad de servicio de Pod Identity, podrías interrumpir a los consumidores existentes cuando se renueven sus credenciales. El siguiente procedimiento solo registra la configuración:
 
 ```bash
 set -euo pipefail
@@ -201,26 +205,26 @@ kubectl -n "$WORKLOAD_NAMESPACE" get serviceaccount "$SERVICE_ACCOUNT" \
   -o yaml > irsa-serviceaccount-before.yaml
 ```
 
-- Primero, verifica la compatibilidad real del cómputo, un SDK/proveedor de credenciales de contenedor compatible, el agente de identidad de Pod o la capacidad integrada, y los permisos del rol de IAM preparado.
-- Incorpora la declaración de confianza de identidad de Pod, ya revisada, a la política de confianza existente a través de su responsable; conserva las condiciones de emisor, sujeto y audiencia de IRSA y las demás declaraciones válidas no relacionadas hasta que todos los consumidores hayan migrado.
-- Cuando un ServiceAccount tiene tanto una anotación de IRSA como una asociación, EKS inyecta solo las variables de identidad de Pod en los **Pods nuevos**, no las de IRSA. Los Pods en ejecución conservan sus variables de IRSA hasta que se recrean, así que haz el cambio mediante un despliegue controlado y elimina después la anotación que ya no se utilice. Como una asociación en el ServiceAccount de producción cambia todos los Pods nuevos que lo usan, valida primero con un canario en un ServiceAccount independiente y no elimines la anotación de IRSA de producción ni reinicies el Deployment de producción antes de hacerlo.
-- Una respuesta correcta de `get-caller-identity` que muestre el mismo rol de IAM no basta por sí sola para distinguir IRSA de la identidad de Pod. Sin imprimir tokens ni valores secretos, comprueba los nombres de las variables de entorno inyectadas en el Pod nuevo y el acceso previsto a AWS, y asegúrate de que no siga en uso ningún proveedor anterior de la cadena del SDK, como las credenciales explícitas.
-- Mantén una ruta de reversión probada para la configuración de la carga de trabajo. Elimina la confianza antigua de IRSA solo después de inventariar a todos los consumidores restantes y verificar que la migración se ha completado.
+- Primero verifica la compatibilidad real del entorno de cómputo, que haya un SDK/proveedor de credenciales de contenedor compatible, que esté disponible el agente de Pod Identity o una capacidad integrada, y que los permisos del rol de IAM estén preparados.
+- Mediante su responsable, incorpora la declaración de confianza de Pod Identity revisada a la política de confianza existente; conserva las condiciones de emisor, sujeto y audiencia de IRSA, así como las declaraciones válidas que no estén relacionadas, hasta que se hayan migrado todos los consumidores.
+- Si un ServiceAccount tiene tanto una anotación de IRSA como una asociación, EKS inyecta solo las variables de Pod Identity en los **Pods nuevos**, no las de IRSA. Los Pods en ejecución conservan sus variables de IRSA hasta que se recrean; por ello, realiza el cambio con un despliegue controlado y elimina la anotación que ya no se use después. Como una asociación en el ServiceAccount de producción cambia todos los Pods nuevos que lo usan, valida primero con un canary en un ServiceAccount aparte y no elimines la anotación de IRSA de producción ni reinicies el Deployment de producción antes de hacerlo.
+- Un resultado correcto de `get-caller-identity` que muestre el mismo rol de IAM no basta para distinguir IRSA de Pod Identity. Sin mostrar tokens ni valores secretos, comprueba los nombres de las variables de entorno inyectadas en el Pod nuevo y el acceso previsto a AWS; además, asegúrate de que no se siga usando un proveedor anterior en la cadena del SDK, como las credenciales explícitas.
+- Mantén una ruta de reversión probada para la configuración de la carga de trabajo. Elimina la confianza de IRSA antigua solo después de inventariar a todos los consumidores que queden y verificar que la migración se completó.
 
 ## Referencias
 
-- [Identidad de Pod de EKS](https://docs.aws.amazon.com/eks/latest/userguide/pod-identities.html)
-- [Cómo funciona la identidad de Pod](https://docs.aws.amazon.com/eks/latest/userguide/pod-id-how-it-works.html)
-- [Complementos híbridos e identidad de Pod](https://docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-add-ons.html)
-- [Migrar los permisos de IAM de los nodos de EKS a IRSA y a la identidad de Pod](../security/17-eks-workload-identity-migration.md)
+- [EKS Pod Identity](https://docs.aws.amazon.com/eks/latest/userguide/pod-identities.html)
+- [Cómo funciona Pod Identity](https://docs.aws.amazon.com/eks/latest/userguide/pod-id-how-it-works.html)
+- [Complementos de Hybrid Nodes y Pod Identity](https://docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-add-ons.html)
+- [Migrar los permisos IAM de los nodos de EKS a IRSA y Pod Identity](../security/17-eks-workload-identity-migration.md)
 
 ## Pasos siguientes
 
 - Anterior: [IRSA y el proveedor OIDC](./05-eks-security-irsa-oidc.md)
-- Siguiente: [Seguridad de Amazon EKS: control de acceso al punto de conexión del clúster](./05-eks-security.md#cluster-endpoint-access-control)
+- Siguiente: [Seguridad de Amazon EKS: control de acceso al endpoint del clúster](./05-eks-security.md#cluster-endpoint-access-control)
 - Relacionado: [Autenticación de acceso al clúster de EKS: IAM y entradas de acceso](./05-eks-security-cluster-access.md)
 - Volver a la descripción general: [Seguridad de Amazon EKS](./05-eks-security.md)
 
 ## Cuestionario
 
-Para poner a prueba lo aprendido en este capítulo, prueba el [cuestionario sobre el tema](../quizzes/eks/05-eks-security-pod-identity-quiz.md).
+Para poner a prueba lo aprendido en este capítulo, prueba el [cuestionario del tema](../quizzes/eks/05-eks-security-pod-identity-quiz.md).

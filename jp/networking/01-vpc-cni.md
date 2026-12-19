@@ -1,56 +1,57 @@
 # Amazon VPC CNI
 
-> **レビュー基準**: VPC CNI / Helm chart 1.23.2、network policy agent 1.4.3。
-> **最終更新**: 2026年10月16日。
+> **レビューの基準**: VPC CNI / Helm chart 1.23.2、network policy agent 1.4.3。
+> **最終レビュー日**: 2026年10月16日（バージョンの基準）。
+> **最終更新日**: 2026年12月15日。
 >
-> **現在の EKS add-on リスト**: AWS は Kubernetes 1.31–1.37 向けに `v1.23.1-eksbuild.1` を掲載しています。
+> **現在のEKSアドオン一覧**: AWSは、Kubernetes 1.31～1.37向けに`v1.23.1-eksbuild.1`を掲載しています。
 >
-> **例の固定バージョン**: 以下の設定例では upstream/Helm 1.23.2 を使用します。Upstream、Helm、EKS の `eksbuild` バージョンは別個の識別子です。実際の cluster バージョンと Region で利用可能か確認してください。
+> **バージョン固定の例**: 以下の設定例では、upstream/Helm 1.23.2を使用します。upstream、Helm、EKSの`eksbuild`はそれぞれ別の識別子です。実際のクラスターのバージョンとリージョンで利用可能かを確認してください。
 
 ## 目次
 
-- [VPC CNI の概要](#vpc-cni-overview)
-- [ネットワーキングモデル](#networking-model)
+- [VPC CNIの概要](#vpc-cni-overview)
+- [ネットワークモデル](#networking-model)
 - [インストールと設定](#installation-and-configuration)
-- [IP アドレス管理](#ip-address-management)
-- [Network Policy サポート](#network-policy-support)
+- [IPアドレス管理](#ip-address-management)
+- [ネットワークポリシーのサポート](#network-policy-support)
 - [高度な機能](#advanced-features)
 - [トラブルシューティング](#troubleshooting)
 - [ベストプラクティス](#best-practices)
 
-## VPC CNI の概要 {#vpc-cni-overview}
+## VPC CNIの概要
 
-Amazon VPC CNI は、標準の EKS EC2 node に VPC ネイティブな Pod ネットワーキングを提供します。このガイドの `aws-node` DaemonSet コマンドはそのインストールを対象としています。Auto Mode はマネージドネットワーキングコンポーネントを node service として実行します。Fargate と Windows は異なる管理経路を使用します。別の compute mode に EC2/Linux の手順を適用する前に、[概要](README.md)を参照してください。
+Amazon VPC CNIは、標準的なEKS EC2ノード上でVPCネイティブなPodネットワークを提供します。このガイドの`aws-node` DaemonSetコマンドは、そのインストールを対象としています。Auto Modeでは管理対象のネットワークコンポーネントがノードサービスとして実行されます。FargateとWindowsでは、別の管理方法が使われます。EC2/Linux向けの手順をほかのコンピューティングモードに適用する前に、[概要](README.md)を参照してください。
 
-Pod は overlay encapsulation を必要とせず、VPC でルーティング可能なアドレスを使用します。ルーティング、security group、network policy、ENI/IP 上限、およびアプリケーションの動作は、引き続き接続性とパフォーマンスを左右します。EKS は cluster 作成時に選択する **IPv4 または IPv6 の Pod/Service アドレッシング**をサポートします。dual-stack の Pod または Service はサポートしません。dual-stack VPC や IPv6 Pod の IPv4 egress helper は別の概念です。
+Podは、オーバーレイのカプセル化を必要とせずに、VPCでルーティング可能なアドレスを使用します。ただし、ルーティング、セキュリティグループ、ネットワークポリシー、ENI/IPの上限、アプリケーションの動作は、引き続き接続性とパフォーマンスを左右します。EKSでサポートされるPod/Serviceのアドレス方式は、クラスター作成時に選択する**IPv4またはIPv6**です。デュアルスタックのPodやServiceはサポートされません。デュアルスタックVPCや、IPv6 Pod向けのIPv4 egressヘルパーは、これとは異なる概念です。
 
 ### アーキテクチャ
 
-| コンポーネント | 責務 |
+| コンポーネント | 役割 |
 |---|---|
-| Container runtime / CNI binary | runtime は Pod sandbox に対して CNI を呼び出します。AWS plugin はアドレスを要求し、その network namespace を設定します。 |
-| IPAMD | Linux EC2 node 上のアドレスプールを維持し、必要な通常の ENI/IP を管理します。 |
-| EKS network policy controller / node agent | マネージド controller は policy endpoint を解決します。有効化されている場合、`aws-eks-nodeagent` は eBPF を使用してサポート対象の policy を適用します。 |
-| VPC resource controller | branch/trunk interface や Windows アドレス割り当てなどの機能を、それぞれの前提条件の下で管理します。 |
+| コンテナランタイム / CNIバイナリ | ランタイムがPodサンドボックス用にCNIを呼び出し、AWSプラグインがアドレスを要求してネットワーク名前空間を設定します。 |
+| IPAMD | Linux EC2ノード上でアドレスプールを維持し、必要な通常のENI/IPを管理します。 |
+| EKSネットワークポリシーコントローラー / ノードエージェント | 管理対象のコントローラーがポリシーのエンドポイントを解決し、`aws-eks-nodeagent`が有効化されている場合にeBPFを使ってサポート対象のポリシーを適用します。 |
+| VPCリソースコントローラー | ブランチ/トランクインターフェイスやWindowsのアドレス割り当てなどの機能を、それぞれの前提条件に従って管理します。 |
 
-以前の図では、CNI binary が kubelet から直接呼び出されるものとして示されていました。現在の Kubernetes は、CNI 管理を container runtime に委譲します。
+以前の図では、kubeletがCNIバイナリを直接呼び出すと示されていました。現在のKubernetesでは、CNIの管理はコンテナランタイムに委任されています。
 
-### IP 割り当てモード
+### IP割り当てモード
 
-| プロパティ | Secondary IPv4 address | Prefix delegation |
+| 特性 | セカンダリIPv4アドレス | プレフィックス委任 |
 |---|---|---|
-| 割り当て | ENI 上の個別の secondary address | 16 個のアドレスを持つ IPv4 `/28` prefix。IPv6 は `/80` prefix を使用 |
-| 容量 | interface/address slot と kubelet 設定により制約される | サポート対象ハードウェア、空き prefix、kubelet/resource 上限に従い、slot あたりのアドレス数が多い |
-| 割り当てのトレードオフ | きめ細かいアドレス割り当て | ブロックを一度に割り当てる。warm target は未使用アドレスを予約することがある |
-| 選択 | 互換性と測定済み需要に応じて使用 | Nitro サポート、subnet fragmentation、workload churn、機能の組み合わせを確認 |
+| 割り当て | ENI上の個別のセカンダリアドレス | 16個のアドレスを含むIPv4の`/28`プレフィックス。IPv6では`/80`プレフィックスを使用 |
+| 容量 | インターフェイス/アドレスのスロット数とkubeletの設定による制約 | 1スロットあたりのアドレス数が増えますが、対応ハードウェア、空きプレフィックス、kubelet/リソースの上限に従います |
+| 割り当てのトレードオフ | アドレスを細かく割り当てます | ブロック単位で割り当てます。warmターゲットにより未使用アドレスが予約される場合があります |
+| 選択 | 互換性と測定済みの需要に基づいて選択します | Nitroのサポート、サブネットの断片化、ワークロードの変動、機能の組み合わせを確認してください |
 
-Prefix delegation は大規模 cluster の普遍的な要件ではなく、枯渇した subnet にアドレス空間を生成するものでもありません。
+プレフィックス委任は、大規模クラスターで常に必要なわけではありません。また、アドレスが枯渇したサブネットにアドレス空間を生み出すものでもありません。
 
-## ネットワーキングモデル {#networking-model}
+## ネットワークモデル
 
-### ENI アーキテクチャ
+### ENIアーキテクチャ
 
-通常の secondary-IPv4 モードでは、各 ENI は primary address と、CNI が利用できる追加アドレスを持ちます。primary ENI は node の primary address も担います。追加 ENI はさらに多くの secondary Pod address を供給できます。custom networking は Pod address を供給する interface/subnet を変更します。prefix モードと branch-ENI モードには異なる割り当て規則があります。
+通常のセカンダリIPv4モードでは、各ENIはプライマリアドレスと、CNIで利用できる追加アドレスを持ちます。プライマリENIは、ノードのプライマリアドレスも運びます。追加のENIから、より多くのセカンダリPodアドレスを供給できます。カスタムネットワーキングでは、Podアドレスを供給するインターフェイス/サブネットが変わります。プレフィックスモードやブランチENIモードでは、割り当てルールが異なります。
 
 ```text
 Linux EC2 node (ordinary secondary-IPv4 illustration)
@@ -59,9 +60,9 @@ Linux EC2 node (ordinary secondary-IPv4 illustration)
 └── Additional ENI: its primary IP + secondary IPs for Pods
 ```
 
-### Instance Type ENI/IP 上限
+### インスタンスタイプ別のENI/IP上限
 
-| Instance type | 最大 ENI 数 | ENI あたりの IPv4 slot | 旧来の secondary-IP bootstrap maxPods |
+| インスタンスタイプ | 最大ENI数 | ENIあたりのIPv4スロット数 | 従来のセカンダリIPによるブートストラップ時のmaxPods |
 |---|---|---|---|
 | t3.medium | 3 | 6 | 17 |
 | t3.large | 3 | 12 | 35 |
@@ -71,13 +72,13 @@ Linux EC2 node (ordinary secondary-IPv4 illustration)
 | c5.4xlarge | 8 | 30 | 234 |
 | m5.8xlarge | 8 | 30 | 234 |
 
-歴史的な計算式は **`ENIs × (IPv4 slots per ENI − 1) + 2`** です。`+2` は、この bootstrap 計算における 2 つの host-network system Pod を表します。m5.large の場合、`3 × 9 + 2 = 29` です。これは、すべての現在の Deployment が常に host-network Pod を正確に 2 つ持つことを意味するものではありません。
+**従来の計算式は`ENIs × (IPv4 slots per ENI − 1) + 2`です**。`+2`は、このブートストラップ計算でホストネットワークを使うシステムPodが2つあることを考慮しています。m5.largeの場合、`3 × 9 + 2 = 29`です。現在のすべてのデプロイメントで、ホストネットワークのPodが常にちょうど2つあるという意味ではありません。
 
-これらは旧来の bootstrap 値であり、現在の普遍的な Pod density の推奨値ではありません。Prefix delegation、custom networking、branch interface、複数 network card、CPU/memory、kubelet の `maxPods` はすべて重要です。EKS managed node group は、30 vCPU 未満の instance では `maxPods` を 110 に、それ以外では 250 に制限します。実際の node の allocatable capacity を確認してください。
+これらは従来のブートストラップ時の値であり、現在どの環境にも当てはまるPod密度の推奨値ではありません。プレフィックス委任、カスタムネットワーキング、ブランチインターフェイス、複数のネットワークカード、CPU/メモリ、kubeletの`maxPods`はいずれも関係します。EKSマネージドノードグループでは、vCPUが30未満のインスタンスの`maxPods`は110、それ以外は250が上限です。実際のノードの割り当て可能な容量を確認してください。
 
-### Prefix Delegation
+### プレフィックス委任
 
-Linux IPv4 prefix モード向けの EKS managed add-on 設定フラグメントは次のとおりです。
+Linux IPv4プレフィックスモード用のEKSマネージドアドオン設定の一部を次に示します。
 
 ```json
 {
@@ -88,15 +89,15 @@ Linux IPv4 prefix モード向けの EKS managed add-on 設定フラグメント
 }
 ```
 
-これを、以下の管理手順を使用して、意図した add-on 設定とマージします。Helm が所有するインストールでは、同等の `env` mapping は Helm values に含めます。直接の `kubectl set env` 編集は、選択した manager により再調整される可能性があります。
+以下の管理手順を使って、意図したアドオン設定にこの内容をマージしてください。Helm管理のインストールでは、同等の`env`マッピングをHelm valuesに記述します。`kubectl set env`による直接編集は、選択した管理ツールによって元に戻される場合があります。
 
-IPv4 の割り当てには、単に `AvailableIpAddressCount` が正であるだけでなく、適切な連続した `/28` block が必要です。subnet reservation/fragmentation とサポート対象 Nitro instance を確認してください。prefix を有効にしても、既存のすべての kubelet の Pod 上限が自動的に上がることや、branch-ENI Pod 上限が増えることはありません。
+IPv4の割り当てには、単に`AvailableIpAddressCount`が正の値であるだけではなく、連続した適切な`/28`ブロックが必要です。サブネットの予約/断片化と、対応するNitroインスタンスを確認してください。プレフィックスを有効にしても、既存のすべてのkubeletのPod上限や、ブランチENIのPod上限が自動的に引き上げられるわけではありません。
 
-## インストールと設定 {#installation-and-configuration}
+## インストールと設定
 
-### 所有権と互換性の確立
+### 管理主体と互換性の確認
 
-対象 cluster 用に設定済みの AWS CLI credentials と Kubernetes context を使用します。まず読み取りから始めます。
+設定済みのAWS CLI認証情報と、対象クラスター用のKubernetesコンテキストを使用してください。まず読み取り操作から始めます。
 
 ```bash
 EKS_REGION=ap-northeast-2
@@ -110,11 +111,11 @@ aws eks describe-addon --region "$EKS_REGION" \
 kubectl -n kube-system get daemonset aws-node -o yaml
 ```
 
-`describe-addon` に対する EKS の `ResourceNotFoundException` は、CNI がインストールされていないことの証明にはなりません。self-managed である可能性があります。**1 つ**の manager を選択する前に、既存の DaemonSet、ServiceAccount、Helm release、設定、および IAM model を確認してください。Auto Mode networking はこの workflow ではインストールされません。
+`describe-addon`でEKSの`ResourceNotFoundException`が返されても、CNIがインストールされていないとは限りません。自己管理されている可能性があります。管理ツールを**1つ**選ぶ前に、既存のDaemonSet、ServiceAccount、Helmリリース、設定、IAMモデルを確認してください。Auto Modeのネットワーキングは、この手順ではインストールしません。
 
-### 既存の EKS Managed Add-on
+### 既存のEKSマネージドアドオン
 
-既存設定を export し、選択した互換 build の schema を確認します。
+既存の設定を書き出し、選択した互換ビルドのSchemaを確認してください。
 
 ```bash
 umask 077
@@ -126,9 +127,9 @@ aws eks describe-addon-configuration --region "$EKS_REGION" \
   --addon-name vpc-cni --addon-version "$VPC_CNI_ADDON_VERSION"
 ```
 
-必要な中間 upgrade version と release change を確認してください。`vpc-cni-config.json` を編集して、意図した既存設定を保持し、選択した変更だけを組み込みます。部分的な payload や conflict flag が、すべての設定を自動的に保持すると仮定しないでください。CNI の IAM permission と、設定されている IRSA/Pod Identity role を確認してください。IPv6 には対応する permission が必要です。
+必要な中間アップグレードバージョンとリリース変更を確認してください。意図した既存設定を維持し、選択した変更のみを取り込むように`vpc-cni-config.json`を編集します。不完全なペイロードや競合フラグによって、すべての設定が自動的に維持されるとは限りません。CNIのIAM権限と、設定済みのIRSA/Pod Identityロールを確認してください。IPv6には、対応する権限が必要です。
 
-すでに managed である add-on には、レビュー済みの update として次を使用できます。
+すでにマネージドアドオンとして管理されている場合、レビュー済みの更新には次のコマンドを使用できます。
 
 ```bash
 set -eu
@@ -141,7 +142,7 @@ aws eks describe-update --region "$EKS_REGION" --name "$CLUSTER_NAME" \
   --addon-name vpc-cni --update-id "$VPC_CNI_UPDATE_ID"
 ```
 
-`PRESERVE` は明示的な conflict-handling の選択です。結果として得られる environment、image、動作を確認してください。捕捉した update ID を、その status が `Successful` になるまで再確認します。`Failed` または `Cancelled` の場合は、続行する前に error を確認してください。その後にのみ、結果の add-on と DaemonSet を確認します。
+`PRESERVE`は競合処理の明示的な選択肢です。適用後の環境変数、イメージ、動作を確認してください。取得した更新IDの状態が`Successful`になるまで再確認します。`Failed`または`Cancelled`の場合は、先にエラーを調べてください。その後でのみ、更新後のアドオンとDaemonSetを確認します。
 
 ```bash
 aws eks describe-addon --region "$EKS_REGION" \
@@ -149,9 +150,9 @@ aws eks describe-addon --region "$EKS_REGION" \
 kubectl -n kube-system rollout status daemonset/aws-node --timeout=10m
 ```
 
-受け付けられた API request や以前の DaemonSet の ready state は、この update と network validation が完了した証拠にはなりません。
+APIリクエストが受理されたことや、以前のDaemonSetがReadyだったことだけでは、この更新とネットワークの検証が完了したとは言えません。
 
-インストール/所有権準備後に managed add-on が存在しない場合、create operation は別です。
+インストール/管理主体の準備後にマネージドアドオンが存在しない場合、作成操作は別途行います。
 
 ```bash
 aws eks create-addon --region "$EKS_REGION" \
@@ -160,11 +161,11 @@ aws eks create-addon --region "$EKS_REGION" \
   --configuration-values file://vpc-cni-config.json
 ```
 
-個別機能を有効にするために `create-addon` を繰り返し呼び出さないでください。また、migration plan なしに、既存のカスタマイズ済みインストールを `OVERWRITE` で強制的に上書きしないでください。
+個別の機能を有効にするために`create-addon`を繰り返し実行しないでください。また、移行計画なしに、既存のカスタマイズ済みインストールに対して`OVERWRITE`を強制しないでください。
 
-### Helm 所有のインストール
+### Helm管理のインストール
 
-chart 全体を固定します。これにより、対応する init と policy-agent component も選択されます。2 つの image tag だけを上書きしても、chart の残りは更新されません。
+チャート全体のバージョンを固定してください。これにより、一致するinitコンポーネントとpolicy agentも選択されます。イメージタグを2つだけ上書きしても、チャートの残りの部分は更新されません。
 
 ```bash
 helm repo add eks https://aws.github.io/eks-charts
@@ -174,35 +175,35 @@ helm template aws-vpc-cni eks/aws-vpc-cni --namespace kube-system \
   --version 1.23.2 -f helm-values.yaml > rendered-cni.yaml
 ```
 
-実際の IP family、CNI ServiceAccount/IAM、および選択した機能に合わせて `helm-values.yaml` を準備します。このガイドの基本的な Linux 例では IPv4 を使用します。適用前に render 済み resource を確認してください。
+このガイドの基本的なLinuxの例はIPv4を使用します。実際のIPファミリー、CNI ServiceAccount/IAM、選択した機能に合わせて`helm-values.yaml`を準備してください。適用前に、レンダリングされたリソースを確認します。
 
 ```bash
 helm upgrade --install aws-vpc-cni eks/aws-vpc-cni --namespace kube-system \
   --version 1.23.2 -f helm-values.yaml --wait --timeout 10m
 ```
 
-これらのコマンドは、クリーンなインストールまたは Helm 所有のインストールを前提としています。既存の EKS-managed または bootstrap-owned resource には、計画された ownership migration が必要です。EKS partition/registry access と image-pull の前提条件も環境に適合する必要があります。
+これらのコマンドは、リソースがない環境、またはHelm管理の環境を想定しています。既存のEKS管理またはブートストラップ管理のリソースには、計画的な管理主体の移行が必要です。EKSパーティション/レジストリへのアクセスとイメージ取得の前提条件も、環境に適合させる必要があります。
 
 ### 重要な設定値
 
-| 設定 | 意味 | ベースライン/デフォルトの区別 |
+| 設定 | 意味 | 基準値/デフォルト値の違い |
 |---|---|---|
-| `WARM_IP_TARGET` | 新しい通常 Pod 割り当てに対する、望ましい空きアドレス数 | デフォルトでは未設定。ハードな最大値ではない |
-| `MINIMUM_IP_TARGET` | 割り当て済みアドレス総数の下限 | デフォルトでは未設定。使用時は正の warm-IP target と組み合わせる |
-| `WARM_ENI_TARGET` | 望ましい warm ENI capacity | リリース済みデフォルト: 1。IP target がこれを上書きする |
-| `WARM_PREFIX_TARGET` | 望ましい空き IPv4 prefix 数 | リリース済み chart/manifest は 1 を設定。bare daemon documentation では未設定 |
-| `ENABLE_PREFIX_DELEGATION` | prefix allocation を選択 | Linux chart デフォルト: `"false"` |
-| `AWS_VPC_K8S_CNI_CUSTOM_NETWORK_CFG` | custom-networking behavior を選択 | デフォルト: `"false"` |
-| `ENI_CONFIG_LABEL_DEF` | ENIConfig を選択する node label key | Daemon デフォルト: `k8s.amazonaws.com/eniConfig`。zone-based 例ではこれを上書きする |
-| `ENABLE_POD_ENI` | EC2 Pod-ENI integration を有効化 | デフォルト: `"false"`。その他の SGPP 前提条件は引き続き適用される |
-| `POD_SECURITY_GROUP_ENFORCING_MODE` | SGPP routing/SNAT/security-group behavior | デフォルト: `strict` |
-| `NETWORK_POLICY_ENFORCING_MODE` | 新しい Pod の rule を設定中の network-policy behavior | デフォルト: `standard` |
+| `WARM_IP_TARGET` | 通常の新しいPod割り当て向けに維持する空きアドレス数 | デフォルトでは未設定。厳密な上限ではありません |
+| `MINIMUM_IP_TARGET` | 割り当て済みアドレス総数の下限 | デフォルトでは未設定。使用する場合は正のwarm-IPターゲットと組み合わせます |
+| `WARM_ENI_TARGET` | warm状態に保つENI容量の目標 | リリース時のデフォルトは1。IPターゲットが優先されます |
+| `WARM_PREFIX_TARGET` | 空きIPv4プレフィックス数の目標 | リリース済みのチャート/マニフェストでは1。単独のデーモンのドキュメントでは未設定です |
+| `ENABLE_PREFIX_DELEGATION` | プレフィックス割り当てを選択 | Linuxチャートのデフォルトは`"false"` |
+| `AWS_VPC_K8S_CNI_CUSTOM_NETWORK_CFG` | カスタムネットワーキングの動作を選択 | デフォルトは`"false"` |
+| `ENI_CONFIG_LABEL_DEF` | ENIConfigを選択するノードラベルキー | デーモンのデフォルトは`k8s.amazonaws.com/eniConfig`。ゾーン単位の例では別のキーを指定します |
+| `ENABLE_POD_ENI` | EC2 Pod-ENI統合を有効化 | デフォルトは`"false"`。ほかのSGPPの前提条件も引き続き必要です |
+| `POD_SECURITY_GROUP_ENFORCING_MODE` | SGPPのルーティング/SNAT/セキュリティグループの動作 | デフォルトは`strict` |
+| `NETWORK_POLICY_ENFORCING_MODE` | 新しいPodのルール設定中のネットワークポリシーの動作 | デフォルトは`standard` |
 
-2 つの enforcing-mode 設定は異なる system を制御します。EKS 設定 payload の environment value は string です。
+2つのenforcing-mode設定は、別々のシステムを制御します。EKS設定ペイロードの環境変数値は文字列です。
 
-### Custom Networking (ENIConfig)
+### カスタムネットワーキング（ENIConfig）
 
-対象の VPC/AZ に実際の Pod subnet と security group を作成してから、その ID を参照します。
+実際に使用するVPC/AZ内にPod用サブネットとセキュリティグループを作成し、それらのIDを指定します。
 
 ```yaml
 apiVersion: crd.k8s.amazonaws.com/v1alpha1
@@ -224,7 +225,7 @@ spec:
   - sg-0123456789abcdef0
 ```
 
-custom networking を有効にし、node の実際の zone label を使用します。
+カスタムネットワーキングを有効にし、ノードの実際のゾーンラベルを使用します。
 
 ```json
 {
@@ -235,13 +236,13 @@ custom networking を有効にし、node の実際の zone label を使用しま
 }
 ```
 
-明示的な ENIConfig node annotation は label より優先されます。ENIConfig object だけでは custom networking は有効になりません。routing、DNS/security rule、address capacity、workload/node transition を計画してください。新しい CIDR または ENIConfig が存在するだけでは、現在の Pod は新しい subnet に移動しません。
+明示的なENIConfigノードアノテーションはラベルより優先されます。ENIConfigオブジェクトを作成しただけでは、カスタムネットワーキングは有効になりません。ルーティング、DNS/セキュリティルール、アドレス容量、ワークロード/ノードの移行を計画してください。新しいCIDRやENIConfigが存在するだけでは、既存のPodは新しいサブネットに移動しません。
 
-## IP アドレス管理 {#ip-address-management}
+## IPアドレス管理
 
-### Warm-pool Tuning
+### warmプールの調整
 
-測定済みの Pod demand と churn、利用可能な address space、EC2 API limit を使用します。これらは cluster size だけに基づく処方ではなく、代替となる example target です。
+測定したPodの需要と変動、利用可能なアドレス空間、EC2 APIの上限に基づいてください。以下は代替となる目標値の例であり、クラスターのサイズだけに基づく推奨値ではありません。
 
 ```json
 {
@@ -261,11 +262,11 @@ custom networking を有効にし、node の実際の zone label を使用しま
 }
 ```
 
-`MINIMUM_IP_TARGET` は総割り当て量の下限です。`WARM_IP_TARGET` は空きアドレスを対象とします。これらは ENI/prefix warm-target strategy より優先されます。prefix delegation では、割り当ては引き続き prefix サイズ単位で行われます。warm capacity を増やすと割り当て待ちを減らせますが、アドレスを消費し、積極的な変更は API call を増やす可能性があります。
+`MINIMUM_IP_TARGET`は割り当て総数の下限であり、`WARM_IP_TARGET`は空きアドレスの目標数です。これらはENI/プレフィックスのwarmターゲット方式より優先されます。プレフィックス委任を使う場合も、割り当てはプレフィックス単位で行われます。warm容量を増やすと割り当て待ちを減らせますが、アドレスを消費します。また、大幅な変更はAPI呼び出しを増やす場合があります。
 
-### Secondary CIDR の追加
+### セカンダリCIDRの追加
 
-まず既存の association、接続済み network との overlap、VPC CIDR restriction、および subnet/routing requirement を確認します。
+まず、既存の関連付け、接続ネットワークとの重複、VPC CIDRの制約、サブネット/ルーティングの要件を確認します。
 
 ```bash
 VPC_ID=vpc-0123456789abcdef0
@@ -273,7 +274,7 @@ aws ec2 describe-vpcs --region "$EKS_REGION" --vpc-ids "$VPC_ID" \
   --query 'Vpcs[0].CidrBlockAssociationSet'
 ```
 
-次では例示的な ID と address space を使用しています。レビュー済みの VPC plan の一部としてのみ実行してください。
+以下では説明用のIDとアドレス空間を使用しています。レビュー済みのVPC計画の一部としてのみ実行してください。
 
 ```bash
 aws ec2 associate-vpc-cidr-block --region "$EKS_REGION" \
@@ -282,18 +283,18 @@ aws ec2 describe-vpcs --region "$EKS_REGION" --vpc-ids "$VPC_ID" \
   --query 'Vpcs[0].CidrBlockAssociationSet'
 ```
 
-その CIDR 内に subnet を作成する前に、新しい CIDR association がまだ associating 中ではなく **associated** であることを確認します。
+その中にサブネットを作成する前に、新しいCIDRの関連付けが「関連付け中」ではなく**関連付け済み**であることを確認してください。
 
 ```bash
 aws ec2 create-subnet --region "$EKS_REGION" --vpc-id "$VPC_ID" \
   --cidr-block 100.64.0.0/19 --availability-zone ap-northeast-2a
 ```
 
-subnet には、意図した route table、security rule、CNI selection も必要です。既存の Pod は、計画された transition まで現在の networking を維持します。RFC 6598 の `100.64.0.0/10` は共有アドレス空間であり、グローバルに一意な private capacity ではありません。接続されるすべての環境との overlap を確認してください。
+サブネットには、意図したルートテーブル、セキュリティルール、CNIによる選択も必要です。計画された移行が行われるまでは、既存のPodは現在のネットワークを使用し続けます。RFC 6598の`100.64.0.0/10`は共有アドレス空間であり、グローバルに一意なプライベート容量ではありません。接続されているすべての環境との重複を確認してください。
 
-### IPv6 Cluster Configuration
+### IPv6クラスターの設定
 
-IP family は cluster 作成時に選択し、その後は変更できません。公式の `eksctl` interface は `--ip-family` flag ではなく、**configuration file** を使用します。schema の例は次のとおりです。
+IPファミリーはクラスター作成時に選択し、作成後に変更することはできません。公式の`eksctl`インターフェイスでは、`--ip-family`フラグではなく**設定ファイル**を使用します。Schemaの例を次に示します。
 
 ```yaml
 apiVersion: eksctl.io/v1alpha5
@@ -318,21 +319,21 @@ managedNodeGroups:
   privateNetworking: true
 ```
 
-例の version/Region を置き換え、サポート対象の node image を選択し、作成前に VPC endpoint/access と IAM 設定を確認してください。ここで省略した add-on version は、サポート対象の EKS/eksctl path を通じて解決されます。制御された Deployment のために、必要な互換 build を確認して固定してください。`iam.withOIDC` と managed add-on/node group は、文書化された eksctl IPv6 prerequisite を反映しています。
+例のバージョン/リージョンを置き換え、サポートされているノードイメージを選択し、作成前にVPCエンドポイント/アクセスとIAMの設定を確認してください。ここで省略したアドオンバージョンは、サポートされているEKS/eksctlの経路を通じて解決されます。管理されたデプロイメントでは、必要な互換ビルドを調査して固定してください。`iam.withOIDC`、マネージドアドオン、ノードグループは、ドキュメントに記載されたeksctlのIPv6前提条件を反映しています。
 
 ```bash
 eksctl create cluster --config-file ipv6-cluster.yaml
 ```
 
-この監査では cluster を作成していません。ローカル CLI の help/schema check では eksctl 0.229.0 を使用しました。これらは networking、IAM、または Region で利用可能な build のライブ検証ではありません。
+この監査ではクラスターを作成していません。ローカルCLIのヘルプ/Schema確認にはeksctl 0.229.0を使用しました。これは、ネットワーク、IAM、リージョンで利用可能なビルドを実環境で検証したものではありません。
 
-IPv6 にはサポート対象の Linux Nitro/Fargate path と prefix allocation が必要です。Windows はサポートされません。IPv6 Pod は egress-only IPv4 helper interface を持つ場合があります。policy agent の documentation では、primary interface 上の IPv6 policy は、その helper の IPv4 traffic を保護しないと説明されています。設計でその path を削除する必要がある場合は、IPv6 policy だけでブロックされると仮定せず、`ENABLE_V4_EGRESS`、dependency、Pod rollout を確認してください。
+IPv6には、サポートされているLinux Nitro/Fargateの経路とプレフィックス割り当てが必要です。Windowsはサポート対象外です。IPv6 Podには、egress専用のIPv4ヘルパーインターフェイスが存在する場合があります。policy agentのドキュメントによると、プライマリインターフェイス上のIPv6ポリシーでは、そのヘルパーのIPv4トラフィックは保護されません。その経路を削除する必要がある設計の場合は、IPv6ポリシーだけで遮断できると考えず、`ENABLE_V4_EGRESS`、依存関係、Podのロールアウトを確認してください。
 
-## Network Policy サポート {#network-policy-support}
+## ネットワークポリシーのサポート
 
-### Native Enforcement
+### ネイティブな適用
 
-標準の native eBPF policy support は VPC CNI 1.14 で導入されました。現在の EKS documentation では、標準の `NetworkPolicy` と Admin `ClusterNetworkPolicy` の両方に VPC CNI 1.21.0 以降を挙げています（[EKS network policy requirements](https://docs.aws.amazon.com/eks/latest/userguide/cni-network-policy.html)）。レビュー済みの 1.23 baseline は、引き続き cluster と platform に適合させる必要があります。
+標準のネイティブeBPFポリシーのサポートは、VPC CNI 1.14で導入されました。現在のEKSドキュメントでは、標準の`NetworkPolicy`とAdminの`ClusterNetworkPolicy`の両方について、VPC CNI 1.21.0以降が記載されています（[EKSのネットワークポリシー要件](https://docs.aws.amazon.com/eks/latest/userguide/cni-network-policy.html)）。レビュー対象の1.23の基準バージョンについても、クラスターとプラットフォームに適合していることを確認する必要があります。
 
 ```json
 {
@@ -340,9 +341,9 @@ IPv6 にはサポート対象の Linux Nitro/Fargate path と prefix allocation 
 }
 ```
 
-`"enableNetworkPolicy": "true"` は文書化された string-valued configuration です。サポート対象の EC2 Linux node はこの implementation を使用できます。Fargate と Windows はその enforcement を使用しません。Auto Mode には独自の managed implementation があります。EKS の `ClusterNetworkPolicy` Admin/Baseline control と Auto Mode DNS の `ApplicationNetworkPolicy` は、標準の `NetworkPolicy` の別名ではなく extension です。
+`"enableNetworkPolicy": "true"`が、ドキュメントに記載された文字列値の設定です。対応するEC2 Linuxノードでは、この実装を使用できます。FargateとWindowsでは、この適用方法は使われません。Auto Modeには独自のマネージド実装があります。EKSの`ClusterNetworkPolicy` Admin/Baseline制御とAuto ModeのDNS `ApplicationNetworkPolicy`は拡張機能であり、標準の`NetworkPolicy`と同じものではありません。
 
-standard mode では、new Pod は policy rule が解決される間、最初は traffic を許可します。より厳格な startup behavior を意図的に選択できます。
+標準モードでは、ポリシールールの解決中、新しいPodは最初にトラフィックを許可します。起動時の動作をより厳格にするには、意図的に次の設定を選択できます。
 
 ```json
 {
@@ -353,11 +354,11 @@ standard mode では、new Pod は policy rule が解決される間、最初は
 }
 ```
 
-strict mode では、workload の開始前に DNS やその他の必要な traffic を正しく policy でカバーする必要があります。SGPP の別個の `POD_SECURITY_GROUP_ENFORCING_MODE` を設定するものではありません。
+Strictモードでは、ワークロードの起動前に、DNSやその他の必要なトラフィックに対するポリシーが正しく設定されている必要があります。この設定は、SGPPの別設定である`POD_SECURITY_GROUP_ENFORCING_MODE`には影響しません。
 
-### NetworkPolicy の例
+### NetworkPolicyの例
 
-前提条件: `app` namespace には controller-managed frontend/backend workload が含まれ、backend Pod は TCP 8080 で listen しています。AWS は現在、信頼できる enforcement には `metadata.ownerReferences` が重要であると文書化しており、Service/container port number の一致（named port では name の一致も）を要求しています。
+前提条件: `app`名前空間に、コントローラー管理のfrontend/backendワークロードが存在し、backend PodがTCP 8080でリッスンしていること。AWSの現行ドキュメントでは、確実にポリシーを適用するうえで`metadata.ownerReferences`が重要とされ、Serviceポートとコンテナポートの番号が一致していること（名前付きポートの場合は名前も一致していること）が求められます。
 
 ```yaml
 apiVersion: networking.k8s.io/v1
@@ -381,7 +382,7 @@ spec:
       port: 8080
 ```
 
-source Pod selector は同じ namespace に限定されます。この rule は、選択した backend ingress を分離し、matching frontend traffic の 8080 への接続を許可します。backend egress を拒否するものでも、application user を認証するものでもありません。他の matching policy と Admin-tier behavior を考慮してください。standalone diagnostic Pod に頼らず、Deployment/Job-managed Pod を使用して許可および拒否の両方の flow を検証してください。
+送信元Podのセレクターは、同じ名前空間内に限定されます。このルールは選択したbackendのIngressを分離し、一致するfrontendからの8080番ポートへのトラフィックを許可します。backendからのegressを拒否するものでも、アプリケーションユーザーを認証するものでもありません。ほかに一致するポリシーやAdmin階層の動作も考慮してください。単独の診断Podに頼らず、Deployment/Jobが管理するPodを使って、許可される通信と拒否される通信の両方を検証してください。
 
 ### 検証と診断
 
@@ -391,22 +392,22 @@ kubectl get networkpolicy -A
 kubectl get policyendpoints.networking.k8s.aws -A
 ```
 
-これらは **node-agent** log です。policy controller は EKS-managed control plane で実行されます。PolicyEndpoint object は生成された state であり、気軽に edit/delete する object ではありません。
+これらは**ノードエージェント**のログです。ポリシーコントローラーはEKS管理のコントロールプレーンで実行されます。PolicyEndpointオブジェクトは生成された状態であり、気軽に編集/削除する対象ではありません。
 
-インストール済み policy CLI を持つ、許可された Linux node で次を実行します。
+インストール済みのポリシーCLIを使って、認証されたLinuxノード上で次を実行します。
 
 ```bash
 sudo /opt/cni/bin/aws-eks-na-cli ebpf progs
 sudo /opt/cni/bin/aws-eks-na-cli ebpf maps
 ```
 
-この tool は `aws-eks-na-cli` であり、`ebpf-sdk list-maps` ではありません。affected node を確認し、process log を設定済みの policy-event log や CloudWatch delivery と区別してください。外部 log delivery を有効にするには、適切な IAM/configuration も必要です。
+ツール名は`aws-eks-na-cli`であり、`ebpf-sdk list-maps`ではありません。対象ノードを調べ、プロセスログと設定済みのポリシーイベントログ、およびCloudWatchへの配信を区別してください。外部へのログ配信を有効にするには、適切なIAM/設定も必要です。
 
-## 高度な機能 {#advanced-features}
+## 高度な機能
 
-### Pod の Security Group
+### Pod向けセキュリティグループ
 
-選択した security group は、適切な DNS、API、application、return-path rule を持ってあらかじめ存在している必要があります。
+選択するセキュリティグループは、適切なDNS、API、アプリケーション、戻り経路のルールを設定した状態で、あらかじめ存在している必要があります。
 
 ```yaml
 apiVersion: vpcresources.k8s.aws/v1beta1
@@ -424,7 +425,7 @@ spec:
     - sg-0abcdef0123456789
 ```
 
-standard SGPP behavior を選択する **EC2** 設定の例は次のとおりです。
+標準的なSGPPの動作を選択する**EC2**設定の例を次に示します。
 
 ```json
 {
@@ -435,41 +436,41 @@ standard SGPP behavior を選択する **EC2** 設定の例は次のとおりで
 }
 ```
 
-これは完全な SGPP installation ではありません。サポート対象の trunking instance type、cluster role の VPC resource-controller permission、CNI permission、subnet capacity、および該当する EKS prerequisite を確認してください。T-family instance は Nitro-based であるだけでは trunking をサポートしません。新規作成/再作成された選択対象 Pod は、意図した setup を受け取ります。
+これはSGPPのインストール全体を示すものではありません。対応するトランキング用インスタンスタイプ、クラスターのロールに必要なVPCリソースコントローラー権限、CNI権限、サブネット容量、関連するEKSの前提条件を確認してください。Tファミリーのインスタンスは、Nitroベースであるというだけではトランキングに対応しません。新規作成/再作成された選択対象のPodに、意図した設定が適用されます。
 
-managed resource controller は **追加の trunk ENI** を attach し、それに branch ENI を関連付けます。trunk は node の primary `eth0` ENI ではありません。選択対象 Pod は security group を持つ branch interface を使用します。prefix delegation は branch-Pod 上限を増やしません。Fargate security group は別個の managed path を使用します。
+管理対象のリソースコントローラーは、**追加のトランクENI**をアタッチし、ブランチENIをそのENIに関連付けます。トランクはノードのプライマリ`eth0` ENIではありません。選択されたPodは、セキュリティグループが設定されたブランチインターフェイスを使用します。プレフィックス委任によってブランチPodの上限が増えることはありません。Fargateのセキュリティグループには、別のマネージド経路が使われます。
 
-| モード / 機能 | 確認する結果 |
+| モード / 機能 | 確認すべき影響 |
 |---|---|
-| SGPP `strict` | Branch security-group behavior と Pod source NAT なし。NodeLocal DNSCache および `externalTrafficPolicy: Local` を持つ instance-target LoadBalancer/NodePort には文書化された制限がある |
-| SGPP `standard` | 文書化された combined policy/DNS path をサポート。デフォルトの external-SNAT behavior では、VPC 外向け traffic は node primary address/security group を使用する |
-| Custom networking と SGPP | Pod security group は ENIConfig security group より優先される |
-| IPv6 | EC2 CNI 1.16+ を含む version/platform condition の下で EKS service guide がサポート。古い README feature-table の「No」cell はこの詳細な guidance を上書きしてはならない |
-| Windows / Auto Mode | この SGPP mechanism はサポートされない。Auto Mode には別個の node-class networking control がある |
+| SGPP `strict` | ブランチのセキュリティグループの動作と、Podの送信元NATが行われないこと。NodeLocal DNSCacheや、`externalTrafficPolicy: Local`を使うインスタンスタイプ対象のLoadBalancer/NodePortには、ドキュメントに記載された制約があります |
+| SGPP `standard` | ドキュメントに記載されたポリシー/DNSの組み合わせ経路をサポートします。デフォルトの外部SNAT動作では、VPC外へのトラフィックはノードのプライマリアドレス/セキュリティグループを使用します |
+| カスタムネットワーキングとSGPPの併用 | PodのセキュリティグループがENIConfigのセキュリティグループより優先されます |
+| IPv6 | EC2 CNI 1.16以降を含め、バージョン/プラットフォームの条件を満たす場合はEKSサービスガイドでサポートされています。古いREADMEの機能表にある「No」という項目を、より詳細な説明より優先してはいけません |
+| Windows / Auto Mode | このSGPPの仕組みはサポートされません。Auto Modeではノードクラスのネットワーク制御が別途用意されています |
 
-mode の変更は新たに launch された Pod に影響します。再作成を計画し、traffic path を検証してください。SNAT 後に同じ security group がすべての packet を制御すると仮定しないでください。
+モードの変更は新たに起動するPodに影響します。再作成を計画し、トラフィック経路を確認してください。SNAT後のすべてのパケットに同じセキュリティグループが適用されるとは限りません。
 
-### Multiple Interface と Multus
+### 複数のインターフェイスとMultus
 
-VPC CNI 1.20+ は、複数の network card を持つ適切な instance 向けに native multi-NIC support を備えています。その `ENABLE_MULTI_NIC` と Pod NIC configuration は Multus とは別物であり、application は利点を得るために追加 interface を使用する必要があります。
+VPC CNI 1.20以降では、複数のネットワークカードを持つ適切なインスタンスで、ネイティブなマルチNICをサポートします。`ENABLE_MULTI_NIC`とPodのNIC設定はMultusとは別のものであり、そのメリットを得るにはアプリケーションが追加インターフェイスを使用する必要があります。
 
-Multus は meta-plugin です。AWS がサポートする Multus arrangement では、VPC CNI を **primary delegate** として使用します。高次の interface に VPC CNI を使用することはサポートされません。追加 interface には、それぞれ互換性のある plugin、address assignment、lifecycle management が必要です。
+Multusはメタプラグインです。AWSがサポートするMultusの構成では、VPC CNIを**プライマリデリゲート**として使います。高次インターフェイスにVPC CNIを使う構成はサポートされません。追加インターフェイスには、それぞれ互換性のあるプラグイン、アドレス割り当て、ライフサイクル管理が必要です。
 
-| 追加 interface の要件 | 重要な理由 |
+| 追加インターフェイスの要件 | 重要な理由 |
 |---|---|
-| 専用で識別された interface | hard-coded の `eth1` は IPAMD が管理する interface を指す場合がある |
-| 追加 ENI に対する `node.k8s.amazonaws.com/no_manage=true` | VPC CNI が Multus interface を管理するのを防ぐ |
-| AWS 割り当て/ルーティング可能な address と正しい subnet/SG/route | 任意の `192.168.1.0/24` 割り当ては、EC2 ENI 上で自動的に有効になるわけではない |
-| 協調された IPAM | 共有の `host-local` range は異なる node で重複を割り当てる可能性がある |
-| Interface 固有の policy test | extra interface と IPv4 helper path は、すべての primary-interface policy に自動的にカバーされるわけではない |
+| 専用の識別済みインターフェイス | `eth1`をハードコードすると、IPAMDが管理するインターフェイスを指す可能性があります |
+| 追加ENIの`node.k8s.amazonaws.com/no_manage=true` | VPC CNIがMultusのインターフェイスを管理するのを防ぎます |
+| AWSによって割り当てられたルーティング可能なアドレスと、正しいサブネット/SG/ルート | 任意の`192.168.1.0/24`の割り当てがEC2 ENIで自動的に有効になるわけではありません |
+| 協調されたIPAM | 共有の`host-local`レンジは、異なるノード上で重複アドレスを割り当てる可能性があります |
+| インターフェイスごとのポリシーテスト | 追加インターフェイスとIPv4ヘルパー経路が、すべてのプライマリインターフェイスのポリシーで自動的に保護されるわけではありません |
 
-NetworkAttachmentDefinition の `spec.config` には、サポート対象 version、plugin、実際の parent interface、IPAM configuration を含む、選択された CNI JSON が入ります。以前の汎用的な `ipvlan`/`eth1`/`host-local` manifest は上記の前提条件を省略しており、これらの implementation requirement に置き換えられました。このガイドは、デプロイ済みの Multus/IPAM solution を主張するものではありません。
+NetworkAttachmentDefinitionの`spec.config`には、対応バージョン、プラグイン、実際の親インターフェイス、IPAM設定を含め、選択したCNI JSONを記述します。以前の汎用的な`ipvlan`/`eth1`/`host-local`マニフェストでは、上記の前提条件が欠けていたため、これらの実装要件に置き換えました。このガイドは、Multus/IPAMソリューションがデプロイ済みであるとは主張しません。
 
 ### Windows
 
-Windows は VPC resource-controller IPAM path を使用します。cluster role permission、Windows node-role authentication/access entry（該当する場合は `EC2_WINDOWS`）、および CoreDNS 用 Linux/Fargate capacity を準備してください。Windows Fargate、Auto Mode、Hybrid Nodes、IPv6、custom networking、SGPP、native VPC-CNI network policy には文書化された制限があります。
+Windowsでは、VPCリソースコントローラーのIPAM経路を使用します。クラスターのロール権限、Windowsノードロールの認証/アクセスエントリ（該当する場合は`EC2_WINDOWS`）、CoreDNS用のLinux/Fargate容量を準備してください。Windows Fargate、Auto Mode、Hybrid Nodes、IPv6、カスタムネットワーキング、SGPP、ネイティブVPC-CNIネットワークポリシーには、ドキュメントに記載された制約があります。
 
-controller の結果の ConfigMap には、次の Windows IPAM entry を含める必要があります。これは必要な data を示すものであり、manager-owned ConfigMap を上書きする指示ではありません。
+コントローラーが生成するConfigMapには、次のWindows IPAM設定が必要です。これは必要なデータを示すものであり、管理ツールが所有するConfigMapを上書きする指示ではありません。
 
 ```yaml
 apiVersion: v1
@@ -481,7 +482,7 @@ data:
   enable-windows-ipam: 'true'
 ```
 
-**Helm 所有の**インストールでは、Windows prefix target は Linux と異なる key を使用します。
+**Helm管理**のインストールでは、WindowsのプレフィックスターゲットにLinuxとは異なるキーを使います。
 
 ```yaml
 enableWindowsIpam: 'true'
@@ -491,9 +492,9 @@ warmWindowsIPTarget: 0
 minimumWindowsIPTarget: 0
 ```
 
-対応する build の schema、field ownership、結果の ConfigMap を確認してください。Helm value が EKS add-on configuration property として変更なしに受け入れられると仮定しないでください。Windows chart flag は `enable-windows-ipam` と `enable-windows-prefix-delegation` に map されます。ここでの warm-target field も Windows 固有です。
+対応するビルドのSchema、フィールドの所有者、生成されるConfigMapを確認してください。Helmの値がEKSアドオン設定プロパティとして変更なしで受け入れられるとは限りません。Windowsチャートのフラグは`enable-windows-ipam`と`enable-windows-prefix-delegation`に対応します。warm-targetフィールドも、ここではWindows専用です。
 
-これらの prerequisite と AMI/version check の後、node-group command には次を使用できます。
+これらの前提条件とAMI/バージョンを確認した後、次のコマンドでノードグループを作成できます。
 
 ```bash
 eksctl create nodegroup --region "$EKS_REGION" --cluster "$CLUSTER_NAME" \
@@ -501,13 +502,13 @@ eksctl create nodegroup --region "$EKS_REGION" --cluster "$CLUSTER_NAME" \
   --node-ami-family WindowsServer2022FullContainer
 ```
 
-Windows secondary-IP mode は通常、Linux multi-ENI formula ではなく、1 つの ENI とその address-slot limit を使用します。prefix delegation と実際の kubelet limit には個別の sizing が必要です。
+WindowsのセカンダリIPモードでは通常、LinuxのマルチENI計算式ではなく、ENIを1つ使用し、そのアドレススロット数の上限に従います。プレフィックス委任と実際のkubeletの上限については、別途サイジングが必要です。
 
-## トラブルシューティング {#troubleshooting}
+## トラブルシューティング
 
-### IP 割り当てと Scheduling
+### IPの割り当てとスケジューリング
 
-Pod event を確認し、scheduling failure と sandbox/CNI allocation failure を区別します。
+Podのイベントを確認して、スケジューリングの失敗とサンドボックス/CNIの割り当て失敗を区別します。
 
 ```bash
 kubectl -n kube-system logs -l k8s-app=aws-node -c aws-node --tail=300
@@ -517,9 +518,9 @@ aws ec2 describe-subnets --region "$EKS_REGION" --subnet-ids "$SUBNET_ID" \
   --query 'Subnets[].{SubnetId:SubnetId,AvailableIPs:AvailableIpAddressCount}'
 ```
 
-`allocatablePods` は kubelet の scheduling capacity であり、現在の IP utilization ではありません。subnet の available-address count は、連続した `/28` が利用可能かを示しません。対策を選択する前に、IPAMD log、allocation mode、warm target、ENI limit、API error、affected node を確認してください。
+`allocatablePods`はkubeletのスケジューリング容量であり、現在のIP使用量ではありません。サブネットの利用可能アドレス数からは、連続した`/28`が利用できるかどうかは分かりません。対応策を選ぶ前に、IPAMDログ、割り当てモード、warmターゲット、ENI上限、APIエラー、影響を受けるノードを確認してください。
 
-### ENI 数
+### ENI数
 
 ```bash
 INSTANCE_ID=i-0123456789abcdef0
@@ -529,11 +530,11 @@ aws ec2 describe-instance-types --region "$EKS_REGION" --instance-types m5.large
   --query 'InstanceTypes[].NetworkInfo.{MaxENI:MaximumNetworkInterfaces,IPv4PerENI:Ipv4AddressesPerInterface}'
 ```
 
-元の projection は interface 自体ではなく、interface の nested list を数えていました。修正した query は instance ごとの count を報告します。複数の card、unmanaged/trunk interface、instance 固有の limit は、引き続き解釈が必要です。
+元のクエリでは、インターフェイス自体ではなく、インターフェイスのネストされたリストを数えていました。修正後のクエリは、インスタンスごとの数を返します。複数のカード、管理対象外のインターフェイス/トランクインターフェイス、インスタンス固有の上限については、引き続き解釈が必要です。
 
-### Introspection と Metrics
+### 内部情報とメトリクス
 
-affected node の実際の `aws-node` Pod を選択し、この forwarding session を開いたままにします。
+影響を受けているノードの実際の`aws-node` Podを選び、ポートフォワーディングのセッションを開いたままにします。
 
 ```bash
 kubectl -n kube-system get pods -l k8s-app=aws-node -o wide
@@ -541,32 +542,52 @@ AWS_NODE_POD=aws-node-example
 kubectl -n kube-system port-forward "pod/$AWS_NODE_POD" 61678:61678 61679:61679
 ```
 
-別のローカル terminal から実行します。
+別のローカルターミナルから次を実行します。
 
 ```bash
 curl --fail http://127.0.0.1:61679/v1/enis
 curl --fail http://127.0.0.1:61678/metrics
 ```
 
-IPAMD introspection のデフォルトは loopback **61679**、Prometheus metrics は **61678** を使用します。`/v1/enis` は metrics endpoint ではありません。これらのコマンドは Kubernetes forwarding path を通じてローカル curl を使用します。CNI image 内に curl binary は必要ありません。
+IPAMDの内部情報取得は、デフォルトでループバックポート**61679**を使用します。Prometheusメトリクスは**61678**を使用します。`/v1/enis`はメトリクスエンドポイントではありません。これらのコマンドはKubernetesのポートフォワーディング経由でローカルのcurlを使うため、CNIイメージ内にcurlバイナリは不要です。
 
-### Cluster を変更する前の Error の分類
+### クラスターを変更する前にエラーを分類する
 
-| 観測 | 操作前に調査すること |
+| 確認された状態 | 対応前に調べること |
 |---|---|
-| `InsufficientFreeAddressesInSubnet` | 実際の空きアドレス、warm allocation、選択された subnet、計画された capacity expansion |
-| `InsufficientCidrBlocks` | 連続 prefix の可用性/fragmentation と subnet reservation |
-| ENI/SG limit error | 特定の quota、instance/interface type、使用中の object。無関係な security group を削除しないこと |
-| ENI creation failure | 詳細な AWS error、CNI credential role、permission/condition、quota、API connectivity |
-| Pod IP の待機 | IPAMD state、controller/API delay、throttling、sandbox event、address readiness |
+| `InsufficientFreeAddressesInSubnet` | 実際の空きアドレス、warm割り当て、選択したサブネット、計画中の容量拡張 |
+| `InsufficientCidrBlocks` | 連続したプレフィックスの利用可能性/断片化とサブネットの予約 |
+| ENI/SG上限のエラー | 該当する具体的なクォータ、インスタンス/インターフェイスの種類、使用中のリソース。無関係なセキュリティグループは削除しないでください |
+| ENIの作成失敗 | 詳細なAWSエラー、CNIの認証情報ロール、権限/条件、クォータ、API接続性 |
+| Pod IPの割り当て待ち | IPAMDの状態、コントローラー/APIの遅延、スロットリング、サンドボックスイベント、アドレスの準備状況 |
 
-IPAMD の restart、instance の拡大、node-role permission の追加は普遍的な対策ではありません。まず evidence を収集し、実際に失敗している operation を所有する component にレビュー済みの変更を適用してください。
+IPAMDの再起動、インスタンスの大型化、ノードロール権限の追加は、どの状況にも有効な解決策ではありません。まず証拠を収集し、失敗している操作を実際に管理するコンポーネントに対して、レビュー済みの変更を適用してください。
 
-## ベストプラクティス {#best-practices}
+### 2026年12月の更新: VPC Flow LogsのPod IDとAWSネットワーク経路の健全性
 
-期待される Pod、warm pool、成長、failure/replacement の重複から subnet capacity を計画します。`/19` や RFC 6598 range は、普遍的な要件ではなく example design choice です。新しい CIDR を associate し、必要な subnet/route を作成し、CNI/workload adoption をまとめて計画してください。
+**VPC Flow LogsのEKSメタデータ。**[2026年11月19日の発表](https://aws.amazon.com/about-aws/whats-new/2026/11/amazon-vpc-flow-logs-amazon-eks-metadata/)によると、フローログレコードで、アドレスを使用していたPodを特定できるようになりました。これは、この章で説明しているwarmプールとプレフィックス再利用の問題に対応します。調査する時点までに、同じIPを別のPodが使っている可能性があるためです。これらのフィールドはAmazon VPC CNIを使用するEC2インスタンス上のPodで利用でき、EKS Auto Mode、マネージドノードグループ、自己管理ノードが対象です。EKSを利用できるすべてのリージョンで、標準的なフローログの配信と保存を超える追加料金なしで利用できます。[フローログレコード](https://docs.aws.amazon.com/vpc/latest/userguide/flow-log-records.html)によると、これらはバージョン12のカスタム形式フィールドです。
 
-warm-pool strategy は 1 つ選びます。free-IP および total-IP target を使用する IPv4 prefix の例は次のとおりです。
+| フィールド | 内容 |
+|---|---|
+| `eks-cluster-arn`、`eks-pod-name`、`eks-pod-uid`、`eks-pod-namespace`、`eks-node-name` | クラスター、Pod ID（UIDにより、同じ名前で置き換えられたPodを区別できます）、ノード |
+| `eks-label-app`、`eks-label-app-kubernetes-io-name`、`-instance`、`-managed-by`、`-version`、`-component` | 一般的な6つのラベルを`key=value`形式で記録 |
+| `eks-label-1`～`eks-label-4` | 上記6つと`pod-template-hash`などのKubernetesシステムラベルを除く、キーのアルファベット順で後続のラベル。128バイトを超えるキーは切り詰められます |
+
+対象のPodは、egressの場合は`pkt-srcaddr`、ingressの場合は`pkt-dstaddr`に記録されたアドレスを持つPodです。そのアドレスがPodに属していない場合、フィールドは`-`になります。これらのフィールドを含めるには、`eks:ListClusters`を呼び出す権限が必要です。AWSによると、メタデータフィールドはベストエフォートの近似値であり、欠落や不正確さが生じる場合があります。そのため、上記のIPAMDやイベントの証拠に代わるものとしてではなく、それらと照合してください。
+
+```text
+${version} ${interface-id} ${pkt-srcaddr} ${pkt-dstaddr} ${srcport} ${dstport} ${protocol} ${action} ${eks-pod-namespace} ${eks-pod-name} ${eks-pod-uid} ${eks-node-name}
+```
+
+SNATによってPodは隠れます。フローログのリファレンスでは、egressの場合に`pkt-srcaddr`のアドレスからPodを特定し、そのアドレスがPodに属していない場合は`-`を記録します。ノードが送信元NATを行い、プライマリアドレスに変換するトラフィック（デフォルトではVPC CIDR外の宛先が該当します。上のSGPP表を参照してください）にはノードのアドレスが記録されます。そのため、Podが送信したトラフィックであっても、Podフィールドは`-`になります。これは、ドキュメントに記載された2つの動作から導かれることであり、この文書の作成中にクラスター上で観測されたものではありません。
+
+**CloudWatch Network Monitoringのパフォーマンスモニター。**[2026年11月18日の発表](https://aws.amazon.com/about-aws/whats-new/2026/11/cloudwatch-network-path-monitoring/)によると、パフォーマンスモニターは、選択したVPCの経路ごとに、レイテンシー、ネットワーク影響スコア、トラフィック量を報告します。エージェントなしで、AWSがすでに収集しているテレメトリを使い、アベイラビリティーゾーン内およびゾーン間、リージョン間、AWSサービスへのTCP、UDP、ICMPの経路を対象とします。各経路は、個別の過去の状況と、同時に測定されたほかの経路の両方を基準にスコア付けされます。これは、EC2とEKS上のエージェントを使って影響を受けた接続を特定するフローモニターを補完するものです。[リージョンの一覧](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-PerformanceMonitor-Regions.html)には、アジアパシフィック（ソウル）が含まれています。上記の分類手順で活用してください。2つのPodのアベイラビリティーゾーン間の経路で影響スコアが高い場合は、AWSネットワークが原因と考えられます（AWS Supportに問い合わせてください）。経路に問題がなければ、IPAMD、NetworkPolicy、アプリケーションの調査に戻ります。
+
+## ベストプラクティス
+
+想定するPod数、warmプール、増加分、障害/置き換え時の重複を考慮して、サブネット容量を計画してください。`/19`やRFC 6598のアドレス範囲は設計例であり、すべての環境に必要なものではありません。新しいCIDRの関連付け、必要なサブネット/ルートの作成、CNI/ワークロードの移行をまとめて計画してください。
+
+warmプールの方式を1つ選択してください。空きIP数とIP総数のターゲットを使うIPv4プレフィックスの例を次に示します。
 
 ```json
 {
@@ -578,13 +599,13 @@ warm-pool strategy は 1 つ選びます。free-IP および total-IP target を
 }
 ```
 
-これらの IP target が設定されている場合、追加の `WARM_PREFIX_TARGET` を独立した有効 target と解釈しないでください。cluster size のみから安全性を推測するのではなく、allocation failure と実際の resource constraint を監視してください。
+これらのIPターゲットを設定している場合に、追加の`WARM_PREFIX_TARGET`を独立した有効なターゲットとして解釈しないでください。クラスターのサイズだけから安全だと推測するのではなく、割り当て失敗と実際のリソース制約を監視してください。
 
-### Metrics と Alert
+### メトリクスとアラート
 
-リリース済み IPAMD code は `awscni_total_ip_addresses`、`awscni_assigned_ip_addresses`、および counter `awscni_no_available_ip_addresses` を export します。total/assigned gauge は、VPC subnet space 全体ではなく、**IPAMD allocated pool** を示します。小さな warm target では assigned/total ratio が高くなることがあります。cooldown、branch interface、IP family、kubelet capacity には追加の context が必要です。
+リリース済みのIPAMDコードは、`awscni_total_ip_addresses`、`awscni_assigned_ip_addresses`、カウンターの`awscni_no_available_ip_addresses`をエクスポートします。total/assignedゲージが表すのは、**IPAMDの割り当て済みプール**であり、VPCサブネット全体のアドレス空間ではありません。warmターゲットが小さい場合、割り当て済み/合計の比率が高くなっても問題ないことがあります。クールダウン、ブランチインターフェイス、IPファミリー、kubelet容量については、追加の情報が必要です。
 
-Prometheus Operator CRD と selector は、すでに設定されている必要があります。Helm 所有の CNI では、chart がこの **IPv4-cluster 例**の PodMonitor を作成できます。
+Prometheus OperatorのCRDとセレクターは、あらかじめ設定しておく必要があります。Helm管理のCNIでは、チャートを使って次の**IPv4クラスターの例**のようにPodMonitorを作成できます。
 
 ```yaml
 podMonitor:
@@ -604,7 +625,7 @@ podMonitor:
     replacement: aws-vpc-cni
 ```
 
-例の cluster label を置き換え、`release` selector を調整し、IP-family label を正しく設定してください。label は cluster の family を検出しません。chart は Agent の名前付き `metrics` port と、有効な policy agent の `agentmetrics` port を scrape します。EKS-managed add-on には、2 つ目の CNI Helm release をインストールする代わりに、独立して設定した scraper/PodMonitor が必要です。
+クラスターラベルの例を置き換え、`release`セレクターを適合させ、IPファミリーのラベルを実際の状態に合わせてください。ラベルでクラスターのIPファミリーが自動判定されるわけではありません。チャートはAgentの名前付き`metrics`ポートと、有効化されたpolicy agentの`agentmetrics`ポートをスクレイプします。EKSマネージドアドオンでは、2つ目のCNI Helmリリースをインストールするのではなく、スクレイパー/PodMonitorを別途設定する必要があります。
 
 ```yaml
 apiVersion: monitoring.coreos.com/v1
@@ -646,32 +667,34 @@ spec:
         summary: A known CNI metrics endpoint cannot be scraped
 ```
 
-pool ratio は IPv4 と正の観測済み denominator に限定されます。これは informational tuning signal であり、subnet exhaustion の証明ではありません。assignment-failure counter は実際に失敗した allocation を示します。scrape failure は disappeared target とは異なります。期待される node/component inventory は別に比較してください。データなしは健全なゼロではありません。実際の monitoring environment で threshold、label、notification routing を調整してください。
+プール比率の対象はIPv4に限定され、観測された分母が正であることも条件です。これは調整のための情報シグナルであり、サブネットの枯渇を証明するものではありません。割り当て失敗カウンターは、実際の割り当て失敗を示します。スクレイプ失敗は、ターゲットが消失した状態とは異なります。期待されるノード/コンポーネントの一覧と別途比較してください。データがないことは、健全なゼロを意味しません。実際の監視環境に合わせて、しきい値、ラベル、通知先を調整してください。
 
-## 参照
+## 参考資料
 
-- [VPC CNI 1.23.2 documentation](https://raw.githubusercontent.com/aws/amazon-vpc-cni-k8s/v1.23.2/README.md)
+- [VPC CNI 1.23.2のドキュメント](https://raw.githubusercontent.com/aws/amazon-vpc-cni-k8s/v1.23.2/README.md)
 - [VPC CNI Helm values](https://raw.githubusercontent.com/aws/amazon-vpc-cni-k8s/v1.23.2/charts/aws-vpc-cni/values.yaml)
-- [Chart version metadata](https://raw.githubusercontent.com/aws/amazon-vpc-cni-k8s/v1.23.2/charts/aws-vpc-cni/Chart.yaml)
-- [Released CNI manifest](https://raw.githubusercontent.com/aws/amazon-vpc-cni-k8s/v1.23.2/config/master/aws-k8s-cni.yaml)
-- [IPAMD implementation](https://raw.githubusercontent.com/aws/amazon-vpc-cni-k8s/v1.23.2/pkg/ipamd/ipamd.go)
-- [IPAMD introspection server](https://raw.githubusercontent.com/aws/amazon-vpc-cni-k8s/v1.23.2/pkg/ipamd/introspect.go)
-- [IPAM datastore](https://raw.githubusercontent.com/aws/amazon-vpc-cni-k8s/v1.23.2/pkg/ipamd/datastore/data_store.go)
-- [IPAMD metric definitions](https://raw.githubusercontent.com/aws/amazon-vpc-cni-k8s/v1.23.2/utils/prometheusmetrics/prometheusmetrics.go)
-- [Network policy agent 1.4.3](https://github.com/aws/aws-network-policy-agent/blob/v1.4.3/README.md)
-- [AWS Helm chart index](https://aws.github.io/eks-charts/index.yaml)
-- [EKS security groups for Pods](https://docs.aws.amazon.com/eks/latest/userguide/security-groups-for-pods.html)
-- [SGPP operating considerations](https://docs.aws.amazon.com/eks/latest/best-practices/sgpp.html)
-- [EKS Multus support boundaries](https://docs.aws.amazon.com/eks/latest/userguide/pod-multus.html)
-- [EKS Windows networking](https://docs.aws.amazon.com/eks/latest/userguide/windows-support.html)
-- [EKS IPv6 support](https://docs.aws.amazon.com/eks/latest/userguide/cni-ipv6.html)
-- [eksctl IPv6 configuration](https://docs.aws.amazon.com/eks/latest/eksctl/vpc-ip-family.html)
-- [CNI IAM configuration](https://docs.aws.amazon.com/eks/latest/userguide/cni-iam-role.html)
-- [EKS VPC CNI management](https://docs.aws.amazon.com/eks/latest/userguide/managing-vpc-cni.html)
-- [EKS network policy conditions](https://docs.aws.amazon.com/eks/latest/userguide/cni-network-policy.html)
-- [Enable EKS network policy](https://docs.aws.amazon.com/eks/latest/userguide/cni-network-policy-configure.html)
-- [Prefix allocation and Pod-capacity limits](https://docs.aws.amazon.com/eks/latest/userguide/cni-increase-ip-addresses-procedure.html)
+- [チャートのバージョンメタデータ](https://raw.githubusercontent.com/aws/amazon-vpc-cni-k8s/v1.23.2/charts/aws-vpc-cni/Chart.yaml)
+- [リリース済みCNIマニフェスト](https://raw.githubusercontent.com/aws/amazon-vpc-cni-k8s/v1.23.2/config/master/aws-k8s-cni.yaml)
+- [IPAMDの実装](https://raw.githubusercontent.com/aws/amazon-vpc-cni-k8s/v1.23.2/pkg/ipamd/ipamd.go)
+- [IPAMD内部情報取得サーバー](https://raw.githubusercontent.com/aws/amazon-vpc-cni-k8s/v1.23.2/pkg/ipamd/introspect.go)
+- [IPAMデータストア](https://raw.githubusercontent.com/aws/amazon-vpc-cni-k8s/v1.23.2/pkg/ipamd/datastore/data_store.go)
+- [IPAMDメトリクス定義](https://raw.githubusercontent.com/aws/amazon-vpc-cni-k8s/v1.23.2/utils/prometheusmetrics/prometheusmetrics.go)
+- [ネットワークポリシーエージェント1.4.3](https://github.com/aws/aws-network-policy-agent/blob/v1.4.3/README.md)
+- [AWS Helmチャートインデックス](https://aws.github.io/eks-charts/index.yaml)
+- [Pod向けEKSセキュリティグループ](https://docs.aws.amazon.com/eks/latest/userguide/security-groups-for-pods.html)
+- [SGPPの運用上の考慮事項](https://docs.aws.amazon.com/eks/latest/best-practices/sgpp.html)
+- [EKS Multusのサポート範囲](https://docs.aws.amazon.com/eks/latest/userguide/pod-multus.html)
+- [EKSのWindowsネットワーキング](https://docs.aws.amazon.com/eks/latest/userguide/windows-support.html)
+- [EKSのIPv6サポート](https://docs.aws.amazon.com/eks/latest/userguide/cni-ipv6.html)
+- [eksctlのIPv6設定](https://docs.aws.amazon.com/eks/latest/eksctl/vpc-ip-family.html)
+- [CNIのIAM設定](https://docs.aws.amazon.com/eks/latest/userguide/cni-iam-role.html)
+- [EKS VPC CNIの管理](https://docs.aws.amazon.com/eks/latest/userguide/managing-vpc-cni.html)
+- [EKSネットワークポリシーの条件](https://docs.aws.amazon.com/eks/latest/userguide/cni-network-policy.html)
+- [EKSネットワークポリシーの有効化](https://docs.aws.amazon.com/eks/latest/userguide/cni-network-policy-configure.html)
+- [プレフィックス割り当てとPod容量の上限](https://docs.aws.amazon.com/eks/latest/userguide/cni-increase-ip-addresses-procedure.html)
+- [VPC Flow Logs: フローログレコード](https://docs.aws.amazon.com/vpc/latest/userguide/flow-log-records.html)（EKSメタデータフィールド）
+- [CloudWatch Network Monitoringのパフォーマンスモニター](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-PerformanceMonitor.html)
 
 ## クイズ
 
-[VPC CNI Quiz](../quizzes/networking/01-vpc-cni-quiz.md) で理解度を確認してください。
+[VPC CNIクイズ](../quizzes/networking/01-vpc-cni-quiz.md)で理解度を確認してください。
