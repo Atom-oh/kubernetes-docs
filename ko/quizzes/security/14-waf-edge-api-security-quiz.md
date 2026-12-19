@@ -1,6 +1,6 @@
 # WAF·origin 보호 퀴즈
 
-> **마지막 업데이트**: 2026년 12월 15일
+> **마지막 업데이트**: 2026년 12월 19일
 
 [본문과 공식 출처 보기](../../security/14-waf-edge-api-security.md)
 
@@ -129,5 +129,69 @@
 **정답: D) 설정한 로그 필드 처리이며 sampling·data protection은 별도 검토**
 
 **설명:** 실제 수집 데이터를 확인합니다. sampling과 Security Lake 수집은 로그 redaction으로 자동 보호되지 않습니다.
+
+</details>
+
+### 9. 데이터센터 origin이 CloudFront 뒤에 있다. 경계 방화벽의 허용 목록은 어떻게 만드는가?
+
+- A) managed prefix list `com.amazonaws.global.cloudfront.origin-facing`을 직접 참조한다
+- B) `ip-ranges.json`에서 service가 `CLOUDFRONT`인 IPv4·IPv6 범위를 모두 허용한다
+- C) `ip-ranges.json`의 `CLOUDFRONT_ORIGIN_FACING` 항목으로 주소 객체를 만들고 자동 갱신한다
+- D) `X-Forwarded-For`의 클라이언트 IP만 허용한다
+
+<details>
+<summary>정답 보기</summary>
+
+**정답: C) `ip-ranges.json`의 `CLOUDFRONT_ORIGIN_FACING` 항목으로 주소 객체를 만들고 자동 갱신한다**
+
+**설명:** managed prefix list는 VPC 리소스라 온프레미스 방화벽이 참조할 수 없습니다. `prefixes`와 `ipv6_prefixes`를 모두 쓰고, `AmazonIpSpaceChanged` SNS topic은 어느 서비스의 AWS 주소 범위든 바뀌면 발행되므로 자동화가 이 서비스만 걸러 diff한 뒤 방화벽을 바꿔야 합니다. 이 범위는 모든 distribution을 허용하므로 비밀 origin header나 origin mTLS를 함께 씁니다(2절 선택 C).
+
+</details>
+
+### 10. 기본 rule action에서 AI Security의 Amazon Bedrock 호출이 실패하면 메시지는 어떻게 되는가?
+
+- A) `Guardrails_CallFailed`가 기본으로 차단하므로 차단된다(fail-closed)
+- B) `guardrails:call_failed` label이 붙고 평가 없이 통과한다(fail-open)
+- C) Bedrock이 응답할 때까지 AWS WAF가 메시지를 붙잡고 재시도한다
+- D) Bedrock quota가 초기화될 때까지 메시지가 대기열에 들어간다
+
+<details>
+<summary>정답 보기</summary>
+
+**정답: B) `guardrails:call_failed` label이 붙고 평가 없이 통과한다(fail-open)**
+
+**설명:** 호출이 실패하면 `guardrails:call_failed`와 사유 label이 붙고, `Guardrails_CallFailed`는 기본이 Count라 메시지가 통과합니다. Block으로 override하면 throttling과 반복 실패 후 최대 1분의 호출 중지를 포함해 호출이 실패하는 동안 메시지가 차단됩니다. 어느 쪽이든 `call_failed` label 지표에 CloudWatch alarm을 겁니다(8절).
+
+</details>
+
+### 11. managed rule이 WebSocket handshake를 `403`으로 막는다. 그 rule group의 나머지 rule을 포함해 다른 모든 rule이 handshake를 계속 검사하게 하는 수정은?
+
+- A) AWS 샘플처럼 managed rule group 앞에 `Upgrade: websocket` Allow rule을 둔다
+- B) 차단 rule이 들어 있는 managed rule group을 제거한다
+- C) handshake가 들어가도록 web ACL의 body 검사 한도를 올린다
+- D) 차단 rule만 Count로 override하고, rule group 뒤에 그 label이 붙은 요청 중 handshake가 아닌 요청을 차단한다
+
+<details>
+<summary>정답 보기</summary>
+
+**정답: D) 차단 rule만 Count로 override하고, rule group 뒤에 그 label이 붙은 요청 중 handshake가 아닌 요청을 차단한다**
+
+**설명:** 로그의 `terminatingRuleId`로 차단 rule을 찾습니다. 추가한 rule은 WebSocket 경로·`GET`·`Upgrade: websocket`이 모두 맞는 요청을 제외하고 그 label이 붙은 요청을 차단하므로, 정상 handshake에서는 평가가 일찍 끝나지 않고 다른 managed rule과 rate-based rule이 계속 검사합니다. upgrade header는 클라이언트가 정하는 값이고 Allow는 평가를 끝내므로, A에서는 이 header를 단 요청이 이후의 managed rule과 rate-based rule을 모두 건너뜁니다(8절).
+
+</details>
+
+### 12. 새 CVE용 KnownBadInputs rule이 새 static version으로 나왔다. Block까지 가는 안전한 순서는?
+
+- A) 긴급 rule은 처음부터 Block action으로 나오므로 default version을 그대로 쓴다
+- B) 그 CVE의 rule을 모두 담은 최신 static version을 고정하고 Count로 검토한 뒤 Block으로 override하고 패치한다
+- C) 그 CVE용 rule이 처음 추가된 static version을 고정하고 바로 Block으로 override한다
+- D) managed rule 대신 넓은 정규식 rule 하나를 Block으로 둔다
+
+<details>
+<summary>정답 보기</summary>
+
+**정답: B) 그 CVE의 rule을 모두 담은 최신 static version을 고정하고 Count로 검토한 뒤 Block으로 override하고 패치한다**
+
+**설명:** 최근의 새 CVE용 rule은 새 static version에 Count action으로, 때로 여러 버전에 걸쳐 나옵니다. CVE-2026-114938은 1.28이 rule 3개를, 1.29가 1개를 더 추가했으므로 changelog 기준으로 그 CVE의 rule을 모두 담은 최신 static version을 고정합니다. 보안 공지는 이 rule이 일부만 막는다고 밝히므로 완전한 해결은 패치입니다(8절).
 
 </details>
