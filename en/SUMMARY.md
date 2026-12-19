@@ -20,6 +20,7 @@
 ## Linux Kernel
 
 * [Linux Kernel Overview](kernel/README.md)
+* [What the Kernel Does When cat Reads a File](kernel/00-cat-system-calls.md)
 * [Kernel Features Behind Containers](kernel/01-container-primitives.md)
 * [Kernel Networking Stack](kernel/02-network-stack.md)
 * [EKS Node Kernel Tuning](kernel/03-eks-node-tuning.md)
@@ -485,6 +486,7 @@
   * [Introduction to Kubernetes Quiz](quizzes/basics/04-kubernetes-introduction-quiz.md)
   * [eBPF Fundamentals and Practical Applications Quiz](quizzes/basics/05-ebpf-fundamentals-quiz.md)
   * Linux Kernel
+    * [What the Kernel Does When cat Reads a File Quiz](quizzes/kernel/00-cat-system-calls-quiz.md)
     * [Kernel Features Behind Containers Quiz](quizzes/kernel/01-container-primitives-quiz.md)
     * [Kernel Networking Stack Quiz](quizzes/kernel/02-network-stack-quiz.md)
     * [EKS Node Kernel Tuning Quiz](quizzes/kernel/03-eks-node-tuning-quiz.md)

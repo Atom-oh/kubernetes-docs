@@ -347,6 +347,7 @@ For exercises, check the guide’s versions, prerequisites and validation scope 
 
 ### Linux Kernel
 
+- [What the Kernel Does When cat Reads a File Quiz](./kernel/00-cat-system-calls-quiz.md)
 - [Kernel Features Behind Containers Quiz](./kernel/01-container-primitives-quiz.md)
 - [Kernel Networking Stack Quiz](./kernel/02-network-stack-quiz.md)
 - [EKS Node Kernel Tuning Quiz](./kernel/03-eks-node-tuning-quiz.md)
