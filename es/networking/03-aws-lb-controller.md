@@ -1,53 +1,53 @@
-# AWS Load Balancer Controller
+# Controlador de AWS Load Balancer
 
-> **Base de revisión**: AWS Load Balancer Controller / chart de Helm v3.6.0
-> **Última actualización**: 16 de octubre de 2026
+> **Versión de referencia para la revisión**: AWS Load Balancer Controller / Helm chart v3.6.0
+> **Última actualización**: 15 de diciembre de 2026
 
 ## Descripción general
 
-AWS Load Balancer Controller administra los Elastic Load Balancers (ELB) de AWS para clústeres Kubernetes. Integra automáticamente los recursos Ingress y Service con Application Load Balancer (ALB) y Network Load Balancer (NLB).
+AWS Load Balancer Controller es un controlador que administra los Elastic Load Balancers (ELB) de AWS para clústeres de Kubernetes. Integra automáticamente los recursos Ingress y Service de Kubernetes con Application Load Balancer (ALB) y Network Load Balancer (NLB) de AWS.
 
 ### Funciones principales
 
-- **Application Load Balancer (ALB)**: Tráfico HTTP/HTTPS y enrutamiento por ruta o host
-- **Network Load Balancer (NLB)**: Tráfico TCP/UDP y balanceo L4 de alto rendimiento
-- **TargetGroupBinding**: Conecta grupos de destino existentes con Services de Kubernetes
-- **Integración con AWS WAF**: Aplicación de un firewall de aplicaciones web
-- **AWS Shield**: Protección DDoS
+- **Application Load Balancer (ALB)**: tráfico HTTP/HTTPS, enrutamiento basado en rutas y en hosts
+- **Network Load Balancer (NLB)**: tráfico TCP/UDP, balanceo de carga L4 de alto rendimiento
+- **TargetGroupBinding**: conexión de Target Groups existentes con Services de Kubernetes
+- **Integración con AWS WAF**: aplicación de Web Application Firewall
+- **AWS Shield**: protección contra DDoS
 
-![Diagrama que muestra cómo los recursos Ingress y Service de un clúster EKS activan AWS Load Balancer Controller, que crea un Application Load Balancer y un Network Load Balancer, cada uno con su propio grupo de destino, mientras TargetGroupBinding vincula directamente un grupo de destino existente y ambos grupos registran los mismos Pods de backend.](../.gitbook/assets/en-networking-03-aws-lb-controller-0.png)
+![Diagrama en el que los recursos Ingress y Service de un clúster EKS activan AWS Load Balancer Controller, que crea un Application Load Balancer y un Network Load Balancer, cada uno con su propio Target Group, mientras que TargetGroupBinding vincula directamente un Target Group existente y ambos Target Groups registran los mismos Pods de backend.](../.gitbook/assets/en-networking-03-aws-lb-controller-0.png)
 
 [🔍 Ver diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-networking-03-aws-lb-controller-0.html)
 
 ## Arquitectura
 
-### Funcionamiento del controlador
+### Cómo funciona el controlador
 
-![Secuencia en la que AWS Load Balancer Controller responde a un Ingress o Service nuevo creando el ALB o NLB, el grupo de destino y las reglas del listener mediante la API ELBv2; actualiza el estado del recurso y mantiene el registro de destinos a medida que cambian los Pods.](../.gitbook/assets/en-networking-03-aws-lb-controller-1.png)
+![Secuencia en la que AWS Load Balancer Controller reacciona a un nuevo Ingress o Service creando el ALB o NLB, el grupo de destino y las reglas del listener mediante la API ELBv2; luego actualiza el estado del recurso y sigue registrando los destinos a medida que cambian los Pods.](../.gitbook/assets/en-networking-03-aws-lb-controller-1.png)
 
 [🔍 Ver diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-networking-03-aws-lb-controller-1.html)
 
-### Estructura de componentes
+### Estructura de los componentes
 
-Instale el chart publicado completo, incluidos RBAC, CRD, sondas y certificados de webhook. El controlador observa los objetos de Kubernetes y llama a las API de AWS; el tráfico de aplicaciones pasa por el balanceador y sus destinos, sin atravesar el Pod del controlador. Con elección de líder, una réplica reconcilia el estado mientras las demás proporcionan capacidad de reserva y disponibilidad del webhook. El número de réplicas por sí solo no garantiza su distribución entre nodos o zonas de disponibilidad.
+Instala el chart publicado completo, incluidas las reglas RBAC, las CRD, las comprobaciones de estado y los certificados del webhook. El controlador observa los objetos de Kubernetes y llama a las API de AWS; el tráfico de la aplicación pasa por el balanceador de carga y sus destinos, no por el pod del controlador. Con la elección de líder, una réplica realiza la reconciliación mientras las demás ofrecen capacidad en espera y disponibilidad del webhook. La cantidad de réplicas por sí sola no garantiza su distribución entre nodos o zonas de disponibilidad.
 
 ## Requisitos previos
 
-### Responsabilidad y compatibilidad
+### Propiedad y compatibilidad
 
-Este capítulo configura el **controlador de código abierto autogestionado**. EKS Auto Mode proporciona su propio balanceo de carga administrado: los Service NLB usan `eks.amazonaws.com/nlb`, la IngressClass ALB usa `eks.amazonaws.com/alb` y su API TargetGroupBinding difiere de `elbv2.k8s.aws/v1beta1`. Consulte la guía de migración de Auto Mode antes de cambiar una clase o copiar todas las anotaciones directamente. Las clases explícitas evitan ambigüedades cuando coexisten ambos modelos.
+Este capítulo configura el **controlador de código abierto autoadministrado**. EKS Auto Mode proporciona su propio balanceo de carga administrado: los Services NLB usan `eks.amazonaws.com/nlb`, la IngressClass ALB usa `eks.amazonaws.com/alb` y su API TargetGroupBinding es distinta de `elbv2.k8s.aws/v1beta1`. Consulta la guía de migración de Auto Mode en lugar de cambiar una clase o copiar todas las anotaciones tal cual. Las clases explícitas evitan ambigüedades cuando están presentes ambos modelos.
 
-Use una versión de Kubernetes con soporte vigente en EKS y compruebe todos los controladores que comparten CRD de ámbito global. LBC **v3.6.0** se publicó el **2026-10-05**; el chart verificado **3.6.0** incluye esa versión del controlador. v3.6.0 mantiene los CRD de Gateway API **v1.6.0** como base, igual que v3.5.0; por tanto, los usuarios de Gateway API necesitan los CRD v1.6.0 antes de actualizar. Las notas de la versión indican que se deben aplicar los CRD de LBC más recientes distribuidos por AWS (la salida de `helm show crds` del chart) antes de actualizar el controlador; los CRD de Gateway específicos de LBC usan `gateway.k8s.aws/v1`. Esto no implica que cualquier versión más reciente de Gateway API o Kubernetes sea compatible. El antiguo requisito genérico «Kubernetes 1.22+» no constituye una matriz de soporte actual de EKS.
+Usa una versión de Kubernetes de EKS que cuente actualmente con soporte y verifica todos los controladores que comparten CRD de ámbito de clúster. LBC **v3.6.0** se publicó el **2026-10-05**; el chart verificado **3.6.0** incluye esa versión del controlador. v3.6.0 conserva la misma versión de referencia de las CRD de Gateway API, **v1.6.0**, que v3.5.0; por tanto, quienes usen Gateway API necesitan CRD v1.6.0 antes de actualizar. Las notas de la versión indican que se deben aplicar las CRD más recientes de LBC proporcionadas por AWS (la salida de `helm show crds` del chart) antes de actualizar el controlador; las CRD de Gateway específicas de LBC usan `gateway.k8s.aws/v1`. Esto no significa que cualquier versión reciente de Gateway API o Kubernetes sea compatible. El antiguo requisito genérico de instalación de «Kubernetes 1.22+» no es una matriz actual de compatibilidad con EKS.
 
-El webhook del controlador requiere conectividad TCP al puerto 9443 desde el plano de control. Configure explícitamente la región y la VPC cuando IMDS esté restringido o el controlador se ejecute en Fargate/Hybrid Nodes; elija un mecanismo de credenciales compatible con ese tipo de cómputo. Los destinos IP necesitan direcciones de Pod enrutables en la VPC y un mecanismo compatible de descubrimiento de endpoints/ENI. Amazon VPC CNI es una opción habitual en EKS, pero admite otras configuraciones de CNI. Los destinos de instancia requieren un Service compatible con NodePort y una configuración de red adecuada en los nodos.
+El webhook del controlador necesita conectividad TCP en el puerto 9443 desde el plano de control. Establece explícitamente los valores de región/VPC si IMDS está restringido o el controlador se ejecuta en Fargate/Hybrid Nodes; elige un mecanismo de credenciales compatible con ese tipo de cómputo. Los destinos IP necesitan direcciones de Pod enrutables por la VPC y mecanismos compatibles de detección de puntos de conexión/ENI. Amazon VPC CNI es la opción habitual en EKS, pero no es la única configuración de CNI posible. Los destinos de instancia requieren un Service compatible con NodePort y una configuración de red de nodos adecuada.
 
 
 
-### 1. Crear la política IAM
+### 1. Crear la política de IAM
 
-Use la política IAM incluida en **v3.6.0** y la partición de AWS correcta. Revise sus amplios permisos de descubrimiento y gestión de grupos de seguridad, las condiciones de recursos y etiquetas, y las funciones habilitadas en esta instalación. Guarde la política revisada antes de crearla. La política del proyecto original no garantiza por sí sola el privilegio mínimo; evite copiar una política antigua de v2.8 en una instalación actual. Las credenciales de AWS del controlador pueden usar **IRSA o EKS Pod Identity** en nodos compatibles y son independientes del RBAC de la API de Kubernetes.
+Usa la política de IAM distribuida con **v3.6.0** y la partición de AWS correcta. Revisa los permisos amplios de detección y de grupos de seguridad, las condiciones de recursos/etiquetas y las funciones habilitadas en este despliegue. Guarda la política revisada antes de crearla. No consideres que la política original garantiza privilegios mínimos ni copies una política antigua de v2.8 en una instalación actual. Las credenciales de AWS del controlador pueden usar **IRSA o EKS Pod Identity** en nodos compatibles; son mecanismos distintos del RBAC de la API de Kubernetes.
 
-### 2. Configurar IRSA
+### 2. Configuración de IRSA
 
 ```bash
 export AWS_REGION=us-east-1
@@ -75,7 +75,7 @@ eksctl create iamserviceaccount --cluster "$CLUSTER_NAME" --region "$AWS_REGION"
   --attach-policy-arn "$CONTROLLER_POLICY_ARN" --approve
 ```
 
-Reutilice las políticas y los roles existentes que ya se hayan revisado. Un rol de IRSA reutilizado necesita una declaración de confianza para el proveedor OIDC de este clúster y la cuenta de servicio prevista. Si la cuenta de servicio ya existe, revise quién la administra y sus anotaciones antes de modificarla. Pod Identity utiliza su propio agente, asociación y configuración de confianza del rol; evite copiar claves de acceso estáticas en los valores del chart.
+Reutiliza las políticas y los roles existentes que ya se hayan revisado en lugar de volver a crearlos. Un rol IRSA reutilizado necesita una declaración de confianza para el proveedor OIDC de este clúster y la cuenta de servicio prevista. Si la cuenta de servicio ya existe, revisa su propiedad y sus anotaciones antes de modificarlas. Pod Identity utiliza su propio agente/asociación y configuración de confianza del rol; no copies claves de acceso estáticas en los valores del chart.
 
 ## Instalación
 
@@ -160,7 +160,7 @@ clusterSecretsPermissions:
   allowAllSecrets: false
 ```
 
-Los valores de recursos son ejemplos, no un dimensionamiento de producción medido. Las instalaciones existentes requieren un `helm upgrade` revisado, conservando los valores guardados; Helm no actualiza los CRD automáticamente. Con `enableServiceMutatorWebhook: false`, los Service NLB de este capítulo seleccionan explícitamente `service.k8s.aws/nlb`. El webhook predeterminado modifica los Service LoadBalancer recién creados, pero no un Service existente cuyo tipo se cambie después. `keepTLSSecret: true` reutiliza el Secret del webhook administrado por Helm cuando está disponible; coordine el conjunto de certificados de CA y el certificado del Pod durante GitOps o la rotación, o utilice una instalación independiente de cert-manager compatible. Evite eliminar CRD compartidos para forzar una actualización.
+Los valores de recursos son ejemplos, no un dimensionamiento medido para producción. Las versiones instaladas requieren un `helm upgrade` revisado con los valores guardados; Helm no actualiza automáticamente las CRD. Con `enableServiceMutatorWebhook: false`, los Services NLB de este capítulo seleccionan explícitamente `service.k8s.aws/nlb`. De lo contrario, el webhook predeterminado modifica los nuevos Services LoadBalancer, pero no un Service existente al que posteriormente se le cambia el tipo. `keepTLSSecret: true` reutiliza el Secret del webhook administrado por Helm cuando está disponible; coordina el paquete de CA y el certificado del pod durante GitOps/la rotación, o usa un cert-manager compatible instalado por separado. No elimines CRD compartidas para forzar una actualización.
 
 ### Verificar la instalación
 
@@ -180,7 +180,7 @@ kubectl get ingressclass
 
 ## Application Load Balancer (ALB)
 
-Trate cada manifiesto siguiente como un ejemplo independiente. Sustituya los ID de cuenta y recursos, los dominios, las subredes, los grupos de seguridad y los ARN de certificados por valores verificados de la región correcta. Cree primero los namespaces, los Service y las cargas de trabajo de backend referenciadas, y compruebe que estén listos; el puerto 80 del Service y el puerto de destino 8080 cumplen funciones distintas. Declarar containerPort no hace que una aplicación escuche en ese puerto ni implemente /health. El endpoint de comprobación de estado, el puerto real de destino, el protocolo HTTP/TLS, los grupos de seguridad y las NetworkPolicy deben ser coherentes entre sí. La imagen inicial representa **destinos IP**; los destinos de instancia registran nodos y utilizan NodePort. Este controlador también reconcilia TargetGroupBinding, y el diagrama de secuencia es ilustrativo, sin representar una transacción atómica.
+Trata cada manifiesto de abajo como un ejemplo independiente. Sustituye los ID de cuenta/recurso, dominios, subredes, grupos de seguridad y ARN de certificados por valores verificados en la región correcta. Crea primero los namespaces, Services y cargas de trabajo de backend referenciados, y asegúrate de que estén listas; el puerto 80 del Service y el puerto de destino 8080 cumplen funciones distintas. Declarar un containerPort no hace que una aplicación escuche ni implemente `/health`. El endpoint de comprobación de estado, el puerto de destino real, el protocolo HTTP/TLS, los grupos de seguridad y las NetworkPolicies deben ser coherentes. La imagen de la descripción general ilustra **destinos IP**; los destinos de instancia registran nodos y usan NodePorts. Este controlador también reconcilia TargetGroupBinding, y el diagrama de secuencia es ilustrativo, no una transacción atómica.
 
 ### Configuración básica de Ingress
 
@@ -314,7 +314,25 @@ spec:
                   number: 80
 ```
 
-### Enrutamiento por ruta
+### Actualización de diciembre de 2026: políticas TLS poscuánticas y encabezado de intercambio de claves
+
+Hay dos cambios de ALB que se pueden configurar mediante anotaciones que el controlador ya admite; ninguno requiere una nueva versión del controlador.
+
+- **Políticas de seguridad interoperables con CNSA 2.0** ([20 de noviembre de 2026](https://aws.amazon.com/about-aws/whats-new/2026/11/alb-cnsa-2-0-tls-policies/)): según [Políticas de seguridad para tu Application Load Balancer](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/describe-ssl-policies.html), las políticas del listener son `ELBSecurityPolicy-TLS13-1-3-CNSA2-INTEROP1-FIPS-PQ-2026-07` (solo TLS 1.3) y `ELBSecurityPolicy-TLS13-1-2-CNSA2-INTEROP2-FIPS-PQ-2026-07` (TLS 1.3 y 1.2). Ofrecen ML-KEM-1024 en TLS 1.3 y conservan los algoritmos de RFC 9151 (CNSA 1.0) como alternativa; un cliente TLS 1.2, o uno sin ML-KEM-1024, usa `secp384r1`. **No** usan grupos híbridos como `X25519MLKEM768`. Con cualquiera de las dos políticas, el ALB usa `ELBSecurityPolicy-TLS13-1-2-CNSA2-INTEROP3-FIPS-PQ-2026-07` para sus conexiones de backend con los destinos. AWS recomienda cambiar primero a una política de interoperabilidad RFC 9151 si el listener no usa una política RFC 9151, y comprobar los campos `tls_protocol`, `tls_cipher` y `tls_keyexchange` de los registros de conexión antes de cambiarla. Establece la política mediante `alb.ingress.kubernetes.io/ssl-policy`. Está disponible sin costo en todas las regiones comerciales y de GovCloud (EE. UU.).
+- **Encabezado de solicitud `x-amzn-tls-kx`** ([19 de noviembre de 2026](https://aws.amazon.com/about-aws/whats-new/2026/11/alb-adds-tls-key-exchange-header/)): cuando el atributo del balanceador de carga `routing.http.x_amzn_tls_kx.enabled` es `true`, el ALB agrega a las solicitudes en los listeners HTTPS el grupo de intercambio de claves TLS negociado con el cliente (por ejemplo, `x25519`, `secp256r1` o `X25519MLKEM768` en TLS 1.3). Es independiente de `routing.http.x_amzn_tls_version_and_cipher_suite.enabled`. La anotación `alb.ingress.kubernetes.io/load-balancer-attributes` del controlador aplica atributos del balanceador de carga ELB; agrega la clave a la lista separada por comas que ya existe. La documentación del controlador no incluye esta clave concreta en sus ejemplos, así que confirma el atributo en el ALB creado con `aws elbv2 describe-load-balancer-attributes`.
+
+```yaml
+# Annotation fragment for an internal HTTPS Ingress; not a complete object.
+alb.ingress.kubernetes.io/scheme: internal
+alb.ingress.kubernetes.io/listen-ports: '[{"HTTPS":443}]'
+alb.ingress.kubernetes.io/certificate-arn: arn:aws:acm:REGION:ACCOUNT:certificate/CERT_ID
+alb.ingress.kubernetes.io/ssl-policy: ELBSecurityPolicy-TLS13-1-2-CNSA2-INTEROP2-FIPS-PQ-2026-07
+alb.ingress.kubernetes.io/load-balancer-attributes: routing.http.x_amzn_tls_kx.enabled=true
+```
+
+Expón un ALB de este tipo al público solo mediante CloudFront con un origen VPC ([Entrega de CDN y de borde](./expert/08-cdn-edge-delivery.md#edge-origin-path)). En ese diseño, la sesión TLS del visitante termina en CloudFront; por tanto, este encabezado y la política del listener describen el tramo entre CloudFront y el ALB, no la conexión del usuario final. Para el tramo del visitante, usa el encabezado `CloudFront-Viewer-TLS-Details` de CloudFront.
+
+### Enrutamiento basado en rutas
 
 ```yaml
 apiVersion: networking.k8s.io/v1
@@ -381,7 +399,7 @@ spec:
 
 ### Configuración de autenticación
 
-Estos ejemplos requieren un certificado HTTPS y una aplicación del proveedor de identidad existentes. Configure la URL de retorno `https://app.example.com/oauth2/idpresponse`, el flujo de código de autorización, los ámbitos permitidos y el secreto de cliente requerido. El ALB debe poder acceder por IPv4 a los endpoints de token e información de usuario del proveedor; un ALB interno puede necesitar una ruta adecuada de salida o NAT. La autenticación solo se realiza en listeners HTTPS. `allow` para solicitudes no autenticadas no protege el backend. Restrinja el acceso directo al backend y verifique las declaraciones de identidad del usuario firmadas por el ALB según los requisitos de la aplicación.
+Estos ejemplos requieren un certificado HTTPS existente y una aplicación del proveedor de identidad. Configura la URL de retorno `https://app.example.com/oauth2/idpresponse`, el flujo de código de autorización, los ámbitos permitidos y el secreto de cliente requerido. El ALB debe poder acceder por IPv4 a los endpoints de token e información del usuario del proveedor; un ALB interno puede necesitar una ruta de salida/NAT adecuada. La autenticación solo se realiza en listeners HTTPS. La opción `allow` para solicitudes no autenticadas no protege el backend. Restringe el acceso directo al backend y verifica las declaraciones de usuario firmadas por el ALB según los requisitos de la aplicación.
 
 ```yaml
 apiVersion: networking.k8s.io/v1
@@ -467,7 +485,7 @@ stringData:
   clientSecret: your-client-secret
 ```
 
-El Secret OIDC debe estar en el namespace del Ingress. El chart usa de forma predeterminada `clusterSecretsPermissions.allowAllSecrets: false`; conceda al controlador únicamente el acceso a los Secret necesarios. v3.6.0 observa un Secret mediante el selector de campo `metadata.name`, por lo que el Role puede restringir `resourceNames`. Cree el Secret real mediante el proceso aprobado de gestión de secretos; no incluya un secreto de cliente real en el repositorio.
+El Secret OIDC debe estar en el namespace del Ingress. El valor predeterminado del chart es `clusterSecretsPermissions.allowAllSecrets: false`; concede a este controlador únicamente el acceso necesario a los Secret. v3.6.0 observa un Secret mediante un selector de campo `metadata.name`, por lo que el Role puede restringirse con `resourceNames`. Crea el Secret real mediante el flujo de administración de secretos aprobado; no confirmes en el repositorio un secreto de cliente real.
 
 ```yaml
 apiVersion: rbac.authorization.k8s.io/v1
@@ -504,7 +522,7 @@ roleRef:
 
 ## Network Load Balancer (NLB)
 
-### Configuración básica del Service NLB
+### Configuración básica de un Service NLB
 
 ```yaml
 apiVersion: v1
@@ -541,11 +559,11 @@ spec:
       protocol: TCP
 ```
 
-### Grupos de destino ponderados
+### Target Groups ponderados
 
-El Service siguiente asigna un peso de 90 a su propio grupo de destino implícito y de 10 al backend existente `service-canary:8080`. Ambos Service deben tener los endpoints previstos listos y una configuración de destino compatible; esta anotación no crea la carga de trabajo canary. El sufijo de la anotación indica el protocolo y el puerto del listener: **`actions.TCP-80`**.
+El Service de abajo asigna un peso de 90 a su propio Target Group implícito y un peso de 10 al backend existente `service-canary:8080`. Ambos Services deben tener los endpoints listos previstos y una configuración de destino compatible; esta anotación no crea la carga de trabajo canary. El sufijo de la anotación es el protocolo y el puerto del listener: **`actions.TCP-80`**.
 
-Los pesos son valores relativos entre **0 y 999** y se aplican a las conexiones nuevas. Los cambios ordinarios de peso conservan las conexiones existentes; **establecer en 0 el peso de un grupo de destino cierra sus conexiones existentes tras un breve periodo**, además de impedir conexiones nuevas. No lo describa como un vaciado garantizado sin interrupciones. Los listeners TLS requieren protocolos de grupo de destino compatibles y no admiten afinidad de grupo de destino.
+Los pesos son valores relativos de **0 a 999** y se aplican a las conexiones nuevas. Los cambios de peso habituales conservan las conexiones existentes; **si se establece en 0 el peso de un Target Group, sus conexiones existentes se cierran al cabo de un breve período**, además de dejar de aceptar conexiones nuevas. No describas esto como un drenaje con tiempo de inactividad cero garantizado. Los listeners TLS requieren protocolos compatibles en los Target Groups y no admiten persistencia de Target Group.
 
 ```yaml
 apiVersion: v1
@@ -570,7 +588,7 @@ spec:
     protocol: TCP
 ```
 
-### NLB con terminación TLS
+### Terminación TLS de NLB
 
 ```yaml
 apiVersion: v1
@@ -600,6 +618,44 @@ spec:
       targetPort: 8080
       protocol: TCP
 ```
+
+### Actualización de diciembre de 2026: TLS mutuo de NLB
+
+Según el [anuncio del 19 de noviembre de 2026](https://aws.amazon.com/about-aws/whats-new/2026/11/network-load-balancer-mtls/), los listeners TLS de NLB pueden verificar certificados X.509 de cliente con un almacén de confianza (un paquete de CA de tu propia CA o de AWS Private CA, opcionalmente con listas de revocación de certificados) en todas las regiones comerciales y de GovCloud (EE. UU.) donde está disponible NLB. El controlador lo admite desde **v3.7.0** mediante `service.beta.kubernetes.io/aws-load-balancer-mutual-authentication`; usa **v3.7.1 o posterior**, ya que v3.7.0 tiene un problema conocido con los listeners mTLS de ALB cuando `EnhancedDefaultBehavior` está habilitado. La versión de referencia de este capítulo es v3.6.0, que no incluye esta anotación.
+
+```yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: nlb-mtls-service
+  annotations:
+    service.beta.kubernetes.io/aws-load-balancer-scheme: "internal"
+    service.beta.kubernetes.io/aws-load-balancer-nlb-target-type: "ip"
+    service.beta.kubernetes.io/aws-load-balancer-ssl-cert: "arn:aws:acm:REGION:ACCOUNT:certificate/CERT_ID"
+    service.beta.kubernetes.io/aws-load-balancer-ssl-ports: "443"
+    # The trust store must already exist; the controller references it by name or ARN.
+    service.beta.kubernetes.io/aws-load-balancer-mutual-authentication: >-
+      [{"port": 443, "mode": "verify", "trustStore": "my-trust-store",
+        "clientCertificateIdentityFilters": [{"field": "san-uri", "matchType": "prefix", "action": "accept", "value": "spiffe://example.org/"}]}]
+spec:
+  type: LoadBalancer
+  loadBalancerClass: service.k8s.aws/nlb
+  selector:
+    app: my-app
+  ports:
+    - name: https
+      port: 443
+      targetPort: 8080
+      protocol: TCP
+```
+
+Según la [guía de anotaciones del controlador](https://kubernetes-sigs.github.io/aws-load-balancer-controller/latest/guide/service/annotations/#mutual-authentication) y la [guía de TLS mutuo de NLB](https://docs.aws.amazon.com/elasticloadbalancing/latest/network/mutual-authentication.html):
+
+- **Modos:** `verify` u `off`. NLB no tiene modo `passthrough` (ALB sí). `ignoreClientCertificateExpiry`, `advertiseTrustStoreCaNames` y `clientCertificateIdentityFilters` (`subject-cn`, `subject-ou`, `san-dns`, `san-uri`; `exact` o `prefix`; acción `accept`) solo se aplican a `verify`.
+- **Orden de admisión:** la cadena debe llegar a una CA del almacén de confianza; después, el certificado debe coincidir con al menos un filtro de identidad; finalmente, se aplican las comprobaciones de revocación configuradas.
+- **Límites:** profundidad máxima de la cadena de cliente: 4; tamaño máximo de la cadena: 16 KB; DN del sujeto del certificado final: 1.024 bytes; claves RSA de 2K a 8K o ECDSA P-256/P-384/P-521. De manera predeterminada, NLB exige ambas extensiones en el certificado de cliente final: si contiene una extensión Extended Key Usage (EKU), debe incluir `clientAuth`; si contiene una extensión Key Usage (KU), debe indicar `digitalSignature` o `keyAgreement`. Si el certificado omite una extensión, se omite esa comprobación (RFC 5280). El modo verify **no admite la reanudación de sesiones TLS**, así que se espera un handshake completo por conexión y se debe dimensionar la CPU de los destinos y la latencia del cliente en consecuencia.
+- **Desactivación:** establece `"mode": "off"` para el puerto. Quitar la anotación solo desactiva mTLS cuando está habilitada la puerta de funcionalidad `EnhancedDefaultBehavior`; de lo contrario, el listener conserva su configuración. Borra los filtros con `"clientCertificateIdentityFilters": []`.
+- **Evidencia:** los registros de acceso de NLB registran el sujeto del certificado de cliente, su período de validez, el número de serie y el estado de verificación.
 
 ### NLB interno
 
@@ -634,7 +690,7 @@ spec:
       targetPort: 8080
 ```
 
-### NLB con soporte UDP
+### Compatibilidad con UDP en NLB
 
 ```yaml
 apiVersion: v1
@@ -664,9 +720,9 @@ spec:
 
 ### Proxy Protocol v2
 
-Proxy Protocol v2 transmite la dirección original del cliente como metadatos binarios de conexión; **no** conserva la dirección de origen del paquete IP. El ejemplo desactiva la conservación de la IP del cliente a nivel de paquete para hacer explícita la diferencia. El backend debe interpretar Proxy Protocol antes de los datos de aplicación, incluidas las conexiones de comprobación de estado a las que se aplique. Un servidor HTTP/TLS convencional no puede procesar ese prefijo sin la configuración correspondiente.
+Proxy Protocol v2 transmite la dirección original del cliente como metadatos binarios de conexión; **no** conserva la dirección de origen del paquete IP. El ejemplo desactiva la conservación de la IP del cliente a nivel de paquete para dejar clara la diferencia. El backend debe analizar Proxy Protocol antes de los datos de la aplicación, incluidas las conexiones de comprobación de estado correspondientes. Un servidor HTTP/TLS normal no puede procesar ese prefijo sin configuración.
 
-`preserve_client_ip.enabled` controla la conservación de la dirección de origen de los paquetes por el NLB cuando el tipo de destino, el protocolo y la ruta de red lo permiten. Con destinos de instancia/NodePort, `externalTrafficPolicy: Local` puede evitar un paso posterior de SNAT en kube-proxy, pero no sustituye universalmente la conservación de IP del NLB. La traducción entre familias IP y las rutas de tránsito o de retorno al mismo origen (hairpin) no compatibles requieren una evaluación independiente.
+`preserve_client_ip.enabled` controla la conservación del origen de los paquetes de NLB cuando el tipo de destino, el protocolo y la ruta de red la admiten. Con destinos de instancia/NodePort, `externalTrafficPolicy: Local` puede evitar un salto posterior de SNAT de kube-proxy; no es un sustituto universal de la conservación de NLB. La traducción entre familias IP y las rutas de tránsito/bucle local no compatibles deben considerarse por separado.
 
 ```yaml
 apiVersion: v1
@@ -696,7 +752,7 @@ spec:
 
 ## IngressClass e IngressClassParams
 
-Esta clase opcional se llama `alb-platform` para evitar sobrescribir la clase `alb` administrada por el chart. Etiquete los namespaces previstos con `alb-enabled=true` y configure sus Ingress con `spec.ingressClassName: alb-platform`. Evite convertirla en la clase predeterminada del clúster salvo que esa sea la política prevista. Los ajustes de IngressClassParams tienen prioridad sobre las anotaciones correspondientes.
+Esta clase opcional se llama `alb-platform` para evitar sobrescribir la clase `alb` propiedad del chart. Etiqueta los namespaces previstos con `alb-enabled=true` y establece `spec.ingressClassName: alb-platform` en sus Ingress. No la conviertas en clase predeterminada del clúster salvo que esa sea la política prevista. La configuración de IngressClassParams tiene prioridad sobre las anotaciones correspondientes.
 
 ### Definición de IngressClass
 
@@ -759,9 +815,9 @@ spec:
     name: my-default-group
 ```
 
-## TargetGroupBinding {#targetgroupbinding}
+## TargetGroupBinding
 
-El CRD TargetGroupBinding conecta directamente grupos de destino AWS existentes con Services de Kubernetes.
+La CRD TargetGroupBinding permite conectar directamente Target Groups de AWS existentes con Services de Kubernetes.
 
 ### TargetGroupBinding básico
 
@@ -794,9 +850,9 @@ spec:
             protocol: TCP
 ```
 
-Un TGB administra el registro de destinos, no el ciclo de vida del balanceador o del listener existentes. Mantenga coherentes el puerto del Service, el protocolo y la familia IP del grupo de destino, el puerto del backend y las reglas de grupos de seguridad. `nodeSelector` solo filtra destinos de **instancia**, sin seleccionar Pods en modo IP. Restrinja la creación y actualización de TGB a operadores de confianza, ya que los permisos IAM del controlador pueden permitir referencias a otros grupos de destino de la cuenta.
+Un TGB administra los registros, no el ciclo de vida del balanceador de carga/listener existente. Mantén coherentes el puerto del Service, el protocolo/la familia IP del Target Group, el puerto de destino del backend y las reglas de los grupos de seguridad. `nodeSelector` filtra únicamente los destinos de **instancia**; no selecciona Pods en modo IP. Restringe la creación y actualización de TGB a operadores de confianza, ya que los permisos de IAM del controlador pueden permitir referencias a otros Target Groups de la cuenta.
 
-Si varios clústeres o TGB comparten un grupo de destino, configure `spec.multiClusterTargetGroup: true` **desde la creación de cada TGB participante**. El valor predeterminado `false` presupone que el TGB administra todo el grupo y puede retirar destinos de otros clústeres. Evite cambiar este indicador sin más después de crear el recurso; el cambio documentado puede dejar destinos sin administrar. Utilizar grupos de destino independientes por clúster es otro modelo de responsabilidad.
+Cuando varios clústeres o TGB comparten un Target Group, configura `spec.multiClusterTargetGroup: true` **desde la creación en cada TGB participante**. El valor predeterminado `false` presupone la propiedad total y puede cancelar el registro de destinos de otros clústeres. No cambies esta marca sin cuidado después de crear el recurso; el cambio documentado puede dejar destinos sin gestionar. Otra opción de propiedad es usar Target Groups separados para cada clúster.
 
 ### TargetGroupBinding avanzado
 
@@ -842,7 +898,7 @@ spec:
   #     node-type: compute
 ```
 
-### TargetGroupBinding de varios puertos
+### TargetGroupBinding con varios puertos
 
 ```yaml
 # Separate TargetGroupBindings for multiple ports
@@ -872,7 +928,7 @@ spec:
 
 ## Integración con WAF y Shield
 
-Utilice una Web ACL regional existente en la región del ALB y configure sus reglas previstas. Los valores de instalación habilitan WAF v2 pero deshabilitan la integración con Shield; para utilizar el ejemplo de Shield Advanced, prepare primero la suscripción y los permisos necesarios y habilite la integración del controlador con Shield. Su anotación por sí sola no activa una suscripción de pago ni anula una función del controlador deshabilitada. Estas integraciones de ALB no implican que WAF inspeccione tráfico TCP/UDP arbitrario de NLB. El ejemplo de registros de acceso en S3 también requiere un bucket de destino existente y la política de bucket documentada para la entrega de registros de ALB.
+Usa un Web ACL regional existente en la región del ALB y configura las reglas previstas. Los valores de instalación habilitan WAF v2, pero deshabilitan la integración con Shield; para usar el ejemplo de Shield Advanced, primero organiza la suscripción y los permisos necesarios, y habilita la integración con Shield del controlador. La anotación por sí sola no activa una suscripción de pago ni anula una función deshabilitada del controlador. Estas integraciones de ALB no implican que WAF inspeccione tráfico TCP/UDP arbitrario de NLB. El ejemplo de registros de acceso de S3 también requiere un bucket de destino existente y la política documentada para la entrega de registros de ALB al bucket.
 
 ### Integración con AWS WAF v2
 
@@ -932,34 +988,40 @@ spec:
                   number: 80
 ```
 
-## Actualizaciones destacadas
+## Actualizaciones de versiones destacadas
 
-- **v2.16.0 (2025-11-20):** ALB Target Optimizer y grupos de destino ponderados de NLB. Target Optimizer requiere su agente de control de destinos y la configuración correspondiente; instalar LBC por sí solo no lo habilita.
-- **v2.17.0 (2025-12-19):** Compatibilidad con Global Accelerator mediante el único CRD `aga.k8s.aws/v1beta1` `GlobalAccelerator`, con listeners, grupos de endpoints y endpoints anidados; Gateway API pasa al estado de candidato de lanzamiento para disponibilidad general (GA). Global Accelerator requiere permisos IAM adicionales y la configuración de la función.
-- **v3.5.0 (2026-08-03):** Conformidad con Gateway API v1.6.0 y compatibilidad estable con TCPRoute/UDPRoute v1. Los recursos de configuración de Gateway de LBC usan `gateway.k8s.aws/v1`; v1beta1 sigue disponible, pero está obsoleto.
-- **v3.6.0 (2026-10-05):** Los CRD de Gateway API se mantienen en v1.6.0 y la versión recomienda aplicar los CRD de LBC más recientes distribuidos por AWS antes de actualizar. Añade el registro de IP basado en la zona de disponibilidad del Pod, habilitado de forma opcional, para TargetGroupBinding entre cuentas, y la anotación de Ingress `frontend-nlb-status-only`.
+- **v2.16.0 (2025-11-20):** ALB Target Optimizer y Target Groups ponderados de NLB. Target Optimizer requiere su agente de control de destinos y su configuración; no se habilita por el mero hecho de instalar LBC.
+- **v2.17.0 (2025-12-19):** compatibilidad con Global Accelerator mediante la única CRD `aga.k8s.aws/v1beta1` `GlobalAccelerator`, con listeners, grupos de endpoints y endpoints anidados; Gateway API alcanza el estado de versión candidata a GA. Global Accelerator necesita permisos IAM adicionales y configuración de funciones.
+- **v3.5.0 (2026-08-03):** conformidad con Gateway API v1.6.0 y compatibilidad estable con TCPRoute/UDPRoute v1. Los recursos de configuración de Gateway de LBC usan `gateway.k8s.aws/v1`; la versión v1beta1, que todavía se sirve, está obsoleta.
+- **v3.6.0 (2026-10-05):** la versión de referencia de las CRD de Gateway API se mantiene en v1.6.0 y la versión recomienda aplicar las CRD más recientes de LBC proporcionadas por AWS antes de actualizar. Añade el registro IP basado en Pod-AZ con opción de activación para TargetGroupBinding entre cuentas y la anotación de Ingress `frontend-nlb-status-only`.
+- **v3.7.0 (2026-11-24):** TLS mutuo de NLB con filtros de identidad de certificados de cliente, enrutamiento de doble pila para NLB con reglas de listener por IP de origen y Target Groups GENEVE en TargetGroupBinding. Añade el permiso IAM `ec2:ValidateSecurityGroupQuotasForInterface` y actualiza las CRD. Problema conocido: la creación o actualización de listeners mTLS de ALB falla cuando `EnhancedDefaultBehavior` está habilitado; **v3.7.1 (2026-12-01)** lo corrige.
+- **v3.8.0 (2026-12-14):** cifrado del ID de conexión QUIC de NLB (más abajo). Añade el permiso IAM `secretsmanager:CreateSecret`, limitado a `arn:aws:secretsmanager:*:*:secret:elasticloadbalancing-nlb*`, y actualiza las CRD. Corrección de seguridad para Gateway API: anteriormente, un `LoadBalancerConfiguration` que establecía `securityGroupPrefixes` sin `sourceRanges` generaba un grupo de seguridad administrado que también permitía `0.0.0.0/0` y `::/0` en cada puerto del listener; desde v3.8.0, ese valor predeterminado solo se aplica si no se establece ninguno de los dos campos y las reglas públicas se revocan durante la reconciliación. En versiones anteriores, establece `sourceRanges: []` junto a `securityGroupPrefixes` para obtener la misma restricción.
 
-La versión actual v3.6 admite la configuración QUIC/TCP_QUIC y la validación JWT de ALB. Son funciones distintas con restricciones propias de cada protocolo. La validación JWT solo funciona con HTTPS y su JSON usa **`jwksEndpoint`**, no `jwksUri`. Añada lo siguiente a las anotaciones de un Ingress HTTPS que tenga un certificado válido, un endpoint JWKS accesible y de confianza, y un emisor y unas declaraciones de identidad revisados:
+Los comandos de instalación y la política IAM de este capítulo siguen fijados en v3.6.0. Las funciones indicadas arriba como v3.7 o v3.8 requieren actualizar el controlador con la política IAM y las CRD de esa versión.
+
+**Cifrado del ID de conexión QUIC de NLB (v3.8.0).** Según el [anuncio del 11 de diciembre de 2026](https://aws.amazon.com/about-aws/whats-new/2026/12/nlb-supports-quic-cid-encryption/) y la [guía de NLB](https://docs.aws.amazon.com/elasticloadbalancing/latest/network/quic-cid-encryption.html), los destinos cifran el ID del servidor de cada ID de conexión QUIC (QUIC-LB, AES-128-ECB sobre los bytes del 1 al 16) con una clave que ELB mantiene en un Secret de Secrets Manager que crea en tu cuenta para cada Target Group; solo NLB puede entonces asociar una conexión con su destino. Requisitos: un Target Group QUIC o TCP_QUIC con tipo de dirección IPv4; el cifrado se elige **al crear el Target Group** y no se puede cambiar; las claves rotan cada 7 días de forma predeterminada y puede haber hasta seis activas; no registres un destino en dos Target Groups que cifren; se aplican cargos de Secrets Manager por el Secret y por las llamadas `GetSecretValue` de los destinos. El controlador lo expone mediante `service.beta.kubernetes.io/aws-load-balancer-quic-cid-encryption: "true"` (requiere un puerto en `aws-load-balancer-quic-enabled-ports`; activar, desactivar **o quitar la anotación reemplaza el Target Group**) y `service.beta.kubernetes.io/aws-load-balancer-quic-cid-encryption-key-delivery` (JSON, predeterminado `{"mode":"LBCManaged"}`, que hace que el controlador cree un `SecretProviderClass` para el controlador CSI de Secrets Store con el proveedor de AWS; `CustomerManaged` deja la entrega de claves a tu cargo mediante `TargetGroupBinding.status.quicCidEncryption.secretArn`). Las anotaciones de Pod y la identidad IAM del pod se describen en la [guía de cifrado de QUIC CID](https://kubernetes-sigs.github.io/aws-load-balancer-controller/latest/guide/use_cases/quic_cid_encryption/) del controlador.
+
+La versión actual v3.6 admite la configuración QUIC/TCP_QUIC y la validación de JWT de ALB. Son funciones distintas, con restricciones específicas para cada protocolo. La validación de JWT solo funciona con HTTPS y su JSON usa **`jwksEndpoint`**, no `jwksUri`. Agrega lo siguiente a las anotaciones de un Ingress HTTPS que tenga un certificado válido, un endpoint JWKS de confianza accesible y el emisor y las declaraciones revisados:
 
 ```yaml
 alb.ingress.kubernetes.io/jwt-validation: >-
   {"issuer":"https://accounts.example.com","jwksEndpoint":"https://accounts.example.com/.well-known/jwks.json"}
 ```
 
-Este es un fragmento de anotaciones, no un objeto completo de Kubernetes. Valide la audiencia y las demás declaraciones requeridas por la aplicación, en lugar de asumir que la validación de la firma por sí sola basta para autorizar. Consulte la [guía de Gateway API](./04-gateway-api.md) para la configuración independiente de Gateway.
+Este es un fragmento de anotación, no un objeto de Kubernetes completo. Valida la audiencia y otras declaraciones requeridas por la aplicación en vez de asumir que la validación de la firma basta para autorizar. Consulta la [guía de Gateway API](./04-gateway-api.md) para la configuración independiente de Gateway.
 
 ## Referencia de anotaciones
 
-### Anotaciones de Ingress ALB
+### Anotaciones de Ingress de ALB
 
-| Anotación | Descripción | Predeterminado |
+| Anotación | Descripción | Valor predeterminado |
 |------------|-------------|---------|
 | `alb.ingress.kubernetes.io/scheme` | internet-facing o internal | internal |
 | `alb.ingress.kubernetes.io/target-type` | ip o instance | instance |
 | `alb.ingress.kubernetes.io/subnets` | ID o nombres de subredes | Detección automática |
 | `alb.ingress.kubernetes.io/security-groups` | ID de grupos de seguridad | Creación automática |
-| `alb.ingress.kubernetes.io/listen-ports` | Puertos de listeners en JSON | HTTP 80, o HTTPS 443 si se especifica certificate-arn |
-| `alb.ingress.kubernetes.io/certificate-arn` | ARN del certificado ACM | - |
+| `alb.ingress.kubernetes.io/listen-ports` | JSON de puertos del listener | HTTP 80, o HTTPS 443 si se especifica certificate-arn |
+| `alb.ingress.kubernetes.io/certificate-arn` | ARN de certificado ACM | - |
 | `alb.ingress.kubernetes.io/ssl-redirect` | Puerto de redirección SSL | - |
 | `alb.ingress.kubernetes.io/ssl-policy` | Política SSL | ELBSecurityPolicy-2016-08 |
 | `alb.ingress.kubernetes.io/healthcheck-path` | Ruta de comprobación de estado | / |
@@ -967,44 +1029,47 @@ Este es un fragmento de anotaciones, no un objeto completo de Kubernetes. Valide
 | `alb.ingress.kubernetes.io/healthcheck-protocol` | Protocolo de comprobación de estado | HTTP |
 | `alb.ingress.kubernetes.io/healthcheck-interval-seconds` | Intervalo de comprobación de estado | 15 |
 | `alb.ingress.kubernetes.io/healthcheck-timeout-seconds` | Tiempo de espera de la comprobación de estado | 5 |
-| `alb.ingress.kubernetes.io/healthy-threshold-count` | Umbral para estado correcto | 2 |
-| `alb.ingress.kubernetes.io/unhealthy-threshold-count` | Umbral para estado incorrecto | 2 |
-| `alb.ingress.kubernetes.io/group.name` | Nombre del grupo Ingress | - |
+| `alb.ingress.kubernetes.io/healthy-threshold-count` | Umbral de estado saludable | 2 |
+| `alb.ingress.kubernetes.io/unhealthy-threshold-count` | Umbral de estado no saludable | 2 |
+| `alb.ingress.kubernetes.io/group.name` | Nombre del grupo de Ingress | - |
 | `alb.ingress.kubernetes.io/group.order` | Prioridad dentro del grupo | 0 |
 | `alb.ingress.kubernetes.io/ip-address-type` | ipv4 o dualstack | ipv4 |
 | `alb.ingress.kubernetes.io/load-balancer-attributes` | Atributos del LB | - |
 | `alb.ingress.kubernetes.io/target-group-attributes` | Atributos del TG | - |
-| `alb.ingress.kubernetes.io/tags` | Etiquetas de recursos | - |
-| `alb.ingress.kubernetes.io/wafv2-acl-arn` | ARN de WebACL WAF v2 | - |
-| `alb.ingress.kubernetes.io/shield-advanced-protection` | Protección Shield | false |
+| `alb.ingress.kubernetes.io/tags` | Etiquetas del recurso | - |
+| `alb.ingress.kubernetes.io/wafv2-acl-arn` | ARN del WebACL de WAF v2 | - |
+| `alb.ingress.kubernetes.io/shield-advanced-protection` | Protección de Shield | false |
 | `alb.ingress.kubernetes.io/auth-type` | Tipo de autenticación (none, cognito, oidc) | none |
 
-### Anotaciones de Service NLB
+### Anotaciones de Service de NLB
 
-| Anotación | Descripción | Predeterminado |
+| Anotación | Descripción | Valor predeterminado |
 |------------|-------------|---------|
 | `service.beta.kubernetes.io/aws-load-balancer-type` | external (NLB) o nlb | - |
 | `service.beta.kubernetes.io/aws-load-balancer-nlb-target-type` | ip o instance | instance |
 | `service.beta.kubernetes.io/aws-load-balancer-scheme` | internet-facing o internal | internal |
 | `service.beta.kubernetes.io/aws-load-balancer-subnets` | ID de subredes | Detección automática |
-| `service.beta.kubernetes.io/aws-load-balancer-ssl-cert` | ARN del certificado ACM | - |
+| `service.beta.kubernetes.io/aws-load-balancer-ssl-cert` | ARN de certificado ACM | - |
 | `service.beta.kubernetes.io/aws-load-balancer-ssl-ports` | Puertos con SSL habilitado | - |
 | `service.beta.kubernetes.io/aws-load-balancer-ssl-negotiation-policy` | Política SSL | - |
 | `service.beta.kubernetes.io/aws-load-balancer-backend-protocol` | Protocolo del backend | - |
 | `service.beta.kubernetes.io/aws-load-balancer-proxy-protocol` | Proxy Protocol | - |
-| `service.beta.kubernetes.io/aws-load-balancer-cross-zone-load-balancing-enabled` | Obsoleta; utilice aws-load-balancer-attributes | false |
+| `service.beta.kubernetes.io/aws-load-balancer-cross-zone-load-balancing-enabled` | En desuso; usa aws-load-balancer-attributes | false |
 | `service.beta.kubernetes.io/aws-load-balancer-healthcheck-protocol` | Protocolo de comprobación de estado | TCP |
 | `service.beta.kubernetes.io/aws-load-balancer-healthcheck-path` | Ruta de comprobación de estado | - |
 | `service.beta.kubernetes.io/aws-load-balancer-healthcheck-port` | Puerto de comprobación de estado | - |
 | `service.beta.kubernetes.io/aws-load-balancer-attributes` | Atributos del LB | - |
 | `service.beta.kubernetes.io/aws-load-balancer-target-group-attributes` | Atributos del TG | - |
 | `service.beta.kubernetes.io/aws-load-balancer-security-groups` | Grupos de seguridad | Creación automática |
+| `service.beta.kubernetes.io/aws-load-balancer-mutual-authentication` | mTLS de NLB por puerto TLS (lista JSON, v3.7.0+) | - |
+| `service.beta.kubernetes.io/aws-load-balancer-quic-cid-encryption` | Cifrado del ID de conexión QUIC en el Target Group QUIC (v3.8.0+) | - |
+| `service.beta.kubernetes.io/aws-load-balancer-quic-cid-encryption-key-delivery` | Quién entrega la clave CID a los pods (JSON, v3.8.0+) | `{"mode":"LBCManaged"}` |
 
-## Buenas prácticas en EKS
+## Prácticas recomendadas para EKS
 
 ### 1. Etiquetado de subredes
 
-Las etiquetas de rol permiten seleccionar claramente las subredes públicas o privadas previstas. En LBC autogestionado v2.12.1+, cuando no hay subredes con etiquetas de rol coincidentes, el comportamiento predeterminado `SubnetDiscoveryByReachability` puede clasificarlas mediante sus tablas de rutas. Otras opciones son los ID explícitos de subredes o los filtros de etiquetas de IngressClassParams. EKS Auto Mode sigue requiriendo sus etiquetas de subred documentadas. Compruebe el filtrado por etiqueta de clúster, las IP disponibles y la existencia de una subred apta en cada zona de disponibilidad seleccionada; un ALB convencional requiere al menos dos zonas. Etiquetar una subred no modifica su tabla de rutas ni la convierte en pública.
+Las etiquetas de rol permiten seleccionar claramente las subredes públicas/privadas previstas. En LBC autoadministrado v2.12.1+, cuando no hay subredes que coincidan con las etiquetas de rol, el comportamiento predeterminado `SubnetDiscoveryByReachability` puede clasificarlas a partir de las tablas de rutas. Otras opciones son los ID explícitos de subred o los filtros de etiquetas de IngressClassParams. EKS Auto Mode sigue requiriendo las etiquetas de subred documentadas. Comprueba el filtrado por etiquetas del clúster, las IP disponibles y que haya una subred apta en cada AZ seleccionada; un ALB normal requiere al menos dos AZ. Etiquetar una subred no cambia su tabla de rutas ni la hace pública.
 
 ```bash
 # Public subnets (for internet-facing ALB/NLB)
@@ -1023,7 +1088,7 @@ aws ec2 create-tags \
   --tags Key=kubernetes.io/cluster/my-cluster,Value=shared
 ```
 
-### 2. Gestión de grupos de seguridad
+### 2. Administración de grupos de seguridad
 
 ```yaml
 apiVersion: networking.k8s.io/v1
@@ -1058,9 +1123,9 @@ spec:
                   number: 80
 ```
 
-### 3. Optimización de costes
+### 3. Optimización de costos
 
-IngressGroup comparte un ALB y su conjunto de reglas. Utilícelo solo dentro de un límite de confianza: un usuario que pueda crear un Ingress que se una al grupo puede alterar el enrutamiento y la prioridad. Aplique controles de RBAC y admisión, y revise las anotaciones que se combinan y las que son exclusivas. Pertenecer al grupo no proporciona aislamiento entre namespaces ni garantiza una reducción de costes.
+IngressGroup comparte un ALB y el espacio de sus reglas. Úsalo solo dentro de un límite de confianza: un usuario que pueda crear un Ingress que se una al grupo puede afectar el enrutamiento y la prioridad. Aplica RBAC/admisión y revisa la configuración de anotaciones combinadas/exclusivas. La pertenencia a un grupo no es una función de aislamiento entre namespaces ni una garantía incondicional de ahorro.
 
 ```yaml
 # Share ALB using Ingress groups
@@ -1147,9 +1212,9 @@ spec:
                   number: 80
 ```
 
-## Resolución de problemas
+## Solución de problemas
 
-Defina las variables siguientes según el namespace real y el inventario de recursos. Revise el motivo del evento o error del controlador antes de cambiar la infraestructura. La comprobación opcional de estado mediante exec presupone que la imagen de la aplicación incluye curl; de lo contrario, utilice un contenedor de diagnóstico aprobado. Proteja los registros y las credenciales al recopilar pruebas. Un error 502 puede deberse a un restablecimiento de conexión, una respuesta mal formada o un problema de TLS; revise los detalles del error en los registros de acceso del ALB, sin asumir que todos los destinos con problemas producen el mismo código de estado HTTP.
+Establece las variables con nombre que aparecen abajo según el inventario real de namespaces y recursos. Revisa el motivo del evento/error del controlador antes de cambiar la infraestructura. La comprobación de estado opcional con exec supone que la imagen de la aplicación contiene curl; de lo contrario, usa un contenedor de diagnóstico aprobado. Protege los registros y las credenciales al recopilar pruebas. Un 502 puede deberse a una conexión restablecida, una respuesta mal formada o TLS; revisa los detalles del error en los registros de acceso de ALB en lugar de suponer que todos los destinos no saludables producen el mismo estado HTTP.
 
 ### Problemas habituales
 
@@ -1203,7 +1268,7 @@ aws elbv2 describe-target-health --target-group-arn "$TARGET_GROUP_ARN"
 # - Verify ALB -> Pod communication allowed
 ```
 
-#### 4. Problemas de certificados SSL
+#### 4. Problemas con el certificado SSL
 
 ```bash
 # Check ACM certificate status
@@ -1215,7 +1280,7 @@ aws acm describe-certificate --certificate-arn "$ACM_CERTIFICATE_ARN"
 # Verify region (must be same region as ALB)
 ```
 
-### Comandos de diagnóstico
+### Comandos de depuración
 
 ```bash
 # Controller detailed logs
@@ -1243,16 +1308,16 @@ aws elbv2 describe-target-groups --query 'TargetGroups[?contains(TargetGroupName
 ## Referencias
 
 - [Documentación de AWS Load Balancer Controller](https://kubernetes-sigs.github.io/aws-load-balancer-controller/)
-- [Repositorio GitHub](https://github.com/kubernetes-sigs/aws-load-balancer-controller)
-- [Guía de usuario de EKS](https://docs.aws.amazon.com/eks/latest/userguide/aws-load-balancer-controller.html)
+- [Repositorio de GitHub](https://github.com/kubernetes-sigs/aws-load-balancer-controller)
+- [Guía del usuario de EKS](https://docs.aws.amazon.com/eks/latest/userguide/aws-load-balancer-controller.html)
 - [Documentación de ALB](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/)
 - [Documentación de NLB](https://docs.aws.amazon.com/elasticloadbalancing/latest/network/)
 
-- [Versión de LBC v3.6.0](https://github.com/kubernetes-sigs/aws-load-balancer-controller/releases/tag/v3.6.0)
-- [Anotaciones Ingress de LBC v3.6.0](https://github.com/kubernetes-sigs/aws-load-balancer-controller/blob/v3.6.0/docs/guide/ingress/annotations.md)
-- [Anotaciones Service de LBC v3.6.0](https://github.com/kubernetes-sigs/aws-load-balancer-controller/blob/v3.6.0/docs/guide/service/annotations.md)
-- [Responsabilidad de TargetGroupBinding](https://github.com/kubernetes-sigs/aws-load-balancer-controller/blob/v3.6.0/docs/guide/targetgroupbinding/targetgroupbinding.md)
-- [Descubrimiento de subredes](https://github.com/kubernetes-sigs/aws-load-balancer-controller/blob/v3.6.0/docs/deploy/subnet_discovery.md)
-- [Pesos y conexiones de listeners NLB](https://docs.aws.amazon.com/elasticloadbalancing/latest/network/load-balancer-listeners.html)
-- [Requisitos de autenticación ALB](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/listener-authenticate-users.html)
+- [Versión LBC v3.6.0](https://github.com/kubernetes-sigs/aws-load-balancer-controller/releases/tag/v3.6.0)
+- [Anotaciones de Ingress de LBC v3.6.0](https://github.com/kubernetes-sigs/aws-load-balancer-controller/blob/v3.6.0/docs/guide/ingress/annotations.md)
+- [Anotaciones de Service de LBC v3.6.0](https://github.com/kubernetes-sigs/aws-load-balancer-controller/blob/v3.6.0/docs/guide/service/annotations.md)
+- [Propiedad de TargetGroupBinding](https://github.com/kubernetes-sigs/aws-load-balancer-controller/blob/v3.6.0/docs/guide/targetgroupbinding/targetgroupbinding.md)
+- [Detección de subredes](https://github.com/kubernetes-sigs/aws-load-balancer-controller/blob/v3.6.0/docs/deploy/subnet_discovery.md)
+- [Pesos de listeners y conexiones de NLB](https://docs.aws.amazon.com/elasticloadbalancing/latest/network/load-balancer-listeners.html)
+- [Requisitos previos de autenticación de ALB](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/listener-authenticate-users.html)
 - [NLB de EKS Auto Mode](https://docs.aws.amazon.com/eks/latest/userguide/auto-configure-nlb.html)
