@@ -1,7 +1,7 @@
 # AI/ML 워크로드
 
-> **검토 기준**: GPU Operator 26.7.2 / NVIDIA device plugin 0.20.1 / FSx CSI 1.11.0
-> **마지막 업데이트**: 2026년 10월 16일
+> **검토 기준**: GPU Operator 26.7.3 / NVIDIA device plugin 0.20.2 / FSx CSI 1.11.0
+> **마지막 업데이트**: 2026년 12월 19일
 
 Kubernetes는 AI/ML 워크로드를 실행하기 위한 강력한 플랫폼입니다. 이 장에서는 EKS에서 AI/ML 워크로드를 실행하는 방법과 모범 사례를 알아보겠습니다.
 
@@ -156,7 +156,7 @@ EKS AL2023 NVIDIA AMI에는 driver와 Container Toolkit이 이미 포함되므�
 helm repo add nvidia https://helm.ngc.nvidia.com/nvidia
 helm repo update nvidia
 helm template gpu-operator nvidia/gpu-operator \
-  --version v26.7.2 --namespace gpu-operator \
+  --version v26.7.3 --namespace gpu-operator \
   --set driver.enabled=false --set toolkit.enabled=false \
   > gpu-operator.rendered.yaml
 ```
@@ -236,7 +236,7 @@ sharing:
 helm repo add nvdp https://nvidia.github.io/k8s-device-plugin
 helm repo update nvdp
 helm template nvdp nvdp/nvidia-device-plugin \
-  --version 0.20.1 --namespace nvidia-device-plugin \
+  --version 0.20.2 --namespace nvidia-device-plugin \
   --set config.default=shared \
   --set-file config.map.shared=device-plugin-sharing.yaml \
   > device-plugin.rendered.yaml
@@ -405,7 +405,7 @@ Kubernetes RBAC는 API 접근이고 S3·KMS 권한은 workload IAM입니다. 모
 
 - [EKS accelerated AMIs](https://docs.aws.amazon.com/eks/latest/userguide/ml-eks-optimized-ami.html)
 - [Kubernetes GPU scheduling](https://kubernetes.io/docs/tasks/manage-gpus/scheduling-gpus/)
-- [NVIDIA device plugin 0.20.1](https://github.com/NVIDIA/k8s-device-plugin/tree/v0.20.1)
+- [NVIDIA device plugin 0.20.2](https://github.com/NVIDIA/k8s-device-plugin/tree/v0.20.2)
 - [FSx CSI 1.11.0](https://github.com/kubernetes-sigs/aws-fsx-csi-driver/tree/v1.11.0)
 - [EFS performance modes](https://docs.aws.amazon.com/efs/latest/ug/performance.html)
 - [Kubernetes HPA](https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/)

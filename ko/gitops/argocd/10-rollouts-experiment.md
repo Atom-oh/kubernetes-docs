@@ -1,7 +1,7 @@
 # Argo Rollouts Experiment 심층 분석
 
-> **지원 버전**: Argo Rollouts 1.10.0 (과거 1.8.3/Kubernetes 1.33 기록은 별도 표기)
-> **마지막 업데이트**: 2026년 9월 11일
+> **지원 버전**: Argo Rollouts 1.10.2 (과거 1.8.3/Kubernetes 1.33 기록은 별도 표기)
+> **마지막 업데이트**: 2026년 12월 19일
 
 ## 목차
 
@@ -145,7 +145,7 @@ metrics:
 
 ## 실사용 예시
 
-다음은 **교육용 상태 전이 예제**입니다. Rollouts 1.10.0/CRD와 플러그인이 설치되어 있어야 하며, `demo` namespace에 아래 JSON을 반환하는 `metrics-mock` HTTP Service를 별도로 준비해야 합니다. 그 서버 구현은 포함하지 않았으므로 manifest만 적용해도 성공한다는 의미가 아닙니다. 고정 mock 값은 baseline/canary의 실제 품질이나 트래픽 비율을 검증하지 않습니다.
+다음은 **교육용 상태 전이 예제**입니다. Rollouts 1.10.2/CRD와 플러그인이 설치되어 있어야 하며, `demo` namespace에 아래 JSON을 반환하는 `metrics-mock` HTTP Service를 별도로 준비해야 합니다. 그 서버 구현은 포함하지 않았으므로 manifest만 적용해도 성공한다는 의미가 아닙니다. 고정 mock 값은 baseline/canary의 실제 품질이나 트래픽 비율을 검증하지 않습니다.
 
 ```json
 {"status":"ok","success_rate":0.99}
@@ -285,7 +285,7 @@ args:
 
 ## kubectl 플러그인으로 관찰하기
 
-`kubectl argo rollouts get rollout <이름> --watch`로 Experiment의 전체 계층(Experiment → ReplicaSet → Pod, AnalysisRun)을 실시간으로 볼 수 있습니다. 아래는 원문에 남아 있던 1.8.3 실행 기록입니다. 현재 예제의 신규 실행 결과가 아니며 이름·시간·정리 시점을 1.10.0 결과로 해석하지 않습니다.
+`kubectl argo rollouts get rollout <이름> --watch`로 Experiment의 전체 계층(Experiment → ReplicaSet → Pod, AnalysisRun)을 실시간으로 볼 수 있습니다. 아래는 원문에 남아 있던 1.8.3 실행 기록입니다. 현재 예제의 신규 실행 결과가 아니며 이름·시간·정리 시점을 1.10.2 결과로 해석하지 않습니다.
 
 ```
 $ kubectl argo rollouts get rollout demo-app -n demo
@@ -335,7 +335,7 @@ $ kubectl get analysisrun demo-app-74d8d8b4fb-2-0-success-rate -n demo \
 
 ## 실측 검증 결과
 
-원문은 1.8.3 소스 빌드와 Kubernetes 1.33/kwok(API 컨트롤 플레인은 실제 바이너리, 노드·Pod 수명주기는 시뮬레이션)에서 아래 결과를 얻었다고 기록했습니다. 실행 manifest 전체·원시 API dump·로그가 첨부되어 있지 않아 이번 검토에서는 재현하지 못했습니다. 아래는 과거 보고이며, 1.10.0 신규 검증이나 실제 트래픽/Pod readiness·애플리케이션 품질 증거가 아닙니다.
+원문은 1.8.3 소스 빌드와 Kubernetes 1.33/kwok(API 컨트롤 플레인은 실제 바이너리, 노드·Pod 수명주기는 시뮬레이션)에서 아래 결과를 얻었다고 기록했습니다. 실행 manifest 전체·원시 API dump·로그가 첨부되어 있지 않아 이번 검토에서는 재현하지 못했습니다. 아래는 과거 보고이며, 1.10.2 신규 검증이나 실제 트래픽/Pod readiness·애플리케이션 품질 증거가 아닙니다.
 
 | 과거 보고 항목 | 원문 기록 |
 |-----------|------|
@@ -359,9 +359,9 @@ $ kubectl get analysisrun demo-app-74d8d8b4fb-2-0-success-rate -n demo \
 - [Experiment CRD 스펙](https://argoproj.github.io/argo-rollouts/features/specification/)
 
 
-- [1.10.0 Experiment state machine](https://github.com/argoproj/argo-rollouts/blob/v1.10.0/experiments/experiment.go)
-- [1.10.0 Rollout pause/abort handling](https://github.com/argoproj/argo-rollouts/blob/v1.10.0/rollout/experiment.go)
-- [1.10.0 ReplicaSet cleanup](https://github.com/argoproj/argo-rollouts/blob/v1.10.0/experiments/replicaset.go)
+- [1.10.2 Experiment state machine](https://github.com/argoproj/argo-rollouts/blob/v1.10.2/experiments/experiment.go)
+- [1.10.2 Rollout pause/abort handling](https://github.com/argoproj/argo-rollouts/blob/v1.10.2/rollout/experiment.go)
+- [1.10.2 ReplicaSet cleanup](https://github.com/argoproj/argo-rollouts/blob/v1.10.2/experiments/replicaset.go)
 
 ## 퀴즈
 

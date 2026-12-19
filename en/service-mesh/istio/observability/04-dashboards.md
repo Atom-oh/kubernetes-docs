@@ -1,7 +1,7 @@
 # Istio Dashboards
 
 > **Review baseline**: Istio 1.31; Kiali compatibility is qualified below.
-> **Last Updated**: September 11, 2026
+> **Last Updated**: December 19, 2026
 
 Use Grafana, Kiali and Prometheus to inspect configured telemetry. The examples are lab configuration patterns checked against official references and offline validation; they were not deployed or production-load tested. Backend availability, authentication, namespace permissions, storage and version compatibility are explicit prerequisites.
 
@@ -48,7 +48,7 @@ Kiali is an **observability console** for the Istio service mesh. It visualizes 
 
 ### Installation Example and Compatibility
 
-Kiali 2.31.0 and its operator were released on August 23, 2026. The published compatibility table currently lists Istio 1.30 with Kiali 2.26+ and Istio 1.29 with Kiali 2.21+; it does **not yet explicitly list Istio 1.31**. Treat the following as a Kiali 2.31 configuration example for a documented compatible Istio deployment. Confirm 1.31 compatibility with current maintainer guidance and a representative lab before using that combination; neither matching version numbers nor “latest” proves compatibility. Do not downgrade an existing mesh merely to follow this example.
+Kiali 2.36.1 was released on December 14, 2026. The [Kiali prerequisites page](https://kiali.io/docs/installation/installation-guide/prerequisites/) (accessed 2026-12-19) lists Istio 1.31 with Kiali 2.31 and higher, and Istio 1.32 with Kiali 2.34 and higher. The Istio 1.31 baseline used in this chapter is therefore covered by the stated range. Neither matching version numbers nor “latest” proves compatibility. Do not downgrade an existing mesh merely to follow this example.
 
 #### 1. Install the Kiali Operator
 
@@ -56,7 +56,7 @@ Kiali 2.31.0 and its operator were released on August 23, 2026. The published co
 helm repo add kiali https://kiali.org/helm-charts
 helm repo update kiali
 helm install kiali-operator kiali/kiali-operator \
-  --namespace kiali-operator --create-namespace --version 2.31.0
+  --namespace kiali-operator --create-namespace --version 2.36.1
 kubectl get pods -n kiali-operator
 ```
 
@@ -1146,6 +1146,7 @@ The response gives the snapshot directory under the server's data directory. Cop
 
 ### Official Documentation
 - [Kiali Documentation](https://kiali.io/docs/)
+- [Kiali prerequisites and Istio compatibility](https://kiali.io/docs/installation/installation-guide/prerequisites/) (accessed 2026-12-19)
 - [Istio Observability](https://istio.io/latest/docs/tasks/observability/)
 - [Grafana Dashboards](https://grafana.com/grafana/dashboards/)
 - [Prometheus Operator](https://prometheus-operator.dev/)

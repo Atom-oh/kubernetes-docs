@@ -1,8 +1,8 @@
 # MLflow on EKS Deep Dive
 
 > **Review baseline**: MLflow 3.16.0
-> **Latest release checked**: MLflow 3.17.1 (October 13, 2026); latest 3.16 patch 3.16.1 (September 17, 2026)
-> **Documentation reviewed**: October 16, 2026
+> **Latest release checked**: MLflow 3.18.2 (December 17, 2026); latest 3.16 patch 3.16.1 (September 17, 2026)
+> **Documentation reviewed**: December 19, 2026
 
 ## Overview
 
@@ -40,7 +40,7 @@ Model Registry registration is an optional lifecycle step. Serving systems consu
 
 ## Primary Sources
 
-- [MLflow 3.17.1 release](https://github.com/mlflow/mlflow/releases/tag/v3.17.1)
+- [MLflow 3.18.2 release](https://github.com/mlflow/mlflow/releases/tag/v3.18.2)
 - [MLflow 3.17.0 release (database upgrade notes)](https://github.com/mlflow/mlflow/releases/tag/v3.17.0)
 - [MLflow 3.16.1 release](https://github.com/mlflow/mlflow/releases/tag/v3.16.1)
 - [MLflow 3.16.0 review baseline](https://github.com/mlflow/mlflow/releases/tag/v3.16.0)

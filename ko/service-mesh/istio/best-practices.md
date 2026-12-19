@@ -10,7 +10,7 @@
 4. [모니터링 및 관찰성](#모니터링-및-관찰성)
 5. [프로덕션 체크리스트](#프로덕션-체크리스트)
 
-2026-09-11 기준 Istio 1.31을 검토했습니다. `IstioOperator` 발췌는 kubectl로 적용할 리소스가 아니라 `istioctl install -f`의 입력입니다. 기존 설치 설정에 병합하고 Helm에서는 동등한 차트 values를 사용하세요. 대부분 Sidecar 예제이며 Ambient는 waypoint/Gateway API 정책을 사용합니다. 리소스 값과 도입 기간은 부하 검증의 시작점입니다.
+2026-09-11 기준 Istio 1.31을 검토했습니다. 카나리 업그레이드 예제는 2026-12-19에 1.31.6에서 1.32.2로 옮겼으며 다시 실행하지 않았습니다. `IstioOperator` 발췌는 kubectl로 적용할 리소스가 아니라 `istioctl install -f`의 입력입니다. 기존 설치 설정에 병합하고 Helm에서는 동등한 차트 values를 사용하세요. 대부분 Sidecar 예제이며 Ambient는 waypoint/Gateway API 정책을 사용합니다. 리소스 값과 도입 기간은 부하 검증의 시작점입니다.
 
 ## 성능 최적화
 
@@ -316,24 +316,24 @@ spec:
 
 #### Canary Upgrade
 
-설치 가이드의 대상 버전 1.31.0 istioctl 바이너리를 사용하세요. revision 이름만으로 이미지 버전이 선택되지는 않습니다. 아래는 1.30.4에서 기존 설치 설정을 보존하며 업그레이드하는 예시로 각 단계 검증이 필요합니다. default 프로필의 게이트웨이는 in-place로 변경될 수 있으므로 별도 롤아웃을 계획하세요. Helm 설치는 Helm 업그레이드 절차를 사용합니다.
+설치 가이드의 대상 버전 1.32.2 istioctl 바이너리를 사용하세요. revision 이름만으로 이미지 버전이 선택되지는 않습니다. 아래는 1.30은 2026년 12월 17일에 지원이 종료되었으므로 1.31 계열의 최신 패치인 1.31.6에서 기존 설치 설정을 보존하며 업그레이드하는 예시로 각 단계 검증이 필요합니다. default 프로필의 게이트웨이는 in-place로 변경될 수 있으므로 별도 롤아웃을 계획하세요. Helm 설치는 Helm 업그레이드 절차를 사용합니다.
 
 ```bash
 # 1. 새 버전 Control Plane 설치
-istioctl install --set revision=1-31-0 -f existing-install.yaml
+istioctl install --set revision=1-32-2 -f existing-install.yaml
 
 # 2. 테스트 네임스페이스 이동
-kubectl label namespace test istio-injection- istio.io/rev=1-31-0 --overwrite
+kubectl label namespace test istio-injection- istio.io/rev=1-32-2 --overwrite
 kubectl rollout restart deployment -n test
 
 # 3. 검증 후 프로덕션 이동
-kubectl label namespace prod istio-injection- istio.io/rev=1-31-0 --overwrite
+kubectl label namespace prod istio-injection- istio.io/rev=1-32-2 --overwrite
 kubectl rollout restart deployment -n prod
 
 # 4. 이전 버전 제거
 istioctl proxy-status
 # Only after every proxy/gateway has migrated; substitute the actual old revision
-istioctl uninstall --revision=1-30-4
+istioctl uninstall --revision=1-31-6
 ```
 
 ### 3. High Availability
@@ -474,7 +474,7 @@ groups:
 
 ### 설치 전
 
-- [ ] Istio/Kubernetes/EKS 지원 범위 교집합 확인 (1.31 예제: EKS 1.34–1.37)
+- [ ] Istio/Kubernetes/EKS 지원 범위 교집합 확인 (1.32 예제: 2026-12-19 기준 Istio 1.33–1.37, EKS 표준 지원 1.35–1.37)
 - [ ] Istio 버전 선택 (안정 버전 권장)
 - [ ] 리소스 요구사항 계산
 - [ ] 네트워크 정책 확인
@@ -595,7 +595,7 @@ groups:
 - [Canary Upgrades](https://istio.io/latest/docs/setup/upgrade/canary/)
 - [IstioOperator Options](https://istio.io/latest/docs/reference/config/istio.operator.v1alpha1/)
 - [Global Mesh Options](https://istio.io/latest/docs/reference/config/istio.mesh.v1alpha1/)
-- [Istio xDS metric definitions (1.31.0)](https://raw.githubusercontent.com/istio/istio/1.31.0/pilot/pkg/xds/monitoring.go)
+- [Istio xDS metric definitions (1.32.2)](https://raw.githubusercontent.com/istio/istio/1.32.2/pilot/pkg/xds/monitoring.go) (2026-12-19 확인)
 - [Locality failover](https://istio.io/latest/docs/tasks/traffic-management/locality-load-balancing/failover/)
 - [Envoy Statistics](https://istio.io/latest/docs/ops/configuration/telemetry/envoy-stats/)
 - [Sidecar](https://istio.io/latest/docs/reference/config/networking/sidecar/)

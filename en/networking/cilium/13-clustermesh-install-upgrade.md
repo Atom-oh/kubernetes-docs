@@ -1,7 +1,7 @@
 # Part 13: Versions, Install/Upgrade and Cluster Mesh
 
 > **Review baseline**: Cilium 1.20.2 (stable, 2026-09-16); Cilium CLI 0.20.1; Hubble CLI 1.20.2. Items marked **[1.21 pre-release]** come from v1.21.0-pre.3 and may change before GA.
-> **Last Updated**: October 15, 2026
+> **Last Updated**: December 19, 2026
 
 This chapter answers three operational questions that the earlier parts only touch on: which Cilium version has which feature and at what maturity, how to install and upgrade it safely (with EKS-specific details), and how Cluster Mesh works from the control plane up. The repository previously had only a short Cluster Mesh section inside [IPAM and Network Policies](04-ipam-policy.md); this chapter is the in-depth guide.
 
@@ -48,10 +48,12 @@ Release history around this review:
 |---|---|---|
 | v1.20.0 | 2026-07-29 | 2660 commits (release body) |
 | v1.20.1 | 2026-08-18 | Cluster Mesh documentation overhaul, endpoint fix for CIDR policy handling after agent restart |
-| v1.20.2 | 2026-09-16 | Latest stable; see section 3 |
+| v1.20.2 | 2026-09-16 | Stable patch; see section 3 |
 | v1.21.0-pre.0 | 2026-08-03 | |
 | v1.21.0-pre.2 | 2026-09-09 | |
-| v1.21.0-pre.3 | 2026-10-02 | Latest pre-release |
+| v1.21.0-pre.3 | 2026-10-02 | |
+| v1.21.0-pre.5 | 2026-12-03 | Latest pre-release |
+| v1.20.6 | 2026-12-17 | Latest stable |
 
 Treat 1.21.0-pre.x as a preview: option names, defaults and upgrade notes can still move.
 
@@ -749,6 +751,7 @@ Sources:
 - [v1.21.0-pre.3 upgrade notes](https://github.com/cilium/cilium/blob/v1.21.0-pre.3/Documentation/operations/upgrade-next.inc), [values.yaml](https://github.com/cilium/cilium/blob/v1.21.0-pre.3/install/kubernetes/cilium/values.yaml)
 - Release notes: [v1.20.2](https://github.com/cilium/cilium/releases/tag/v1.20.2), [v1.20.0](https://github.com/cilium/cilium/releases/tag/v1.20.0), [v1.19.0](https://github.com/cilium/cilium/releases/tag/v1.19.0), [v1.18.0](https://github.com/cilium/cilium/releases/tag/v1.18.0), [v1.17.0](https://github.com/cilium/cilium/releases/tag/v1.17.0), [v1.21.0-pre.3](https://github.com/cilium/cilium/releases/tag/v1.21.0-pre.3)
 - AWS: EKS user guide pages on alternate CNI plugins, Auto Mode networking, and hybrid nodes CNI.
+- Cilium release list for the v1.20.6, v1.20.2 and v1.21.0-pre.5 rows: `gh release list -R cilium/cilium --limit 10` (accessed 2026-12-19).
 
 ## Quiz
 

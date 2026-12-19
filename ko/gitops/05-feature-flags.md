@@ -1,7 +1,7 @@
 # Feature Flags와 OpenFeature
 
-> **검토 기준**: flagd 0.16.3, OpenFeature Operator 0.9.3, Flagger 1.45.0; SDK별 버전은 예제 절에 명시
-> **마지막 업데이트**: 2026년 9월 11일
+> **검토 기준**: flagd 0.16.3, OpenFeature Operator 0.9.4, Flagger 1.45.0; SDK별 버전은 예제 절에 명시
+> **마지막 업데이트**: 2026년 12월 19일
 
 Feature Flag는 코드 배포와 기능 릴리스를 분리하여 프로덕션 환경에서 기능을 안전하게 제어할 수 있게 하는 핵심 기술입니다. 이 문서에서는 CNCF 프로젝트인 OpenFeature 표준과 Kubernetes 네이티브 Feature Flag 관리 방법을 다룹니다.
 
@@ -200,7 +200,7 @@ flagd는 OpenFeature 호환 Feature Flag 평가 엔진으로, 경량이며 Kuber
 평가 서비스를 구성합니다. webhook 인증서에 필요한 [cert-manager](../security/10-cert-manager.md)를
 먼저 준비합니다.
 
-`openfeature-values.yaml`을 저장합니다. Operator `v0.9.3`의 기본 flagd는 `v0.16.2`이므로
+`openfeature-values.yaml`을 저장합니다. Operator `v0.9.4`의 기본 flagd는 `v0.16.2`이므로
 이 예제에서는 sidecar와 공유 배포 이미지 설정을 각각 `v0.16.3`으로 고정합니다.
 리소스 값은 실습 출발점이며 실제 플래그 수·호출량을 기준으로 측정해 조정합니다.
 
@@ -226,7 +226,7 @@ flagdConfiguration:
 helm repo add openfeature https://open-feature.github.io/open-feature-operator/
 helm repo update
 helm upgrade --install open-feature-operator openfeature/open-feature-operator \
-  --version v0.9.3 \
+  --version v0.9.4 \
   --namespace open-feature-operator-system --create-namespace \
   -f openfeature-values.yaml --wait --timeout 5m
 ```
@@ -1253,7 +1253,7 @@ patches:
             - 95
 ```
 
-Kustomize 5.8.1에서 두 구성을 렌더링해 확인합니다. 실제 배포 전 출력 전체를 검토합니다.
+Kustomize 5.8.3에서 두 구성을 렌더링해 확인합니다. 실제 배포 전 출력 전체를 검토합니다.
 
 ```bash
 kustomize build overlays/dev/feature-flags
@@ -1364,8 +1364,8 @@ jobs:
         python-version: '3.12'
     - name: Install pinned tools and schemas
       run: |
-        curl -fsSL https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2Fv5.8.1/kustomize_v5.8.1_linux_amd64.tar.gz -o kustomize.tgz
-        echo '029a7f0f4e1932c52a0476cf02a0fd855c0bb85694b82c338fc648dcb53a819d  kustomize.tgz' | sha256sum --check
+        curl -fsSL https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2Fv5.8.3/kustomize_v5.8.3_linux_amd64.tar.gz -o kustomize.tgz
+        echo 'cb9e31198d3f63b44848bd0afc4c8efc56e6cfef9c93a4a39a211940e6decd61  kustomize.tgz' | sha256sum --check
         tar -xzf kustomize.tgz kustomize
         mkdir -p .flag-schemas rendered
         curl -fsSL https://raw.githubusercontent.com/open-feature/flagd-schemas/58d732724359b272001ee6a5b8b7a96c549397e4/json/flags.json -o .flag-schemas/flags.json
@@ -1946,7 +1946,7 @@ echo 'Configuration updated; verify GitOps reconciliation and actual consumer be
 
 - [flagd 정의 스키마와 타겟팅](https://flagd.dev/reference/flag-definitions/)
 - [flagd 모니터링과 초기 readiness](https://flagd.dev/reference/monitoring/)
-- [Operator 0.9.3 구성과 CRD](https://github.com/open-feature/open-feature-operator/tree/v0.9.3/docs)
+- [Operator 0.9.4 구성과 CRD](https://github.com/open-feature/open-feature-operator/tree/v0.9.4/docs)
 
 - [OpenFeature 공식 사이트](https://openfeature.dev/)
 - [OpenFeature 명세](https://openfeature.dev/specification/)

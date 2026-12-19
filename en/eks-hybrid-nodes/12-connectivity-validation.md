@@ -1,7 +1,7 @@
 # Validating Pod Connectivity Without SNAT, and PrivateLink
 
-> **Supported Versions**: EKS 1.36, Cilium 1.18.13 (AWS build), CoreDNS add-on v1.14.7-eksbuild.10, default VPC CNI configuration
-> **Last Updated**: October 19, 2026
+> **Supported Versions**: EKS 1.36, Cilium 1.18.13-1 (AWS build), CoreDNS add-on v1.14.7-eksbuild.10, default VPC CNI configuration
+> **Last Updated**: December 19, 2026
 
 Some firewalls must identify on-premises Pods by **Pod IP**, not by node IP. This page records a test of that requirement: Cilium was switched to native routing with masquerading disabled, and 38 connectivity checks inside and outside the cluster were run. It also covers the PrivateLink path that lets on-premises Pods call AWS APIs (STS, S3) without going through the internet, and how DNS behaves when the link goes down.
 
@@ -197,4 +197,5 @@ The `corefile` value replaces the whole Corefile, so it must include the default
 * [Best practices for stability through network disconnections](https://docs.aws.amazon.com/eks/latest/best-practices/hybrid-nodes-network-disconnection-best-practices.html)
 * [AWS PrivateLink for Amazon S3](https://docs.aws.amazon.com/AmazonS3/latest/userguide/privatelink-interface-endpoints.html)
 * [Access AWS services through AWS PrivateLink](https://docs.aws.amazon.com/vpc/latest/privatelink/privatelink-access-aws-services.html)
+* [Amazon EKS Cilium chart on Amazon ECR Public](https://gallery.ecr.aws/eks/cilium/cilium): `1.18.13-1` exists and `1.18.13-0` does not (verified with `helm show chart oci://public.ecr.aws/eks/cilium/cilium --version`) (accessed 2026-12-19)
 * [Hybrid Nodes Gateway](10-hybrid-nodes-gateway.md), [Network Configuration](02-network-configuration.md), [Network Separation Security Review](11-network-separation-security.md)

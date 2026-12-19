@@ -1,7 +1,7 @@
 # Kubernetes Version Features and Roadmap
 
 > **Historical coverage**: Kubernetes 1.29–1.36; current EKS support is listed separately
-> **Last Updated**: October 12, 2026
+> **Last Updated**: December 19, 2026
 
 Kubernetes evolves rapidly, with three releases per year introducing new features, graduating existing ones, and deprecating old APIs. For enterprise teams running Amazon EKS, understanding the version landscape is essential for planning upgrades, adopting new capabilities at the right time, and avoiding disruptions from deprecations. This document provides a comprehensive, version-by-version reference covering Kubernetes 1.29 through 1.36, with EKS-specific guidance for each release.
 
@@ -133,19 +133,19 @@ SIGs own related areas: Node (runtime/lifecycle), Auth (authentication/authoriza
 
 These are the published version-support fees, not total cluster operating costs. Provisioned Control Plane tiers, compute, Auto Mode/Hybrid Nodes, other capabilities, storage and networking can add charges. At a constant rate for 365 days, the corresponding fees are $876 and $5,256 per cluster: an additional $4,380. A 730-hour monthly illustration gives $73 and $438. These are arithmetic examples, not measured bills.
 
-### Verified support calendar: October 12, 2026 (UTC)
+### Verified support calendar: December 19, 2026 (UTC)
 
 | Version | Upstream release | EKS release | Standard support ends | Extended support ends | Status on review date |
 |---|---|---|---|---|---|
-| 1.31 | 2024-08-13 | 2024-09-26 | 2025-11-26 | 2026-11-26 | Extended |
+| 1.31 | 2024-08-13 | 2024-09-26 | 2025-11-26 | 2026-11-26 | Ended |
 | 1.32 | 2024-12-11 | 2025-01-23 | 2026-03-23 | 2027-03-23 | Extended |
 | 1.33 | 2025-04-23 | 2025-05-29 | 2026-07-29 | 2027-07-29 | Extended |
-| 1.34 | 2025-08-27 | 2025-10-02 | 2026-12-02 | 2027-12-02 | Standard |
+| 1.34 | 2025-08-27 | 2025-10-02 | 2026-12-02 | 2027-12-02 | Extended |
 | 1.35 | 2025-12-17 | 2026-01-27 | 2027-03-27 | 2028-03-27 | Standard |
 | 1.36 | 2026-04-22 | 2026-06-02 | 2027-08-02 | 2028-08-02 | Standard |
 | 1.37 | 2026-08-26 | 2026-10-01 | 2027-12-01 | 2028-12-01 | Standard |
 
-The current AWS calendar offers EKS 1.31–1.37. Versions 1.29 and 1.30 appear here as historical feature coverage, not supported deployment targets.
+The current AWS calendar offers EKS 1.32–1.37. Versions 1.29, 1.30 and 1.31 appear here as historical feature coverage, not supported deployment targets.
 
 Extended-support billing starts at 00:00 UTC on the listed standard-support end date. Recheck the live calendar or API before a scheduled change; future dates that AWS lists by month only are estimates.
 
@@ -2718,7 +2718,7 @@ resolve_conflicts_on_update = "PRESERVE"
 
 ### Separate released upstream changes from EKS availability
 
-As of October 12, 2026, Kubernetes **1.37 is available on EKS**. AWS made it available on October 1, after the upstream release on August 26.
+As of December 19, 2026, Kubernetes **1.37 is available on EKS**. AWS made it available on October 1, after the upstream release on August 26. Upstream Kubernetes **1.38.0** was released on December 16, 2026 (GitHub `kubernetes/kubernetes` release v1.38.0), and it is not yet available on Amazon EKS: the AWS kubernetes-versions page lists standard support for 1.35–1.37 and extended support for 1.32–1.34.
 
 Detailed version-by-version coverage in this chapter ends at 1.36. The examples were primarily checked against 1.36.2 and have not been silently upgraded to 1.37.
 

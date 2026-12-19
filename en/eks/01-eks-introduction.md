@@ -1,7 +1,7 @@
 # Introduction to EKS
 
-> **Supported Versions**: Amazon EKS standard support 1.34–1.37; extended support 1.31–1.33 (checked October 12, 2026)
-> **Last Updated**: October 12, 2026
+> **Supported Versions**: Amazon EKS standard support 1.35–1.37; extended support 1.32–1.34 (checked December 19, 2026)
+> **Last Updated**: December 19, 2026
 
 Amazon Elastic Kubernetes Service (EKS) is a managed service for running Kubernetes on AWS. In this chapter, we will explore the basic concepts of EKS, its architecture, and the differences from standard Kubernetes.
 

@@ -1,6 +1,6 @@
 # Harbor
 
-> **마지막 업데이트**: 2026년 10월 16일
+> **마지막 업데이트**: 2026년 12월 19일
 
 ## 개요
 
@@ -30,7 +30,7 @@ Harbor는 CNCF Graduated 프로젝트로, 오픈소스 컨테이너 레지스트
 
 ## Helm을 사용한 설치
 
-2026-10-16 검토 기준은 **Harbor 2.15.4 / Helm Chart 1.19.2**입니다. 앱 버전과 Chart 버전은 다르며, 최신 Chart 1.19.2의 기본 appVersion은 2.15.2이므로 Helm 기본 설치는 2.15.3의 보안 수정(예: GHSA-2phj-cp9f-qq6w)을 포함하지 않습니다. 다음은 외부 HA 데이터베이스·Redis·공유 스토리지를 준비한 환경의 구성 예시이며, 값 파일만으로 이 의존성을 생성하지 않습니다.
+2026-10-16 검토 기준은 **Harbor 2.15.4 / Helm Chart 1.19.2**입니다. 앱 버전과 Chart 버전은 다르며, Chart 1.19.2의 기본 appVersion은 2.15.2이므로 Helm 기본 설치는 2.15.3의 보안 수정(예: GHSA-2phj-cp9f-qq6w)을 포함하지 않습니다. Harbor 2.16.0(앱 릴리스 2026-11-10, Chart 1.20.0 공개 2026-12-01)이 더 최신이며 cache backend를 Redis에서 Valkey로 교체했으므로, 이 문서의 Redis 준비 내용은 해당 버전 기준으로 확인하지 않았습니다. 다음은 외부 HA 데이터베이스·Redis·공유 스토리지를 준비한 환경의 구성 예시이며, 값 파일만으로 이 의존성을 생성하지 않습니다.
 
 ### 사전 요구사항
 
@@ -743,6 +743,7 @@ Chart의 `metrics.enabled`와, Operator CRD가 있는 경우 `metrics.serviceMon
 ### 검토한 버전별 근거
 
 - [Harbor 2.15.4 release](https://github.com/goharbor/harbor/releases/tag/v2.15.4)
+- [Harbor 2.16.0 release](https://github.com/goharbor/harbor/releases/tag/v2.16.0) (2026-12-19 확인)
 - [Helm chart 1.19.2 values](https://github.com/goharbor/harbor-helm/blob/v1.19.2/values.yaml)
 - [Harbor 2.15.4 API schema](https://github.com/goharbor/harbor/blob/v2.15.4/api/v2.0/swagger.yaml)
 - [Project role permissions](https://goharbor.io/docs/main/administration/managing-users/user-permissions-by-role/)
