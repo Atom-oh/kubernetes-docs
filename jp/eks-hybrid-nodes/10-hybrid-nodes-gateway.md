@@ -1,41 +1,41 @@
 # EKS Hybrid Nodes Gateway
 
-< [前へ: Bare Metal OS Setup](./09-bare-metal-os-setup.md) | [目次](./README.md) >
+< [前へ: ベアメタル OS のセットアップ](./09-bare-metal-os-setup.md) | [目次](./README.md) >
 
-> **検証基準**: Gateway/chart 1.0.2。EKS がサポートする Kubernetes バージョンと、gateway の前提条件を満たす AWS 管理の Cilium release を使用してください。
-> **最終更新**: 2026年10月18日
+> **検証済みの基準**: Gateway/chart 1.0.2。EKS がサポートする Kubernetes バージョンと、Gateway の前提条件を満たす AWS メンテナンス版 Cilium リリースを使用してください。
+> **最終更新日**: 2026年10月18日
 
 ---
 
 ## 概要
 
-EKS Hybrid Nodes Gateway は、Amazon VPC と、オンプレミスまたは edge 環境の Hybrid Node 上で稼働する Kubernetes Pod 間の接続を自動化するオープンソースのネットワークコンポーネントです。2026年4月21日に一般提供（GA）が発表されました。Gateway が自動管理するのは、所有対象の Pod route と VXLAN forwarding state です。underlay の到達性、route の所有権、firewall/MTU の計画、rollout、cleanup には引き続き明示的な設定が必要です。
+EKS Hybrid Nodes Gateway は、オンプレミスまたはエッジ環境の Hybrid Nodes 上で稼働する Kubernetes Pod と Amazon VPC の間の接続を自動化する、オープンソースのネットワークコンポーネントです。2026年4月21日に一般提供が発表されたこの Gateway は、自身が管理する Pod のルートと VXLAN 転送状態を自動化します。一方、アンダーレイの到達性、ルーティングの所有権、ファイアウォール／MTU の計画、ロールアウト、クリーンアップには、引き続き明示的な設定が必要です。
 
-Gateway は、VPC 内の専用 EC2 gateway instance とオンプレミスの Cilium 管理 Hybrid Node の間に VXLAN tunnel を確立します。VPC route table を自動設定し、forwarding database（FDB）entry を管理するとともに、Cilium VTEP（VXLAN Tunnel Endpoint）連携を設定して、VPC 内の Pod と Hybrid Node 上の Pod が直接通信できるようにします。通信の成功には、レビュー済みの underlay、CNI、IAM、security rule、アプリケーションの通信経路が引き続き必要です。
+Gateway は、VPC 内の専用 EC2 Gateway インスタンスと、オンプレミスの Cilium 管理下にある Hybrid Nodes の間に VXLAN トンネルを確立して動作します。VPC のルートテーブルを自動的に設定し、転送データベース（FDB）エントリを管理し、Cilium VTEP（VXLAN Tunnel Endpoint）との連携を設定することで、VPC 内の Pod が Hybrid Nodes 上の Pod と直接通信できるようにします。ただし、転送の成功には、レビュー済みのアンダーレイ、CNI、IAM、セキュリティルール、アプリケーション経路が引き続き必要です。
 
-**主な特徴:**
+**主な特長:**
 
-- **オープンソース**: [github.com/aws/eks-hybrid-nodes-gateway](https://github.com/aws/eks-hybrid-nodes-gateway) で全ソースが公開されています。
-- **Gateway ソフトウェアの利用料なし**: EC2、storage、Auto Mode 料金（gateway node を Auto Mode 上で動かす場合のみ。管理型・セルフマネージド型 node group も利用可能）、AZ 間通信、接続、observability には引き続き費用がかかります。
-- **route 管理の自動化**: leader が設定済みの集約 VPC Pod route を設定します。各 replica は CiliumNode ごとのローカル tunnel state を個別に調整します。
-- **高可用性**: lease による leader election を使用し、2 replica の Deployment で failover に対応します。
-- **Cilium 連携**: Cilium の VTEP 機能を利用して、VXLAN tunnel を介した透過的な Pod 間 routing を実現します。
+- **オープンソース**: [github.com/aws/eks-hybrid-nodes-gateway](https://github.com/aws/eks-hybrid-nodes-gateway) で全ソースを利用できます
+- **Gateway ソフトウェア料金なし**: EC2、ストレージ、Auto Mode の料金（Gateway ノードが Auto Mode 上で稼働する場合のみ。マネージドまたはセルフマネージドのノードグループも利用可能）、AZ 間トラフィック、接続、オブザーバビリティには引き続き費用がかかります
+- **ルート管理の自動化**: リーダーが設定済みの集約 VPC Pod ルートを設定し、各レプリカが CiliumNode ごとのローカルトンネル状態を個別に調整します
+- **高可用性**: フェイルオーバーのための Lease ベースのリーダー選出を備えた、2 レプリカの Deployment をサポートします
+- **Cilium との連携**: Cilium の VTEP 機能を活用し、VXLAN トンネルを介した透過的な Pod 間ルーティングを可能にします
 
 ### 学習目標
 
 このドキュメントを読み終えると、次のことができるようになります。
 
-1. VXLAN tunnel、leader election、VPC route 管理を含む EKS Hybrid Nodes Gateway の**アーキテクチャを説明する**。
-2. IAM role、security group、Cilium VTEP 連携を含め、Helm で gateway を**デプロイして設定する**。
-3. VPC Pod と Hybrid Node Pod の間で双方向に流れる traffic を**追跡する**。
-4. 複数 replica の gateway deployment で**高可用性を実現し**、failover の動作を理解する。
-5. 監視、scaling、一般的な障害シナリオを含め、gateway deployment を**運用・トラブルシューティングする**。
-6. Hybrid Node の networking 方式を**比較し**、gateway と手動 routing のどちらを使うか判断する。
-7. 本番 gateway deployment の security、performance、cost optimization に関する**ベストプラクティスを適用する**。
+1. VXLAN トンネリング、リーダー選出、VPC ルート管理を含む、EKS Hybrid Nodes Gateway の**アーキテクチャを説明する**
+2. IAM ロール、セキュリティグループ、Cilium VTEP 連携を含め、Helm を使用して Gateway を**デプロイし、設定する**
+3. VPC Pod と Hybrid Node Pod の間の双方向のトラフィックフローを**追跡する**
+4. 複数レプリカの Gateway Deployment で高可用性を**実装し**、フェイルオーバーの動作を理解する
+5. モニタリング、スケーリング、一般的な障害シナリオを含め、Gateway Deployment を**運用し、トラブルシューティングする**
+6. Hybrid Nodes のネットワーク方式を**比較し**、Gateway と手動ルーティングのどちらを使用するか判断する
+7. 本番環境の Gateway Deployment におけるセキュリティ、パフォーマンス、コスト最適化のベストプラクティスを**適用する**
 
-### 課題: Hybrid 環境での Pod routing の手作業
+### 問題: Hybrid 環境における Pod ルーティングの手動管理
 
-Gateway が登場する前は、VPC と Hybrid Node の間で Pod 単位の通信を有効にするために、多くの手作業が必要でした。
+Gateway が利用可能になる前は、VPC と Hybrid Nodes の間で Pod レベルの通信を有効にするには、多くの手作業が必要でした。
 
 ```
 Before Gateway (Manual Approach):
@@ -60,37 +60,37 @@ After Gateway (Automated Approach):
    - Updates routes as nodes come and go
 ```
 
-Gateway は、複雑で誤りやすく複数チームにまたがる networking 作業を、少数の設定値を指定する単一の Helm install に変えます。
+Gateway により、複雑でエラーが起きやすく、複数チームにまたがっていたネットワーク上の課題を、いくつかの設定値を指定するだけの単一の Helm インストールに変えられます。
 
 ---
 
 ## アーキテクチャの詳細
 
-### 全体アーキテクチャ
+### 高レベルアーキテクチャ
 
-EKS Hybrid Nodes Gateway は、VPC とオンプレミス network の境界に配置され、Pod traffic を中継する VXLAN bridge として機能します。次の図に全体構成を示します。
+EKS Hybrid Nodes Gateway は VPC とオンプレミスネットワークの境界に位置し、Pod トラフィックを中継する VXLAN ベースのブリッジとして機能します。次の図に、全体的なアーキテクチャを示します。
 
-![クラウド EC2 worker 上の leader と standby gateway がローカル tunnel state を維持し、設定済み VPC route が active leader へ traffic を誘導します。](../.gitbook/assets/en-eks-hybrid-nodes-10-hybrid-nodes-gateway-0.png)
+![クラウド EC2 ワーカー上のリーダー Gateway とスタンバイ Gateway がローカルトンネル状態を維持し、設定済みの VPC ルートがトラフィックをアクティブなリーダーへ誘導します。](../.gitbook/assets/en-eks-hybrid-nodes-10-hybrid-nodes-gateway-0.png)
 
-[🔍 インタラクティブ図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-eks-hybrid-nodes-10-hybrid-nodes-gateway-0.html)
+[🔍 インタラクティブな図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-eks-hybrid-nodes-10-hybrid-nodes-gateway-0.html)
 
-### VXLAN tunnel の仕組み
+### VXLAN トンネルの仕組み
 
-Gateway は VXLAN（Virtual Extensible LAN）で VPC とオンプレミス環境間の Pod traffic をカプセル化します。tunnel の確立と維持の仕組みを説明します。
+Gateway は VXLAN（Virtual Extensible LAN）を使用し、VPC とオンプレミス環境の間で Pod トラフィックをカプセル化します。トンネルの確立と維持の仕組みは次のとおりです。
 
-#### Gateway 側の VXLAN interface
+#### Gateway 側の VXLAN インターフェイス
 
-Gateway Pod が EC2 instance 上で起動すると、次の設定を持つ `hybrid_vxlan0` network interface を作成します。
+Gateway Pod が EC2 インスタンス上で起動すると、次のパラメータを持つ `hybrid_vxlan0` ネットワークインターフェイスを作成します。
 
-| Parameter | Value | Description |
+| パラメータ | 値 | 説明 |
 |-----------|-------|-------------|
-| **Interface name** | `hybrid_vxlan0` | Gateway 上の VXLAN tunnel interface |
-| **VNI (VXLAN Network Identifier)** | 2 | Cilium VTEP 経路で使用する gateway の既定値。CiliumVTEPConfig の field ではありません |
-| **UDP port** | 8472 | Gateway/Cilium の VXLAN port。VXLAN の IANA 割り当て port は 4789 です |
-| **Local IP** | Gateway EC2 instance の private IP | VXLAN encapsulated packet の送信元 IP |
-| **Learning** | Disabled | FDB entry は gateway が静的に設定します |
+| **インターフェイス名** | `hybrid_vxlan0` | Gateway 上の VXLAN トンネルインターフェイス |
+| **VNI (VXLAN Network Identifier)** | 2 | Cilium VTEP 経路と互換性のある Gateway のデフォルト値。CiliumVTEPConfig のフィールドではありません |
+| **UDP ポート** | 8472 | Gateway/Cilium の VXLAN ポート。VXLAN に IANA が割り当てたポートは 4789 です |
+| **ローカル IP** | Gateway EC2 インスタンスのプライベート IP | VXLAN カプセル化パケットの送信元 IP |
+| **学習機能** | 無効 | FDB エントリは Gateway が静的に設定します |
 
-Gateway は netlink を使ってこの interface を作成します。次の内容は概念を示すものであり、controller と併せて実行する command ではありません。version 1.0.2 はこの interface に IP address を割り当てません。外側の tunnel では gateway node の private IP を使用します。
+Gateway は netlink を使用してこのインターフェイスを作成します。以下は概念的な例であり、コントローラーと並行して実行するコマンドではありません。バージョン 1.0.2 ではこのインターフェイスに IP アドレスは割り当てられません。外側のトンネルには Gateway ノードのプライベート IP が使用されます。
 
 ```bash
 # Conceptual equivalent of what the gateway does programmatically
@@ -103,9 +103,9 @@ ip link add hybrid_vxlan0 type vxlan \
 ip link set hybrid_vxlan0 up
 ```
 
-#### FDB、ARP、route の設定
+#### FDB、ARP、ルートの設定
 
-Node reconciler は `eks.amazonaws.com/compute-type: hybrid` label が付いた `CiliumNode` object を監視します。すべての gateway replica 上で動作し、node の internal IP と割り当て済み Pod CIDR から、次の 3 種類のローカル entry を設定します。
+ノード調整処理は、`eks.amazonaws.com/compute-type: hybrid` ラベルが付いた `CiliumNode` オブジェクトを監視します。すべての Gateway レプリカ上で実行され、ノードの内部 IP と割り当てられた Pod CIDR をもとに、次の 3 種類のローカルエントリを設定します。
 
 ```text
 Per Hybrid Node, the gateway programs:
@@ -124,15 +124,15 @@ Per Hybrid Node, the gateway programs:
    → Directs Pod traffic for this node's CIDR through the VXLAN tunnel
 ```
 
-Controller は Cilium interface の MAC を検出するのではなく、node の IPv4 address から remote MAC を導出します。この経路では、動的学習に頼らないよう静的 neighbor/FDB entry を使います。それでも reconciliation error、古い entry、underlay 障害によって forwarding が中断されることがあります。これらのローカル route は VPC route table の entry とは別です。
+コントローラーは Cilium インターフェイスの MAC を検出するのではなく、ノードの IPv4 アドレスからリモート MAC を導出します。この経路では、静的な neighbor/FDB エントリにより動的学習への依存を避けます。それでも、調整エラー、古いエントリ、アンダーレイの障害によって転送が中断する可能性があります。これらのローカルルートは、VPC ルートテーブルのエントリとは別のものです。
 
 #### Hybrid Node 側（Cilium VTEP）
 
-Hybrid Node 側では、Cilium の VTEP（VXLAN Tunnel Endpoint）機能が tunnel の終端を処理します。Gateway は `CiliumVTEPConfig` custom resource に自身を remote VTEP として登録し、各 Hybrid Node の Cilium agent に次の情報を伝えます。
+Hybrid Node 側では、Cilium の VTEP（VXLAN Tunnel Endpoint）機能がトンネルの終端処理を担います。Gateway は `CiliumVTEPConfig` カスタムリソースを通じて、自身をリモート VTEP として登録します。これにより、各 Hybrid Node 上の Cilium エージェントに次の情報が伝わります。
 
-1. VPC CIDR 宛ての traffic は VXLAN でカプセル化する。
-2. カプセル化した traffic は gateway の IP address に送る。
-3. VXLAN tunnel では VNI 2 と UDP port 8472 を使う。
+1. VPC CIDR 宛てのトラフィックは VXLAN でカプセル化する
+2. カプセル化したトラフィックは Gateway の IP アドレスに送信する
+3. VXLAN トンネルは UDP ポート 8472 で VNI 2 を使用する
 
 ```yaml
 # CiliumVTEPConfig created and managed by the gateway
@@ -148,20 +148,20 @@ spec:
       mac: "82:36:6c:89:e6:ad"       # Illustrative; read the leader's actual VXLAN MAC
 ```
 
-Hybrid Node 上の Pod が VPC IP address（たとえば cloud 側 Pod や AWS service endpoint）へ traffic を送ると、Cilium agent は次の処理を行います。
+Hybrid Node 上の Pod が VPC の IP アドレス（たとえばクラウド側の Pod または AWS サービスのエンドポイント）宛てにトラフィックを送ると、Cilium エージェントは次の処理を行います。
 
-1. 宛先を `CiliumVTEPConfig` の `cidr` と照合する。
-2. packet を VNI 2 で VXLAN encapsulate する。
-3. 外側の UDP packet を port 8472 で gateway IP に送信する。
-4. Gateway が decapsulate し、内側の packet を VPC に転送する。
+1. 宛先を CiliumVTEPConfig 内のエンドポイントの `cidr` と照合する
+2. VNI 2 でパケットを VXLAN カプセル化する
+3. 外側の UDP パケットをポート 8472 で Gateway の IP アドレスに送る
+4. Gateway がカプセル化を解除し、内側のパケットを VPC に転送する
 
-### Leader election と高可用性
+### リーダー選出と高可用性
 
-Chart の既定値は 2 replica の Deployment です。両 replica がローカル VXLAN/FDB/neighbor/route を維持します。AWS VPC route と controller が所有する `hybrid-gateway` という名前の `CiliumVTEPConfig` を更新するのは leader だけです。
+Chart のデフォルトは 2 レプリカの Deployment です。両方のレプリカがローカルの VXLAN/FDB/neighbor/ルートを維持します。AWS VPC ルートと、コントローラーが管理する `hybrid-gateway` という名前の `CiliumVTEPConfig` を更新するのは、リーダーだけです。
 
-#### Lease による leader election
+#### Lease ベースのリーダー選出
 
-Leader election には Kubernetes 標準の Lease resource を使用します。
+リーダー選出には、標準の Kubernetes Lease リソースを使用します。
 
 ```yaml
 apiVersion: coordination.k8s.io/v1
@@ -177,106 +177,106 @@ spec:
   leaseTransitions: 3
 ```
 
-この Lease は観測例であり、適用する manifest ではありません。holder identity が Pod 名とは限らないため、運用操作の前に対応する node/Pod を確認してください。次の binary flag が選挙の timing を制御します。Chart 1.0.2 は `leaderElection` values object を公開していません。
+この Lease は観察例であり、適用するマニフェストではありません。holder identity は必ずしも Pod 名ではありません。運用上の操作を行う前に、対応するノード／Pod を特定してください。次のバイナリフラグで選出のタイミングを制御します。chart 1.0.2 には `leaderElection` values オブジェクトはありません。
 
-| Parameter | Default Value | Description |
+| パラメータ | デフォルト値 | 説明 |
 |-----------|---------------|-------------|
-| `--leader-election-lease-duration` | 3s | Lease の有効期間 |
-| `--leader-election-renew-deadline` | 2s | leader が Lease を更新する期限 |
-| `--leader-election-retry-period` | 1s | election の再試行間隔 |
+| `--leader-election-lease-duration` | 3s | 選出 Lease の期間 |
+| `--leader-election-renew-deadline` | 2s | リーダーの更新期限 |
+| `--leader-election-retry-period` | 1s | 選出の再試行間隔 |
 
-#### Leader が行うこと
+#### リーダーの役割
 
-Leader Pod は次を担当します。
+リーダー Pod は次を担当します。
 
-1. **VPC route table 管理**: 指定された VPC route table に route を作成・更新し、hybrid Pod CIDR を leader の EC2 instance ENI に向けます。
-2. **CiliumVTEPConfig 管理**: `CiliumVTEPConfig` resource を作成・更新し、Hybrid Node の VTEP traffic を leader の EC2 instance IP に向けます。
-3. **FDB/ARP/route 設定**: すべての Hybrid Node 用 entry をローカル VXLAN interface に設定します。
-4. **Node 監視**: standby と同様に `CiliumNode` object を監視し、ローカル tunnel entry を更新します。node event ごとに AWS route を作成・削除することはありません。
+1. **VPC ルートテーブルの管理**: 指定した VPC ルートテーブルにルートを作成・更新し、Hybrid Pod CIDR をリーダーの EC2 インスタンス ENI に向ける
+2. **CiliumVTEPConfig の管理**: CiliumVTEPConfig リソースを作成・更新し、Hybrid Nodes の VTEP トラフィックをリーダーの EC2 インスタンス IP に向ける
+3. **FDB/ARP/ルートの設定**: すべての Hybrid Nodes のエントリをローカル VXLAN インターフェイスに設定する
+4. **ノードの監視**: スタンバイと同様に CiliumNode オブジェクトを監視してローカルトンネルエントリを更新する。ノードイベントごとに AWS ルートを作成／削除するわけではありません
 
-#### Standby が行うこと
+#### スタンバイの役割
 
-Standby Pod は次を行います。
+スタンバイ Pod は次を行います。
 
-1. **VXLAN tunnel を維持**: `hybrid_vxlan0` interface を active に保ち、FDB/ARP/route entry を設定します。
-2. **VPC route は設定しない**: VPC route table を変更するのは leader だけです。
-3. **CiliumVTEPConfig は更新しない**: VTEP 設定を更新するのは leader だけです。
-4. **Lease を監視**: leader に障害が発生した場合に lease を取得できるよう、継続して試行します。
+1. **VXLAN トンネルの維持**: `hybrid_vxlan0` インターフェイスをアクティブに保ち、FDB/ARP/ルートエントリを設定した状態にする
+2. **VPC ルートを設定しない**: VPC ルートテーブルを変更するのはリーダーだけです
+3. **CiliumVTEPConfig を更新しない**: VTEP 設定を更新するのはリーダーだけです
+4. **Lease を監視する**: リーダーに障害が発生した場合に備えて、継続的に Lease の取得を試みる
 
-### VPC route table の自動管理
+### VPC ルートテーブルの自動管理
 
-Leader を取得すると、gateway は設定された各 route table に、集約 `podCIDRs` の route を作成または置換します。まず AWS route を更新し、その後 `CiliumVTEPConfig` を upsert します。CiliumNode の reconciliation は別に動作し、各 replica 上の node ごとのローカル tunnel entry を維持します。
+リーダーになると、Gateway は設定済みの各ルートテーブルに、設定された集約 `podCIDRs` のルートを作成または置換します。まず AWS ルートを更新し、その後 CiliumVTEPConfig を upsert します。CiliumNode の調整では、各レプリカ上で各ノードのローカルトンネルエントリを個別に維持します。
 
-![すべての replica が CiliumNode event に応じてローカル tunnel entry を更新します。別個の leader 処理が集約 AWS route を設定し、その後 VTEP endpoint を更新します。node の離脱ごとに AWS route を削除する動作ではありません。](../.gitbook/assets/en-eks-hybrid-nodes-10-hybrid-nodes-gateway-1.png)
+![CiliumNode イベントによってすべてのレプリカのローカルトンネルエントリが更新されます。これとは別に、リーダーのセットアップで集約 AWS ルートを更新してから VTEP エンドポイントを更新します。ノードの離脱ごとに AWS ルートを削除することはありません。](../.gitbook/assets/en-eks-hybrid-nodes-10-hybrid-nodes-gateway-1.png)
 
-[🔍 インタラクティブ図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-eks-hybrid-nodes-10-hybrid-nodes-gateway-1.html)
+[🔍 インタラクティブな図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-eks-hybrid-nodes-10-hybrid-nodes-gateway-1.html)
 
-Gateway は EC2 API を使って route を管理します。
+Gateway は EC2 API を使用してルートを管理します。
 
-| API Call | When Used | Purpose |
+| API 呼び出し | 使用時点 | 目的 |
 |----------|-----------|---------|
-| `ec2:DescribeRouteTables` | access check、leader の初期処理 | 明示的に設定した route table を読み取る |
-| `ec2:CreateRoute` | leader の初期処理。設定済み CIDR route がない場合 | 集約 Pod CIDR route を追加する |
-| `ec2:ReplaceRoute` | leader の初期処理。target が異なる場合 | 設定済み route の宛先を現在の leader の primary ENI に変更する |
-| `ec2:DescribeInstances` | 起動時、failover 時 | gateway EC2 instance の ENI ID を検出する |
+| `ec2:DescribeRouteTables` | アクセス確認とリーダーのセットアップ | 明示的に設定されたルートテーブルを読み取る |
+| `ec2:CreateRoute` | 設定済み CIDR のルートが存在しない場合のリーダーのセットアップ | 集約 Pod CIDR ルートを追加する |
+| `ec2:ReplaceRoute` | 対象が異なる場合のリーダーのセットアップ | 設定済みルートを現在のリーダーのプライマリ ENI に向け直す |
+| `ec2:DescribeInstances` | 起動時、フェイルオーバー時 | Gateway EC2 インスタンスの ENI ID を特定する |
 
-Gateway runtime は `DeleteRoute` を呼び出しません。Helm で削除しても AWS route は cleanup されません。同じ CIDR の既存 route は、別の system が作成したものであっても置き換えられる場合があります。install 前に所有権と切替・rollback 計画を確認してください。
+Gateway の実行時処理は `DeleteRoute` を呼び出しません。Helm の削除でも AWS ルートはクリーンアップされません。同じ CIDR の既存ルートは、別のシステムが作成したものであっても置換される可能性があります。インストール前に、所有権と切り替え／ロールバック計画を確認してください。
 
-これらの仕様は、[version 1.0.2 の実装](https://github.com/aws/eks-hybrid-nodes-gateway/tree/v1.0.2/internal)と [AWS の運用ガイダンス](https://docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-gateway-operations.html)で確認しています。API read、readiness status、leader metric だけでは、end-to-end forwarding が動作する証明にはなりません。
+これらの仕様は、[1.0.2 の実装](https://github.com/aws/eks-hybrid-nodes-gateway/tree/v1.0.2/internal)と [AWS の運用ガイダンス](https://docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-gateway-operations.html)を照合して確認されています。API の読み取り、readiness 状態、またはリーダーメトリクスだけでは、エンドツーエンドの転送が機能していることは証明できません。
 
-### コンポーネント連携の概要
+### コンポーネント間の連携の概要
 
 次の図に、各コンポーネントの連携を示します。
 
-![クラウド EC2 worker 上の gateway replica は CiliumNode を監視し、leader は集約 AWS route と CiliumVTEPConfig endpoint を設定します。](../.gitbook/assets/en-eks-hybrid-nodes-10-hybrid-nodes-gateway-2.png)
+![クラウド EC2 ワーカー上の Gateway レプリカは CiliumNode を監視し、リーダーは集約 AWS ルートと CiliumVTEPConfig エンドポイントを設定します。](../.gitbook/assets/en-eks-hybrid-nodes-10-hybrid-nodes-gateway-2.png)
 
-[🔍 インタラクティブ図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-eks-hybrid-nodes-10-hybrid-nodes-gateway-2.html)
+[🔍 インタラクティブな図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-eks-hybrid-nodes-10-hybrid-nodes-gateway-2.html)
 
 ---
 
 ## 前提条件
 
-EKS Hybrid Nodes Gateway をデプロイする前に、次の前提条件がすべて満たされていることを確認してください。
+EKS Hybrid Nodes Gateway をデプロイする前に、以下の前提条件をすべて満たしていることを確認してください。
 
 ### EKS クラスターの設定
 
-| Requirement | Details |
+| 要件 | 詳細 |
 |-------------|---------|
-| **EKS version** | EKS と選択した add-on が現在サポートするバージョン |
-| **Address family** | IPv4。VPC、Service、remote node、remote Pod の各 network が重複しないこと |
-| **Hybrid Nodes** | 少なくとも 1 つの Hybrid Node を設定し、クラスターに参加させていること |
-| **Authentication mode** | `API` または `API_AND_CONFIG_MAP` |
-| **Endpoint access** | Public only または Private only（「Public and Private」は不可） |
-| **Remote Pod Network** | クラスターで Hybrid Node 用の Pod CIDR を設定していること |
+| **EKS バージョン** | EKS と選択したアドオンが現在サポートしているバージョン |
+| **アドレスファミリー** | IPv4。VPC、Service、リモートノード、リモート Pod のネットワークは重複しないこと |
+| **Hybrid Nodes** | 少なくとも 1 台の Hybrid Node が設定され、クラスターに参加していること |
+| **認証モード** | `API` または `API_AND_CONFIG_MAP` |
+| **エンドポイントアクセス** | パブリックのみ、またはプライベートのみ（「パブリックとプライベート」は不可） |
+| **リモート Pod ネットワーク** | クラスター内の Hybrid Nodes に Pod CIDR が設定されていること |
 
 ### CNI の要件
 
-Gateway には、次の CNI 設定が必要です。
+Gateway には、特定の CNI 設定が必要です。
 
-| Location | CNI | Version | VTEP Support |
+| 場所 | CNI | バージョン | VTEP サポート |
 |----------|-----|---------|--------------|
-| **Managed/self-managed cloud node** | Amazon VPC CNI | サポート対象の add-on version。Hybrid ClusterIP の SNAT 除外を設定 | 不要 |
-| **Auto Mode cloud node** | 組み込み networking | Auto Mode がサポートする設定を使用 | 不要 |
-| **Hybrid node** | AWS 管理の Cilium | [CNI Configuration](#cni-configuration) の branch 下限を満たす | VTEP を有効、L7 proxy を無効 |
+| **マネージド／セルフマネージドのクラウドノード** | Amazon VPC CNI | サポート対象のアドオンバージョン。Hybrid ClusterIP SNAT の除外を設定 | 不要 |
+| **Auto Mode のクラウドノード** | 組み込みネットワーク | Auto Mode 対応の設定を使用 | 不要 |
+| **Hybrid Nodes** | AWS メンテナンス版 Cilium | [CNI の設定](#cni-configuration)に記載されたブランチの最低バージョンを満たすこと | VTEP を有効化し、L7 proxy を無効化 |
 
-この gateway 実装には AWS Cilium VTEP 連携が必要です。Calico 互換の controller ではありません。CNI/L7 の要件が合わない場合は、別途サポート対象の routable Pod 設計を使ってください。[Hybrid cluster 作成の要件](https://docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-cluster-create.html)では、Hybrid Node に API/API_AND_CONFIG_MAP 認証、IPv4、public-only または private-only の endpoint 接続が必要です。
+> この Gateway の実装には AWS Cilium VTEP 連携が必要です。Calico 対応コントローラーではありません。CNI/L7 の要件が合わない場合は、別途サポートされている routable-Pod 設計を使用してください。[Hybrid クラスター作成の要件](https://docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-cluster-create.html)では、Hybrid Nodes に対し、API/API_AND_CONFIG_MAP 認証、IPv4、パブリックのみまたはプライベートのみのエンドポイント接続が求められます。
 
 ### ネットワーク接続
 
-VPC とオンプレミス環境の private connectivity は、すでに確立されている必要があります。
+VPC とオンプレミス環境の間に、プライベート接続がすでに確立されている必要があります。
 
-| Connectivity Type | When to Use | Notes |
+| 接続の種類 | 使用する場面 | 備考 |
 |-------------------|-------------|-------|
-| **AWS Direct Connect** | 一貫した低 latency が必要な本番 workload | 専用接続。耐障害性と latency は実際の冗長構成に依存 |
-| **AWS Site-to-Site VPN** | 標準的な hybrid 接続 | IPsec 接続。throughput は選択した tunnel、packet 構成、routing に依存 |
-| **Transit Gateway + VPN** | 複数 VPC の環境 | VPN の終端を集約し、高 throughput 向け ECMP に対応 |
-| **Custom VPN（例: WireGuard）** | 特殊な要件 | 自己管理 tunnel。AWS VPN の制約が問題になる場合に利用可能 |
+| **AWS Direct Connect** | 一貫した低レイテンシーが必要な本番ワークロード | 専用接続。耐障害性とレイテンシーは、実際の冗長構成によって異なります |
+| **AWS Site-to-Site VPN** | 標準的なハイブリッド接続 | IPsec 接続。スループットは、選択したトンネル構成、パケット構成、ルーティングによって異なります |
+| **Transit Gateway + VPN** | 複数の VPC がある環境 | VPN 終端を一元化し、高スループット向けの ECMP をサポートします |
+| **カスタム VPN（例: WireGuard）** | 特殊な要件 | セルフマネージドのトンネル。AWS VPN の制限が問題となる場合に有用です |
 
-> **注記**: Gateway は VPC とオンプレミス間の基本接続を確立しません。既存接続の上に VXLAN overlay を追加し、Pod 単位の routing を実現します。
+> **注**: Gateway は VPC とオンプレミス間の基盤接続を確立しません。Pod レベルのルーティングのために、既存の接続上に VXLAN オーバーレイを追加します。
 
-### EC2 gateway instance
+### EC2 Gateway インスタンス
 
-Gateway Pod を実行するため、VPC 内に少なくとも 2 台の EC2 instance が必要です。
+Gateway Pod を実行するには、VPC 内に少なくとも 2 台の EC2 インスタンスが必要です。
 
 ```yaml
 # Recommended EC2 instance configuration for gateway nodes
@@ -286,35 +286,35 @@ Placement: Spread across at least 2 Availability Zones
 EBS: 20 GiB gp3 (minimal storage needed)
 ```
 
-Gateway instance は次の条件を満たす必要があります。
+Gateway インスタンスは、次の条件を満たす必要があります。
 
-1. cloud EC2 node として登録されていること。managed/self-managed AWS VPC CNI と Auto Mode の組み込み networking を区別してください。
-2. 適切な node role と、別途スコープした Gateway workload role を持つこと（[IAM Configuration](#iam-configuration) を参照）。
-3. gateway Pod の scheduling 用に label が付いていること（[Installation](#installation-and-configuration) を参照）。
+1. クラウド EC2 ノードとして登録されていること。マネージド／セルフマネージドの AWS VPC CNI と Auto Mode の組み込みネットワークを区別してください
+2. 適切なノードロールと、別途スコープを限定した Gateway ワークロードロールを持つこと（[IAM の設定](#iam-configuration)を参照）
+3. Gateway Pod のスケジューリング用にラベル付けされていること（[インストール](#installation-and-configuration)を参照）
 
-### Security group の設定
+### セキュリティグループの設定
 
-実際の node/Pod CIDR と、レビュー済みの port を使用してください。UDP 8472 だけでは、すべてのアプリケーション経路や control-plane 経路を確立できません。次の通信を分けて確認してください。
+実際のノード／Pod CIDR と、レビュー済みのポートを使用してください。UDP 8472 だけでは、すべてのアプリケーション経路やコントロールプレーン経路は確立されません。次の通信を分けて確認してください。
 
-| Flow | Required review |
+| 通信経路 | 必要な確認 |
 |---|---|
-| Gateway primary IP ↔ Hybrid node IP | 双方向の外側 VXLAN UDP 8472 |
-| Cloud workload ↔ Hybrid Pod | 想定する内側の application protocol/port と戻り traffic |
-| Node → Kubernetes API、AWS API/registry、DNS | 実際の endpoint/resolver、TCP 443、必要な DNS 経路 |
-| Control plane → kubelet | 対象 node への TCP 10250。node からの API 443 outbound traffic とは別 |
-| Prometheus → gateway | scrape 元を限定した TCP 10080 |
+| Gateway のプライマリ IP ↔ Hybrid Node の IP | 外側の VXLAN UDP 8472 を双方向に許可 |
+| クラウドワークロード ↔ Hybrid Pod | 想定される内側のアプリケーションプロトコル／ポートと、その戻りトラフィック |
+| ノード → Kubernetes API、AWS API／レジストリ、DNS | 実際のエンドポイント／リゾルバー、TCP 443、必要な DNS 経路 |
+| コントロールプレーン → kubelet | 対象ノードへの TCP 10250。ノードから外向きの API 443 通信とは別に確認 |
+| Prometheus → Gateway | TCP 10080 を想定されたスクレイプ元に制限 |
 
-Security group、stateless NACL、オンプレミス firewall は別々に考慮してください。必要なアプリケーション通信の代わりに、VPC 全体からの無制限 ingress を追加してはいけません。置き換え後に使われる capacity を含む、すべての leader node IP を保護してください。
+セキュリティグループ、ステートレスな NACL、オンプレミスのファイアウォールは個別に考慮してください。必要なアプリケーション通信の代わりに、VPC 全体からの無制限なインバウンドを追加してはいけません。置き換え用のキャパシティを含め、リーダーになり得るすべてのノード IP を保護してください。
 
-#### Terraform security group の例
+#### Terraform セキュリティグループの例
 
-承認済みの rule 表は、既存の node/network Terraform stack で管理してください。gateway 専用 UDP rule は断片であり、node security group 全体ではありません。cluster bootstrap、DNS、API、アプリケーションの要件を維持して、最終 plan を確認してください。制限のない duplicate SG を作成して、VXLAN rule があるから安全だと判断してはいけません。
+承認済みルールの一覧は、既存のノード／ネットワーク Terraform スタックで管理してください。Gateway 専用の UDP ルールは一部分にすぎず、ノードのセキュリティグループ全体を構成するものではありません。クラスターのブートストラップ、DNS、API、アプリケーションの要件を維持し、最終的な plan を確認してください。無制限の重複 SG を作成し、VXLAN ルールがあるから安全だと決めつけないでください。
 
-### オンプレミス firewall の設定
+### オンプレミスのファイアウォール設定
 
-Elastic IP ではなく、private underlay 経由で到達できる gateway の**private node IP**を使用してください。選択可能な leader/standby ごとに必要な UDP 8472 経路を許可し、Kubernetes API/kubelet、DNS、アプリケーション通信も別途確認します。Auto Mode などの node manager が gateway instance を置き換える場合は、firewall 設定も更新してください。この章や静的な SG 表だけでは、実際の firewall 経路を保証できません。
+Elastic IP ではなく、プライベートアンダーレイ経由で到達可能な Gateway の**プライベートノード IP**を使用してください。リーダー／スタンバイになり得るすべてのノードに必要な UDP 8472 経路を許可し、Kubernetes API/kubelet、DNS、アプリケーションの通信も別途確認してください。Auto Mode などのノードマネージャーが Gateway インスタンスを置き換えたときは、ファイアウォールの更新も調整してください。この章や静的な SG 一覧だけでは、実際のファイアウォール経路は証明されません。
 
-対象の primary ENI で source/destination check を確認してください。Auto Mode では NodeClass の forwarding 設定を使い、managed/self-managed provisioning では必要な ENI 変更をそれぞれの所有者が管理します。次の例は現在値を読み取るだけです。
+対象のプライマリ ENI で source/destination check を確認してください。Auto Mode では NodeClass の転送設定を使用します。マネージド／セルフマネージドのプロビジョニングでは、必要な ENI の変更を管理します。以下は現在の値を読み取るだけです。
 
 ```bash
 : "${AWS_REGION:?Set the reviewed Region}"
@@ -323,29 +323,29 @@ aws ec2 describe-network-interface-attribute --region "$AWS_REGION" \
   --network-interface-id "$GATEWAY_PRIMARY_ENI_ID" --attribute sourceDestCheck
 ```
 
-### MTU の考慮事項
+### MTU に関する考慮事項
 
-IPv4 VXLAN では通常、内側の Ethernet header を含めて 50 byte が追加されます。EC2 interface の最大値ではなく、経路全体で有効な underlay MTU を使用してください。次の MTU 値は当初の計画例であり、測定済みの経路結果でも、Direct Connect/VPN 全般に適用できる値でもありません。
+IPv4 VXLAN では、内側の Ethernet ヘッダーも含めて通常 50 バイトが追加されます。EC2 インターフェイスの最大値ではなく、エンドツーエンドで実効となるアンダーレイ MTU を使用してください。以下の元の MTU 数値は計画用の例示であり、経路の測定結果でも、DX/VPN に共通する設定値でもありません。
 
-| Component | Recommended MTU | Notes |
+| コンポーネント | 推奨 MTU | 備考 |
 |-----------|----------------|-------|
-| Gateway EC2 instance | 9001（jumbo frame） | VPC 内の多くの EC2 instance type の default |
-| On-premises Hybrid Node | 1500 以上 | network infrastructure に依存 |
-| VXLAN interface（実効値） | Path MTU - 50 | path MTU が 1500 の場合は例として 1450 |
-| Direct Connect | 9001（jumbo frame） | DX 接続がサポートする場合 |
-| VPN tunnel | 1399～1500 | VPN 設定によって変わる |
+| Gateway EC2 インスタンス | 9001（ジャンボフレーム） | VPC 内のほとんどの EC2 インスタンスタイプのデフォルト |
+| オンプレミスの Hybrid Nodes | 1500 以上 | ネットワークインフラによって異なります |
+| VXLAN インターフェイス（実効値） | Path MTU - 50 | 例: Path MTU が 1500 の場合は 1450 |
+| Direct Connect | 9001（ジャンボフレーム） | DX 接続がサポートする場合 |
+| VPN トンネル | 1399-1500 | VPN 設定によって異なります |
 
-VPC とオンプレミス間の network path が標準の MTU 1500 を使う場合:
+VPC とオンプレミス間のネットワーク経路で標準的な MTU 1500 を使用している場合:
 
 ```
 Effective Pod MTU calculation:
 Physical MTU:        1500 bytes
-VXLAN overhead:      - 50 bytes (outer IP + outer UDP + VXLAN header)
+VXLAN overhead:      - 50 bytes (outer IPv4 + outer UDP + VXLAN + inner Ethernet headers)
 VPN overhead (IPsec): - 57-73 bytes (if applicable)
 Effective Pod MTU:   ~1377-1450 bytes
 ```
 
-Hybrid Node 上の Cilium には、適切な MTU を設定できます。
+Hybrid Nodes 上の Cilium は、適切な MTU で設定できます。
 
 ```yaml
 # Cilium Helm values for hybrid nodes
@@ -354,17 +354,17 @@ mtu: 1400  # Illustrative only; replace using validated path MTU and chosen Cili
 
 ---
 
-## IAM 設定 {#iam-configuration}
+## IAM の設定
 
 ### 必要な IAM 権限
 
-Gateway workload role を EC2 node role、および operator の provisioning/cleanup 権限から分離してください。[AWS の getting-started guide](https://docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-gateway-getting-started.html) は EKS Pod Identity を推奨しています。その agent は対象となる managed/self-managed node 上で利用可能である必要があります。Auto Mode には Pod Identity support が含まれます。既存の installation に対して add-on を無確認で作成しないでください。
+Gateway ワークロードロールは、EC2 ノードロールおよびオペレーターのプロビジョニング／クリーンアップ権限と分離してください。[AWS の導入ガイド](https://docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-gateway-getting-started.html)では EKS Pod Identity が推奨されています。対象となるマネージド／セルフマネージドノードでエージェントが利用可能である必要があります。Auto Mode では Pod Identity サポートが提供されます。既存のインストールを確認せずに、アドオンを重複作成しないでください。
 
-Gateway runtime が必要とする action は `ec2:DescribeRouteTables`、`ec2:DescribeInstances`、`ec2:CreateRoute`、`ec2:ReplaceRoute` です。Describe operation には `Resource: "*"` が必要です。Region を制限してください。route 書き込みには正確な route-table ARN と VPC condition を使用できます。不要になった route の削除は operator 作業であり、runtime 権限ではありません。
+Gateway の実行時アクションは `ec2:DescribeRouteTables`、`ec2:DescribeInstances`、`ec2:CreateRoute`、`ec2:ReplaceRoute` です。Describe 操作には `Resource: "*"` が必要ですが、リージョンで制限してください。ルート書き込みには正確なルートテーブル ARN と VPC 条件を使用できます。廃止するルートの削除はオペレーターが行い、実行時権限には含まれません。
 
-### IAM policy のスコープ設定（本番環境向けの推奨）
+### スコープを限定した IAM ポリシー（本番環境向けに推奨）
 
-次の内容を `gateway-permissions.json` として保存し、account、Region、VPC、route-table ID をレビュー済みの inventory に置き換えてください。記載値は例示であり、この監査で resource を作成したものではありません。この policy は、指定 route table 内で role が変更できる宛先 CIDR を制限しません。これらの table を routing のセキュリティ境界とみなし、Gateway values を編集する権限と ServiceAccount の利用権限を管理してください。
+アカウント、リージョン、VPC、ルートテーブル ID をレビュー済みのインベントリに置き換えて、次の内容を `gateway-permissions.json` として保存します。ID は例示であり、この監査でプロビジョニングされたリソースではありません。このポリシーは、ロールがこれらのルートテーブル内で変更できる宛先 CIDR を制限しません。これらのルートテーブルをルーティング上のセキュリティ境界として扱い、Gateway の values を編集できるユーザーや ServiceAccount を使用できるユーザーを制御してください。
 
 ```json
 {
@@ -405,11 +405,11 @@ Gateway runtime が必要とする action は `ec2:DescribeRouteTables`、`ec2:D
 }
 ```
 
-route-table ARN と `ec2:Vpc` による scope は、[EC2 route-table policy の例](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ExamplePolicies_EC2.html)に沿っています。Describe request が成功しても、CreateRoute/ReplaceRoute の認可がある証明にはなりません。切替前に承認済み環境で権限と route 所有権をテストしてください。
+ルートテーブル ARN と `ec2:Vpc` のスコープ指定は、[EC2 のルートテーブルポリシーの例](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ExamplePolicies_EC2.html)に沿っています。Describe リクエストが成功しても、CreateRoute/ReplaceRoute の認可があることは証明されません。切り替え前に、承認された環境で認可とルートの所有権をテストしてください。
 
-### Terraform IAM 設定
+### Terraform での IAM 設定
 
-Pod Identity を使う場合は、この trust policy を `gateway-trust.json` として保存し、正確な cluster ARN に置き換えてください。condition で cluster、namespace、ServiceAccount を固定するため、session tag を有効にしておく必要があります。Pod/ServiceAccount の作成権限と Pod Identity association の管理権限も制限してください。
+Pod Identity では、クラスター ARN を正確な値に置き換え、この信頼ポリシーを `gateway-trust.json` として保存します。条件でクラスター、namespace、ServiceAccount を紐付けるため、セッションタグを有効なままにする必要があります。IAM 権限だけでなく、Pod／ServiceAccount の作成権限と Pod Identity 関連付けの管理権限も制限してください。
 
 ```json
 {
@@ -436,7 +436,7 @@ Pod Identity を使う場合は、この trust policy を `gateway-trust.json` �
 }
 ```
 
-[Pod Identity trust policy](https://docs.aws.amazon.com/eks/latest/userguide/pod-id-role.html) と [session tag](https://docs.aws.amazon.com/eks/latest/userguide/pod-id-abac.html) がこれらの condition を定義します。次の HCL は連携部分の断片であり、provider/cluster 全体を構成するものではありません。各 resource は Terraform または CLI のどちらか一方で管理してください。
+[Pod Identity の信頼ポリシー](https://docs.aws.amazon.com/eks/latest/userguide/pod-id-role.html)と[セッションタグ](https://docs.aws.amazon.com/eks/latest/userguide/pod-id-abac.html)で、これらの条件を定義します。次の HCL は連携用の一部であり、provider／cluster スタック全体ではありません。各リソースの管理方法には Terraform または CLI のどちらか一方を使用してください。
 
 ```hcl
 # Fragment in the existing reviewed AWS provider/cluster stack.
@@ -458,9 +458,9 @@ resource "aws_eks_pod_identity_association" "gateway" {
 }
 ```
 
-### AWS CLI による IAM 設定
+### AWS CLI による IAM の設定
 
-レビュー済みの trust/permission JSON を使い、IAM 管理者が role を準備してください。association の ServiceAccount 名は、render された chart と一致させる必要があります。Helm release 名などの override によって ServiceAccount 名が変わる場合があります。association の設定は chart values とは別です。Chart 1.0.2 は `serviceAccount.annotations` を無視します。
+レビュー済みの信頼／権限 JSON を IAM 管理者に渡し、ロールを準備します。関連付けの ServiceAccount 名は、レンダリングされた chart の名前と一致させる必要があります。Helm release／name の上書きにより名前が変わる場合があります。関連付けの設定は chart values とは別です。chart 1.0.2 は `serviceAccount.annotations` を無視します。
 
 ```bash
 : "${AWS_REGION:?Set the reviewed Region}"
@@ -477,17 +477,17 @@ aws eks create-pod-identity-association --region "$AWS_REGION" \
   --no-disable-session-tags
 ```
 
-IRSA も選択肢ですが、実際の OIDC trust policy と、render された ServiceAccount への annotation が必要です。これらはレビュー済みの patch/overlay で管理してください。Helm が無視する value では IRSA を設定できません。route 書き込み権限をすべての node workload に広く付与しないでください。binary が node identity を調べる EC2 metadata lookup と、SDK の credential chain は別の仕組みです。必要な node identity の入力を与えて検証しないまま、metadata を無効にしないでください。
+IRSA も選択肢ですが、実際の OIDC 信頼ポリシーと、レンダリング後の ServiceAccount に対するアノテーションが必要です。これらはレビュー済みの patch／overlay で管理してください。Helm が無視する value では IRSA を設定できません。ルート書き込み権限を、すべてのノードワークロードに広く付与しないでください。バイナリがノード ID を参照する EC2 metadata lookup と、SDK の認証情報チェーンは別の問題です。必要なノード ID 入力を提供・検証せずに、metadata をむやみに無効化しないでください。
 
-Auto Mode では `NodeClass.spec.advancedNetworking.sourceDestCheck: DisabledPrimaryENI` を使って forwarding を設定します。managed/self-managed node の bootstrap では、別途スコープされた node/operator 権限で対象の primary ENI の source/destination check を無効にする必要があります。`ModifyNetworkInterfaceAttribute`、cluster/role/add-on の作成権限は、上記の gateway workload policy に含まれません。
+Auto Mode での転送には `NodeClass.spec.advancedNetworking.sourceDestCheck: DisabledPrimaryENI` を使用します。マネージド／セルフマネージドノードのブートストラップでは、スコープを別途限定したノード／オペレーター権限を用いて、対象のプライマリ ENI で source/destination check を無効にする必要があります。`ModifyNetworkInterfaceAttribute` とクラスター／ロール／アドオンの作成は、上記 Gateway ワークロードポリシーには含まれません。
 
 ---
 
-## インストールと設定 {#installation-and-configuration}
+## インストールと設定
 
-### Step 1: Gateway node に label を付ける
+### 手順 1: Gateway ノードにラベルを付ける
 
-先に対象となる cloud EC2 node を用意します。managed/self-managed node では `autoMode.enabled=false` を使い、Auto Mode では準備済みの NodeClass/NodePool と `autoMode.enabled=true` が必要です。forwarding、security group、IAM の前提条件を確認した node だけに label を付けてください。provider が管理する instance-type/AZ label を偽造してはいけません。可能なら AZ の異なる対象 node を 2 台用意してください。
+対象となるクラウド EC2 ノードを先にプロビジョニングします。マネージド／セルフマネージドノードでは `autoMode.enabled=false`、Auto Mode では準備済みの NodeClass/NodePool と `autoMode.enabled=true` が必要です。転送、セキュリティグループ、IAM の前提条件を確認したノードだけにラベルを付けてください。プロバイダーが管理するインスタンスタイプや AZ のラベルを捏造しないでください。異なる AZ にある、対象となるノード 2 台を推奨します。
 
 ```bash
 : "${KUBE_CONTEXT:?Set the reviewed Kubernetes context}"
@@ -499,9 +499,9 @@ kubectl --context "$KUBE_CONTEXT" get node "$GW_NODE_A" "$GW_NODE_B" \
 kubectl --context "$KUBE_CONTEXT" label node "$GW_NODE_A" "$GW_NODE_B"   hybrid-gateway-node=true
 ```
 
-### Step 2: 設定値を集める
+### 手順 2: 設定値を収集する
 
-AWS account、cluster VPC、remote Pod CIDR、実際の gateway ENI、影響する subnet/control-plane route table を確認してください。この routing 設計が所有する route table のみを選択します。VPC 内のすべての table を指定しても、変更権限を得たことにはなりません。`remoteNetworkConfig` は `cluster` の直下にあり、`kubernetesNetworkConfig` の中ではありません。
+AWS アカウント、クラスター VPC、リモート Pod CIDR、実際の Gateway ENI、影響を受けるサブネット／コントロールプレーンのルートテーブルを確認します。このルーティング設計が所有するルートテーブルだけを選択してください。VPC 内のすべてのテーブルを列挙しても、それらすべてを変更する権限があることにはなりません。`remoteNetworkConfig` は `cluster` の直下にあり、`kubernetesNetworkConfig` の下ではありません。
 
 ```bash
 : "${AWS_REGION:?Set the reviewed AWS Region}"
@@ -520,13 +520,13 @@ aws ec2 describe-route-tables --region "$AWS_REGION" \
   --output json
 ```
 
-### Step 3: Helm でインストールする
+### 手順 3: Helm でインストールする
 
-インストール前に CNI、node、workload IAM の設定を完了してください。Leader は設定された CIDR の既存 route を直ちに置き換える場合があります。次の values file を使う前に、所有権、戻り経路、rollback を確認してください。この章では設定をローカルで検証しており、稼働中の deployment は報告していません。
+インストール前に CNI、ノード、ワークロード IAM の手順を完了してください。リーダーは、設定済み CIDR の既存ルートを直ちに置換する可能性があります。所有権、戻りルート、ロールバックを確認したうえで、以下の values ファイルを使用してください。ここに記載したインストール手順はローカルで確認したものであり、実環境でインストールが成功した記録ではありません。以下に記載する日付付きのラボ観察やデモ動画はシミュレーション環境の説明であり、実際の Deployment を検証するものではありません。
 
-### Helm values 全項目
+### Helm values の全リファレンス
 
-公開 chart 1.0.2 の `podCIDRs` と `routeTableIDs` は YAML array ではなく **CSV string** で指定します。Helm `--set` の comma/list parsing で型が変わらないよう、values file を使ってください。
+公開されている 1.0.2 chart では、`podCIDRs` と `routeTableIDs` に YAML 配列ではなく **CSV 文字列**を指定します。Helm の `--set` によるカンマ／リストの解析で型が変わらないよう、values ファイルを使用してください。
 
 ```yaml
 # values.yaml: replace CIDRs/table IDs from the reviewed network inventory.
@@ -539,9 +539,9 @@ autoMode:
   enabled: false  # MNG/self-managed. Set true only for prepared Auto Mode nodes.
 ```
 
-Chart は `image.repository`、`image.tag`、`image.pullPolicy`、命名 helper もサポートします。一方、template は `replicaCount`、`nodeSelector`、`resources`、`affinity`、`topologySpreadConstraints`、`serviceAccount.annotations`、`leaderElection`、`logLevel`、`metrics`、`extraEnv`、独自 volume values を Deployment に反映しません。YAML が受け付けられたことを、その設定が適用された意味に解釈しないでください。workload identity は別に設定します。他の値に保守対象の post-renderer が必要な場合は、最終的な Deployment と upgrade 時の挙動を明示的にレビューしてください。
+この chart は `image.repository`、`image.tag`、`image.pullPolicy`、命名用ヘルパーにも対応します。テンプレートは `replicaCount`、`nodeSelector`、`resources`、`affinity`、`topologySpreadConstraints`、`serviceAccount.annotations`、`leaderElection`、`logLevel`、`metrics`、`extraEnv`、カスタムボリュームの各 value を**接続していません**。YAML として受け付けられることを、設定が適用されたことだと解釈しないでください。ワークロード ID は別途設定してください。別の設定に保守された post-renderer が必要な場合は、生成された Deployment とアップグレード時の動作を明示的にレビューしてください。
 
-どちらの mode も host networking、NET_ADMIN、必須の host anti-affinity、優先度付きの AZ anti-affinity を使います。Chart は Service、ServiceMonitor、PDB を作成しません。Auto Mode は maxSurge=1/maxUnavailable=0、それ以外の node は 0/1 を使います。どちらも leader を認識する strategy ではなく、forwarding の無停止を保証しません。Auto Mode の surge では host anti-affinity のため、もう 1 台の対象 node が必要です。
+どちらのモードでも host networking、NET_ADMIN、必須の host anti-affinity、推奨の AZ anti-affinity を使用します。chart は Service、ServiceMonitor、PDB を作成しません。Auto Mode は maxSurge=1/maxUnavailable=0、それ以外のノードでは 0/1 を使用します。どちらの戦略もリーダーの状態を考慮せず、中断のない転送を保証しません。host anti-affinity があるため、Auto Mode の surge には、もう 1 台の対象ノードが必要です。
 
 ```bash
 : "${KUBE_CONTEXT:?Set the reviewed Kubernetes context}"
@@ -557,9 +557,9 @@ helm upgrade --install eks-hybrid-nodes-gateway \
   --kube-context "$KUBE_CONTEXT" --values values.yaml
 ```
 
-### Step 4: インストールを検証する
+### 手順 4: インストールを確認する
 
-実際の lease holder、gateway Pod の node/IP、VTEP endpoint/MAC、route ENI を取得し、すべて同じ leader を示していることを確認してください。`holderIdentity` は node hostname と UUID の場合があるため、その値をそのまま `kubectl logs` や `kubectl delete pod` に渡してはいけません。
+実際の Lease holder、Gateway Pod のノード／IP、VTEP のエンドポイント／MAC、ルートの ENI を読み取り、それらが同じリーダーを示していることを確認します。holderIdentity はノードのホスト名と UUID の組み合わせの場合があるため、そのまま `kubectl logs` や `kubectl delete pod` に渡さないでください。
 
 ```bash
 : "${KUBE_CONTEXT:?Set the reviewed Kubernetes context}"
@@ -576,19 +576,19 @@ kubectl --context "$KUBE_CONTEXT" -n eks-hybrid-nodes-gateway logs \
   -l app.kubernetes.io/name=eks-hybrid-nodes-gateway --all-containers=true --tail=50
 ```
 
-Pod が Running であること、readiness response、leader gauge だけでは forwarding の成功は確認できません。双方向通信、Pod IP への直接通信、Hybrid endpoint を持つ ClusterIP service、実際の webhook 呼び出し、明示的に選択した cloud/Hybrid workload からの戻り traffic をテストしてください。対象 port で server が実際に listen している必要があります。log は非公開にし、共有する前に機密性のある workload data を取り除いてください。
+Pod が Running であること、readiness の応答、leader gauge は、転送の成功を証明しません。クラウドと Hybrid の両方で明示的に選択したワークロードから、両方向の通信、直接の Pod IP、Hybrid エンドポイントを持つ ClusterIP Service、実際の webhook 呼び出し、戻りトラフィックをテストしてください。サーバーがテスト対象のポートで実際に待ち受けている必要があります。ログは非公開に保ち、共有前にワークロードの機密データをマスキングしてください。
 
 ---
 
-## CNI の設定 {#cni-configuration}
+## CNI の設定
 
-### Hybrid Node 上の Cilium VTEP 設定
+### Hybrid Nodes 上の Cilium VTEP 設定
 
-AWS が管理する Cilium build を使用してください。[Gateway CNI の前提条件](https://docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-gateway-cni.html)で定める branch の下限は **1.17.13-1、1.18.8-1、1.19.2-1** です。これらは機能を使うための最低バージョンであり、downgrade や branch support の無視を推奨するものではありません。既存の node selector、IPAM range、その他レビュー済み release values を維持してください。
+AWS メンテナンス版の Cilium ビルドを使用してください。[Gateway の CNI 前提条件](https://docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-gateway-cni.html)で指定されているブランチごとの最低バージョンは **1.17.13-1、1.18.8-1、または 1.19.2-1** です。これらは機能上の最低バージョンであり、ダウングレードやブランチサポートの無視を推奨するものではありません。既存のノードセレクター、IPAM 範囲、その他レビュー済みのリリース値を維持してください。
 
-必要な変更は `vtep.enabled=true` と **`l7Proxy=false`** です。[Operations](./08-operations.md) に記載する Cilium Ingress/Gateway API の L7 profile は、同じ Cilium installation では有効化できません。この制約は、routed path を使う通常の HTTP application を禁止するものではありません。VXLAN が暗号化されていると考えたり、無関係な例に記載があるというだけで WireGuard を有効にしたりしないでください。サポート対象の datapath/encryption の組み合わせを個別に検証してください。
+必要な変更は `vtep.enabled=true` と **`l7Proxy=false`** です。[運用](./08-operations.md)に記載された Cilium Ingress/Gateway API の L7 プロファイルは、同じ Cilium インストールでは有効にできません。ただし、ルーティング経路を使用する通常の HTTP アプリケーションが禁止されるわけではありません。VXLAN から暗号化を推測したり、無関係な例に記載されているという理由だけで WireGuard を有効にしたりしないでください。サポート対象となる具体的なデータパス／暗号化の組み合わせを確認してください。
 
-#### Hybrid Node 上の Cilium VTEP を検証する
+#### Hybrid Nodes 上の Cilium VTEP を確認する
 
 ```bash
 : "${KUBE_CONTEXT:?Set the reviewed Kubernetes context}"
@@ -604,11 +604,11 @@ kubectl --context "$KUBE_CONTEXT" -n kube-system get configmap cilium-config \
   -o jsonpath='{.data.enable-vtep}{"\n"}{.data.enable-l7-proxy}{"\n"}'
 ```
 
-表示された 2 つの ConfigMap 値が、順に `true`、`false` である必要があります。各 Hybrid Node の Cilium health と、controller が所有する VTEP object も確認してください。選択した Cilium image に含まれる CLI を使い、特定の `bpf vtep` command に依存する前に help を確認してください。1 DaemonSet の Pod だけを選んで確認しても、すべての node を検証したことにはなりません。
+出力される ConfigMap の 2 つの値は、順に `true`、`false` でなければなりません。各 Hybrid Node 上の Cilium のヘルス状態と、コントローラーが管理する VTEP オブジェクトも確認してください。選択した Cilium イメージに同梱される CLI を使い、特定の `bpf vtep` コマンドを使う前にヘルプを確認してください。DaemonSet から選んだ Pod 1 つだけでは、すべてのノードを確認できません。
 
-### Cloud Node 上の VPC CNI 設定
+### クラウドノード上の VPC CNI 設定
 
-AWS VPC CNI を実行する cloud node では、**Hybrid endpoint 宛ての ClusterIP traffic** に対して Hybrid Pod CIDR を SNAT 対象から除外する必要があります。この設定がなくても Pod IP への直接通信は動く場合があるため、直接 IP だけの test では十分ではありません。他の除外設定を維持し、add-on 設定の所有者と変更内容を調整してください。
+AWS VPC CNI を実行するクラウドノードでは、**Hybrid エンドポイント宛ての ClusterIP トラフィック**に対して、Hybrid Pod CIDR を SNAT の対象から除外する必要があります。この設定がなくても Pod IP への直接通信が機能する場合があるため、直接 IP へのテストだけでは不十分です。その他の除外設定を維持し、アドオン設定の管理者と変更を調整してください。
 
 ```bash
 : "${KUBE_CONTEXT:?Set the reviewed Kubernetes context}"
@@ -620,11 +620,11 @@ kubectl --context "$KUBE_CONTEXT" -n kube-system set env daemonset/aws-node \
   AWS_VPC_K8S_CNI_EXCLUDE_SNAT_CIDRS="$SNAT_EXCLUDE_CIDRS"
 ```
 
-Auto Mode は `aws-node` DaemonSet ではなく、組み込み networking を提供します。この DaemonSet の手順で Auto Mode の networking を導入・置換しないでください。Auto Mode がサポートする Hybrid service path は個別に検証してください。混在クラスターでは、aws-node が実際に管理している cloud node にだけ aws-node 設定を適用します。prefix delegation/custom networking は別の設計事項であり、gateway の前提条件ではありません。
+Auto Mode では、設定対象となる `aws-node` DaemonSet の代わりに組み込みネットワークが提供されます。この DaemonSet の手順でネットワークをインストールまたは置き換えないでください。サポートされている Hybrid Service 経路を別途検証してください。混在クラスターでは、そのコンポーネントが実際に管理しているクラウドノードに aws-node の設定を適用します。Prefix delegation／カスタムネットワークは別個の設計上の選択肢であり、Gateway の前提条件ではありません。
 
 ### CiliumVTEPConfig CRD の詳細
 
-Controller の [1.0.2 upsert code](https://github.com/aws/eks-hybrid-nodes-gateway/blob/v1.0.2/internal/cilium/vtep.go) は次の API shape を使います。Gateway が所有するのは `hybrid-gateway` という名前の object です。クラスター内で CiliumVTEPConfig object を 1 つしか作成できないという意味ではありません。
+コントローラーの [1.0.2 upsert コード](https://github.com/aws/eks-hybrid-nodes-gateway/blob/v1.0.2/internal/cilium/vtep.go)では、次の API 形式を使用します。Gateway は `hybrid-gateway` という名前のオブジェクトを所有しますが、クラスター内に作成できる CiliumVTEPConfig オブジェクトが 1 つだけだという意味ではありません。
 
 ```yaml
 # Illustrative controller-owned observation; do not apply over the running controller.
@@ -640,57 +640,57 @@ spec:
     mac: "82:36:6c:89:e6:ad"  # Read the actual leader VXLAN MAC.
 ```
 
-Leader の切り替わり時に `tunnelEndpoint` と `mac` が更新されます。各 endpoint は 1 つの `cidr` を持ちます。複数の VPC prefix を設定すると entry も複数になります。MAC は実際の leader の VXLAN interface MAC であり、任意の dummy constant ではありません。伝播が一律 1～5 秒で完了すると仮定せず、Cilium の収束とアプリケーションの復旧を観測してください。以前のその時間幅は未検証の例示であり、測定結果ではありません。
+リーダーが変わると、`tunnelEndpoint` と `mac` が更新されます。各エンドポイントには `cidr` が 1 つあります。設定された VPC プレフィックスが複数ある場合は、エントリも複数になります。MAC はリーダーの VXLAN インターフェイスの実際の MAC であり、任意のダミー定数ではありません。伝播が常に 1～5 秒で完了すると仮定せず、Cilium の収束とアプリケーションの復旧を観察してください。以前のこの範囲は未検証の例示であり、測定結果ではありません。
 
 ---
 
-## Traffic flow のパターン
+## トラフィックフローのパターン
 
-Gateway を通る traffic の流れを理解することは、troubleshooting と capacity planning に不可欠です。この節では、代表的な通信パターンごとに packet の経路を追います。過去の図では説明用に別の Pod range `10.100.0.0/20` を使っています。実際の CIDR をすべて調整せずに install 例と組み合わせないでください。
+トラフィックが Gateway を通る仕組みの理解は、トラブルシューティングとキャパシティプランニングに欠かせません。このセクションでは、主要な各通信パターンについてシステム内のパケットの流れを追跡します。過去の図では、例示用として別の 10.100.0.0/20 Pod 範囲を使用しています。実際のすべての CIDR を調整せずに、このアドレス計画をインストール例と組み合わせないでください。
 
-### パターン 1: VPC Pod から Hybrid Pod
+### パターン 1: VPC Pod から Hybrid Pod へ
 
-最も一般的なパターンです。VPC 内の cloud node で動作する Pod から、オンプレミスの Hybrid Node で動作する Pod に通信します。
+最も一般的なパターンです。VPC 内のクラウドノードで動作する Pod が、オンプレミスの Hybrid Node 上で動作する Pod と通信する必要がある場合です。
 
-![VPC packet は設定済みの集約 route で leader に到達し、次に node ごとのローカル route と hybrid_vxlan0 を通って Hybrid Pod に届きます。](../.gitbook/assets/en-eks-hybrid-nodes-10-hybrid-nodes-gateway-3.png)
+![VPC のパケットは設定済みの集約ルートに従ってリーダーへ向かい、ノードごとのローカルルートを通って hybrid_vxlan0 経由で Hybrid Pod に到達します。](../.gitbook/assets/en-eks-hybrid-nodes-10-hybrid-nodes-gateway-3.png)
 
-[🔍 インタラクティブ図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-eks-hybrid-nodes-10-hybrid-nodes-gateway-3.html)
+[🔍 インタラクティブな図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-eks-hybrid-nodes-10-hybrid-nodes-gateway-3.html)
 
-**Packet の経路:**
+**パケットフローの手順:**
 
-1. Cloud Pod（`10.0.64.15`）が Hybrid Pod（`10.100.0.42`）へ packet を送信します。
-2. Packet が VPC network に入り、VPC route table は設定済みの集約 route `10.100.0.0/20 -> gateway ENI` に一致します。
-3. Packet が gateway EC2 instance の primary ENI に到着します。
-4. Gateway の Linux routing table で route `10.100.0.0/24 via <hybrid-node-internal-ip> dev hybrid_vxlan0 onlink` に一致します。
-5. Gateway が packet を VXLAN encapsulate します（outer src: gateway IP、outer dst: Hybrid Node IP、VNI: 2、outer UDP dst: 8472）。
-6. Encapsulate された packet が Direct Connect/VPN を通ってオンプレミス network に届きます。
-7. Hybrid Node の Cilium agent が port 8472 で UDP packet を受信します。
-8. Cilium が VXLAN packet を decapsulate し、内側の packet を宛先 Pod に届けます。
+1. クラウド Pod（`10.0.64.15`）が Hybrid Pod（`10.100.0.42`）にパケットを送信する
+2. パケットが VPC ネットワークに入り、VPC ルートテーブルで設定済みの集約ルート `10.100.0.0/20 -> gateway ENI` と照合される
+3. パケットが Gateway EC2 インスタンスのプライマリ ENI に到達する
+4. Gateway の Linux ルーティングテーブルで、`10.100.0.0/24 via <hybrid-node-internal-ip> dev hybrid_vxlan0 onlink` のルートと照合される
+5. Gateway がパケットを VXLAN カプセル化する（外側の送信元: Gateway IP、外側の宛先: Hybrid Node IP、VNI: 2、外側 UDP の宛先ポート: 8472）
+6. カプセル化されたパケットが Direct Connect／VPN を通ってオンプレミスネットワークへ移動する
+7. Hybrid Node の Cilium エージェントがポート 8472 で UDP パケットを受信する
+8. Cilium が VXLAN パケットのカプセル化を解除し、内側のパケットを宛先 Pod に届ける
 
-### パターン 2: Hybrid Pod から VPC Pod
+### パターン 2: Hybrid Pod から VPC Pod へ
 
-Hybrid Node 上の Pod から、VPC 内の Pod または任意の IP address に到達する場合です。
+Hybrid Node 上の Pod が、VPC 内の Pod（または任意の IP）に到達する必要がある場合です。
 
-![Cilium は endpoint の cidr と照合して leader の tunnel endpoint へ encapsulate し、gateway は decapsulate した packet を VPC に転送します。](../.gitbook/assets/en-eks-hybrid-nodes-10-hybrid-nodes-gateway-4.png)
+![Cilium は endpoint cidr を照合してリーダーのトンネルエンドポイント宛てにカプセル化し、Gateway はカプセル化を解除したパケットを VPC 経由で転送します。](../.gitbook/assets/en-eks-hybrid-nodes-10-hybrid-nodes-gateway-4.png)
 
-[🔍 インタラクティブ図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-eks-hybrid-nodes-10-hybrid-nodes-gateway-4.html)
+[🔍 インタラクティブな図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-eks-hybrid-nodes-10-hybrid-nodes-gateway-4.html)
 
-**Packet の経路:**
+**パケットフローの手順:**
 
-1. Hybrid Pod（`10.100.0.42`）が Cloud Pod（`10.0.64.15`）へ packet を送信します。
-2. Hybrid Node 上の Cilium agent が BPF lookup を行い、`10.0.64.15` が VTEP endpoint の `cidr` `10.0.0.0/16` に一致することを確認します。
-3. Cilium が packet を VXLAN encapsulate します（outer dst: gateway IP `10.0.1.100`、VNI: 2、outer UDP dst: 8472）。
-4. Encapsulate された packet が Direct Connect/VPN を通って VPC に到達します。
-5. Gateway EC2 instance が port 8472 で UDP packet を受信します。
-6. Gateway が VXLAN packet を decapsulate し、内側の packet（dst: `10.0.64.15`）を取り出します。
-7. 内側の packet が gateway EC2 instance の ENI を通って VPC に転送されます。
-8. 通常の VPC routing が packet を cloud Pod に届けます。
+1. Hybrid Pod（`10.100.0.42`）がクラウド Pod（`10.0.64.15`）にパケットを送信する
+2. Hybrid Node 上の Cilium エージェントが BPF 検索を行い、`10.0.64.15` が VTEP エンドポイントの `cidr` `10.0.0.0/16` に一致することを確認する
+3. Cilium がパケットを VXLAN カプセル化する（外側の宛先: Gateway IP `10.0.1.100`、VNI: 2、外側 UDP の宛先ポート: 8472）
+4. カプセル化されたパケットが Direct Connect／VPN を通って VPC に到達する
+5. Gateway の EC2 インスタンスがポート 8472 で UDP パケットを受信する
+6. Gateway が VXLAN パケットのカプセル化を解除し、内側のパケット（宛先: `10.0.64.15`）を取り出す
+7. 内側のパケットが Gateway EC2 インスタンスの ENI を通って VPC に転送される
+8. 標準の VPC ルーティングでパケットがクラウド Pod に届く
 
-Gateway の primary ENI では、node provisioning の所有者が source/destination check を無効にする必要があります。Auto Mode と managed/self-managed の要件は上記を参照してください。route を読むだけでは、この設定を検証したことになりません。
+> Gateway の実際のプライマリ ENI では、ノードのプロビジョニング管理者が source/destination check を無効にする必要があります。上記の Auto Mode とマネージド／セルフマネージドの要件を参照してください。ルートを読み取るだけでは、この設定を確認できません。
 
-### パターン 3: Control plane から Hybrid Node 上の webhook
+### パターン 3: コントロールプレーンから Hybrid Node 上の webhook へ
 
-Mutating または validating webhook が Hybrid Node 上で動作する場合、EKS control plane から到達できる必要があります。
+Mutating webhook または validating webhook が Hybrid Node 上で稼働する場合、EKS コントロールプレーンから到達できる必要があります。
 
 ```text
 Webhook invocation → resolved remote Pod endpoint
@@ -699,126 +699,127 @@ Webhook invocation → resolved remote Pod endpoint
   → verified reverse path for the response
 ```
 
-設定済みの remote Pod network、control-plane subnet route、webhook Service/endpoint/TLS、security rule、戻り経路がすべて整合している必要があります。管理された control plane 内部が kube-proxy/iptables で実装されていると仮定しないでください。routable Pod の標準設計でも Hybrid webhook をサポートできます。この機能は gateway 専用ではありません。
+設定されたリモート Pod ネットワーク、コントロールプレーンのサブネットルート、webhook Service／endpoint／TLS、セキュリティルール、戻り経路がすべて一致している必要があります。マネージドコントロールプレーン内の kube-proxy／iptables の実装を推測しないでください。Hybrid webhook は routable native Pod 設計でもサポートできます。この機能は Gateway 専用ではありません。
 
-### パターン 4: AWS service から Hybrid Pod
+### パターン 4: AWS サービスから Hybrid Pod へ
 
-| Path | Required configuration |
+| 経路 | 必要な設定 |
 |---|---|
-| ALB/NLB IP target | 対象 Pod IP を意図した controller に登録し、LB subnet route、health check、application port、送信元 identity、戻り traffic を確認 |
-| AMP managed collector | scraper が VPC/remote Pod route と許可済み firewall port 経由で metric endpoint に到達する。Hybrid add-on guidance では private cluster endpoint access も必要 |
-| Prometheus remote_write | Prometheus/ADOT collector が AMP workspace ingestion endpoint に sample を送信する。workspace 自体が inbound scraper になるわけではない |
-| CloudWatch / trace export | 適切に設定した agent/collector が service endpoint に送信する。必要な IAM/API/DNS/egress 経路は、受信 Pod routing とは別 |
-| PrivateLink | 利用側 endpoint → provider service/LB → target。一般的な AWS service が endpoint 経由で Hybrid Pod に任意の接続を開始するわけではない |
+| ALB/NLB の IP ターゲット | 想定されたコントローラーを通じて対象 Pod IP を登録し、LB サブネットルート、ヘルスチェック、アプリケーションポート、送信元 ID、戻りトラフィックを確認する |
+| AMP マネージドコレクター | スクレイパーが VPC／リモート Pod ルートと開放済みファイアウォールポートを通ってメトリクスエンドポイントに到達する。Hybrid アドオンのガイダンスでは、プライベートクラスターエンドポイントへのアクセスも必要 |
+| Prometheus remote_write | Prometheus／ADOT コレクターがサンプルを AMP ワークスペースの取り込みエンドポイントへ送る。ワークスペース自体がインバウンドのスクレイパーになるわけではない |
+| CloudWatch／トレースのエクスポート | 適切に設定されたエージェント／コレクターがサービスエンドポイントへデータを送信する。必要な IAM/API/DNS/egress 経路は、Pod へのインバウンドルーティングとは別に必要 |
+| PrivateLink | コンシューマーエンドポイント → プロバイダーサービス／LB → そのサービス設計に従ったターゲット。一般的な AWS サービスがエンドポイント経由で任意の接続を開始し、Hybrid Pod に到達するわけではない |
 
-[Hybrid add-on guide](https://docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-add-ons.html) では、endpoint と network の前提条件を満たす場合に AMP managed collection が明示的にサポートされています。この scraper を self-managed remote_write と混同しないでください。いずれも gateway を install しただけで自動的に導入されるものではありません。
+[Hybrid アドオンガイド](https://docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-add-ons.html)では、エンドポイントとネットワークの前提条件を満たせば、AMP マネージド収集が明示的にサポートされます。このスクレイパーとセルフマネージドの remote_write を区別してください。Gateway をインストールしただけでは、どちらも有効になりません。
 
-#### 測定結果: Hybrid Pod を ALB IP target にする（2026年10月18日）
+#### 測定結果: Hybrid Pod 上の ALB IP ターゲット（2026-10-18）
 
-シミュレーション環境で測定しました（オンプレミスの代わりに TGW 経由の別 VPC を使用。gateway 1.0.2、AWS Load Balancer Controller chart 3.6.0、internal ALB）。本番でサポートされる構成ではなく、数値も保証値ではありません。
+提供された実行記録には、シミュレーション環境での観察結果が記載されています（TGW 経由の別 VPC でオンプレミスを代替、Gateway 1.0.2、AWS Load Balancer Controller chart 3.6.0、内部 ALB）。これはサポート対象の本番環境ではなく、数値も保証値ではありません。
 
-| Check | Result |
+20/20、54 s、0-of-276、1-of-191 の観察結果について、元のリクエストログやパケットキャプチャはこのドキュメントに添付されていません。これらは独立して再現可能な受け入れ試験の証拠ではなく、提供されたラボ記録の例として扱ってください。 [38 項目の native-routing テスト](12-connectivity-validation.md)は別の実験であり、これらの Gateway の結果を裏付けるものではありません。自身の Deployment では、[ネットワーク設定](02-network-configuration.md)の診断方法を使い、クラウドと Hybrid の両方のクライアントから、アプリケーションの往路と戻り経路をテストしてください。タイムスタンプ付きのクライアント結果、送信元アドレス、ターゲットのヘルス状態、ルート／Lease の変更を保存してください。
+
+| 確認項目 | 結果 |
 |---|---|
-| Target 登録 | LBC が Hybrid Pod IP（`172.17.0.202`、`172.17.0.48`）を `ip` target として登録しました。VPC 外のため `AvailabilityZone` は `all` となり、gateway 経路を通る health check は成功しました |
-| Request | VPC client → internal ALB → VPC route `172.17.0.0/16`（leader ENI）→ VXLAN → Hybrid Pod。20/20 成功 |
-| Pod 置換 | 負荷をかけたまま rollout restart を実施。新しい Pod IP への target 収束に54秒かかり、276 request 中の失敗は0件（preStop 15秒、deregistration delay 10秒） |
-| Leader 交代 | 負荷をかけた状態で leader Pod を削除。引き継ぎに4秒かかり、191 request 中1件が失敗（client に retry なし） |
+| ターゲット登録 | LBC が Hybrid Pod IP（`172.17.0.202`、`172.17.0.48`）を `ip` ターゲットとして登録。VPC 外部にあるため `AvailabilityZone` は `all`。Gateway 経路経由でヘルスチェックに成功 |
+| リクエスト | VPC クライアント → 内部 ALB → VPC ルート `172.17.0.0/16`（リーダー ENI）→ VXLAN → Hybrid Pod、20/20 |
+| Pod の置き換え | 負荷をかけたまま rollout restart を実行。新しい Pod IP に 54 s で収束し、276 件中 0 件失敗（preStop 15 s、deregistration delay 10 s） |
+| リーダーの変更 | 負荷をかけたままリーダー Pod を削除。引き継ぎは 4 s、191 件中 1 件失敗（クライアントに retry なし） |
 
-Pod IP が変わった際に target を更新するのは gateway ではなく **AWS Load Balancer Controller** です。Gateway は VPC 外の Pod IP への経路を提供するだけなので、Pod CIDR は VPC から routable である必要があります。Install 時に LBC 3.6.0 chart の `kind: List` object（IngressClassParams と IngressClass）は、client-side OpenAPI validation で `the server is currently unable to handle the request` と失敗しました。`--disable-openapi-validation` が回避策になりました。Health check interval を5秒に下げる場合は、target group の作成失敗を避けるため timeout も5秒未満にしてください。
+Pod IP が変わったときにターゲットを更新するのは Gateway ではなく、**AWS Load Balancer Controller**です。Gateway が提供するのは、VPC 外部の Pod IP への経路だけです。そのため、Pod CIDR は VPC からルーティング可能でなければなりません。インストール時、LBC 3.6.0 chart の `kind: List` オブジェクト（IngressClassParams と IngressClass）がクライアント側の OpenAPI 検証で `the server is currently unable to handle the request` エラーになりましたが、`--disable-openapi-validation` で回避できました。ヘルスチェック間隔を 5 s に下げる場合は、タイムアウトも 5 s 未満に設定してください。そうしないとターゲットグループの作成に失敗します。
 
-### パターン 5: オンプレミス client から Region Pod（逆方向）
+### パターン 5: オンプレミスクライアントからリージョン Pod へ（逆方向）
 
-オンプレミス client が load balancer 経由で Region（VPC）node 上の Pod に到達する場合です。この方向の既定経路は VPC 自身の routing であり、gateway ではありません。
+オンプレミスクライアントがロードバランサー経由で入り、リージョン（VPC）ノード上の Pod に到達するパターンです。この方向のデフォルト経路は VPC 独自のルーティングであり、Gateway ではありません。
 
-| Path | Behavior | Measured (2026-10-18) |
+| 経路 | 動作 | 測定結果（2026-10-18） |
 |---|---|---|
-| On-premises → internal ALB → VPC CNI Pod | オンプレミス DNS が ALB 名を private IP に解決します（Route 53 Resolver inbound endpoint）。traffic は DX/VPN/TGW 経由で VPC に入り、ALB が VPC CNI Pod IP に転送します。gateway は経由しません | 20/20 成功 |
-| On-premises → internal ALB → Hybrid Pod | 同じ経路に加え、gateway 経由でオンプレミスへ hairpin します。DX を2回通るため latency と転送費用が増えます | 20/20 成功 |
-| On-premises → Hybrid NodePort → VPC CNI Pod | kube-proxy が node IP に SNAT し、host routing が underlay 経由で送信します。gateway（VTEP）は使いません。Region node security group で remote node CIDR からの app port を許可する必要があります | 失敗（cluster SG は remote node CIDR からの 443 のみ許可） |
+| オンプレミス → 内部 ALB → VPC CNI Pod | オンプレミスの DNS が ALB 名をプライベート IP に解決する（Route 53 Resolver のインバウンドエンドポイント）。トラフィックは DX/VPN/TGW 経由で VPC に入り、ALB が VPC CNI Pod IP に転送する。Gateway を経由しない | 20/20 |
+| オンプレミス → 内部 ALB → Hybrid Pod | 同じ経路に加えて、Gateway 経由でオンプレミスに戻るヘアピン経路を通る。プライベート接続を双方向に通過する。このシミュレーションでは TGW を使用。本番の DX/VPN 経路についてはレイテンシーと転送コストを別途評価する必要がある | 20/20 |
+| オンプレミス → Hybrid NodePort → VPC CNI Pod | 報告されたラボ経路では、VTEP なしでノード IP の SNAT とアンダーレイルーティングを使用。この動作は Service traffic policy、kube-proxy/Cilium dataplane、masquerading 設定に依存する。実際の送信元 IP と戻りルートを確認する。ノード IP の SNAT が適用される場合は、リージョンノードのセキュリティグループでリモートノード CIDR からのアプリケーションポートを許可する必要がある | 失敗（報告されたラボのクラスター SG では、リモートノード CIDR からの 443 のみを許可） |
 
-[AWS Ingress guide](https://docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-ingress.html) は、Region 起点の traffic には Load Balancer Controller を使う ALB を、オンプレミス起点の traffic にはオンプレミス Ingress を推奨しています。Gateway では `l7Proxy=false` が必要なため、同じ installation では Cilium Ingress と Gateway API は利用できません。オンプレミスからの ingress には L4 `LoadBalancer` Service（Cilium LB IPAM/BGP）または既存の hardware LB と NodePort を検討してください。
+[AWS Ingress ガイド](https://docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-ingress.html)では、リージョンとオンプレミスを起点とするトラフィックには Load Balancer Controller を使用した ALB を、オンプレミスを起点とするトラフィックにはオンプレミス Ingress を推奨しています。Gateway では Cilium の `l7Proxy=false` が必須のため、同じインストールでは Cilium Ingress と Gateway API は利用できません。オンプレミスからの通信には、L4 の `LoadBalancer` Service（Cilium LB IPAM/BGP）か、NodePort を使う既存のハードウェア LB を検討してください。
 
-#### デモ動画: ALB IP target と逆方向の通信経路
+#### デモ動画: ALB の ip ターゲットと逆方向の経路
 
-[![V3 デモ動画: Hybrid Pod の ALB IP target とオンプレミスからの逆方向通信（無音、3分12秒）](../.gitbook/assets/en-eks-hybrid-nodes-demo-v3-alb-reverse.jpg)](https://presentation.atomai.click/eks-hybrid-nodes-1h/media/v3-alb-reverse.mp4)
+[![V3 デモ動画: Hybrid Pod 上の ALB ip ターゲットとオンプレミスからの逆方向経路（音声なし、3 分 12 秒）](../.gitbook/assets/en-eks-hybrid-nodes-demo-v3-alb-reverse.jpg)](https://presentation.atomai.click/eks-hybrid-nodes-1h/media/v3-alb-reverse.mp4)
 
-この無音動画では、負荷をかけたまま Hybrid Pod の rollout restart を行い、ALB の `ip` target が新しい Pod IP に切り替わる様子を示した後、オンプレミス host を起点とする 3 経路を試します。2026年10月18日に、シミュレーション環境で記録しました（TGW 経由でオンプレミスを模した EC2 host を使用。本番でサポートされる構成ではありません）。記録では rollout restart の50秒後に新しい Pod IP だけが healthy となり、174 request の失敗は0件でした。オンプレミスからの `/cloud` は3/3、`/hybrid` は3/3 成功し、NodePort 経路は3回すべて失敗しました。上表にある54秒、276 request、4秒、191件中1件の値は、同じ日の02:11 UTC に行った以前の測定です。全手順は[1時間セッションの資料](https://presentation.atomai.click/eks-hybrid-nodes-1h/index.html)を参照してください。
+負荷をかけたまま Hybrid Pod に rollout restart を実行し、ALB の `ip` ターゲットが新しい Pod IP に切り替わる様子を示します。その後、オンプレミスホストから始まる 3 種類の経路を試します。2026年10月18日にシミュレーション環境で記録しました（TGW 経由のオンプレミスを EC2 ホストで代替しており、サポート対象の本番環境ではありません）。記録された実行では、rollout restart の 50 s 後に新しい Pod IP だけが正常な状態となり、174 件中 0 件が失敗しました。オンプレミスからの `/cloud` は 3/3、`/hybrid` は 3/3、NodePort 経路は 3 回すべて失敗しました。上の表の 54 s、276 件、4 s、1-of-191 の数値は、同日 02:11 UTC の先行測定からのものです。全行程については[1 時間のセッション資料](https://presentation.atomai.click/eks-hybrid-nodes-1h/index.html)を参照してください。
 
-### パターン 6: Gateway あり・なしの比較
+### パターン 6: 比較 --- Gateway の使用時と未使用時
 
-Native/BGP/static routing とこの gateway は、所有者の異なる datapath です。Gateway は active-standby VXLAN hop と集約 route の自動化を追加しますが、underlay、CIDR、firewall、IAM、アプリケーションに関する責任は残ります。以下の比較と移行の節で両者の境界を説明します。どちらの方式も webhook/LB の可用性を自動的に保証しません。
+Native/BGP/静的ルーティングとこの Gateway は、それぞれ異なる管理主体のデータパスです。Gateway はアクティブ／スタンバイの VXLAN ホップと集約ルートの自動化を追加しますが、アンダーレイ、CIDR、ファイアウォール、IAM、アプリケーションに関する責任は残ります。以下の比較と移行のセクションでは、それぞれの境界を説明します。どちらの方式も webhook／LB の可用性を自動的に保証するものではありません。
 
 ---
 
-## 高可用性と failover
+## 高可用性とフェイルオーバー
 
+### Deployment アーキテクチャ
 
-### Deployment architecture
+本番環境で推奨される構成では、2 つの Gateway レプリカを Availability Zone 間に分散します。
 
-本番環境では、Availability Zone をまたいで 2 つの gateway replica を配置することを推奨します。
+![リーダーは AWS ルートと VTEP エンドポイントを管理し、スタンバイはすでにローカルトンネル状態を調整しています。AZ の配置は確認が必要です。](../.gitbook/assets/en-eks-hybrid-nodes-10-hybrid-nodes-gateway-5.png)
 
-![Leader は AWS route と VTEP endpoint を管理し、standby もローカル tunnel state を調整します。AZ をまたぐ配置は実際に確認する必要があります。](../.gitbook/assets/en-eks-hybrid-nodes-10-hybrid-nodes-gateway-5.png)
+[🔍 インタラクティブな図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-eks-hybrid-nodes-10-hybrid-nodes-gateway-5.html)
 
-[🔍 インタラクティブ図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-eks-hybrid-nodes-10-hybrid-nodes-gateway-5.html)
+### フェイルオーバーの順序
 
-### Failover の順序
+リーダー Gateway Pod が利用できなくなると（ノード障害、Pod クラッシュ、ネットワーク分断）、次の順序でフェイルオーバーが発生します。
 
-Leader gateway Pod が利用できなくなると（node failure、Pod crash、network partition など）、次の failover が発生します。
+![リーダー交代後、集約 AWS ルートが先に更新され、その後で VTEP エンドポイントが更新されます。選出設定は固定の復旧時間を保証しません。](../.gitbook/assets/en-eks-hybrid-nodes-10-hybrid-nodes-gateway-6.png)
 
-![leader が交代すると、集約 AWS route が先に更新され、その後 VTEP endpoint が更新されます。election の設定は一定の復旧時間を保証しません。](../.gitbook/assets/en-eks-hybrid-nodes-10-hybrid-nodes-gateway-6.png)
+[🔍 インタラクティブな図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-eks-hybrid-nodes-10-hybrid-nodes-gateway-6.html)
 
-[🔍 インタラクティブ図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-eks-hybrid-nodes-10-hybrid-nodes-gateway-6.html)
+### フェイルオーバーのタイムライン
 
-### Failover のタイムライン
+**過去の例示であり、測定に基づく証拠ではありません:** 以下の元の表には、再現可能なテストの記録がありません。SLO ではなく、参考情報として数値を扱ってください。現在の AWS ガイダンスでは約 3～5 秒と推定されていますが、タグ付きプロジェクト README には別の推定値が記載されています。実際のルート/API/Cilium/アプリケーションの収束時間をテストしてください。リーダーのセットアップでは、VTEP オブジェクトより**先に** VPC ルートを更新し、並行して更新するわけではありません。どちらの所要時間も、ノード、AZ、コントロールプレーンの障害時に復旧を保証するものではありません。
 
-**過去の例示であり、測定結果ではありません:** 以下の元の表には再現可能なテスト記録がありません。値は参考情報として扱い、SLO として扱わないでください。AWS の現行 guidance はおよそ 3～5 秒と見積もっていますが、tag 付き project README には異なる見積もりがあります。実際の route/API/Cilium/application の収束時間をテストしてください。Leader は並行ではなく、VPC route を更新してから VTEP object を更新します。node、AZ、control plane の障害時にどちらの時間も復旧を保証しません。
-
-| Phase | Duration | Description |
+| フェーズ | 所要時間 | 説明 |
 |-------|----------|-------------|
-| **Detection** | 0～3秒 | 現在の leader が lease を更新できず、`leaseDuration` の経過後に lease が期限切れになる |
-| **Election** | 0～1秒 | standby が次の `retryPeriod` の周期で lease を取得する |
-| **Route update** | 1～3秒 | 新しい leader が `ec2:ReplaceRoute` を呼び出し、VPC route を更新する |
-| **VTEP update** | 1～5秒 | 新しい leader が `CiliumVTEPConfig` を更新し、Cilium agent が BPF map を再読み込みする |
-| **合計** | **約5～10秒** | end-to-end failover 時間 |
+| **検出** | 0-3s | 現在のリーダーが Lease の更新に失敗し、`leaseDuration` 経過後に Lease が期限切れになる |
+| **選出** | 0-1s | 次の `retryPeriod` のタイミングでスタンバイが Lease を取得する |
+| **ルート更新** | 1-3s | 新しいリーダーが `ec2:ReplaceRoute` を呼び出して VPC ルートを更新する |
+| **VTEP 更新** | 1-5s | 新しいリーダーが `CiliumVTEPConfig` を更新し、Cilium エージェントが BPF map を再読み込みする |
+| **合計** | **約 5-10s** | エンドツーエンドのフェイルオーバー時間 |
 
-Failover 中の動作:
+フェイルオーバー中は、次の状態になります。
 
-- **VPC から Hybrid への traffic**: VPC route が更新されるまで途切れます（packet は停止した gateway の ENI に向かいます）。
-- **Hybrid から VPC への traffic**: `CiliumVTEPConfig` が更新されるまで途切れます（Cilium は旧 gateway IP に送信します）。
-- **Hybrid 内部および node/control-plane 経路**: gateway を通らない経路は、underlay、CNI、DNS、依存関係が正常な場合に限って継続できます。共有 AZ/network の障害がそれらにも影響する可能性があります。
+- **VPC から Hybrid へのトラフィック**: VPC ルートが更新されるまでドロップします（パケットが障害を起こした Gateway の ENI に送られるため）
+- **Hybrid から VPC へのトラフィック**: CiliumVTEPConfig が更新されるまでドロップします（Cilium が古い Gateway IP に送るため）
+- **Hybrid 内およびノード／コントロールプレーン経路**: Gateway を通らない経路は、それぞれのアンダーレイ、CNI、DNS、依存先が正常な場合に限り継続できます。共有 AZ／ネットワークの障害は、これらにも影響を与える可能性があります。
 
-#### デモ動画: gateway leader failover
+#### デモ動画: Gateway リーダーのフェイルオーバー
 
-[![V1 デモ動画: gateway leader failover（無音、2分58秒）](../.gitbook/assets/en-eks-hybrid-nodes-demo-v1-gateway-failover.jpg)](https://presentation.atomai.click/eks-hybrid-nodes-1h/media/v1-gateway-failover.mp4)
+[![V1 デモ動画: Gateway リーダーのフェイルオーバー（音声なし、2 分 58 秒）](../.gitbook/assets/en-eks-hybrid-nodes-demo-v1-gateway-failover.jpg)](https://presentation.atomai.click/eks-hybrid-nodes-1h/media/v1-gateway-failover.mp4)
 
-この無音動画では、leader gateway Pod を削除し、Lease の引き継ぎ、VPC route の ENI 切替、1秒間隔の probe 結果を示します。2026年10月18日に、シミュレーション環境で実際の terminal を録画しました（TGW 経由でオンプレミスを模した EC2 host を使用。本番でサポートされる構成ではありません）。記録では Lease の引き継ぎに5秒かかり、60 probe 中2件が失敗しました。動画の最後に示す10月15日の以前の3回の実行では、引き継ぎに3秒、5秒、5秒かかり、probe の失敗はそれぞれ60件中1件、60件中1件、45件中2件でした。AWS documentation のおよそ3～5秒という見積もりと同様、これらは保証値ではありません。全手順は[1時間セッションの資料](https://presentation.atomai.click/eks-hybrid-nodes-1h/index.html)を参照してください。
+リーダー Gateway Pod を削除し、Lease の引き継ぎ、VPC ルートの ENI 切り替え、1 秒間隔のプローブ結果を示す音声なし動画です。2026年10月18日にシミュレーション環境で記録した実際のターミナル画面です（TGW 経由のオンプレミスを EC2 ホストで代替しており、サポート対象の本番環境ではありません）。記録された実行では Lease の引き継ぎに 5 s かかり、60 件のプローブのうち 2 件が失敗しました。最後に示す 3 回の先行実行（2026年10月15日）は、引き継ぎ時間が 3 s、5 s、5 s、プローブの失敗数がそれぞれ 60 件中 1 件、60 件中 1 件、45 件中 2 件でした。AWS ドキュメントの約 3～5 s という推定値と同様、これらも保証値ではありません。全行程については[1 時間のセッション資料](https://presentation.atomai.click/eks-hybrid-nodes-1h/index.html)を参照してください。
 
-### 単一 gateway の障害と複数データセンター
+### 単一 Gateway の障害と複数データセンター
 
-Gateway 1.0.2 はクラスターごとに 1 組をデプロイし、active leader は 1 つです。Leader は `podCIDRs`（CSV）にある**各 CIDR**について、設定済みの各 route table に route を作成します。tunnel entry は Hybrid の `CiliumNode` ごとに管理されます。異なる Pod CIDR を持つ複数データセンター（例: DC A `10.85.0.0/16`、DC B `10.86.0.0/16`）も、それぞれの CIDR を cluster `remotePodNetworks` と gateway `podCIDRs` の両方に列挙すれば、1 つの gateway で処理できます。CIDR 範囲が連続している必要はありません。
+Gateway (1.0.2) はクラスターごとに 1 セットをデプロイし、アクティブなリーダーは 1 つです。リーダーは `podCIDRs`（CSV）内の**すべての CIDR**について、設定済みの各ルートテーブルにルートを作成します。トンネルエントリは Hybrid `CiliumNode` ごとに管理されます。各 CIDR がクラスターの `remotePodNetworks` と Gateway の `podCIDRs` の両方に記載されていれば、異なる Pod CIDR を持つデータセンター（例: DC A `10.85.0.0/16`、DC B `10.86.0.0/16`）も、1 つの Gateway で処理できます。範囲が連続している必要はありません。
 
-| Item | Details |
+| 項目 | 詳細 |
 |---|---|
-| CIDR 数 | remote Pod network CIDR は最大 15 個（EKS 上限）。CIDR ごとに各 route table の route が増えるため、route-table あたりの quota（default 50）も確認してください |
-| Throughput | すべてのデータセンターからの VPC↔Hybrid Pod traffic は 1 つの leader を通ります。active/standby では scale-out しません。instance と network performance を適切に選定してください |
-| Firewall | 各データセンターの Hybrid Node から、leader と standby の両方の node IP に UDP 8472 で到達できる必要があります |
-| データセンターごとの分離 | 1 クラスター内でデータセンターごとに別 gateway を稼働させる構成は文書化されていません。1.0.2 では Lease（`hybrid-gateway-leader`）と CiliumVTEPConfig（`hybrid-gateway`）の名前が固定されているため、複数 release は競合する可能性が高いものの、未検証です |
+| CIDR 数 | 最大 15 個のリモート Pod ネットワーク CIDR（EKS の制限）。CIDR ごとにルートテーブルあたり 1 つのルートが増えるため、ルートテーブルあたりのルートクォータ（デフォルト 50）も確認してください |
+| スループット | すべてのデータセンターからの VPC↔Hybrid Pod トラフィックが、1 つのリーダーを通ります。アクティブ／スタンバイはスケールアウトではありません。インスタンスとネットワーク性能を適切に選定してください |
+| ファイアウォール | すべてのデータセンターの Hybrid Nodes が、リーダーとスタンバイの両方のノード IP 上で UDP 8472 に到達できること |
+| データセンターごとの分離 | 1 つのクラスター内でデータセンターごとに別の Gateway を実行する方法は文書化されていません。1.0.2 では Lease（`hybrid-gateway-leader`）と CiliumVTEPConfig（`hybrid-gateway`）の名前が固定されているため、複数リリースは競合する可能性が高いです（未検証） |
 
-Gateway Pod が 1 つしかない場合や両方が停止した場合、VPC と**すべての**データセンターの Hybrid Pod CIDR 間の traffic が同時に停止します。runtime は `DeleteRoute` を呼び出さないため、VPC route は停止した ENI を指したままです。
+Gateway Pod が 1 つだけの場合にそれが停止するか、両方のレプリカが停止すると、すべてのデータセンターの VPC と Hybrid Pod CIDR の間の Pod トラフィックが同時に停止します。リーダーが 1 つ正常に稼働していれば転送はできますが、スタンバイがなければ Gateway の冗長性はありません。実行時処理は `DeleteRoute` を呼び出さないため、オペレーターまたは復旧したリーダーが変更するまで、VPC ルートは障害を起こした ENI を指したままです。
 
-| 影響を受ける経路 | 継続する経路（独自の network と DNS が正常な場合） |
+| 途絶する経路 | 維持される経路（独自のネットワークと DNS が正常な場合） |
 |---|---|
-| 双方向の VPC Pod ↔ Hybrid Pod、Hybrid Pod 上の webhook、Hybrid Pod を target とする ALB/NLB、AMP scraper から Hybrid endpoint | control plane ↔ kubelet（node CIDR 経路）、同一データセンター内の Hybrid 間通信、オンプレミス経路で routing するデータセンター間 Hybrid traffic、node IP 経路（NodePort、hostNetwork） |
+| VPC Pod ↔ Hybrid Pod（双方向）、Hybrid Pod 上の webhook、Hybrid Pod 上の ALB/NLB ターゲット、AMP スクレイパー → Hybrid エンドポイント | コントロールプレーン ↔ kubelet（ノード CIDR 経路）、単一データセンター内の Hybrid-to-Hybrid、オンプレミス経由でルーティングされるデータセンター間の Hybrid トラフィック、ノード IP 経路（NodePort、hostNetwork） |
 
-したがって、異なる AZ の適格 node 上に 2 replica を置く構成が事実上必要です。同じ Service に VPC 内の Pod も含まれる場合、target group には cloud target も入ります。そのため Hybrid target の health が落ちた後も、load balancer は cloud target を使って応答を継続できる場合があります（この組み合わせは未測定です）。
+したがって、異なる AZ にある対象ノード上で 2 つのレプリカを実行することが実質的に必須です。同じ Service に VPC 内の Pod も存在する場合、ターゲットグループにはクラウドターゲットも含まれるため、ヘルスチェックで Hybrid ターゲットが除外された後もロードバランサーはクラウドターゲット経由で応答を続けられる可能性があります（この組み合わせは測定されていません）。
 
-### Multi-AZ 配置の推奨事項
+### マルチ AZ Deployment の推奨事項
 
-Chart 1.0.2 は別々の host を要求しますが、異なる AZ への配置は必須ではなく優先設定にとどまります。AZ をまたいで適格 node を選択・provision し、実際の配置を確認してください。存在しない topology label を作ってはいけません。以前の例にある `affinity` と `topologySpreadConstraints` values は、この chart では反映されません。AZ/capacity が利用できない際に Pod が Pending となる場合も考慮し、厳密な AZ 制約が必要ならレビュー済み deployment overlay を維持してください。
+chart 1.0.2 は異なるホストへの配置を必須としますが、異なる AZ は優先するだけです。AZ 間で対象ノードを選定／プロビジョニングし、実際の配置を確認してください。偽の topology label を設定しないでください。以前の例にある `affinity` と `topologySpreadConstraints` の values は、この chart では接続されていません。AZ の制約を厳格にする必要がある場合は、レビュー済みの Deployment overlay を維持し、AZ やキャパシティが利用できない場合に Pod が Pending になることを考慮してください。
 
 ### Pod Disruption Budget
 
-次の任意 PDB は eviction API を使う自発的な eviction を制限します。Pod の直接削除、Deployment rollout、非自発的な障害は防ぎません。また、active leader を identity に基づいて維持することもありません。
+この任意の PDB は、eviction API 経由の自発的な退避を制限します。直接の Pod 削除、Deployment のロールアウト、非自発的な障害を防ぐものではなく、ID によってアクティブなリーダーを維持するものでもありません。
 
 ```yaml
 apiVersion: policy/v1
@@ -833,9 +834,9 @@ spec:
       app.kubernetes.io/name: eks-hybrid-nodes-gateway
 ```
 
-### Gateway 全停止後の復旧
+### Gateway 全体の障害からの復旧
 
-両方の gateway Pod、適格な cloud node、Lease、route target、VTEP state を確認してください。gateway の停止と、より広範な underlay/API/Cilium の障害を区別します。node IP と control plane 間の既存接続は別経路です。すべての workload で DNS や cloud 依存先が使えるとは限りません。
+両方の Gateway Pod、対象となるクラウドノード、Lease、ルートのターゲット、VTEP の状態を確認してください。Gateway の停止と、アンダーレイ/API/Cilium 全体の停止を区別してください。ノード IP とコントロールプレーン間の既存接続は別経路です。すべてのワークロードで DNS やクラウド依存サービスが利用できると仮定しないでください。
 
 ```bash
 : "${KUBE_CONTEXT:?Set the reviewed Kubernetes context}"
@@ -845,34 +846,34 @@ kubectl --context "$KUBE_CONTEXT" -n eks-hybrid-nodes-gateway   get lease hybrid
 kubectl --context "$KUBE_CONTEXT" get ciliumvtepconfig hybrid-gateway -o yaml
 ```
 
-replacement node に label を付ける前に、IAM、primary ENI の forwarding、network、chart の配置要件を満たす必要があります。leader の復旧後、VPC route ENI と双方向の application probe を再確認してください。readiness/leader metric だけでは受け入れ基準を満たしません。破壊的な failover 試験は、承認済みの時間帯に、Pod/node identity、traffic probe、復旧責任者を確認したうえで実施してください。holderIdentity から削除対象 Pod を推測してはいけません。
+ラベル付けする前に、置き換え用ノードが IAM、プライマリ ENI の転送、ネットワーク、chart の配置要件を満たしている必要があります。リーダーが復旧したら、VPC ルートの ENI と双方向のアプリケーションプローブを再確認してください。readiness／leader メトリクスだけでは受け入れ条件になりません。破壊を伴うフェイルオーバー試験は、承認された時間帯に、Pod／ノード ID、トラフィックプローブ、復旧担当者を確認してから実施してください。holderIdentity から推測して Pod の削除対象を決めないでください。
 
 ---
 
 ## 運用
 
-### 監視
+### モニタリング
 
 #### 監視する主要メトリクス
 
-Version 1.0.2 は port **10080** で `/metrics` を公開し、`/healthz` と `/readyz` は 8088 で公開します。[tag 付きのメトリクス定義](https://github.com/aws/eks-hybrid-nodes-gateway/blob/v1.0.2/internal/metrics/metrics.go) と [collector](https://github.com/aws/eks-hybrid-nodes-gateway/blob/v1.0.2/internal/metrics/collector.go) では、次の名前と型が定義されています。
+バージョン 1.0.2 はポート **10080** で `/metrics`、8088 で `/healthz` と `/readyz` を公開します。[タグ付けされたメトリクス定義](https://github.com/aws/eks-hybrid-nodes-gateway/blob/v1.0.2/internal/metrics/metrics.go)と[コレクター](https://github.com/aws/eks-hybrid-nodes-gateway/blob/v1.0.2/internal/metrics/collector.go)では、次の名前と型が定義されています。
 
-| Metric | Type | 意味 |
+| メトリクス | 型 | 解釈 |
 |---|---|---|
-| `hybrid_gateway_leader_is_active` | Gauge | この replica の leader 状態。route 設定が成功したことを示すものではありません |
-| `hybrid_gateway_hybrid_nodes_configured` | Gauge | この replica がローカルに設定した node 数 |
-| `hybrid_gateway_vxlan_tx_bytes_total`, `hybrid_gateway_vxlan_rx_bytes_total` | Counter | kernel interface の byte counter。rate を使い、reset を考慮します |
-| `hybrid_gateway_vxlan_tx_packets_total`, `hybrid_gateway_vxlan_rx_packets_total` | Counter | packet counter。application の成功を示すものではありません |
-| `hybrid_gateway_vxlan_interface_up` | Gauge | interface の状態。end-to-end の到達性を示すものではありません |
-| `hybrid_gateway_vxlan_fdb_entries`, `hybrid_gateway_vxlan_route_count` | Gauge | ローカルで観測された table の件数 |
-| `hybrid_gateway_aws_route_table_update_total`, `hybrid_gateway_aws_route_table_update_errors_total` | Counter | route 操作の成功・エラー event |
-| `hybrid_gateway_aws_route_table_update_duration_seconds`, `hybrid_gateway_leader_setup_duration_seconds` | Histogram | 処理時間の観測値。event がなければ有用な latency 推定にはなりません |
+| `hybrid_gateway_leader_is_active` | Gauge | このレプリカがリーダーである状態。ルート設定が成功した証明ではありません |
+| `hybrid_gateway_hybrid_nodes_configured` | Gauge | このレプリカがローカルで設定したノード数 |
+| `hybrid_gateway_vxlan_tx_bytes_total`, `hybrid_gateway_vxlan_rx_bytes_total` | Counter | カーネルインターフェイスのバイトカウンター。rate を使用し、リセットを考慮してください |
+| `hybrid_gateway_vxlan_tx_packets_total`, `hybrid_gateway_vxlan_rx_packets_total` | Counter | パケットカウンター。アプリケーションの成功を示すものではありません |
+| `hybrid_gateway_vxlan_interface_up` | Gauge | インターフェイスの状態。エンドツーエンドの到達性を示すものではありません |
+| `hybrid_gateway_vxlan_fdb_entries`, `hybrid_gateway_vxlan_route_count` | Gauge | ローカルで観測されたテーブルのエントリ数 |
+| `hybrid_gateway_aws_route_table_update_total`, `hybrid_gateway_aws_route_table_update_errors_total` | Counter | ルート操作の成功／エラーイベント |
+| `hybrid_gateway_aws_route_table_update_duration_seconds`, `hybrid_gateway_leader_setup_duration_seconds` | Histogram | 所要時間の観測値。イベントがなければ有用なレイテンシー推定はできません |
 
-コードでは network の `_total` メトリクスは Counter として出力されますが、説明用の表では Gauge と記載されているものがあります。`LeaderIsActive` は route/VTEP の設定完了前に true になります。また、readiness は application probe ではありません。leader が継続して不在または複数存在する場合は、scrape の状態と API error も合わせて調査してください。一時的な単一 sample だけでは split-brain の証拠になりません。
+文章の表では gauge と記載されている場合でも、コードではネットワークの `_total` メトリクスを counter として出力します。`LeaderIsActive` はルート／VTEP のセットアップが完了する前に設定され、readiness はアプリケーションのプローブではありません。リーダーが長時間不在または複数存在する場合は、スクレイプの健全性や API エラーと併せて調査してください。一時的なサンプル 1 つだけではスプリットブレインの証拠になりません。
 
 #### Prometheus ServiceMonitor
 
-chart は Service を作成しません。この別個の例では Service を作成し、ServiceMonitor を**名前付き Service port**に結び付けます。Prometheus Operator/CRD、namespace の選択、実際の `serviceMonitorSelector` はあらかじめ設定されている必要があります。例の `release` label は、利用中の stack に合わせて置き換えてください。host network の metrics port へのアクセスは、node/network control で制限します。
+chart は Service を作成しません。以下の別例では Service を作成し、ServiceMonitor を Service の**名前付きポート**に結び付けます。Prometheus Operator/CRD、namespace の選択、実際の `serviceMonitorSelector` が設定済みである必要があります。既存スタックに合うよう、例の `release` ラベルを置き換えてください。ノード／ネットワーク制御により host-network の metrics ポートへのアクセスを制限してください。
 
 ```yaml
 apiVersion: v1
@@ -913,7 +914,7 @@ spec:
     path: /metrics
 ```
 
-#### Grafana dashboard query の例
+#### Grafana ダッシュボード用のクエリ例
 
 ```promql
 # Expected steady-state leader count, scoped to this one Service scrape job.
@@ -933,25 +934,25 @@ hybrid_gateway_hybrid_nodes_configured{namespace="eks-hybrid-nodes-gateway",serv
 up{namespace="eks-hybrid-nodes-gateway",service="hybrid-gateway-metrics"}
 ```
 
-time series が欠落する場合は、target/scrape の欠落を検知する alert が必要です。series がないとき、sum が自動的に 0 になるとは限りません。alert の期間と想定 node 数は、実際の deployment に基づいて設定してください。traffic の低下は application が idle であることを示す場合があり、障害とは限りません。また、累積 error は過去の incident 後も 0 には戻りません。
+時系列が欠損している場合は absent-target／scrape のアラートが必要です。時系列がない状態での合計が、自動的に 0 になるわけではありません。アラートの期間や期待されるノード数は、実際の Deployment に基づいて決めてください。トラフィックの減少はアプリケーションがアイドル状態であることを示す場合があり、障害とは限りません。累積エラーは古いインシデントが解決した後もゼロには戻りません。
 
-#### CloudWatch との統合
+#### CloudWatch との連携
 
-EC2 の `NetworkIn`/`NetworkOut` は instance 単位の counter であり、VXLAN 専用の ENI metric ではありません。gateway の独自 metric を CloudWatch で使うには、まず namespace、dimension、unit、累積 counter の扱いを明示した collector を設定し、sample が発行されていることを確認します。put-metric-alarm command は metric を作成せず、traffic failure の証拠にもなりません。alert の設計では exporter の欠落、idle 期間、counter reset を考慮してください。
+EC2 の `NetworkIn`／`NetworkOut` はインスタンス単位のカウンターであり、VXLAN 専用の ENI メトリクスではありません。カスタム Gateway メトリクスを CloudWatch で使用するには、まず明示的な namespace、dimensions、units、累積カウンターの処理方法を設定したコレクターを構成し、その後、サンプルが公開されていることを確認してください。put-metric-alarm コマンドはメトリクスを作成せず、トラフィック障害を証明するものでもありません。アラーム設計では、エクスポーターの欠損、アイドル期間、カウンターのリセットを考慮してください。
 
-### ログ
+### ロギング
 
-取得範囲を制限してログを非公開で収集し、API/permission failure は failure として扱います。label selector では leader だけでなく両方の replica が選択されます。`holderIdentity` は必ずしも Pod 名ではありません。Version 1.0.2 で役立つ message には `Processing CiliumNode`、`Adding hybrid node to gateway`、`Remote VTEP added`、`Reconciling CiliumVTEPConfig` があります。runtime が実行しない AWS DeleteRoute 操作を想定した文言ではなく、実際の structured log を確認してください。
+非公開の場所にログを収集し、API／権限の失敗を失敗として保持してください。ラベルセレクターはリーダーだけでなく両方のレプリカを選択します。`holderIdentity` は必ずしも Pod 名ではありません。1.0.2 で役立つメッセージには `Processing CiliumNode`、`Adding hybrid node to gateway`、`Remote VTEP added`、`Reconciling CiliumVTEPConfig` があります。実行時処理では行われない AWS DeleteRoute 操作について、想定上の文言に頼らず、実際の構造化ログを使用してください。
 
-#### debug logging の有効化
+#### デバッグログを有効にする
 
-Chart 1.0.2 では `logLevel=debug` は接続されていないため、この Helm value で debug logging を有効にはできません。選択した binary がサポートする logging flag を調べ、必要な deployment overlay は明示的に管理してください。verbosity を上げる際、credential や workload payload を露出させないようにしてください。
+chart 1.0.2 は `logLevel=debug` を接続していないため、この Helm value ではデバッグを有効化できません。選択したバイナリがサポートするログフラグを調べ、必要な Deployment overlay を明示的に管理してください。ログの詳細度を上げる場合、認証情報やワークロードのペイロードを露出させないようにしてください。
 
 ### トラブルシューティング
 
-#### 問題: gateway をまたぐ Pod 間通信ができない
+#### 問題: Pod が Gateway 経由で通信できない
 
-この収集 script は API/log query に失敗すると停止します。認証または transport error を resource が存在しない状態として扱いません。共有する前に、非公開情報を含む artifact を確認し、必要に応じて redact してください。
+この収集スクリプトは API／ログのクエリが失敗すると停止します。認証／転送エラーをリソースの不在として扱いません。共有する前に、非公開の成果物を確認し、機密情報をマスキングしてください。
 
 ```bash
 #!/usr/bin/env bash
@@ -974,59 +975,59 @@ kubectl --context "$KUBE_CONTEXT" -n eks-hybrid-nodes-gateway logs \
 printf 'Private diagnostic files: %s\n' "$OUT_DIR"
 ```
 
-実際の leader の Pod node/IP、VTEP IP/MAC、primary ENI route、CiliumNode CIDR を照合します。往路・復路全体と、必須の VTEP=true/L7=false 設定を確認してください。map が見当たらないという理由だけで Cilium を再起動せず、先に version、設定、reconciliation error を調べます。
+実際のリーダーの Pod ノード／IP、VTEP IP/MAC、プライマリ ENI のルート、CiliumNode の CIDR を比較してください。戻り経路全体と、VTEP=true/L7=false の設定を確認してください。map が見つからないという理由だけで Cilium をむやみに再起動せず、まずバージョン、設定、調整エラーを確認してください。
 
-#### 問題: Security Group の設定ミス
+#### 問題: セキュリティグループの設定ミス
 
-UDP には接続 handshake がありません。`nc -uz` が成功を返しても、VXLAN traffic が到着または decapsulation された証拠にはなりません。security group、stateless NACL、オンプレミス firewall を確認し、承認された範囲で上限を設けて capture/counter を使い、underlay の両方向を調べます。物理 interface 上の capture filter は外側の UDP8472 を確認しますが、`hybrid_vxlan0` 上では内側の traffic が見えます。そのため、この interface で外側の UDP8472 を filter すると、調査対象の traffic を見落とす可能性があります。
+UDP には接続ハンドシェイクがありません。`nc -uz` が成功を報告しても、VXLAN トラフィックが到着し、カプセル化が解除されたことは証明されません。許可された範囲内で、セキュリティグループ、ステートレスな NACL、オンプレミスのファイアウォール、アンダーレイの双方向通信を、範囲を限定したキャプチャ／カウンターで確認してください。物理インターフェイスのキャプチャフィルターでは外側の UDP 8472 が見えます。`hybrid_vxlan0` 上のキャプチャでは内側のトラフィックが見えるため、このインターフェイスで外側の UDP 8472 をフィルタリングすると、診断対象のトラフィックを見逃す可能性があります。
 
-#### 問題: VPC route がない
+#### 問題: VPC ルートが見つからない
 
-設定した table ID、正確な Pod prefix、gateway の primary ENI、workload の IAM identity を確認します。operator が実行した `sts get-caller-identity` だけでは、gateway SDK がどの role を使うか分かりません。DryRun test では `DryRunOperation` と `UnauthorizedOperation` を区別し、意図した principal/parameter を使う必要があります。これは route 変更の成功を意味しません。node の属性を推定するだけではなく、実際の primary ENI の source/destination check を確認してください。
+設定済みのテーブル ID、正確な Pod プレフィックス、Gateway のプライマリ ENI、ワークロードの IAM identity を確認してください。オペレーターの `sts get-caller-identity` を実行しても、Gateway SDK がどのロールを使用しているかは証明されません。DryRun テストでは `DryRunOperation` と `UnauthorizedOperation` の結果がそれぞれ異なります。想定した principal とパラメータを使用してください。これはルート変更の成功を意味するものではありません。想定上のノード属性ではなく、実際のプライマリ ENI で source/destination check を確認してください。
 
-#### 問題: leader が頻繁に切り替わる
+#### 問題: リーダー交代が頻繁に発生する
 
-名前付き Lease、API latency/到達性、gateway node の状態、resource pressure を調べます。leader の喪失は、別の replica で route 設定が完了した証拠ではありません。readiness handler はローカルの boolean check です。API server への認証なし `wget` が TLS/authentication により失敗しても、network が停止しているとは限りません。
+指定された Lease、API のレイテンシー／到達性、Gateway ノードのヘルス状態、リソースの負荷を確認してください。リーダーを失ったことは、別のレプリカがすでにルートのセットアップを完了したことを意味しません。readiness handler が確認するのはローカルの boolean 値です。認証なしで API サーバーに wget して失敗しても、TLS／認証が原因の可能性があり、ネットワーク障害の証拠にはなりません。
 
-#### 問題: MTU に関する問題
+#### 問題: MTU の問題
 
-iproute2/iputils が実際に含まれる diagnostic image/environment を使います。BusyBox ping が iputils の `-M do` option を常にサポートするわけではありません。packet 数と timeout に上限を設け、両方の endpoint を明示して選びます。また、IPv4 ICMP payload には encapsulation の前に IP/ICMP header 用の 28 byte が必要です。ICMP reply が遮断されても、MTU を確定できるとは限りません。EC2 NIC から一律に 50 を引くより、VPN/DX encapsulation を含む end-to-end の最小 underlay MTU が重要です。
+iproute2/iputils が実際に含まれている診断用イメージ／環境を使用してください。BusyBox ping が iputils の `-M do` オプションを常にサポートするとは限りません。パケット数とタイムアウトを制限し、両端のエンドポイントを意図的に選択してください。IPv4 ICMP のペイロードにも、カプセル化の前に IP/ICMP ヘッダーの 28 バイトが必要です。ICMP 応答がブロックされても、MTU を確定的に測定することはできません。EC2 NIC の MTU から 50 を引くだけではなく、VPN/DX のカプセル化を含むエンドツーエンドの最小アンダーレイ MTU が重要です。
 
 #### トラブルシューティングの判断手順
 
-1. control plane object の両方と、cloud/Hybrid node の実際の identity を確認します。API error を保持してください。
-2. 集約 route の owner/target と、node ごとのローカル FDB/neighbor/route を別々に確認します。
-3. 外側 UDP の到達性と、primary ENI の source/destination check を確認します。
-4. AWS Cilium version、VTEP/L7 設定、現在の VTEP endpoint を確認します。
-5. 実際の webhook/LB 経路を試す前に、直接 Pod IP と ClusterIP を個別に試験します。
-6. 上限を設けた diagnostic で、MTU、packet loss、application listener/TLS、復路 routing を調べます。
+1. コントロールプレーンの両方のオブジェクトと、実際のクラウド／Hybrid Node の ID を確認し、API エラーを保持する。
+2. 集約ルートの所有権／ターゲットと、ノードごとのローカル FDB/neighbor/ルートを個別に確認する。
+3. 外側の UDP 到達性と、プライマリ ENI の source/destination check を確認する。
+4. AWS Cilium のバージョン、VTEP/L7 設定、現在の VTEP エンドポイントを確認する。
+5. Pod IP と ClusterIP を個別にテストし、その後、実際の webhook/LB 経路をテストする。
+6. 範囲を限定した診断で MTU、パケット損失、アプリケーションのリスナー／TLS、戻りルーティングを調査する。
 
 ### スケーリング
 
-#### Hybrid Node の追加
+#### Hybrid Nodes の追加
 
-各 gateway replica は、label 付けされた CiliumNode object を reconciliation し、ローカルの tunnel entry に反映します。leader は leader になった際に設定済みの集約 Pod CIDR route を管理しますが、node ごとに AWS route を追加するわけではありません。新しい node の address/CIDR と、両 replica のローカル件数を確認してください。node 数が増えただけでは throughput は決まりません。replica の追加は standby capacity を増やすものであり、active-active の負荷分散にはなりません。
+各 Gateway レプリカは、ラベル付き CiliumNode オブジェクトをローカルトンネルエントリに調整します。リーダーはリーダーになったときに、設定済みの集約 Pod CIDR ルートを管理します。新しいノードごとに AWS ルートを追加するわけではありません。新しいノードのアドレス／CIDR と、両レプリカのローカル件数を確認してください。ノード数だけではスループットは決まりません。追加レプリカが提供するのはスタンバイのキャパシティであり、アクティブ／アクティブの負荷分散ではありません。
 
-#### Gateway instance のサイズ選定
+#### Gateway インスタンスのサイズ選定
 
-peak byte rate、packets per second、同時 connection/tunnel 数、CPU、memory、障害時の余力に基づいてサイズを決めます。一度に gateway 管理下の traffic を転送するのは 1 replica だけです。
+ピーク時のバイトレート、パケット毎秒、同時接続／トンネル数、CPU、メモリ、障害時の余裕を考慮して選定してください。Gateway が管理するトラフィックを転送するのは、一度に 1 レプリカだけです。
 
-**過去のサイズ選定例:** 以下の表は元の推定値を残したもので、検証済みの node 数上限や throughput ではありません。現在の EC2 仕様を確認してください。特に c6in.2xlarge の 50 Gbps は、持続性能として確認されていない値です。
+**過去のサイズ選定例:** 次の表は元の推定値を保持したものです。ノード数のテスト済み上限や検証済みスループットではありません。最新の EC2 仕様を確認してください。特に、c6in.2xlarge の 50 Gbps という記載は、持続可能な仕様として検証されていません。
 
-| Instance Type | vCPU | Memory | Network Bandwidth | 推奨用途 |
+| インスタンスタイプ | vCPU | メモリ | ネットワーク帯域幅 | 推奨用途 |
 |---------------|------|--------|-------------------|-----------------|
-| c6i.large | 2 | 4 GiB | Up to 12.5 Gbps | 開発/テスト、Hybrid node 10 台未満 |
-| c6i.xlarge | 4 | 8 GiB | Up to 12.5 Gbps | 小規模な本番環境、10～50 node |
-| c6i.2xlarge | 8 | 16 GiB | Up to 12.5 Gbps | 中規模な本番環境、50～100 node |
-| c6i.4xlarge | 16 | 32 GiB | Up to 12.5 Gbps | 大規模な本番環境、100 node 以上 |
-| c6in.2xlarge | 8 | 16 GiB | Up to 50 Gbps | 高 throughput workload |
-| c6in.4xlarge | 16 | 32 GiB | Up to 50 Gbps | 非常に高い throughput |
+| c6i.large | 2 | 4 GiB | 最大 12.5 Gbps | 開発／テスト、Hybrid Node 10 台未満 |
+| c6i.xlarge | 4 | 8 GiB | 最大 12.5 Gbps | 小規模本番環境、10～50 台 |
+| c6i.2xlarge | 8 | 16 GiB | 最大 12.5 Gbps | 中規模本番環境、50～100 台 |
+| c6i.4xlarge | 16 | 32 GiB | 最大 12.5 Gbps | 大規模本番環境、100 台以上 |
+| c6in.2xlarge | 8 | 16 GiB | 最大 50 Gbps | 高スループットのワークロード |
+| c6in.4xlarge | 16 | 32 GiB | 最大 50 Gbps | 非常に高いスループット |
 
-> この表は capacity の保証ではありません。VXLAN 処理は CPU と memory を消費し、EC2 の burst/baseline bandwidth、PPS、traffic path の制限も適用されます。広告上の最大 network bandwidth だけで選定せず、実際の instance と packet の組み合わせを検証してください。
+> この表はキャパシティを保証するものではありません。VXLAN 処理は CPU とメモリを消費し、EC2 のバースト／ベースライン帯域幅、PPS、トラフィック経路の制限も適用されます。公称ネットワーク最大値だけで選択せず、実際のインスタンス／パケット構成を検証してください。
 
-#### Gateway capacity の計画
+#### Gateway キャパシティプランニング
 
-次の元の計算は、**未測定の計画例**として残しています。800 Mbps の計算では decimal KB/MB を使い、request ごとに各方向 10 KB と仮定しています。10 KB に request と response の両方がすでに含まれている場合、2 倍すると二重計上になります。packet size、header、peak concurrency、retry は別途考慮してください。この例から、記載された instance に持続的な余力があるとは判断できません。
+以下の元の計算は、**測定されていない計画例**として残しています。800 Mbps の計算では、十進法の KB/MB を使用し、1 リクエストあたり往復でそれぞれ 10 KB と仮定しています。10 KB にリクエストとレスポンスの両方が含まれている場合、2 倍すると二重計上になります。パケットサイズ、ヘッダー、ピーク同時実行数、リトライは別途考慮する必要があります。記載されたインスタンスに十分な持続的余裕があることを示すものではありません。
 
 ```
 Throughput estimation:
@@ -1042,9 +1043,9 @@ Required throughput:
 Recommendation: c6i.xlarge (12.5 Gbps) with comfortable headroom
 ```
 
-### Gateway の upgrade
+### Gateway のアップグレード
 
-実際に公開された release と、その chart/application contract を確認してください。この audit で検証したのは 1.0.2 です。以前の 1.1.0 command は未検証の例であり、実行済みの upgrade ではありません。管理対象の values/manifest と route inventory を非公開で backup し、Helm history を確認してから、revision 1 が適切と決めつけず正確な rollback revision を選びます。
+実際に公開されているリリースと、その chart／アプリケーションの仕様を確認してください。この監査で検証したのは 1.0.2 です。以前の 1.1.0 コマンドは未検証の例であり、実行したアップグレードではありません。所有する values／マニフェストとルートのインベントリを非公開でバックアップし、Helm の履歴を確認したうえで、revision 1 が適切だと仮定せず、正確なロールバック先を選んでください。
 
 ```bash
 : "${KUBE_CONTEXT:?Set the reviewed Kubernetes context}"
@@ -1065,11 +1066,11 @@ kubectl --context "$KUBE_CONTEXT" -n eks-hybrid-nodes-gateway \
   rollout status deployment/eks-hybrid-nodes-gateway --timeout=300s
 ```
 
-Deployment の rolling update は leader を考慮しないため、standby を先に置き換える保証はありません。Chart 1.0.2 では独自の `strategy` value は接続されていません。host anti-affinity/capacity、Lease の切り替え、route/VTEP の収束によって traffic が途切れる可能性があります。過去の 5～10 秒、40～55 秒という例は upgrade SLO ではありません。Helm rollback にも互換性のある CRD/configuration と application/route の検証が必要です。また、外部 AWS route がすべて自動で復元されるわけではありません。
+Deployment の rolling update はリーダー状態を考慮せず、スタンバイから先に置き換わる保証はありません。chart 1.0.2 はカスタム `strategy` value を接続していません。host anti-affinity／キャパシティ、Lease の変更、ルート／VTEP の収束によってトラフィックが中断する可能性があります。過去の 5～10 s や 40～55 s の例は、アップグレードの SLO ではありません。Helm rollback でも互換性のある CRD／設定と、アプリケーション／ルートの検証が必要です。外部 AWS ルートがすべて自動的に復元されるわけではありません。
 
-### Cleanup
+### クリーンアップ
 
-**Helm uninstall 後も AWS route は残ります。** install 前と削除前に table、CIDR、以前の target、現在の gateway ENI を記録します。まず gateway に依存する traffic を移行または drain してください。controller 管理下の VTEP object を変更する前に controller を停止し、object を再作成できないようにします。
+**Helm uninstall を実行しても AWS ルートは残ります。** インストール前と削除前に、テーブル、CIDR、以前のターゲット、現在の Gateway ENI を記録してください。まず Gateway に依存するトラフィックを移行／ドレインします。コントローラーが管理する VTEP オブジェクトを変更する前にコントローラーを停止し、オブジェクトが再作成されないようにしてください。
 
 ```bash
 : "${KUBE_CONTEXT:?Set the reviewed Kubernetes context}"
@@ -1082,84 +1083,84 @@ kubectl --context "$KUBE_CONTEXT" get ciliumvtepconfig hybrid-gateway -o yaml
 helm uninstall eks-hybrid-nodes-gateway -n eks-hybrid-nodes-gateway   --kube-context "$KUBE_CONTEXT" --wait --timeout=180s
 ```
 
-Gateway Pod の削除後、移行計画で必要なら以前の route target を復元します。route を削除するのは、table/CIDR/現在の target と所有者が廃止計画に一致する場合だけです。別の owner が target を変更している可能性があるため、設定済み CIDR をすべて無条件に削除してはいけません。承認された変更のたびに AWS の状態を再取得し、access/transport error と resource の不存在を区別してください。
+Gateway Pod の停止後、移行計画で必要とされる場合は以前のルートターゲットを復元してください。テーブル／CIDR／現在のターゲット／所有権が廃止計画に一致する場合にのみルートを削除します。設定された CIDR のルートをすべて無条件に削除しないでください。別の所有者がターゲットを変更している可能性があります。承認済みの変更を行うたびに AWS の状態を再取得し、アクセス／転送エラーとリソース不在を区別してください。
 
-controller が所有する `ciliumvtepconfig/hybrid-gateway` は、残る consumer/controller が所有していないことを確認してから削除します。この release の Pod Identity association/role、metrics resource、専用 capacity は、記録された infrastructure owner を通じて削除してください。Helm release を uninstall しても、課金対象 resource の削除を意味しません。namespace や node label を削除するのは、それらが専用の所有物であり、無関係な workload が残っていない場合だけです。最後に、application path、route、association、capacity の状態を検証します。
+コントローラーが管理する `ciliumvtepconfig/hybrid-gateway` は、使用中の consumer／controller が残っていないことを確認してから削除してください。このリリースの Pod Identity 関連付け／ロール、metrics リソース、専用キャパシティは、記録されたインフラストラクチャの管理者を通じて削除します。Helm release がアンインストールされたからといって、課金対象リソースがすべて削除済みとは限りません。namespace やノードラベルを削除するのは、それだけが所有対象であり、無関係なワークロードが残っていない場合に限ります。変更後のアプリケーション経路、ルート、関連付け、キャパシティを確認してください。
 
 ---
 
-## Gateway あり・なしの比較
+## 比較: Gateway の使用時と未使用時
 
 ### 機能の比較
 
-| 観点 | この gateway を使わず Pod を routing する場合 | Hybrid Nodes Gateway |
+| 考慮事項 | この Gateway を使わない routable Pod | Hybrid Nodes Gateway |
 |---|---|---|
-| Routing | BGP/static routing、または別途管理する自動化経路 | 集約 VPC route と Cilium VTEP/ローカル tunnel の reconciliation |
-| 設定 | underlay/router/CNI/address の計画 | 同じ underlay 計画に加え、適格な gateway node、IAM、AWS Cilium VTEP/L7 profile、route の所有権管理 |
-| Webhook と ALB/NLB IP target | 有効な route、remote Pod network、復路、security rule があれば利用可能 | 同じ application/control-plane の前提条件が必要。Helm を install するだけでは満たされません |
-| CNI | routable Pod に対応した設計を選択 | AWS が保守する Cilium VTEP integration が必要。L7 proxy は無効にします |
-| Capacity | 実際の router/link/CNI/host の上限 | 1 台の active gateway の capacity と、下位 link/path のすべての上限 |
-| HA | 管理対象 network と収束の設計 | active-standby Lease と route/VTEP の収束。一時的に通信が中断する可能性があります |
-| Cost | cluster/Hybrid Nodes、connectivity、infrastructure、運用 | それらに加え gateway EC2/storage、gateway node が Auto Mode 上の場合の Auto Mode fee、追加の cross-AZ traffic |
-| 削除 | 管理対象 route/resource の調整 | Helm では外部 AWS route、IAM association、専用 capacity は削除されません |
+| ルーティング | BGP/静的ルーティング、または別の管理主体による自動化経路 | 集約 VPC ルートと Cilium VTEP／ローカルトンネルの調整 |
+| セットアップ | アンダーレイ／ルーター／CNI／アドレス計画 | 同じアンダーレイ計画に加え、対象 Gateway ノード、IAM、AWS Cilium VTEP/L7 プロファイル、ルートの所有権 |
+| Webhook と ALB/NLB IP ターゲット | 有効なルート、リモート Pod ネットワーク、戻り経路、セキュリティルールがあれば使用可能 | 同じアプリケーション／コントロールプレーンの前提条件も必要。Helm をインストールするだけでは確立されない |
+| CNI | サポートされる routable-Pod 設計を選択 | L7 proxy を無効にした AWS メンテナンス版 Cilium VTEP 連携が必要 |
+| キャパシティ | 実際のルーター／リンク／CNI／ホストの制限 | アクティブな Gateway 1 台のキャパシティと、基盤となるすべてのリンク／経路の制限 |
+| HA | 管理対象のネットワーク／収束設計 | アクティブ／スタンバイ Lease とルート／VTEP の収束。一時的な中断の可能性あり |
+| コスト | クラスター／Hybrid Nodes、接続、インフラストラクチャ、運用 | これらに加え、Gateway EC2／ストレージ、Gateway ノードが Auto Mode を使う場合の Auto Mode 料金、増加する可能性がある AZ 間トラフィック |
+| 削除 | 管理対象のルート／リソースを調整 | Helm は外部 AWS ルート、IAM 関連付け、専用キャパシティを削除しない |
 
-### Gateway が適する場合
+### Gateway を使う場面
 
-AWS Cilium/VTEP profile と active-standby の経路が workload に合い、Pod route の所有権管理を簡素化できる場合に使用します。private node の到達性、MTU、CIDR、security rule、障害復旧については、引き続き network team が責任を負います。既存の native routing、互換性のない CNI/L7 要件、異なる capacity/fault domain の必要性によっては、別の設計が適する場合があります。どちらの方式も latency、availability、cost で常に優位とは限りません。
+AWS Cilium/VTEP プロファイルとアクティブ／スタンバイのホップがワークロードに適合し、Pod ルートの所有権を簡素化できる場合に使用してください。プライベートノードの到達性、MTU、CIDR、セキュリティルール、障害復旧に関するネットワークチームの責任がなくなるわけではありません。既存の native routing、互換性のない CNI/L7 要件、異なるキャパシティ／障害ドメインの要件がある場合は、別の設計が適する可能性があります。どちらの選択肢にも、レイテンシー、可用性、コスト面で普遍的な優位性はありません。
 
-### Performance の特性
+### パフォーマンス特性
 
-**以下の元の推定値は未測定の例であり、現在の benchmark 結果ではありません。** native routing にも処理/queueing delay があり、VXLAN の負荷は packet size、CPU、link の上限、offload の動作によって変わります。jumbo frame を使っても、追加 hop が影響する場合があります。
+**以下の元の推定値は未測定の例示であり、現在のベンチマーク結果ではありません。** Native routing にも処理／キューイングの遅延があり、VXLAN のコストはパケットサイズ、CPU、リンクの制限、オフロード動作に依存します。ジャンボフレームを使っていても、ホップの追加が影響する場合があります。
 
-| Metric | 元の native/BGP の例 | 元の VXLAN の例 |
+| メトリクス | Native/BGP の元の例示 | VXLAN の元の例示 |
 |---|---|---|
-| Latency overhead | 約 0 ms | 約 0.1～0.5 ms |
-| Throughput | DX/VPN bandwidth 全体 | min(gateway instance BW, DX/VPN BW) |
-| Packet overhead | この overlay では 0 byte | IPv4 VXLAN で約 50 byte |
-| Jitter | DX/VPN に依存 | DX/VPN と VXLAN 処理に依存 |
-| PPS | network により制限 | gateway CPU が上限になる場合があります |
+| レイテンシーのオーバーヘッド | 約 0 ms | 約 0.1～0.5 ms |
+| スループット | DX/VPN の全帯域幅 | min(Gateway インスタンス BW、DX/VPN BW) |
+| パケットのオーバーヘッド | このオーバーレイでは 0 bytes | IPv4 VXLAN で約 50 bytes |
+| ジッター | DX/VPN に依存 | DX/VPN に加えて VXLAN 処理の影響 |
+| PPS | ネットワークによって制限 | Gateway の CPU が制限要因となる可能性 |
 
-throughput の式は burst/baseline、PPS、CPU、application の制約を含まず、保証値として扱ってはいけません。以前の 5～10 秒という failover の値や「低い複雑さ/単一 install」という主張にも、上記の運用上の条件が適用されます。
+スループットの式では、バースト／ベースライン、PPS、CPU、アプリケーションの制約が省略されています。保証値として扱わないでください。以前のフェイルオーバー時間 5～10 s や「複雑さが低い／単一インストール」という主張にも、上記の運用上の条件が当てはまります。
 
-### 手動 routing から Gateway への移行
+### 手動ルーティングから Gateway への移行
 
-1. table/CIDR/現在の target の正確な所有権と、既存 BGP/static/NAT/CNI の状態を非公開で記録します。rollback を計画し、underlay、firewall、network overlap を検証します。
-2. 適格な gateway node、workload IAM、レビュー済み AWS Cilium VTEP/L7 profile を準備します。CNI の変更自体で traffic が中断する可能性があります。
-3. controller の install を**route を変更する切り替え**として扱います。leader が同じ CIDR に対する既存 route を置き換える可能性があります。CreateRoute が単に失敗し、古い target がそのまま残ると想定してはいけません。
-4. cloud/Hybrid の直接 IP、ClusterIP、実際の webhook/LB traffic、両方向の復路を確認します。route controller 同士が互いの変更を繰り返し上書きしないよう調整してください。
-5. 所有権を確認できた不要 resource だけを廃止します。gateway が同じ table/CIDR の route を再利用した後に、手動/BGP route をすべて削除してはいけません。
+1. テーブル／CIDR／現在のターゲットの所有権と、既存の BGP／静的／NAT／CNI の状態を非公開で記録します。ロールバックを計画し、アンダーレイ、ファイアウォール、ネットワークの重複がないことを検証します。
+2. Gateway 用ノード、ワークロード IAM、レビュー済みの AWS Cilium VTEP/L7 プロファイルを準備します。CNI の変更自体がトラフィックを中断する可能性があります。
+3. コントローラーのインストールは**ルートを変更する切り替え**として扱います。リーダーは同じ CIDR の既存ルートを置換できます。CreateRoute が単に失敗し、以前のターゲットがそのまま残ると想定しないでください。
+4. クラウド／Hybrid の直接 IP、ClusterIP、実際の webhook/LB トラフィック、双方向の戻り経路を確認します。他のルートコントローラーが互いの変更を上書きし続けないよう調整してください。
+5. 所有権が確認された古いリソースだけを廃止します。Gateway が同じテーブル／CIDR を再利用した後に、手動／BGP のルートをすべて削除しないでください。
 
-rollback では gateway controller を停止し、記録済みの以前の target と互換性のある Cilium/network configuration を復元して、traffic を再検証します。Helm rollback/uninstall だけでは外部 route の変更は元に戻りません。より具体的な route は longest-prefix の効果を伴う意図的な routing 設計であり、一般的な競合回避策ではありません。
+ロールバックでは、Gateway コントローラーを停止し、記録済みの以前のターゲットと互換性のある Cilium／ネットワーク設定を復元して、トラフィックを再検証する必要があります。Helm rollback／uninstall だけでは外部ルートの変更は取り消されません。より具体的なルートは最長一致に影響する意図的なルーティング設計であり、汎用的な競合回避策ではありません。
 
 ---
 
 ## ベストプラクティス
 
-### Security
+### セキュリティ
 
 #### 最小権限の IAM
 
-上記の 4 つの runtime action と、所有する route table に限定した policy を使用します。DeleteRoute は承認済みの cleanup owner に保持させてください。Gateway values、ServiceAccount、node label、Pod Identity association へのアクセスを制御します。host-network の NET_ADMIN は、container に `privileged: true` が設定されていなくても、特権的な infrastructure access です。
+上記の 4 つの実行時アクションと、所有対象の正確なルートテーブルポリシーを使用してください。DeleteRoute は承認済みのクリーンアップ担当者に限定します。Gateway の values、ServiceAccount、ノードラベル、Pod Identity 関連付けへのアクセスを制御してください。コンテナを `privileged: true` に設定していなくても、host-network と NET_ADMIN は特権を持つインフラストラクチャアクセスです。
 
-#### Security Group のベストプラクティス
+#### セキュリティグループのベストプラクティス
 
-実際の Hybrid node の private CIDR、必要な application port、特定の API/DNS/metrics path を指定します。NACL は stateless です。inbound UDP8472 の allow rule を 1 つ設定しただけでは、双方向で機能する policy にはなりません。node の置き換え後の address と必要な復路 traffic を確認してください。
+実際の Hybrid Node のプライベート CIDR、想定アプリケーションポート、具体的な API/DNS/metrics 経路を使用してください。NACL はステートレスです。インバウンドの UDP 8472 許可ルール 1 つだけでは、双方向で機能するポリシーを定義できません。置き換えノードのアドレスと、必要なすべての戻りトラフィックを確認してください。
 
-#### Network segmentation
+#### ネットワークのセグメンテーション
 
-Gateway は host networking を使用します。hostNetwork traffic に通常の Pod NetworkPolicy がどのように適用されるかは実装に依存し、node/ENI/firewall control の代わりにはなりません。実際の workload endpoint に対応する L3/L4 policy を適用し、NAT/encapsulation 後の source identity を検証します。CIDR selector は Kubernetes namespace を識別しません。Cilium L7 rule は、この gateway に必要な `l7Proxy=false` profile と競合します。
+Gateway は host networking で動作します。hostNetwork トラフィックに対する通常の Pod NetworkPolicy の適用方法は実装に依存するため、ノード／ENI／ファイアウォール制御の代わりにはなりません。実際のワークロードエンドポイントにサポート対象の L3/L4 ポリシーを適用し、NAT／カプセル化後の送信元 ID を確認してください。CIDR セレクターでは Kubernetes namespace を識別できません。Cilium の L7 ルールは、この Gateway で必要な `l7Proxy=false` プロファイルと競合します。
 
-### Performance
+### パフォーマンス
 
-#### Gateway instance のサイズ選定
+#### Gateway インスタンスのサイズ選定
 
-持続 bandwidth と burst allowance、PPS、packet size、CPU/memory、障害時の余力を使って選定します。以前の「使用率が 60% を超えたら upgrade、20% 未満なら縮小、25 Gbps を超える場合は c6in、最大 100 Gbps」という規則は未測定の経験則であり、capacity の保証でも最新 instance family の仕様でもありません。AWS の現行 gateway operations table では c6in.2xlarge は**最大 40 Gbps**です。以前の 50 Gbps という値は、未検証の過去の値としてのみ残しています。
+持続的な帯域幅／バースト許容量、PPS、パケットサイズ、CPU／メモリ、障害時の余裕を考慮してください。元の「60% を超えたらアップグレード、20% 未満ならダウンサイズ、25 Gbps 超／100 Gbps までは c6in」というルールは、未測定の経験則です。キャパシティの保証でも、現在のインスタンスファミリー仕様でもありません。AWS の現在の Gateway 運用表では、c6in.2xlarge のネットワーク帯域幅は**最大 40 Gbps**とされています。以前のサイズ選定表にある 50 Gbps は、過去の未検証の数値としてのみ残しています。
 
-EC2 NetworkIn/NetworkOut の Sum を interval で集計すると byte 数になります。これを interval で割ると byte/s です。これらの instance metric には他の traffic も含まれ、単独では VXLAN/application throughput を測れません。Average/Maximum の data point を持続 bit rate の保証とみなさないでください。
+EC2 の NetworkIn/NetworkOut の Sum は期間内のバイト数です。期間で割ると bytes/s になります。これらのインスタンスメトリクスには他のトラフィックも含まれるため、VXLAN／アプリケーションのスループットだけを測定することはできません。Average/Maximum のデータポイントを持続的なビットレートの保証として扱わないでください。
 
-#### Latency の監視
+#### レイテンシーのモニタリング
 
-承認済みで既存の client workload を用意し、そこに curl が install 済みであることを確認します。probe の起動時に package を install したり、`compute-type=ec2` で cloud node が選択されると想定したりしないでください。target は実際に listen している必要があります。明示的に選んだ各地点から、直接 Pod IP と ClusterIP/実際の application endpoint を分けて、次の上限付き check を実行します。`time_total` には DNS、connection/TLS、server 処理が含まれ、network RTT 単独の測定や overhead benchmark ではありません。
+curl がインストール済みの、承認された既存のクライアントワークロードを用意してください。プローブの起動時にパッケージをインストールしたり、`compute-type=ec2` でクラウドノードが選択されると仮定したりしないでください。対象のサーバーが実際に待ち受けている必要があります。この範囲を限定した確認を、明示的に選んだ各場所から、直接 Pod IP と ClusterIP／実際のアプリケーションエンドポイントに対して、それぞれ別々に実行してください。`time_total` には DNS、接続／TLS、サーバー処理が含まれます。ネットワーク RTT だけの測定やオーバーヘッドのベンチマークではありません。
 
 ```bash
 #!/usr/bin/env bash
@@ -1178,71 +1179,71 @@ for attempt in 1 2 3; do
 done
 ```
 
-### Cost
+### コスト
 
-#### Gateway の cost
+#### Gateway のコスト
 
-gateway software 自体の料金はありません。通常の cluster/Hybrid Nodes の cost に加え、EC2、storage、Auto Mode management fee（gateway node が Auto Mode 上で稼働する場合のみ）、cross-AZ data transfer、private connectivity、observability を見積もります。「同一 VPC 内」でも cross-AZ transfer が無料とは限りません。別の AZ を経由する routing で traffic charge が増える場合があります。gateway node を複数 AZ に置いても active leader は 1 台だけです。そのため、他の AZ にある Pod、ALB、scraper からの Hybrid traffic は leader の AZ に向かいます（[AWS operations guide](https://docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-gateway-operations.html)）。大量 traffic の経路では、Pod のある AZ 内から TGW/VGW 経由で出るよう、Cilium BGP で Pod CIDR を直接 routing し、webhook や低 volume の Pod-to-Pod traffic に gateway を使う方法があります。
+Gateway ソフトウェアに対する料金はありません。通常のクラスター／Hybrid Nodes の費用に加えて、EC2、ストレージ、Auto Mode 管理料金（Gateway ノードが Auto Mode 上で稼働する場合のみ）、AZ 間データ転送、プライベート接続、オブザーバビリティを計上してください。「同じ VPC 内」であっても、AZ 間転送が無料とは限りません。別の AZ 経由でルーティングすると、トラフィック料金が追加される場合があります。Gateway ノードが複数 AZ にあっても、アクティブなリーダーは 1 つだけです。そのため、他の AZ にある Pod、ALB、スクレイパーからの Hybrid トラフィックもリーダーの AZ へ流れます（[AWS の運用ガイド](https://docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-gateway-operations.html)）。大量のトラフィックについては、Cilium BGP または静的ルートを使う別の routable Pod CIDR 設計と比較してください。Gateway が所有するのは設定済みの Pod CIDR ルートと Cilium VTEP 設定です。アプリケーション、webhook、トラフィック量に基づいて経路を選択するわけではありません。native-routing の自動化と Gateway の自動化に、同じ宛先ルートを管理させないでください。組み合わせる場合は、ルーティングの所有権を明示的に分離し、往路と戻り経路を検証する必要があります。どちらの方式も、クライアント Pod と同じ AZ から通信が出ていくことを保証しません。
 
-**過去の推定値であり、現在の見積もりや実測 savings ではありません:** 以下の元の価格/割引には、確認可能な根拠がありません。参考情報として残しています。commitment 前に実使用状況と [EKS pricing page](https://aws.amazon.com/eks/pricing/)、EC2 の条件、data-transfer 経路から、日付と region を指定した見積もりを作り直してください。
+**過去の推定値であり、現在の見積もりや測定済みの節約額ではありません:** 以下の元の料金／割引には、検証に使える情報源がありません。参考として残しています。契約前に、実際の使用量と[ EKS 料金ページ](https://aws.amazon.com/eks/pricing/)、EC2 の料金条件、データ転送経路に基づいて、日付入りのリージョン別見積もりを作成してください。
 
-| Component | 元の未検証月額見積もり (us-west-2) | 備考 |
+| コンポーネント | 元の未検証の月額推定値（us-west-2） | 備考 |
 |-----------|-------------------------|-------|
-| 2x c6i.large (gateway instance) | ~$124 (各 $0.085/hr) | On-demand pricing |
-| 2x c6i.large (Reserved 1yr) | ~$78 | upfront なしの RI |
-| 2x c6i.large (Savings Plan 1yr) | ~$81 | Compute Savings Plan |
-| EBS (20 GiB gp3 x 2) | ~$3.20 | 最小限の storage |
-| Data transfer (元の仮定) | $0 | 常に正しいわけではありません。cross-AZ charge が発生する場合があります |
-| **合計 (on-demand)** | **~$127/month** | gateway instance 2 台分 |
+| 2x c6i.large（Gateway インスタンス） | 約 $124（1 台あたり $0.085/hr） | オンデマンド料金 |
+| 2x c6i.large（1 年 Reserved） | 約 $78 | 前払いなしの RI |
+| 2x c6i.large（1 年 Savings Plan） | 約 $81 | Compute Savings Plan |
+| EBS（20 GiB gp3 x 2） | 約 $3.20 | 最小限のストレージ |
+| データ転送（元の想定） | $0 | 常に適用されるわけではなく、誤った想定。AZ 間料金が発生する場合があります |
+| **合計（オンデマンド）** | **約 $127/月** | Gateway インスタンス 2 台分 |
 
-#### Cost の最適化
+#### コスト最適化のヒント
 
-実測値と standby/障害時の要件に基づいて適正化します。利用量が安定しているか、実際の契約条件はどうかを確認してから commitment discount を評価し、一定の割引があると決めつけないでください。明示した中断許容度に応じて capacity type を選びます。replica が 2 つあるから Spot が安全、またはすべての gateway deployment で中断許容度が同じ、と推定してはいけません。
+測定結果と、スタンバイ／障害時の要件に合わせてサイズを調整してください。一定の使用量と実際の契約条件に基づいて割引を評価し、固定額の節約を仮定しないでください。明示的な中断許容度に応じてキャパシティタイプを選択してください。レプリカが 2 つあるから Spot が安全だと、あるいはすべての Gateway Deployment で中断許容度が同じだと推測しないでください。
 
-### 既存の Hybrid Nodes 機能との統合
+### 既存の Hybrid Nodes 機能との連携
 
-| Feature | 必要な境界条件 |
+| 機能 | 必要な境界 |
 |---|---|
-| GPU workload | network 到達性と、driver/device plugin/GPU workload のサポートは別の要件です |
-| Placement | 対象 node に label/taint を適用します。selector は capacity を provision しません |
-| 制限された network | 必要な private/API/registry/DNS 経路を用意します。Hybrid node が AWS/control-plane dependency から完全に切り離されるわけではありません |
-| SSM / IAM Roles Anywhere | Hybrid node の credential と cloud Gateway の workload role は別です |
-| nodeadm lifecycle | node の参加と Gateway tunnel の reconciliation は別の責務です |
-| Network policy | 対応する L3/L4 動作と host-network の例外を検証します。L7 全般がサポートされるわけではありません |
-| Service と webhook | ClusterIP SNAT、route、endpoint 到達性、実際の request 経路を確認します |
-| DNS | node type が混在する場合は適切な DNS 設定が必要です。Gateway を install しても DNS が利用可能になるわけではありません |
+| GPU ワークロード | ネットワーク到達性は、ドライバー、デバイスプラグイン、GPU ワークロードのサポートとは別 |
+| 配置 | 対象ノードにラベル／taint を適用する。selector だけではキャパシティはプロビジョニングされない |
+| 制限されたネットワーク | 必要なプライベート/API/レジストリ/DNS 経路を用意する。Hybrid Nodes は AWS／コントロールプレーンの依存先から完全に切り離されているわけではない |
+| SSM / IAM Roles Anywhere | Hybrid Node の認証情報は、クラウド上の Gateway のワークロードロールとは別 |
+| nodeadm のライフサイクル | ノードの参加と Gateway のトンネル調整は、異なる責務 |
+| ネットワークポリシー | サポートされる L3/L4 の動作と host-network の例外を検証する。L7 を一律にサポートするわけではない |
+| Service と webhook | ClusterIP SNAT、ルート、エンドポイントへの到達性、実際のリクエスト経路を確認する |
+| DNS | ノードタイプが混在する場合は適切な DNS 設定が必要。Gateway のインストールだけでは DNS の可用性は確立されない |
 
-各 Gateway deployment は 1 つの EKS cluster に属します。追加 VPC からの access には、別途サポート対象の route/security/address 設計が必要です。単一の Helm release が multi-cluster や Transit Gateway routing を作ると推測してはいけません。設定した VPC prefix が VTEP の match 対象となり、Internet 向け default route が自動で作成されるわけではありません。基盤となる接続は gateway が作成しませんが、既存 DX/VPN の MTU、route、firewall を変更する必要がある場合があります。
+各 Gateway Deployment は 1 つの EKS クラスターに属します。追加の VPC からのアクセスには、別途サポートされたルート／セキュリティ／アドレス設計が必要です。1 回の Helm release でマルチクラスターまたは Transit Gateway のルーティングが作成されると推測しないでください。設定済みの VPC プレフィックスが VTEP の照合対象を決めるものであり、インターネット向けのデフォルトルートが自動的に作成されるわけではありません。Gateway は基盤接続を作成しませんが、既存の DX/VPN 設定でも MTU、ルート、ファイアウォールの変更が必要な場合があります。
 
 ---
 
 ## 参考資料
 
-### AWS documentation
+### AWS ドキュメント
 
 - [EKS Hybrid Nodes の概要](https://docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-overview.html)
-- [EKS Hybrid Nodes の networking](https://docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-networking.html)
-- [EKS Hybrid Nodes の CNI configuration](https://docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-cni.html)
-- [EKS Hybrid Nodes の troubleshooting](https://docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-troubleshooting.html)
-- [VPC route table](https://docs.aws.amazon.com/vpc/latest/userguide/VPC_Route_Tables.html)
+- [EKS Hybrid Nodes のネットワーキング](https://docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-networking.html)
+- [EKS Hybrid Nodes の CNI 設定](https://docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-cni.html)
+- [EKS Hybrid Nodes のトラブルシューティング](https://docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-troubleshooting.html)
+- [VPC ルートテーブル](https://docs.aws.amazon.com/vpc/latest/userguide/VPC_Route_Tables.html)
 - [Gateway の CNI 要件](https://docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-gateway-cni.html)
 
-### Open source
+### オープンソース
 
-- [EKS Hybrid Nodes Gateway GitHub repository](https://github.com/aws/eks-hybrid-nodes-gateway)
-- [Cilium VTEP documentation](https://docs.cilium.io/en/stable/network/vtep/)
-- [Linux VXLAN documentation](https://www.kernel.org/doc/html/latest/networking/vxlan.html)
+- [EKS Hybrid Nodes Gateway の GitHub リポジトリ](https://github.com/aws/eks-hybrid-nodes-gateway)
+- [Cilium VTEP のドキュメント](https://docs.cilium.io/en/stable/network/vtep/)
+- [Linux VXLAN のドキュメント](https://www.kernel.org/doc/html/latest/networking/vxlan.html)
 
-### 関連する内部文書
+### 関連する内部ドキュメント
 
 - [前提条件とシステム要件](./01-prerequisites.md)
-- [Network configuration](./02-network-configuration.md)
-- [Node bootstrap](./04-node-bootstrap.md)
-- [運用と保守](./08-operations.md)
-- [Bare Metal OS のセットアップ](./09-bare-metal-os-setup.md)
-- [Cilium deep dive](../networking/cilium/README.md)
+- [ネットワーク設定](./02-network-configuration.md)
+- [ノードのブートストラップ](./04-node-bootstrap.md)
+- [運用とメンテナンス](./08-operations.md)
+- [ベアメタル OS のセットアップ](./09-bare-metal-os-setup.md)
+- [Cilium の詳細](../networking/cilium/README.md)
 - [VPC CNI](../networking/01-vpc-cni.md)
 
 ---
 
-< [前へ: Bare Metal OS のセットアップ](./09-bare-metal-os-setup.md) | [目次](./README.md) >
+< [前へ: ベアメタル OS のセットアップ](./09-bare-metal-os-setup.md) | [目次](./README.md) >
