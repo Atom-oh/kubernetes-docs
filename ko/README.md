@@ -27,9 +27,10 @@
 
 ### Linux 커널
 1. [Linux 커널 개요](./kernel/README.md)
-2. [컨테이너를 지탱하는 커널 기능](./kernel/01-container-primitives.md) | [퀴즈](./quizzes/kernel/01-container-primitives-quiz.md)
-3. [커널 네트워킹 스택](./kernel/02-network-stack.md) | [퀴즈](./quizzes/kernel/02-network-stack-quiz.md)
-4. [EKS 노드 커널 튜닝](./kernel/03-eks-node-tuning.md) | [퀴즈](./quizzes/kernel/03-eks-node-tuning-quiz.md)
+2. [cat으로 파일을 읽을 때 커널이 하는 일](./kernel/00-cat-system-calls.md) | [퀴즈](./quizzes/kernel/00-cat-system-calls-quiz.md)
+3. [컨테이너를 지탱하는 커널 기능](./kernel/01-container-primitives.md) | [퀴즈](./quizzes/kernel/01-container-primitives-quiz.md)
+4. [커널 네트워킹 스택](./kernel/02-network-stack.md) | [퀴즈](./quizzes/kernel/02-network-stack-quiz.md)
+5. [EKS 노드 커널 튜닝](./kernel/03-eks-node-tuning.md) | [퀴즈](./quizzes/kernel/03-eks-node-tuning-quiz.md)
 
 ### Kubernetes 핵심 개념
 1. [Kubernetes 소개](./basics/04-kubernetes-introduction.md) | [퀴즈](./quizzes/basics/04-kubernetes-introduction-quiz.md)

@@ -27,9 +27,10 @@ This training content provides quizzes for each topic along with the learning ma
 
 ### Linux Kernel
 1. [Linux Kernel Overview](./kernel/README.md)
-2. [Kernel Features Behind Containers](./kernel/01-container-primitives.md) | [Quiz](./quizzes/kernel/01-container-primitives-quiz.md)
-3. [Kernel Networking Stack](./kernel/02-network-stack.md) | [Quiz](./quizzes/kernel/02-network-stack-quiz.md)
-4. [EKS Node Kernel Tuning](./kernel/03-eks-node-tuning.md) | [Quiz](./quizzes/kernel/03-eks-node-tuning-quiz.md)
+2. [What the Kernel Does When cat Reads a File](./kernel/00-cat-system-calls.md) | [Quiz](./quizzes/kernel/00-cat-system-calls-quiz.md)
+3. [Kernel Features Behind Containers](./kernel/01-container-primitives.md) | [Quiz](./quizzes/kernel/01-container-primitives-quiz.md)
+4. [Kernel Networking Stack](./kernel/02-network-stack.md) | [Quiz](./quizzes/kernel/02-network-stack-quiz.md)
+5. [EKS Node Kernel Tuning](./kernel/03-eks-node-tuning.md) | [Quiz](./quizzes/kernel/03-eks-node-tuning-quiz.md)
 
 ### Kubernetes Core Concepts
 1. [Introduction to Kubernetes](./basics/04-kubernetes-introduction.md) | [Quiz](./quizzes/basics/04-kubernetes-introduction-quiz.md)
