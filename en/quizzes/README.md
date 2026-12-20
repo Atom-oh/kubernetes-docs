@@ -351,3 +351,4 @@ For exercises, check the guide’s versions, prerequisites and validation scope 
 - [Kernel Features Behind Containers Quiz](./kernel/01-container-primitives-quiz.md)
 - [Kernel Networking Stack Quiz](./kernel/02-network-stack-quiz.md)
 - [EKS Node Kernel Tuning Quiz](./kernel/03-eks-node-tuning-quiz.md)
+- [Containers Share a Kernel Quiz](./kernel/04-containers-share-kernel-quiz.md)

@@ -1,0 +1,11 @@
+$ docker exec ep01-debian cat /proc/sys/fs/file-nr
+7538	0	9223372036854775807
+
+$ docker exec -d ep01-alpine python3 -c 'import os, time; fds = [os.open("/dev/null", os.O_RDONLY) for _ in range(30000)]; time.sleep(5)'
+
+$ sleep 2; docker exec ep01-debian cat /proc/sys/fs/file-nr
+37478	0	9223372036854775807
+
+$ sleep 6; docker exec ep01-debian cat /proc/sys/fs/file-nr
+7360	0	9223372036854775807
+

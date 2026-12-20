@@ -1,0 +1,4 @@
+$ docker rm -f ep01-alpine ep01-debian
+ep01-alpine
+ep01-debian
+
