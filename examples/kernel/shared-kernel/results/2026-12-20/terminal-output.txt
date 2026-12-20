@@ -1,0 +1,152 @@
+===== 00-setup =====
+$ docker version --format 'Docker Engine {{.Server.Version}} on {{.Server.Os}}/{{.Server.Arch}}'
+Docker Engine 25.0.16 on linux/arm64
+
+$ docker info --format 'runtime={{.DefaultRuntime}} cgroup=v{{.CgroupVersion}} security={{.SecurityOptions}}'
+runtime=runc cgroup=v2 security=[name=seccomp,profile=builtin name=cgroupns]
+
+$ docker run -d --name ep01-alpine python:3.12-alpine sleep 3600
+723742df953cf4524cdd449a5884f94ae147c25a9e2a3d2825fc82287eb5cc0e
+
+$ docker run -d --name ep01-debian python:3.12-slim-bookworm sleep 3600
+cea06c5c6474ea1be4ba2da2e636bef1233411f18f93f4c647a0506d6861bc3a
+
+===== 01-same-kernel =====
+$ grep PRETTY_NAME /etc/os-release; uname -r; cat /proc/sys/kernel/random/boot_id
+PRETTY_NAME="Amazon Linux 2023.12.20260622"
+6.18.35-68.127.amzn2023.aarch64
+927874f8-607d-4f6f-876d-b603ce329570
+
+$ docker exec ep01-alpine sh -c 'grep PRETTY_NAME /etc/os-release; uname -r; cat /proc/sys/kernel/random/boot_id'
+PRETTY_NAME="Alpine Linux v3.25"
+6.18.35-68.127.amzn2023.aarch64
+927874f8-607d-4f6f-876d-b603ce329570
+
+$ docker exec ep01-debian sh -c 'grep PRETTY_NAME /etc/os-release; uname -r; cat /proc/sys/kernel/random/boot_id'
+PRETTY_NAME="Debian GNU/Linux 12 (bookworm)"
+6.18.35-68.127.amzn2023.aarch64
+927874f8-607d-4f6f-876d-b603ce329570
+
+$ cat /proc/version
+Linux version 6.18.35-68.127.amzn2023.aarch64 (mockbuild@ip-10-0-62-53) (gcc (GCC) 11.5.0 20240719 (Red Hat 11.5.0-5), GNU ld version 2.41-50.amzn2023.0.5) #2 SMP Tue Jun 16 17:21:46 UTC 2026
+
+$ docker exec ep01-alpine cat /proc/version
+Linux version 6.18.35-68.127.amzn2023.aarch64 (mockbuild@ip-10-0-62-53) (gcc (GCC) 11.5.0 20240719 (Red Hat 11.5.0-5), GNU ld version 2.41-50.amzn2023.0.5) #2 SMP Tue Jun 16 17:21:46 UTC 2026
+
+$ docker exec ep01-debian cat /proc/version
+Linux version 6.18.35-68.127.amzn2023.aarch64 (mockbuild@ip-10-0-62-53) (gcc (GCC) 11.5.0 20240719 (Red Hat 11.5.0-5), GNU ld version 2.41-50.amzn2023.0.5) #2 SMP Tue Jun 16 17:21:46 UTC 2026
+
+===== 02-namespaces =====
+$ paste <(for n in /proc/self/ns/*; do readlink $n; done) <(docker exec ep01-alpine sh -c 'for n in /proc/self/ns/*; do readlink $n; done') <(docker exec ep01-debian sh -c 'for n in /proc/self/ns/*; do readlink $n; done')
+cgroup:[4026531835]	cgroup:[4026533575]	cgroup:[4026533651]
+ipc:[4026531839]	ipc:[4026533567]	ipc:[4026533649]
+mnt:[4026531832]	mnt:[4026533196]	mnt:[4026533647]
+net:[4026531833]	net:[4026533576]	net:[4026533652]
+pid:[4026531836]	pid:[4026533568]	pid:[4026533650]
+pid:[4026531836]	pid:[4026533568]	pid:[4026533650]
+time:[4026531834]	time:[4026531834]	time:[4026531834]
+time:[4026531834]	time:[4026531834]	time:[4026531834]
+user:[4026531837]	user:[4026531837]	user:[4026531837]
+uts:[4026531838]	uts:[4026533566]	uts:[4026533648]
+
+$ sh -c 'echo "pid1=$(cat /proc/1/comm) processes=$(ls /proc | grep -c ^[0-9]) interfaces=$(ls /sys/class/net | wc -l)"'
+pid1=systemd processes=539 interfaces=12
+
+$ docker exec ep01-alpine sh -c 'echo "pid1=$(cat /proc/1/comm) processes=$(ls /proc | grep -c ^[0-9]) interfaces=$(ls /sys/class/net | wc -l)"'
+pid1=sleep processes=5 interfaces=2
+
+$ docker exec ep01-debian sh -c 'echo "pid1=$(cat /proc/1/comm) processes=$(ls /proc | grep -c ^[0-9]) interfaces=$(ls /sys/class/net | wc -l)"'
+pid1=sleep processes=5 interfaces=2
+
+$ wc -l < /proc/modules; cut -d" " -f1 /proc/modules | sort | md5sum
+44
+4dbe330ae0d7e82c7c8ac8a8fdbca014  -
+
+$ docker exec ep01-alpine sh -c 'wc -l < /proc/modules; cut -d" " -f1 /proc/modules | sort | md5sum'
+44
+4dbe330ae0d7e82c7c8ac8a8fdbca014  -
+
+$ docker exec ep01-debian sh -c 'wc -l < /proc/modules; cut -d" " -f1 /proc/modules | sort | md5sum'
+44
+4dbe330ae0d7e82c7c8ac8a8fdbca014  -
+
+$ docker exec ep01-alpine sh -c 'head -3 /proc/modules | cut -d" " -f1-3'
+af_packet_diag 12288 0
+udp_diag 12288 0
+veth 36864 0
+
+$ pid=$(docker inspect -f '{{.State.Pid}}' ep01-alpine); ps -o pid,user,comm -p $pid; grep NSpid /proc/$pid/status
+    PID USER     COMMAND
+ 620177 root     sleep
+NSpid:	620177	1
+
+===== 03-shared-state =====
+$ docker exec ep01-debian cat /proc/sys/fs/file-nr
+7538	0	9223372036854775807
+
+$ docker exec -d ep01-alpine python3 -c 'import os, time; fds = [os.open("/dev/null", os.O_RDONLY) for _ in range(30000)]; time.sleep(5)'
+
+$ sleep 2; docker exec ep01-debian cat /proc/sys/fs/file-nr
+37478	0	9223372036854775807
+
+$ sleep 6; docker exec ep01-debian cat /proc/sys/fs/file-nr
+7360	0	9223372036854775807
+
+===== 04-seccomp =====
+$ grep Seccomp /proc/self/status
+Seccomp:	0
+Seccomp_filters:	0
+
+$ docker exec ep01-alpine grep Seccomp /proc/self/status
+Seccomp:	2
+Seccomp_filters:	1
+
+$ docker run --rm -v "$PWD/syscall_probe.py:/probe.py:ro" python:3.12-alpine python3 /probe.py
+arch=aarch64 kernel=6.18.35-68.127.amzn2023.aarch64 Seccomp=2
+getpid()                           -> ok (1)
+keyctl(KEYCTL_GET_KEYRING_ID)      -> EPERM (Operation not permitted)
+io_uring_setup(1)                  -> EPERM (Operation not permitted)
+userfaultfd(UFFD_USER_MODE_ONLY)   -> EPERM (Operation not permitted)
+unshare(CLONE_NEWUSER)             -> EPERM (Operation not permitted)
+
+$ docker run --rm --security-opt seccomp=unconfined -v "$PWD/syscall_probe.py:/probe.py:ro" python:3.12-alpine python3 /probe.py
+arch=aarch64 kernel=6.18.35-68.127.amzn2023.aarch64 Seccomp=0
+getpid()                           -> ok (1)
+keyctl(KEYCTL_GET_KEYRING_ID)      -> ok (440238886)
+io_uring_setup(1)                  -> ok (3)
+userfaultfd(UFFD_USER_MODE_ONLY)   -> ok (3)
+unshare(CLONE_NEWUSER)             -> ok (0)
+
+$ printf '#include <sys/syscall.h>\n' | gcc -E -dM - | grep -c '^#define __NR_'
+325
+
+===== 05-cgroup =====
+$ docker run --rm --memory 64m --memory-swap 64m --pids-limit 16 --cpus 0.5 python:3.12-alpine sh -c 'cat /sys/fs/cgroup/memory.max /sys/fs/cgroup/pids.max /sys/fs/cgroup/cpu.max'
+67108864
+16
+50000 100000
+
+$ docker run --rm --memory 64m --memory-swap 64m python:3.12-alpine python3 -c 'data = bytearray(256 * 1024 * 1024); print("allocated 256 MiB")'; echo "exit code: $?"
+exit code: 137
+
+$ sudo dmesg | grep -o 'Memory cgroup out of memory: Killed process [0-9]* ([^)]*)' | tail -1
+Memory cgroup out of memory: Killed process 622431 (python3)
+
+$ docker run --rm --pids-limit 16 python:3.12-alpine sh -c 'for i in $(seq 1 30); do sleep 2 & done; wait; echo done'
+sh: line 0: can't fork: Resource temporarily unavailable
+
+$ docker run --rm --memory 64m --memory-swap 64m --pids-limit 16 --cpus 0.5 python:3.12-alpine sh -c 'grep MemTotal /proc/meminfo; nproc; uname -r; cat /proc/sys/kernel/random/boot_id'
+MemTotal:       129545800 kB
+16
+6.18.35-68.127.amzn2023.aarch64
+927874f8-607d-4f6f-876d-b603ce329570
+
+$ grep MemTotal /proc/meminfo; nproc
+MemTotal:       129545800 kB
+16
+
+===== 06-cleanup =====
+$ docker rm -f ep01-alpine ep01-debian
+ep01-alpine
+ep01-debian
+

@@ -1,0 +1,43 @@
+$ paste <(for n in /proc/self/ns/*; do readlink $n; done) <(docker exec ep01-alpine sh -c 'for n in /proc/self/ns/*; do readlink $n; done') <(docker exec ep01-debian sh -c 'for n in /proc/self/ns/*; do readlink $n; done')
+cgroup:[4026531835]	cgroup:[4026533575]	cgroup:[4026533651]
+ipc:[4026531839]	ipc:[4026533567]	ipc:[4026533649]
+mnt:[4026531832]	mnt:[4026533196]	mnt:[4026533647]
+net:[4026531833]	net:[4026533576]	net:[4026533652]
+pid:[4026531836]	pid:[4026533568]	pid:[4026533650]
+pid:[4026531836]	pid:[4026533568]	pid:[4026533650]
+time:[4026531834]	time:[4026531834]	time:[4026531834]
+time:[4026531834]	time:[4026531834]	time:[4026531834]
+user:[4026531837]	user:[4026531837]	user:[4026531837]
+uts:[4026531838]	uts:[4026533566]	uts:[4026533648]
+
+$ sh -c 'echo "pid1=$(cat /proc/1/comm) processes=$(ls /proc | grep -c ^[0-9]) interfaces=$(ls /sys/class/net | wc -l)"'
+pid1=systemd processes=539 interfaces=12
+
+$ docker exec ep01-alpine sh -c 'echo "pid1=$(cat /proc/1/comm) processes=$(ls /proc | grep -c ^[0-9]) interfaces=$(ls /sys/class/net | wc -l)"'
+pid1=sleep processes=5 interfaces=2
+
+$ docker exec ep01-debian sh -c 'echo "pid1=$(cat /proc/1/comm) processes=$(ls /proc | grep -c ^[0-9]) interfaces=$(ls /sys/class/net | wc -l)"'
+pid1=sleep processes=5 interfaces=2
+
+$ wc -l < /proc/modules; cut -d" " -f1 /proc/modules | sort | md5sum
+44
+4dbe330ae0d7e82c7c8ac8a8fdbca014  -
+
+$ docker exec ep01-alpine sh -c 'wc -l < /proc/modules; cut -d" " -f1 /proc/modules | sort | md5sum'
+44
+4dbe330ae0d7e82c7c8ac8a8fdbca014  -
+
+$ docker exec ep01-debian sh -c 'wc -l < /proc/modules; cut -d" " -f1 /proc/modules | sort | md5sum'
+44
+4dbe330ae0d7e82c7c8ac8a8fdbca014  -
+
+$ docker exec ep01-alpine sh -c 'head -3 /proc/modules | cut -d" " -f1-3'
+af_packet_diag 12288 0
+udp_diag 12288 0
+veth 36864 0
+
+$ pid=$(docker inspect -f '{{.State.Pid}}' ep01-alpine); ps -o pid,user,comm -p $pid; grep NSpid /proc/$pid/status
+    PID USER     COMMAND
+ 620177 root     sleep
+NSpid:	620177	1
+

@@ -1,0 +1,27 @@
+$ grep Seccomp /proc/self/status
+Seccomp:	0
+Seccomp_filters:	0
+
+$ docker exec ep01-alpine grep Seccomp /proc/self/status
+Seccomp:	2
+Seccomp_filters:	1
+
+$ docker run --rm -v "$PWD/syscall_probe.py:/probe.py:ro" python:3.12-alpine python3 /probe.py
+arch=aarch64 kernel=6.18.35-68.127.amzn2023.aarch64 Seccomp=2
+getpid()                           -> ok (1)
+keyctl(KEYCTL_GET_KEYRING_ID)      -> EPERM (Operation not permitted)
+io_uring_setup(1)                  -> EPERM (Operation not permitted)
+userfaultfd(UFFD_USER_MODE_ONLY)   -> EPERM (Operation not permitted)
+unshare(CLONE_NEWUSER)             -> EPERM (Operation not permitted)
+
+$ docker run --rm --security-opt seccomp=unconfined -v "$PWD/syscall_probe.py:/probe.py:ro" python:3.12-alpine python3 /probe.py
+arch=aarch64 kernel=6.18.35-68.127.amzn2023.aarch64 Seccomp=0
+getpid()                           -> ok (1)
+keyctl(KEYCTL_GET_KEYRING_ID)      -> ok (440238886)
+io_uring_setup(1)                  -> ok (3)
+userfaultfd(UFFD_USER_MODE_ONLY)   -> ok (3)
+unshare(CLONE_NEWUSER)             -> ok (0)
+
+$ printf '#include <sys/syscall.h>\n' | gcc -E -dM - | grep -c '^#define __NR_'
+325
+

@@ -1,0 +1,24 @@
+$ grep PRETTY_NAME /etc/os-release; uname -r; cat /proc/sys/kernel/random/boot_id
+PRETTY_NAME="Amazon Linux 2023.12.20260622"
+6.18.35-68.127.amzn2023.aarch64
+927874f8-607d-4f6f-876d-b603ce329570
+
+$ docker exec ep01-alpine sh -c 'grep PRETTY_NAME /etc/os-release; uname -r; cat /proc/sys/kernel/random/boot_id'
+PRETTY_NAME="Alpine Linux v3.25"
+6.18.35-68.127.amzn2023.aarch64
+927874f8-607d-4f6f-876d-b603ce329570
+
+$ docker exec ep01-debian sh -c 'grep PRETTY_NAME /etc/os-release; uname -r; cat /proc/sys/kernel/random/boot_id'
+PRETTY_NAME="Debian GNU/Linux 12 (bookworm)"
+6.18.35-68.127.amzn2023.aarch64
+927874f8-607d-4f6f-876d-b603ce329570
+
+$ cat /proc/version
+Linux version 6.18.35-68.127.amzn2023.aarch64 (mockbuild@ip-10-0-62-53) (gcc (GCC) 11.5.0 20240719 (Red Hat 11.5.0-5), GNU ld version 2.41-50.amzn2023.0.5) #2 SMP Tue Jun 16 17:21:46 UTC 2026
+
+$ docker exec ep01-alpine cat /proc/version
+Linux version 6.18.35-68.127.amzn2023.aarch64 (mockbuild@ip-10-0-62-53) (gcc (GCC) 11.5.0 20240719 (Red Hat 11.5.0-5), GNU ld version 2.41-50.amzn2023.0.5) #2 SMP Tue Jun 16 17:21:46 UTC 2026
+
+$ docker exec ep01-debian cat /proc/version
+Linux version 6.18.35-68.127.amzn2023.aarch64 (mockbuild@ip-10-0-62-53) (gcc (GCC) 11.5.0 20240719 (Red Hat 11.5.0-5), GNU ld version 2.41-50.amzn2023.0.5) #2 SMP Tue Jun 16 17:21:46 UTC 2026
+

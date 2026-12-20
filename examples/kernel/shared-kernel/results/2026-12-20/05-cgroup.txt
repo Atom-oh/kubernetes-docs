@@ -1,0 +1,24 @@
+$ docker run --rm --memory 64m --memory-swap 64m --pids-limit 16 --cpus 0.5 python:3.12-alpine sh -c 'cat /sys/fs/cgroup/memory.max /sys/fs/cgroup/pids.max /sys/fs/cgroup/cpu.max'
+67108864
+16
+50000 100000
+
+$ docker run --rm --memory 64m --memory-swap 64m python:3.12-alpine python3 -c 'data = bytearray(256 * 1024 * 1024); print("allocated 256 MiB")'; echo "exit code: $?"
+exit code: 137
+
+$ sudo dmesg | grep -o 'Memory cgroup out of memory: Killed process [0-9]* ([^)]*)' | tail -1
+Memory cgroup out of memory: Killed process 622431 (python3)
+
+$ docker run --rm --pids-limit 16 python:3.12-alpine sh -c 'for i in $(seq 1 30); do sleep 2 & done; wait; echo done'
+sh: line 0: can't fork: Resource temporarily unavailable
+
+$ docker run --rm --memory 64m --memory-swap 64m --pids-limit 16 --cpus 0.5 python:3.12-alpine sh -c 'grep MemTotal /proc/meminfo; nproc; uname -r; cat /proc/sys/kernel/random/boot_id'
+MemTotal:       129545800 kB
+16
+6.18.35-68.127.amzn2023.aarch64
+927874f8-607d-4f6f-876d-b603ce329570
+
+$ grep MemTotal /proc/meminfo; nproc
+MemTotal:       129545800 kB
+16
+

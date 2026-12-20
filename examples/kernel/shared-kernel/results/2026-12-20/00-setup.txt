@@ -1,0 +1,12 @@
+$ docker version --format 'Docker Engine {{.Server.Version}} on {{.Server.Os}}/{{.Server.Arch}}'
+Docker Engine 25.0.16 on linux/arm64
+
+$ docker info --format 'runtime={{.DefaultRuntime}} cgroup=v{{.CgroupVersion}} security={{.SecurityOptions}}'
+runtime=runc cgroup=v2 security=[name=seccomp,profile=builtin name=cgroupns]
+
+$ docker run -d --name ep01-alpine python:3.12-alpine sleep 3600
+723742df953cf4524cdd449a5884f94ae147c25a9e2a3d2825fc82287eb5cc0e
+
+$ docker run -d --name ep01-debian python:3.12-slim-bookworm sleep 3600
+cea06c5c6474ea1be4ba2da2e636bef1233411f18f93f4c647a0506d6861bc3a
+
