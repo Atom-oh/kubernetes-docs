@@ -10,7 +10,7 @@ This document covers best practices and recommendations for successfully operati
 4. [Monitoring and Observability](#monitoring-and-observability)
 5. [Production Checklist](#production-checklist)
 
-Reviewed for Istio 1.31 on September 11, 2026. `IstioOperator` excerpts are input to `istioctl install -f`, not Kubernetes resources to apply with kubectl. Merge them into the existing installation configuration; use equivalent chart values for Helm. Most examples describe sidecars; use waypoint/Gateway API policies for ambient. Resource settings and rollout durations are starting points to validate under load.
+Reviewed for Istio 1.31 on September 11, 2026. The canary upgrade example was moved from 1.31.6 to 1.32.2 on December 19, 2026 and was not re-run. `IstioOperator` excerpts are input to `istioctl install -f`, not Kubernetes resources to apply with kubectl. Merge them into the existing installation configuration; use equivalent chart values for Helm. Most examples describe sidecars; use waypoint/Gateway API policies for ambient. Resource settings and rollout durations are starting points to validate under load.
 
 ## Performance Optimization
 
@@ -316,24 +316,24 @@ spec:
 
 #### Canary Upgrade
 
-Use the target 1.31.0 istioctl binary from the installation guide; setting a revision name does not select an image version. This example upgrades from 1.30.4, preserves the existing installation settings, and requires validating every stage. Gateways can be upgraded in place by the default profile; plan their rollout explicitly. A Helm-managed installation must use the Helm upgrade workflow.
+Use the target 1.32.2 istioctl binary from the installation guide; setting a revision name does not select an image version. This example upgrades from 1.31.6, the latest 1.31 patch, because 1.30 reached end of life on December 17, 2026, preserves the existing installation settings, and requires validating every stage. Gateways can be upgraded in place by the default profile; plan their rollout explicitly. A Helm-managed installation must use the Helm upgrade workflow.
 
 ```bash
 # 1. Install new version Control Plane
-istioctl install --set revision=1-31-0 -f existing-install.yaml
+istioctl install --set revision=1-32-2 -f existing-install.yaml
 
 # 2. Move test namespace
-kubectl label namespace test istio-injection- istio.io/rev=1-31-0 --overwrite
+kubectl label namespace test istio-injection- istio.io/rev=1-32-2 --overwrite
 kubectl rollout restart deployment -n test
 
 # 3. Move production after verification
-kubectl label namespace prod istio-injection- istio.io/rev=1-31-0 --overwrite
+kubectl label namespace prod istio-injection- istio.io/rev=1-32-2 --overwrite
 kubectl rollout restart deployment -n prod
 
 # 4. Remove previous version
 istioctl proxy-status
 # Only after every proxy/gateway has migrated; substitute the actual old revision
-istioctl uninstall --revision=1-30-4
+istioctl uninstall --revision=1-31-6
 ```
 
 ### 3. High Availability
@@ -474,7 +474,7 @@ groups:
 
 ### Pre-Installation
 
-- [ ] Verify Istio/Kubernetes/EKS support overlap (1.31 example: EKS 1.34–1.37)
+- [ ] Verify Istio/Kubernetes/EKS support overlap (1.32 example: Istio 1.33–1.37 and EKS standard support 1.35–1.37, as of December 19, 2026)
 - [ ] Select Istio version (stable version recommended)
 - [ ] Calculate resource requirements
 - [ ] Review network policies
@@ -595,7 +595,7 @@ groups:
 - [Canary Upgrades](https://istio.io/latest/docs/setup/upgrade/canary/)
 - [IstioOperator Options](https://istio.io/latest/docs/reference/config/istio.operator.v1alpha1/)
 - [Global Mesh Options](https://istio.io/latest/docs/reference/config/istio.mesh.v1alpha1/)
-- [Istio xDS metric definitions (1.31.0)](https://raw.githubusercontent.com/istio/istio/1.31.0/pilot/pkg/xds/monitoring.go)
+- [Istio xDS metric definitions (1.32.2)](https://raw.githubusercontent.com/istio/istio/1.32.2/pilot/pkg/xds/monitoring.go) (accessed 2026-12-19)
 - [Locality failover](https://istio.io/latest/docs/tasks/traffic-management/locality-load-balancing/failover/)
 - [Envoy Statistics](https://istio.io/latest/docs/ops/configuration/telemetry/envoy-stats/)
 - [Sidecar](https://istio.io/latest/docs/reference/config/networking/sidecar/)

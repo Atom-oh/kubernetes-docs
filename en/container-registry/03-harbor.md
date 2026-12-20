@@ -1,6 +1,6 @@
 # Harbor
 
-> **Last Updated**: October 16, 2026
+> **Last Updated**: December 19, 2026
 
 ## Overview
 
@@ -41,7 +41,7 @@ Harbor is an open-source, cloud-native container registry that provides enterpri
 
 ## Helm Installation
 
-The reviewed baseline on 2026-10-16 is **Harbor 2.15.4 / Helm chart 1.19.2**. Application and chart versions differ: the latest chart, 1.19.2, still defaults to appVersion 2.15.2, so a default Helm install does not include the 2.15.3 security fixes (for example, GHSA-2phj-cp9f-qq6w). This example assumes that external HA PostgreSQL, Redis and shared storage already exist; the values file does not provision them.
+The reviewed baseline on 2026-10-16 is **Harbor 2.15.4 / Helm chart 1.19.2**. Application and chart versions differ: chart 1.19.2 still defaults to appVersion 2.15.2, so a default Helm install does not include the 2.15.3 security fixes (for example, GHSA-2phj-cp9f-qq6w). Harbor 2.16.0 (released 2026-11-10; chart 1.20.0 published 2026-12-01) is newer and replaces Redis with Valkey as the cache backend, so the Redis preparation in this page has not been checked against it. This example assumes that external HA PostgreSQL, Redis and shared storage already exist; the values file does not provision them.
 
 ### Prerequisites
 
@@ -817,6 +817,7 @@ Harbor provides a comprehensive, enterprise-grade container registry solution th
 ## References
 
 - [Harbor 2.15.4 release](https://github.com/goharbor/harbor/releases/tag/v2.15.4)
+- [Harbor 2.16.0 release](https://github.com/goharbor/harbor/releases/tag/v2.16.0) (accessed 2026-12-19)
 - [Helm chart 1.19.2 values](https://github.com/goharbor/harbor-helm/blob/v1.19.2/values.yaml)
 - [Harbor 2.15.4 API schema](https://github.com/goharbor/harbor/blob/v2.15.4/api/v2.0/swagger.yaml)
 - [Project role permissions](https://goharbor.io/docs/main/administration/managing-users/user-permissions-by-role/)

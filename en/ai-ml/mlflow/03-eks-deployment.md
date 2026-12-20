@@ -1,6 +1,6 @@
 # Part 3: Deploying MLflow on EKS
 
-> **Review baseline**: MLflow 3.16.0 · community chart 1.11.7; latest release 3.17.1 checked · 2026-10-16
+> **Review baseline**: MLflow 3.16.0 · community chart 1.11.7; latest release 3.18.2 checked · 2026-12-19
 
 ## Lab Environment Setup
 

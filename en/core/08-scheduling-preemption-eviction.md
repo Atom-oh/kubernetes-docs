@@ -1,7 +1,7 @@
 # Kubernetes Scheduling, Preemption, and Eviction
 
-> **Supported Versions**: Kubernetes 1.34 - 1.37 (Descheduler v0.37 example)
-> **Last Updated**: October 16, 2026
+> **Supported Versions**: Kubernetes 1.35 - 1.37 (Descheduler v0.37 example)
+> **Last Updated**: December 19, 2026
 
 In Kubernetes, scheduling is the process of placing pods on appropriate nodes. Preemption is the process of removing lower-priority pods to make room for higher-priority pods, and eviction terminates a Pod; its workload controller may create a replacement that the scheduler places separately. In this chapter, we will learn about Kubernetes scheduling mechanisms, node selection, preemption, eviction, and scheduling optimization methods in Amazon EKS.
 

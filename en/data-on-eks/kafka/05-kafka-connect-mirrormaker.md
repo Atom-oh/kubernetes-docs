@@ -1,7 +1,7 @@
 # Part 5: Kafka Connect and MirrorMaker
 
-> **Review baseline**: Strimzi 1.3.0, Kafka 4.3.1, Debezium PostgreSQL 3.6.3.Final, Aiven S3 sink 3.4.3\
-> **Last reviewed**: October 16, 2026
+> **Review baseline**: Strimzi 1.3.0, Kafka 4.3.1, Debezium PostgreSQL 3.6.3.Final, Aiven S3 sink 3.4.6 (Kafka 4.3.1 compatibility not re-tested for 3.4.6; sha512 computed from the release zip)\
+> **Last reviewed**: December 19, 2026
 
 ## Connect workers and connectors
 
@@ -208,7 +208,7 @@ spec:
   build:
     output:
       type: docker
-      image: 123456789012.dkr.ecr.ap-northeast-2.amazonaws.com/connect-cluster:kafka4.3.1-deb3.6.3-s3-3.4.3
+      image: 123456789012.dkr.ecr.ap-northeast-2.amazonaws.com/connect-cluster:kafka4.3.1-deb3.6.3-s3-3.4.6
       pushSecret: ecr-registry-credentials
     plugins:
       - name: debezium-postgres
@@ -219,8 +219,8 @@ spec:
       - name: aiven-s3
         artifacts:
           - type: zip
-            url: https://github.com/Aiven-Open/cloud-storage-connectors-for-apache-kafka/releases/download/v3.4.3/s3-sink-connector-for-apache-kafka-3.4.3.zip
-            sha512sum: d355c7d41713dab83384a51e28b6670f63775a0aa394eb0d9e99172d862f53d9e42c54534369cdcfefadfeb4f50e7ffac2029c65dd878f0def3db33058627758
+            url: https://github.com/Aiven-Open/cloud-storage-connectors-for-apache-kafka/releases/download/v3.4.6/s3-sink-connector-for-apache-kafka-3.4.6.zip
+            sha512sum: 12d5f20afdcda112496340ddb8ce27d5ba50adc2d292148ef3bec63435c2bcb4157f9ca05e33c38905f697df025039659bc9f55091209e6f14778d71405700a2
   resources:
     requests:
       cpu: "1"
@@ -301,7 +301,7 @@ immediately adopt a changed Secret.
 
 ## Aiven S3 sink
 
-Save as `sink.yaml`. The actual 3.4.3 connector class is
+Save as `sink.yaml`. The actual 3.4.6 connector class is
 `io.aiven.kafka.connect.s3.AivenKafkaConnectS3SinkConnector`.
 The older example class `io.aiven.kafka.connect.s3.S3SinkConnector` is absent from
 that artifact. `flush.size` and `rotate.schedule.interval.ms` are also not its
@@ -497,7 +497,7 @@ successful disaster-recovery cutover.
 - [Strimzi 1.3.0 CRDs: authoritative resource fields](https://github.com/strimzi/strimzi-kafka-operator/tree/1.3.0/install/cluster-operator)
 - [Strimzi 1.3.0 deployment guide](https://strimzi.io/docs/operators/1.3.0/deploying.html)
 - [Debezium 3.6 PostgreSQL connector](https://debezium.io/documentation/reference/3.6/connectors/postgresql.html)
-- [Aiven S3 connector 3.4.3](https://github.com/Aiven-Open/cloud-storage-connectors-for-apache-kafka/blob/v3.4.3/s3-sink-connector/README.md)
+- [Aiven S3 connector 3.4.6](https://github.com/Aiven-Open/cloud-storage-connectors-for-apache-kafka/blob/v3.4.6/s3-sink-connector/README.md)
 - [ECR authorization token lifetime](https://docs.aws.amazon.com/AmazonECR/latest/APIReference/API_GetAuthorizationToken.html)
 - [Kafka 4.3.1 MirrorSourceConnector](https://github.com/apache/kafka/blob/4.3.1/connect/mirror/src/main/java/org/apache/kafka/connect/mirror/MirrorSourceConnector.java)
 - [Kafka 4.3.1 MirrorCheckpointTask](https://github.com/apache/kafka/blob/4.3.1/connect/mirror/src/main/java/org/apache/kafka/connect/mirror/MirrorCheckpointTask.java)

@@ -1,7 +1,7 @@
 # ArgoCD Projects and RBAC
 
-> **Reviewed Against**: Argo CD 3.5.2; updated to patch 3.5.5 after release-note review (examples not re-run)
-> **Last Updated**: October 16, 2026
+> **Reviewed Against**: Argo CD 3.5.2; updated to patch 3.5.13 (examples not re-run)
+> **Last Updated**: December 19, 2026
 
 ## Table of Contents
 - [AppProject Overview](#appproject-overview)
@@ -574,7 +574,7 @@ jobs:
       shell: bash
       run: |
         set -euo pipefail
-        ARGOCD_VERSION=v3.5.5
+        ARGOCD_VERSION=v3.5.13
         case "$(uname -m)" in
           x86_64) cli_arch=amd64 ;;
           aarch64|arm64) cli_arch=arm64 ;;
@@ -689,10 +689,10 @@ validate may warn that built-in role:admin is absent from user CSV. can includes
 
 ## References
 
-- [Argo CD 3.5.4 RBAC](https://github.com/argoproj/argo-cd/blob/v3.5.4/docs/operator-manual/rbac.md)
-- [Project matching and validation](https://github.com/argoproj/argo-cd/blob/v3.5.4/pkg/apis/application/v1alpha1/app_project_types.go)
-- [Source Integrity](https://github.com/argoproj/argo-cd/blob/v3.5.4/docs/user-guide/source-integrity-git-gpg.md)
-- [Project token CLI](https://github.com/argoproj/argo-cd/blob/v3.5.4/cmd/argocd/commands/project_role.go)
+- [Argo CD 3.5.13 RBAC](https://github.com/argoproj/argo-cd/blob/v3.5.13/docs/operator-manual/rbac.md)
+- [Project matching and validation](https://github.com/argoproj/argo-cd/blob/v3.5.13/pkg/apis/application/v1alpha1/app_project_types.go)
+- [Source Integrity](https://github.com/argoproj/argo-cd/blob/v3.5.13/docs/user-guide/source-integrity-git-gpg.md)
+- [Project token CLI](https://github.com/argoproj/argo-cd/blob/v3.5.13/cmd/argocd/commands/project_role.go)
 
 ## Quiz
 

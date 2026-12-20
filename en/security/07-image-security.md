@@ -1,7 +1,7 @@
 # Container Image Security
 
-> **Last Updated**: October 16, 2026
-> **Validation baseline**: Trivy 0.76.0, Trivy Operator 0.35.0/chart 0.37.0, Cosign 3.1.3, Kyverno 1.19.1, Connaisseur 3.13.0/chart 2.13.0. These are CLI/configuration baselines, not a claim of deployment testing across all Kubernetes versions.
+> **Last Updated**: December 19, 2026
+> **Validation baseline**: Trivy 0.76.0, Trivy Operator 0.37.0/chart 0.39.0, Cosign 3.1.3, Kyverno 1.19.1, Connaisseur 3.13.0/chart 2.13.0. These are CLI/configuration baselines, not a claim of deployment testing across all Kubernetes versions.
 
 Image security starts by confirming that **the built, scanned, and deployed artifact is the same**. Scanning identifies known vulnerabilities and configuration issues; signatures connect a signer to a digest. Neither guarantees application safety.
 
@@ -90,11 +90,11 @@ This is an image/filesystem scanning baseline. Do not add unsupported vulnerabil
 ```bash
 helm repo add aqua https://aquasecurity.github.io/helm-charts/
 helm repo update aqua
-helm upgrade --install trivy-operator aqua/trivy-operator   --version 0.37.0 --namespace trivy-system --create-namespace   --values trivy-operator-values.yaml
+helm upgrade --install trivy-operator aqua/trivy-operator   --version 0.39.0 --namespace trivy-system --create-namespace   --values trivy-operator-values.yaml
 kubectl get vulnerabilityreports -A
 ```
 
-Chart 0.37.0 deploys application 0.35.0. The [values file](https://github.com/Atom-oh/kubernetes-docs/blob/main/examples/security/image-security/trivy-operator-values.yaml) explicitly sets ignoreUnfixed:false. Reports are operator-generated results; do not apply a fabricated CVE/package-version manifest as scan evidence. Check the actual report schema, watched namespaces, registry credentials, scan-Job privileges, and resources. This audit rendered the chart only.
+Chart 0.39.0 deploys application 0.37.0. The [values file](https://github.com/Atom-oh/kubernetes-docs/blob/main/examples/security/image-security/trivy-operator-values.yaml) explicitly sets ignoreUnfixed:false. Reports are operator-generated results; do not apply a fabricated CVE/package-version manifest as scan evidence. Check the actual report schema, watched namespaces, registry credentials, scan-Job privileges, and resources. This audit reviewed chart 0.37.0 by rendering it; chart 0.39.0 values were checked for `ignoreUnfixed` on 2026-12-19 but not rendered.
 
 <span id="basic-scanning-vs-enhanced-scanning"></span>
 <span id="enabling-enhanced-scanning"></span>
@@ -523,7 +523,7 @@ Configure GHCR package permissions, Actions OIDC, attestation-plan support, and 
 
 - [Trivy releases](https://github.com/aquasecurity/trivy/releases/tag/v0.76.0)
 - [Trivy documentation](https://aquasecurity.github.io/trivy/)
-- [Trivy Operator chart](https://github.com/aquasecurity/trivy-operator/tree/v0.35.0/deploy/helm)
+- [Trivy Operator chart](https://github.com/aquasecurity/trivy-operator/tree/v0.37.0/deploy/helm)
 - [ECR scanning](https://docs.aws.amazon.com/AmazonECR/latest/userguide/image-scanning.html)
 - [Inspector event schemas](https://docs.aws.amazon.com/inspector/latest/user/eventbridge-integration.html)
 - [EventBridge target authorization](https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-use-resource-based.html)

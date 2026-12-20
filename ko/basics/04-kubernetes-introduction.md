@@ -1,9 +1,9 @@
 # Kubernetes 소개
 
-> **지원 버전**: Upstream Kubernetes 1.35–1.37; EKS 표준 지원 1.34–1.37 (2026-10-12 기준)
-> **마지막 업데이트**: 2026년 10월 12일
+> **지원 버전**: Upstream Kubernetes 1.36–1.38; EKS 표준 지원 1.35–1.37 (2026-12-19 기준)
+> **마지막 업데이트**: 2026년 12월 19일
 
-Kubernetes 프로젝트는 최신 세 마이너 버전(1.35–1.37)의 릴리스 브랜치를 유지합니다. upstream 1.34는 유지 관리 모드로 **2026년 10월 27일** 지원 종료(EOL) 전까지 패치 릴리스를 계속 받지만, 해당 날짜는 EKS의 AWS 지원 종료일과 다릅니다. EKS 지원 대상·기간은 [AWS 수명 주기 문서](https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions.html)에서 확인하세요.
+Kubernetes 프로젝트는 최신 세 마이너 버전(1.36–1.38)의 릴리스 브랜치를 유지합니다. upstream 1.35는 **2027년 2월 28일** 지원 종료(EOL)까지 패치 릴리스를 계속 받으며, upstream 1.34는 **2026년 10월 27일**에 지원이 종료되었습니다. 이 upstream 날짜는 EKS의 AWS 지원 종료일과 다릅니다. EKS 지원 대상·기간은 [AWS 수명 주기 문서](https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions.html)에서 확인하세요. 2026-12-19 기준 EKS 1.34는 표준 지원 종료일(2026-12-02) 이후 확장 지원 상태입니다.
 
 Kubernetes(K8s)는 컨테이너화된 애플리케이션의 배포, 확장 및 관리를 자동화하는 오픈소스 컨테이너 오케스트레이션 플랫폼입니다. 이 문서에서는 Kubernetes의 기본 개념, 아키텍처, 주요 구성 요소 및 기능에 대해 설명합니다.
 
@@ -1816,6 +1816,9 @@ Kubernetes는 계속 발전하고 있으며, 클라우드 네이티브 애플리
 * [Kubernetes Patterns](https://www.oreilly.com/library/view/kubernetes-patterns/9781492050278/)
 
 ## 검증 참고 자료
+
+- https://kubernetes.io/releases/ (2026-12-19 확인)
+- https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions.html (2026-12-19 확인)
 
 - https://kubernetes.io/releases/version-skew-policy/
 - https://kubernetes.io/docs/tasks/tools/install-kubectl-windows/

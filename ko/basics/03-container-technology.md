@@ -1,6 +1,6 @@
 # 컨테이너 기술
 
-> **지원 버전**: 유지 관리 중인 Linux Docker/CRI 릴리스; Kubernetes CRI v1; Node.js 24 빌드 예제 **마지막 업데이트**: 2026년 10월 16일
+> **지원 버전**: 유지 관리 중인 Linux Docker/CRI 릴리스; Kubernetes CRI v1; Node.js 24 빌드 예제 **마지막 업데이트**: 2026년 12월 19일
 
 컨테이너는 애플리케이션과 그 종속성을 함께 패키징하여 다양한 환경에서 일관되게 실행할 수 있게 해주는 기술입니다. 이 문서에서는 컨테이너의 기본 개념, 작동 원리, 그리고 Kubernetes와의 관계에 대해 설명합니다.
 
@@ -359,7 +359,7 @@ docker run -v /host/path:/container/path:ro nginx
 1. **취약점 스캐닝**: Trivy, Clair 등의 도구로 이미지 취약점 검사
 2. **신뢰할 수 있는 기본 이미지**: 공식 이미지 또는 검증된 이미지 사용
 3. **최소 권한 원칙**: 필요한 패키지와 권한만 포함
-4. **이미지 서명**: Cosign 등 유지 관리되는 이미지 서명 절차를 사용합니다. Docker Content Trust는 종료 예정이며 Docker Notary v1 서비스 종료 예정일은 2026-12-08입니다.
+4. **이미지 서명**: Cosign 등 유지 관리되는 이미지 서명 절차를 사용합니다. Docker Content Trust는 종료 예정이며 Docker Notary v1 서비스 종료 예정일은 2026-12-08이었습니다(2026-12-19 기준 경과. Docker 문서는 미래 시제로 되어 있으므로 현재 상태를 확인한 뒤 의존하세요).
 
 ### 런타임 보안
 
@@ -721,6 +721,8 @@ AWS의 관리형 컨테이너 이미지 레지스트리 서비스입니다.
 * [AWS 컨테이너 서비스](https://aws.amazon.com/containers/)
 
 ## 검증 참고 자료
+
+- https://docs.docker.com/engine/security/trust/ (2026-12-19 확인)
 
 - https://kubernetes.io/docs/setup/production-environment/container-runtimes/
 - https://docs.docker.com/reference/cli/docker/container/pause/

@@ -1,7 +1,7 @@
 # Feature Flags and OpenFeature
 
-> **Review baseline**: flagd 0.16.3, OpenFeature Operator 0.9.3, Flagger 1.45.0; SDK versions are pinned in their examples
-> **Last Updated**: September 11, 2026
+> **Review baseline**: flagd 0.16.3, OpenFeature Operator 0.9.4, Flagger 1.45.0; SDK versions are pinned in their examples
+> **Last Updated**: December 19, 2026
 
 Feature flags separate code deployment from runtime feature exposure. This guide covers OpenFeature, flagd, Kubernetes Operator configuration, SDK integration, and GitOps workflows. Changes depend on synchronization and consumer state; they do not guarantee instantaneous rollback.
 
@@ -198,7 +198,7 @@ separate `openfeature/flagd` chart exists. After installing the Operator, config
 Pod injection or a `Flagd` resource to create an evaluation service. Prepare
 [cert-manager](../security/10-cert-manager.md) for the webhook certificates first.
 
-Save `openfeature-values.yaml`. Operator `v0.9.3` defaults to flagd `v0.16.2`; this
+Save `openfeature-values.yaml`. Operator `v0.9.4` defaults to flagd `v0.16.2`; this
 example pins both the sidecar and shared-deployment images to `v0.16.3`. Resource
 values are a lab starting point, not measured production sizing.
 
@@ -224,7 +224,7 @@ flagdConfiguration:
 helm repo add openfeature https://open-feature.github.io/open-feature-operator/
 helm repo update
 helm upgrade --install open-feature-operator openfeature/open-feature-operator \
-  --version v0.9.3 \
+  --version v0.9.4 \
   --namespace open-feature-operator-system --create-namespace \
   -f openfeature-values.yaml --wait --timeout 5m
 ```
@@ -1204,7 +1204,7 @@ patches:
             - 95
 ```
 
-Render both configurations with Kustomize 5.8.1 and review the complete output before deployment.
+Render both configurations with Kustomize 5.8.3 and review the complete output before deployment.
 
 ```bash
 kustomize build overlays/dev/feature-flags
@@ -1316,8 +1316,8 @@ jobs:
         python-version: '3.12'
     - name: Install pinned tools and schemas
       run: |
-        curl -fsSL https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2Fv5.8.1/kustomize_v5.8.1_linux_amd64.tar.gz -o kustomize.tgz
-        echo '029a7f0f4e1932c52a0476cf02a0fd855c0bb85694b82c338fc648dcb53a819d  kustomize.tgz' | sha256sum --check
+        curl -fsSL https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2Fv5.8.3/kustomize_v5.8.3_linux_amd64.tar.gz -o kustomize.tgz
+        echo 'cb9e31198d3f63b44848bd0afc4c8efc56e6cfef9c93a4a39a211940e6decd61  kustomize.tgz' | sha256sum --check
         tar -xzf kustomize.tgz kustomize
         mkdir -p .flag-schemas rendered
         curl -fsSL https://raw.githubusercontent.com/open-feature/flagd-schemas/58d732724359b272001ee6a5b8b7a96c549397e4/json/flags.json -o .flag-schemas/flags.json
@@ -1907,7 +1907,7 @@ traffic percentage, and evaluation counts are not unique-user counts.
 
 - [flagd definitions and targeting](https://flagd.dev/reference/flag-definitions/)
 - [flagd monitoring and initial readiness](https://flagd.dev/reference/monitoring/)
-- [Operator 0.9.3 configuration and CRDs](https://github.com/open-feature/open-feature-operator/tree/v0.9.3/docs)
+- [Operator 0.9.4 configuration and CRDs](https://github.com/open-feature/open-feature-operator/tree/v0.9.4/docs)
 
 - [OpenFeature Specification](https://openfeature.dev/specification/)
 - [OpenFeature SDK Documentation](https://openfeature.dev/docs/reference/intro/)

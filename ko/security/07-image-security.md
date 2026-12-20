@@ -1,7 +1,7 @@
 # 컨테이너 이미지 보안
 
-> **마지막 업데이트**: 2026년 10월 16일
-> **검증 기준**: Trivy 0.76.0, Trivy Operator 0.35.0/chart 0.37.0, Cosign 3.1.3, Kyverno 1.19.1, Connaisseur 3.13.0/chart 2.13.0. CLI·설정 검증 기준이며 모든 Kubernetes 버전에서 배포를 시험했다는 뜻은 아닙니다.
+> **마지막 업데이트**: 2026년 12월 19일
+> **검증 기준**: Trivy 0.76.0, Trivy Operator 0.37.0/chart 0.39.0, Cosign 3.1.3, Kyverno 1.19.1, Connaisseur 3.13.0/chart 2.13.0. CLI·설정 검증 기준이며 모든 Kubernetes 버전에서 배포를 시험했다는 뜻은 아닙니다.
 
 이미지 보안은 **빌드한 이미지, 검사한 이미지, 배포하는 이미지가 같은 artifact인지** 확인하는 데서 시작합니다. 스캔은 알려진 취약점과 구성 문제를 찾고, 서명은 서명자와 digest의 연결을 검증합니다. 어느 하나도 애플리케이션이 안전하다는 보증은 아닙니다.
 
@@ -90,11 +90,11 @@ vulnerability:
 ```bash
 helm repo add aqua https://aquasecurity.github.io/helm-charts/
 helm repo update aqua
-helm upgrade --install trivy-operator aqua/trivy-operator   --version 0.37.0 --namespace trivy-system --create-namespace   --values trivy-operator-values.yaml
+helm upgrade --install trivy-operator aqua/trivy-operator   --version 0.39.0 --namespace trivy-system --create-namespace   --values trivy-operator-values.yaml
 kubectl get vulnerabilityreports -A
 ```
 
-chart 0.37.0의 application 버전은 0.35.0입니다. [values 파일](https://github.com/Atom-oh/kubernetes-docs/blob/main/examples/security/image-security/trivy-operator-values.yaml)은 `ignoreUnfixed: false`를 명시합니다. Report는 operator가 생성하는 결과이며 가짜 CVE·package version을 넣은 매니페스트를 배포하지 않습니다. 실제 report schema, 대상 namespace, registry credential, scan Job 권한과 자원을 확인하세요. 이 감사에서는 Helm 렌더링만 수행했습니다.
+chart 0.39.0의 application 버전은 0.37.0입니다. [values 파일](https://github.com/Atom-oh/kubernetes-docs/blob/main/examples/security/image-security/trivy-operator-values.yaml)은 `ignoreUnfixed: false`를 명시합니다. Report는 operator가 생성하는 결과이며 가짜 CVE·package version을 넣은 매니페스트를 배포하지 않습니다. 실제 report schema, 대상 namespace, registry credential, scan Job 권한과 자원을 확인하세요. 이 감사에서는 chart 0.37.0을 렌더링하여 검토했고, chart 0.39.0은 2026-12-19에 `ignoreUnfixed` values만 확인했으며 렌더링하지 않았습니다.
 
 <span id="기본-스캐닝-vs-향상된-스캐닝"></span>
 <span id="향상된-스캐닝-활성화"></span>
@@ -523,7 +523,7 @@ GHCR package 권한, Actions OIDC, attestation plan, registry connectivity를 �
 
 - [Trivy releases](https://github.com/aquasecurity/trivy/releases/tag/v0.76.0)
 - [Trivy documentation](https://aquasecurity.github.io/trivy/)
-- [Trivy Operator chart](https://github.com/aquasecurity/trivy-operator/tree/v0.35.0/deploy/helm)
+- [Trivy Operator chart](https://github.com/aquasecurity/trivy-operator/tree/v0.37.0/deploy/helm)
 - [ECR scanning](https://docs.aws.amazon.com/AmazonECR/latest/userguide/image-scanning.html)
 - [Inspector event schemas](https://docs.aws.amazon.com/inspector/latest/user/eventbridge-integration.html)
 - [EventBridge target authorization](https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-use-resource-based.html)

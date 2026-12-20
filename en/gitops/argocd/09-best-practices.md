@@ -1,7 +1,7 @@
 # ArgoCD Best Practices
 
-> **Review baseline**: Argo CD 3.5.2 / Helm Chart 10.8.4 / Kustomize 5.8.1; manifest examples updated to patch 3.5.5 (still bundles Kustomize 5.8.1) after release-note review (examples not re-run)
-> **Last Updated**: October 16, 2026
+> **Review baseline**: Argo CD 3.5.2 / Helm Chart 10.8.4 / Kustomize 5.8.1; manifest examples updated to patch 3.5.13 (3.5.13 bundles Kustomize 5.8.3; examples not re-run)
+> **Last Updated**: December 19, 2026
 
 ## Table of Contents
 
@@ -205,8 +205,8 @@ jobs:
           mkdir -p "$tool_dir"
           cd "$tool_dir"
           curl -fsSL -o kustomize.tar.gz \
-            https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize/v5.8.1/kustomize_v5.8.1_linux_amd64.tar.gz
-          echo "029a7f0f4e1932c52a0476cf02a0fd855c0bb85694b82c338fc648dcb53a819d  kustomize.tar.gz" | sha256sum -c -
+            https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize/v5.8.3/kustomize_v5.8.3_linux_amd64.tar.gz
+          echo "cb9e31198d3f63b44848bd0afc4c8efc56e6cfef9c93a4a39a211940e6decd61  kustomize.tar.gz" | sha256sum -c -
           tar -xzf kustomize.tar.gz kustomize
           echo "$tool_dir" >> "$GITHUB_PATH"
       - name: Update production overlay
@@ -220,7 +220,7 @@ jobs:
           kustomize edit set image "my-app=my-registry/my-app@${IMAGE_DIGEST}"
           kustomize build . > /dev/null
       - name: Create reviewed promotion PR
-        uses: peter-evans/create-pull-request@5f6978faf089d4d20b00c7766989d076bb2fc7f1 # v8.1.1
+        uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
         with:
           token: ${{ secrets.GITOPS_PR_TOKEN }}
           branch: promote-production
@@ -469,14 +469,14 @@ Recover the needed supplemental ConfigMaps/Secrets and external dependencies, th
 
 ### Version and Installation Ownership
 
-The example targets a reviewed 3.5.x patch update to 3.5.5, not an unconditional jump from 2.x or older minors. Review every intervening minor/major migration note, tested Kubernetes combination, and CRD/RBAC/SSO/CMP change in non-production. Preserve the existing manifest/Helm/GitOps owner. Do not apply this self-managed procedure to the EKS managed Argo CD capability.
+The example targets a reviewed 3.5.x patch update to 3.5.13, not an unconditional jump from 2.x or older minors. Review every intervening minor/major migration note, tested Kubernetes combination, and CRD/RBAC/SSO/CMP change in non-production. Preserve the existing manifest/Helm/GitOps owner. Do not apply this self-managed procedure to the EKS managed Argo CD capability.
 
 ```bash
-# Example: reviewed 3.5.x patch upgrade to 3.5.5, manifest-managed non-HA install.
+# Example: reviewed 3.5.x patch upgrade to 3.5.13, manifest-managed non-HA install.
 kubectl config current-context
 argocd version
 kubectl apply --server-side -n argocd \
-  -f https://raw.githubusercontent.com/argoproj/argo-cd/v3.5.5/manifests/install.yaml
+  -f https://raw.githubusercontent.com/argoproj/argo-cd/v3.5.13/manifests/install.yaml
 kubectl rollout status deployment/argocd-server -n argocd --timeout=5m
 kubectl rollout status deployment/argocd-repo-server -n argocd --timeout=5m
 kubectl rollout status statefulset/argocd-application-controller -n argocd --timeout=5m
@@ -490,7 +490,7 @@ For an HA manifest installation use `manifests/ha/install.yaml`; for custom over
 
 ### Alternative for Helm-Managed Installations
 
-The reviewed chart 10.8.4 deploys Argo CD v3.5.2, so this Helm path does not reach the 3.5.5 patch used above. Argo CD 3.5.5 first ships in chart 10.10.3, a chart minor update not reviewed here.
+The reviewed chart 10.8.4 deploys Argo CD v3.5.2, so this Helm path does not reach the 3.5.13 patch used above. No argo-cd chart ships 3.5.13: the last 3.5.x chart is 10.11.7 (v3.5.7) and 10.12+ deploys Argo CD 3.6, so the Helm path cannot reach this patch without a reviewed minor upgrade.
 
 ```bash
 helm repo add argo https://argoproj.github.io/argo-helm
@@ -629,10 +629,10 @@ If holding automatic sync, record the original settings and change their Git/App
 
 - [Best practices](https://argo-cd.readthedocs.io/en/release-3.5/user-guide/best_practices/)
 - [High availability and scaling](https://argo-cd.readthedocs.io/en/release-3.5/operator-manual/high_availability/)
-- [Backup implementation and scope](https://github.com/argoproj/argo-cd/blob/v3.5.5/cmd/argocd/commands/admin/backup.go)
+- [Backup implementation and scope](https://github.com/argoproj/argo-cd/blob/v3.5.13/cmd/argocd/commands/admin/backup.go)
 - [Upgrade guide](https://argo-cd.readthedocs.io/en/release-3.5/operator-manual/upgrading/overview/)
 - [Chart 10.8.4 values](https://github.com/argoproj/argo-helm/blob/argo-cd-10.8.4/charts/argo-cd/values.yaml)
-- [Kustomize bundled version](https://github.com/argoproj/argo-cd/blob/v3.5.5/hack/tool-versions.sh)
+- [Kustomize bundled version](https://github.com/argoproj/argo-cd/blob/v3.5.13/hack/tool-versions.sh)
 - [Velero schedules](https://velero.io/docs/main/backup-reference/#schedule-a-backup)
 
 ## Quiz

@@ -1,7 +1,7 @@
 # Istio 대시보드
 
 > **검토 기준**: Istio 1.31. Kiali 호환성 범위는 아래에 별도로 명시합니다.
-> **마지막 업데이트**: 2026년 9월 11일
+> **마지막 업데이트**: 2026년 12월 19일
 
 Grafana·Kiali·Prometheus로 설정한 텔레메트리를 조회합니다. 예제는 공식 자료·오프라인 검증에 근거한 실습 설정이며 실제 배포·운영 부하 검증은 수행하지 않았습니다. 백엔드 가용성·인증·네임스페이스 권한·스토리지·버전 호환성이 전제 조건입니다.
 
@@ -48,7 +48,7 @@ Kiali는 Istio 서비스 메시를 위한 **관찰성 콘솔**입니다. 서비�
 
 ### 설치 예제와 호환성
 
-Kiali 2.31.0과 operator는 2026년 8월 23일에 릴리스되었습니다. 공개 호환성 표는 현재 Istio 1.30에 Kiali 2.26 이상, Istio 1.29에 Kiali 2.21 이상을 명시하지만 **Istio 1.31을 아직 명시적으로 나열하지 않습니다**. 아래는 문서화된 호환 Istio 환경을 위한 Kiali 2.31 설정 예제입니다. 1.31 조합은 최신 maintainer 안내와 대표 실습으로 확인해야 하며 버전 번호가 같거나 최신이라는 사실만으로 호환성이 증명되지 않습니다. 예제를 따르기 위해 기존 메시를 임의로 다운그레이드하지 않습니다.
+Kiali 2.36.1은 2026년 12월 14일에 릴리스되었습니다. [Kiali 전제 조건 문서](https://kiali.io/docs/installation/installation-guide/prerequisites/)(2026-12-19 확인)의 호환성 표는 Istio 1.31에 Kiali 2.31 이상, Istio 1.32에 Kiali 2.34 이상을 명시합니다. 따라서 이 장이 기준으로 삼는 Istio 1.31 환경은 명시된 범위에 속합니다. 버전 번호가 같거나 최신이라는 사실만으로 호환성이 증명되지 않습니다. 예제를 따르기 위해 기존 메시를 임의로 다운그레이드하지 않습니다.
 
 #### 1. Kiali Operator 설치
 
@@ -56,7 +56,7 @@ Kiali 2.31.0과 operator는 2026년 8월 23일에 릴리스되었습니다. 공�
 helm repo add kiali https://kiali.org/helm-charts
 helm repo update kiali
 helm install kiali-operator kiali/kiali-operator \
-  --namespace kiali-operator --create-namespace --version 2.31.0
+  --namespace kiali-operator --create-namespace --version 2.36.1
 kubectl get pods -n kiali-operator
 ```
 
@@ -1146,6 +1146,7 @@ curl -fsS -X POST http://localhost:9090/api/v1/admin/tsdb/snapshot
 
 ### 공식 문서
 - [Kiali Documentation](https://kiali.io/docs/)
+- [Kiali 전제 조건 및 Istio 호환성](https://kiali.io/docs/installation/installation-guide/prerequisites/) (2026-12-19 확인)
 - [Istio Observability](https://istio.io/latest/docs/tasks/observability/)
 - [Grafana Dashboards](https://grafana.com/grafana/dashboards/)
 - [Prometheus Operator](https://prometheus-operator.dev/)

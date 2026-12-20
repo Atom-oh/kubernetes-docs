@@ -1,7 +1,7 @@
 # Argo Rollouts Experiments Deep Dive
 
-> **Supported Versions**: Argo Rollouts 1.10.0 (historical 1.8.3/Kubernetes 1.33 report identified separately)
-> **Last Updated**: September 11, 2026
+> **Supported Versions**: Argo Rollouts 1.10.2 (historical 1.8.3/Kubernetes 1.33 report identified separately)
+> **Last Updated**: December 19, 2026
 
 ## Table of Contents
 
@@ -145,7 +145,7 @@ Version 1.10 does not unconditionally wait for duration AND analysis. All requir
 
 ## Working Example
 
-This is an **educational control-flow example**. Install Rollouts 1.10.0/CRDs and the plugin, and separately provide an HTTP Service named `metrics-mock` in namespace `demo` returning the JSON below. Its server implementation is not included, so applying these manifests alone does not guarantee success. Fixed mock values do not measure baseline/canary quality or real traffic ratios.
+This is an **educational control-flow example**. Install Rollouts 1.10.2/CRDs and the plugin, and separately provide an HTTP Service named `metrics-mock` in namespace `demo` returning the JSON below. Its server implementation is not included, so applying these manifests alone does not guarantee success. Fixed mock values do not measure baseline/canary quality or real traffic ratios.
 
 ```json
 {"status":"ok","success_rate":0.99}
@@ -285,7 +285,7 @@ See the [metric comparison example](05-traffic-management.md#experiments).
 
 ## Observing with the kubectl Plugin
 
-`kubectl argo rollouts get rollout <name> --watch` shows the entire Experiment hierarchy (Experiment → ReplicaSets → Pods, plus the AnalysisRun) live. The output below is the original document’s historical 1.8.3 record, not a fresh run of the current example. Do not interpret its names, times, or cleanup timing as new 1.10.0 results.
+`kubectl argo rollouts get rollout <name> --watch` shows the entire Experiment hierarchy (Experiment → ReplicaSets → Pods, plus the AnalysisRun) live. The output below is the original document’s historical 1.8.3 record, not a fresh run of the current example. Do not interpret its names, times, or cleanup timing as new 1.10.2 results.
 
 ```
 $ kubectl argo rollouts get rollout demo-app -n demo
@@ -335,7 +335,7 @@ $ kubectl get analysisrun demo-app-74d8d8b4fb-2-0-success-rate -n demo \
 
 ## Verification Results
 
-The original document reported these results from a 1.8.3 source build and Kubernetes 1.33/kwok (real control-plane binaries, simulated node/Pod lifecycles). Complete executed manifests, raw API dumps, and logs are not attached, so this review could not reproduce the report. These are historical observations, not fresh 1.10.0 results or evidence of real traffic, Pod readiness, or application quality.
+The original document reported these results from a 1.8.3 source build and Kubernetes 1.33/kwok (real control-plane binaries, simulated node/Pod lifecycles). Complete executed manifests, raw API dumps, and logs are not attached, so this review could not reproduce the report. These are historical observations, not fresh 1.10.2 results or evidence of real traffic, Pod readiness, or application quality.
 
 | Historical item | Original report |
 |---------------|--------|
@@ -359,9 +359,9 @@ The original document reported these results from a 1.8.3 source build and Kuber
 - [Experiment CRD specification](https://argoproj.github.io/argo-rollouts/features/specification/)
 
 
-- [1.10.0 Experiment state machine](https://github.com/argoproj/argo-rollouts/blob/v1.10.0/experiments/experiment.go)
-- [1.10.0 Rollout pause/abort handling](https://github.com/argoproj/argo-rollouts/blob/v1.10.0/rollout/experiment.go)
-- [1.10.0 ReplicaSet cleanup](https://github.com/argoproj/argo-rollouts/blob/v1.10.0/experiments/replicaset.go)
+- [1.10.2 Experiment state machine](https://github.com/argoproj/argo-rollouts/blob/v1.10.2/experiments/experiment.go)
+- [1.10.2 Rollout pause/abort handling](https://github.com/argoproj/argo-rollouts/blob/v1.10.2/rollout/experiment.go)
+- [1.10.2 ReplicaSet cleanup](https://github.com/argoproj/argo-rollouts/blob/v1.10.2/experiments/replicaset.go)
 
 ## Quiz
 

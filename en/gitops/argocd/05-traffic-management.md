@@ -1,7 +1,7 @@
 # ArgoCD Traffic Management
 
-> **Reviewed Against**: Argo CD 3.5.2, Argo Rollouts 1.10.0, Helm chart 2.43.1; updated to Argo CD 3.5.4 and chart 2.43.6 (still Rollouts 1.10.0) after release-note review (examples not re-run)
-> **Last Updated**: October 12, 2026
+> **Reviewed Against**: Argo CD 3.5.2, Argo Rollouts 1.10.2, Helm chart 2.43.12 (Rollouts and chart updated from 1.10.0 and 2.43.6; examples not re-run)
+> **Last Updated**: December 19, 2026
 
 ## Table of Contents
 - [Argo Rollouts Overview](#argo-rollouts-overview)
@@ -45,7 +45,7 @@ Kubernetes Deployments support RollingUpdate and Recreate, as well as pause/resu
 
 ```bash
 set -euo pipefail
-ROLLOUTS_VERSION=v1.10.0
+ROLLOUTS_VERSION=v1.10.2
 kubectl create namespace argo-rollouts --dry-run=client -o yaml | kubectl apply -f -
 kubectl apply --server-side -n argo-rollouts \
   -f "https://github.com/argoproj/argo-rollouts/releases/download/${ROLLOUTS_VERSION}/install.yaml"
@@ -56,7 +56,7 @@ kubectl rollout status deployment/argo-rollouts -n argo-rollouts --timeout=180s
 
 ```bash
 set -euo pipefail
-ROLLOUTS_VERSION=v1.10.0
+ROLLOUTS_VERSION=v1.10.2
 case "$(uname -s)" in
   Linux) plugin_os=linux ;;
   Darwin) plugin_os=darwin ;;
@@ -115,11 +115,11 @@ dashboard:
 helm repo add argo https://argoproj.github.io/argo-helm
 helm repo update argo
 helm upgrade --install argo-rollouts argo/argo-rollouts \
-  --version 2.43.6 --namespace argo-rollouts --create-namespace \
+  --version 2.43.12 --namespace argo-rollouts --create-namespace \
   --values rollouts-values.yaml --wait --timeout 5m
 ```
 
-Enable ServiceMonitor only after its CRD and Prometheus selectors are configured. A shared Dashboard requires a separate authentication/authorization layer. The 1.10.0 CLI `dashboard` command binds to all interfaces and uses your kubeconfig privileges; its printed localhost URL does not restrict access.
+Enable ServiceMonitor only after its CRD and Prometheus selectors are configured. A shared Dashboard requires a separate authentication/authorization layer. The 1.10.0 CLI `dashboard` command (not re-checked on 1.10.2) binds to all interfaces and uses your kubeconfig privileges; its printed localhost URL does not restrict access.
 
 ### Dashboard Access (Helm Installation)
 
@@ -127,7 +127,7 @@ For Helm installations, enable the read-only ClusterIP Dashboard and port-forwar
 
 ```bash
 helm upgrade --install argo-rollouts argo/argo-rollouts \
-  --version 2.43.6 --namespace argo-rollouts --create-namespace \
+  --version 2.43.12 --namespace argo-rollouts --create-namespace \
   --values rollouts-values.yaml \
   --set dashboard.enabled=true --set dashboard.readonly=true \
   --set dashboard.service.type=ClusterIP --set dashboard.ingress.enabled=false \
@@ -1244,10 +1244,10 @@ data:
 
 ## References
 
-- [Argo Rollouts 1.10.0](https://github.com/argoproj/argo-rollouts/releases/tag/v1.10.0)
-- [Analysis semantics](https://github.com/argoproj/argo-rollouts/blob/v1.10.0/docs/features/analysis.md)
-- [Analysis controller thresholds](https://github.com/argoproj/argo-rollouts/blob/v1.10.0/analysis/analysis.go)
-- [CloudWatch provider implementation](https://github.com/argoproj/argo-rollouts/blob/v1.10.0/metricproviders/cloudwatch/cloudwatch.go)
+- [Argo Rollouts 1.10.2](https://github.com/argoproj/argo-rollouts/releases/tag/v1.10.2)
+- [Analysis semantics](https://github.com/argoproj/argo-rollouts/blob/v1.10.2/docs/features/analysis.md)
+- [Analysis controller thresholds](https://github.com/argoproj/argo-rollouts/blob/v1.10.2/analysis/analysis.go)
+- [CloudWatch provider implementation](https://github.com/argoproj/argo-rollouts/blob/v1.10.2/metricproviders/cloudwatch/cloudwatch.go)
 - [Gateway API plugin 0.17.0](https://github.com/argoproj-labs/rollouts-plugin-trafficrouter-gatewayapi/releases/tag/v0.17.0)
 
 ## Quiz

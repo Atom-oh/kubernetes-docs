@@ -1,7 +1,7 @@
 # Amazon EKS Security
 
-> **Supported Versions**: EKS standard support 1.34–1.37; extended support 1.31–1.33 (checked October 12, 2026)
-> **Last Updated**: November 21, 2026
+> **Supported Versions**: EKS standard support 1.35–1.37; extended support 1.32–1.34 (checked December 19, 2026)
+> **Last Updated**: December 19, 2026
 
 To securely run workloads on Amazon EKS (Elastic Kubernetes Service), you need to understand and implement various security layers and best practices. This document covers key concepts, components, and best practices for strengthening the security of your EKS cluster.
 
