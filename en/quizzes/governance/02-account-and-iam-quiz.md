@@ -73,3 +73,39 @@ The same-Account requirement for the primary Pod Identity role does not mandate 
 Review intentional grants and overlaps. Automation helps, but is not an API prerequisite.
 
 </details>
+
+---
+
+5. A member account has no security alternate contact. How can it be set centrally with AWS Organizations?
+   - A) Only by signing in as each member account's root user, because Organizations cannot change member contacts
+   - B) Enable trusted access for AWS Account Management, then run `put-alternate-contact --account-id` from the management or delegated admin account
+   - C) Attach an SCP that copies the management account's alternate contacts to every existing member account and to every account created later
+   - D) Replace each member's root email with the security team alias, because AWS sends security notices only to the root email address
+
+<details>
+<summary>Show Answer</summary>
+
+**Answer: B) Enable trusted access for AWS Account Management, then run `put-alternate-contact --account-id` from the management or delegated admin account**
+
+**Explanation:**
+The organization also needs all features enabled. The management account can't pass its own ID and sets its contact without `--account-id`. Alternate contacts are in addition to the root email, which keeps receiving all communications; SCPs don't set contacts.
+
+</details>
+
+---
+
+6. You run `aws ec2 modify-instance-metadata-defaults --http-tokens required` in one Region. What changes?
+   - A) Every existing instance in all Regions switches to IMDSv2 immediately
+   - B) New instances in that Region default to IMDSv2; existing instances keep their setting
+   - C) API calls made with credentials obtained through IMDSv1 are rejected across the whole organization
+   - D) The metadata endpoint is turned off on new instances in that Region, so Pods and node agents can no longer read node credentials
+
+<details>
+<summary>Show Answer</summary>
+
+**Answer: B) New instances in that Region default to IMDSv2; existing instances keep their setting**
+
+**Explanation:**
+The default can be overridden at launch; `--http-tokens-enforced enabled` makes non-compliant launches fail. Find remaining instances with `ImdsV1Enabled` and actual IMDSv1 calls with `MetadataNoToken`, then change them with `modify-instance-metadata-options`. Rejecting IMDSv1-delivered credentials is a Deny with `NumericLessThan` `{"ec2:RoleDelivery": "2.0"}`, not this setting.
+
+</details>

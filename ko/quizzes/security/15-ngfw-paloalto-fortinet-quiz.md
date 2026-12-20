@@ -1,6 +1,6 @@
 # Palo Alto·Fortinet NGFW 퀴즈
 
-> **마지막 업데이트**: 2026년 10월 15일
+> **마지막 업데이트**: 2026년 12월 19일
 
 [본문과 공식 출처 보기](../../security/15-ngfw-paloalto-fortinet.md)
 
@@ -129,5 +129,69 @@
 **정답: A) 실제 profile·복호화·N-1 용량·latency/error를 포함한 업무 트래픽 측정**
 
 **설명:** 트래픽·license·기능·AZ·세션 조건을 통제합니다. 이번 문서 보강에는 실측 결과가 없습니다.
+
+</details>
+
+### 9. 새 계정의 VPC 간 트래픽이 중앙 검사 방화벽을 반드시 지나야 한다. 어떤 연결이 이를 지원하는가?
+
+- A) 검사 VPC와 VPC peering을 맺고 route를 방화벽으로 향하게 한다
+- B) TGW route table이 흐름을 검사 VPC로 보내는 Transit Gateway attachment
+- C) 새 VPC의 virtual private gateway에 연결한 별도 Direct Connect gateway
+- D) 목적지 VPC마다 둔 NLB endpoint service에 AWS PrivateLink interface endpoint로 연결
+
+<details>
+<summary>정답 보기</summary>
+
+**정답: B) TGW route table이 흐름을 검사 VPC로 보내는 Transit Gateway attachment**
+
+**설명:** peering은 transitive하지 않고 edge-to-edge routing을 지원하지 않아 검사 VPC를 거쳐 돌아갈 수 없습니다. TGW에서는 흐름이 검사되는지를 TGW route table이 결정합니다. PrivateLink(NLB endpoint service)는 서비스 하나만 노출하고, endpoint에서 서비스로 가는 구간은 중앙 검사를 지나지 않습니다.
+
+</details>
+
+### 10. TGW를 Direct Connect gateway에 연결했다. 새로 붙인 VPC에 대해 데이터센터가 받는 경로는?
+
+- A) TGW가 자동으로 광고하는 새 VPC CIDR
+- B) Site-to-Site VPN attachment를 추가하기 전까지는 없다
+- C) 그 association에 설정한 allowed prefixes만
+- D) 공유 TGW에 연결된 모든 VPC CIDR
+
+<details>
+<summary>정답 보기</summary>
+
+**정답: C) 그 association에 설정한 allowed prefixes만**
+
+**설명:** 경로 광고는 검사와 별개입니다. 기존 `/8`이나 `/16` 요약 prefix가 새 대역을 이미 포함하면 첫날부터 라우팅될 수 있고, 트래픽이 실제로 도착하는지는 TGW route table의 association과 propagation이 결정합니다. 대역을 분리하려면 전용 route table을 둡니다.
+
+</details>
+
+### 11. 공유 TGW에 이미 Direct Connect gateway가 연결되어 있다. 새 VPC는 자체 virtual private gateway로 데이터센터에 연결해야 한다. 무엇이 필요한가?
+
+- A) 기존 Direct Connect gateway에 virtual private gateway를 association한다
+- B) 기존 TGW association의 allowed prefixes만 바꾼다
+- C) CIDR이 다른 VPC와 겹치지 않으면 추가 작업이 없다
+- D) virtual private gateway용 별도 Direct Connect gateway를 둔다
+
+<details>
+<summary>정답 보기</summary>
+
+**정답: D) virtual private gateway용 별도 Direct Connect gateway를 둔다**
+
+**설명:** 이미 TGW와 연결된 Direct Connect gateway에는 virtual private gateway를 붙일 수 없고, 한 Direct Connect gateway에 연결된 VPC끼리는 CIDR이 겹칠 수 없습니다. 이 경로에서는 온프레미스 트래픽이 private virtual interface로 VPC에 바로 들어와 TGW 기반 검사를 건너뛰므로, 데이터센터 방화벽이나 VPC 내부 통제가 흐름을 검사해야 합니다.
+
+</details>
+
+### 12. 계정이 AWS PrivateLink로 내부 API 하나를 제공한다. 중앙 검사를 절대 지나지 않는 구간은?
+
+- A) interface endpoint에서 서비스로 가는 구간
+- B) 클라이언트가 TGW를 거쳐 interface endpoint로 가는 구간
+- C) 없다. PrivateLink 흐름은 모두 검사 VPC를 지난다
+- D) 모든 구간. PrivateLink 트래픽은 TGW를 지날 수 없다
+
+<details>
+<summary>정답 보기</summary>
+
+**정답: A) interface endpoint에서 서비스로 가는 구간**
+
+**설명:** endpoint에서 서비스로 가는 구간은 중앙 검사를 지나지 않지만, TGW를 거쳐 interface endpoint에 도달하는 클라이언트는 그 도중에 검사 VPC를 지날 수 있습니다. 서비스의 listener 포트만 노출되고, 연결은 consumer 쪽에서만 시작되며, CIDR이 겹쳐도 됩니다. 방화벽 로그가 어느 구간을 다루는지 PoC 계획에 기록합니다.
 
 </details>

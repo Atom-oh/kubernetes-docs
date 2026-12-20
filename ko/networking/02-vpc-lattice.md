@@ -2,7 +2,7 @@
 
 Amazon VPC Lattice는 VPC와 AWS 계정 간 애플리케이션을 연결합니다. 이 문서는 리소스 모델, EKS 연동, 라우팅, IAM 인가, 모니터링과 문제 해결을 설명합니다.
 
-> 2026-09-11에 AWS Gateway API Controller **v2.1.3**과 Gateway API **v1.5.0**을 기준으로 검토했습니다. 예제는 구성 및 검증 절차를 설명하며, 이번 검토에서 실제 AWS 계정에 배포하지는 않았습니다.
+> 2026년 12월 19일에 AWS Gateway API Controller **v2.4.0**과 Gateway API **v1.5.0**을 기준으로 검토했습니다. 예제는 구성 및 검증 절차를 설명하며, 이번 검토에서 실제 AWS 계정에 배포하지는 않았습니다.
 
 ## 목차
 
@@ -88,7 +88,7 @@ Kubernetes 네임스페이스가 달라도 이름이 같은 Gateway는 같은 �
 
 ### 사전 요구사항
 
-컨트롤러 v2.1 업그레이드 가이드는 **Kubernetes 1.31 이상**, **Gateway API 1.5 이상**을 요구합니다. 이 예제는 v2.1이 사용하는 **1.5.0**으로 고정합니다. 이 최소 버전은 EKS 지원 매트릭스도, 이후 모든 Gateway API 릴리스와의 호환성 증명도 아닙니다. 변경 전 EKS 버전 수명주기와 Gateway API CRD를 공유하는 모든 컨트롤러를 확인하세요. 특히 Gateway API 1.5의 TLSRoute 저장/API 버전 전환 후에는 v2.0 컨트롤러가 실패할 수 있습니다.
+컨트롤러 v2.1 업그레이드 가이드는 **Kubernetes 1.31 이상**, **Gateway API 1.5 이상**을 요구합니다. 컨트롤러 v2.4.0도 여전히 Gateway API **1.5.0**을 기준으로 빌드되므로(`go.mod`가 `sigs.k8s.io/gateway-api v1.5.0`을 고정) 이 예제도 이 버전으로 고정합니다. 업스트림은 이후 Gateway API 1.6과 1.7을 출시했지만(2026년 12월 18일 v1.7.1), v2.4.0까지의 컨트롤러 릴리스 노트는 이 버전들의 지원을 명시하지 않습니다. 이 최소 버전은 EKS 지원 매트릭스도, 이후 모든 Gateway API 릴리스와의 호환성 증명도 아닙니다. 변경 전 EKS 버전 수명주기와 Gateway API CRD를 공유하는 모든 컨트롤러를 확인하세요. 특히 Gateway API 1.5의 TLSRoute 저장/API 버전 전환 후에는 v2.0 컨트롤러가 실패할 수 있습니다.
 
 지원되는 EKS 클러스터, 버전이 맞는 `kubectl`, Helm, AWS CLI v2, 필요한 리소스를 구성할 운영자 권한을 준비합니다. 백엔드 예제는 VPC Lattice에서 IP로 도달 가능한 Linux 파드를 가정합니다. 클러스터의 CNI, 서브넷 용량, 엔드포인트 준비 상태, DNS와 네트워크 정책을 확인하세요.
 
@@ -116,7 +116,7 @@ kubectl version
 
 ```bash
 curl --fail --location --output controller-policy-upstream.json \
-  https://raw.githubusercontent.com/aws/aws-application-networking-k8s/v2.1.3/files/controller-installation/recommended-inline-policy.json
+  https://raw.githubusercontent.com/aws/aws-application-networking-k8s/v2.4.0/files/controller-installation/recommended-inline-policy.json
 
 # Use the policy reviewed for this account and the enabled controller features.
 export REVIEWED_POLICY_FILE=controller-policy-reviewed.json
@@ -146,11 +146,11 @@ curl --fail --location --output gateway-api-v1.5.0.yaml \
 kubectl apply --server-side -f gateway-api-v1.5.0.yaml
 
 helm pull oci://public.ecr.aws/aws-application-networking-k8s/aws-gateway-controller-chart \
-  --version v2.1.3
-helm show crds ./aws-gateway-controller-chart-v2.1.3.tgz > lattice-crds.yaml
+  --version v2.4.0
+helm show crds ./aws-gateway-controller-chart-v2.4.0.tgz > lattice-crds.yaml
 kubectl apply --server-side -f lattice-crds.yaml
 
-helm install gateway-api-controller ./aws-gateway-controller-chart-v2.1.3.tgz \
+helm install gateway-api-controller ./aws-gateway-controller-chart-v2.4.0.tgz \
   --namespace aws-application-networking-system --create-namespace \
   --set serviceAccount.create=false \
   --set serviceAccount.name=gateway-api-controller \
@@ -168,6 +168,19 @@ kubectl -n aws-application-networking-system logs \
 기존 Helm 릴리스는 저장된 values와 검토된 `helm upgrade` 계획으로 변경하세요. Helm은 `crds/`의 CRD를 자동 업그레이드하지 않으므로 변경 내용을 별도로 검토해야 합니다. 업그레이드를 통과시키기 위해 공유 Gateway API CRD나 admission 정책을 삭제하지 마세요.
 
 매니페스트 방식이 필요하면 **동일한 차트**를 같은 values와 서비스 계정 설정으로 `helm template --include-crds`로 렌더링하고 결과를 검토·적용하세요. 릴리스의 RBAC, EndpointSlice 감시, 리더 선출 권한과 웹훅 구성이 유지됩니다. 오래된 수동 v1.0 Deployment는 사용하지 마세요. 차트는 인증서를 직접 제공하거나 cert-manager 옵션을 쓰지 않으면 웹훅 인증서를 생성합니다. 업그레이드 시 Secret과 CA bundle 중 하나만 따로 재생성하지 말고 일치 상태를 유지해야 합니다.
+
+### 2026년 12월 업데이트: 컨트롤러 v2.1.4~v2.4.0 변경 사항
+
+[v2.4.0](https://github.com/aws/aws-application-networking-k8s/releases/tag/v2.4.0)(2026년 12월 16일)이 최신 컨트롤러 릴리스입니다. v2.1.3에서 올라가면 업그레이드 조치가 필요한 릴리스를 거칩니다. 릴리스 노트와 v2.4.0 API 참조 기준으로 정리하면 다음과 같습니다.
+
+- **v2.3.0부터 ReferenceGrant 강제.** HTTPRoute, GRPCRoute, TLSRoute의 네임스페이스 간 `backendRefs`에는 백엔드 네임스페이스의 `ReferenceGrant`가 필요합니다. 없으면 Route에 `ResolvedRefs=False`(사유 `RefNotPermitted`)가 설정되고 해당 백엔드로 트래픽이 가지 않습니다. 모든 백엔드가 차단된 규칙은 HTTP 500을 반환하고, 모든 백엔드가 차단된 TLSRoute에는 리스너가 생기지 않습니다. v2.2.0은 `CrossNamespaceRefNotPermitted` Warning 이벤트만 남겼습니다. 업그레이드 전에 컨트롤러 ReferenceGrant 문서의 업그레이드 스크립트로 네임스페이스 간 참조를 찾아 grant를 추가하거나 `backendRef`를 바꾸세요. 강제 동작에는 Gateway API 1.5 이상의 `ReferenceGrant` CRD가 필요하며, 컨트롤러 시작 시 이 CRD가 없으면 모든 네임스페이스 간 참조가 차단됩니다. 이 문서의 Route와 Service는 모두 `lattice-demo`에 있으므로 grant가 필요 없습니다.
+- **RBAC(v2.2.0).** 컨트롤러 `ClusterRole`에 `referencegrants`의 `get`/`list`/`watch`가 추가되었습니다. 새 이미지와 함께 차트 또는 릴리스 매니페스트의 RBAC를 적용하세요.
+- **`target-group-arn` 제한(v2.3.0).** 이 어노테이션을 쓰는 ServiceImport는 더 이상 `application-networking.k8s.aws/ManagedBy` 태그가 있는 대상 그룹을 지정할 수 없습니다. ReferenceGrant와 함께 `backendRef`를 쓰거나 ServiceExport/ServiceImport를 사용하세요. 외부 대상 그룹은 영향이 없습니다.
+- **VpcAssociationPolicy 프라이빗 DNS(v2.3.0).** 새 `privateDnsEnabled`, `dnsOptions` 필드는 리소스 구성의 사용자 지정 도메인 이름에 대해 VPC Lattice가 클러스터 VPC에 프라이빗 호스팅 영역을 프로비저닝할지 정합니다. Helm은 CRD를 업그레이드하지 않으므로 위의 `helm show crds` 단계로 갱신된 CRD를 직접 적용하세요. 컨트롤러의 VpcAssociationPolicy 참조에 따르면 프라이빗 DNS는 이후 서비스 네트워크에 연결되는 리소스에만 적용되며, 기존 리소스 연결에는 [VPC 연결을 다시 만들거나](https://github.com/aws/aws-application-networking-k8s/blob/v2.4.0/docs/api-types/vpc-association-policy.md#recreating-the-vpc-association) 리소스 연결을 다시 만들어야 합니다. RAM으로 공유된 서비스 네트워크에서는 컨트롤러가 자신이 만든 연결만 갱신하고, 다른 연결은 설정을 그대로 둔 채 `Programmed=False`(사유 `PrivateDnsMismatch`)를 설정합니다. 이 문서의 예제는 VpcAssociationPolicy를 연결하지 않습니다.
+- **IAMAuthPolicy 상태.** v2.1.4부터 Route 대상 정책은 이 컨트롤러가 관리하는 VPC Lattice 서비스에만 기록되며, 다른 서비스는 `Accepted=False`(사유 `Conflicted`)가 됩니다. 대상 리소스가 삭제된 정책도 `Accepted=False`를 보고합니다. v2.4.0부터 VPC Lattice가 거부한 정책 문서(예: 존재하지 않는 principal)는 `Accepted=False`(사유 `Invalid`)로 표시되고, 이전에 수락된 정책이 계속 적용됩니다. 정책을 수정할 때마다 상태를 확인하세요.
+- **Route 어노테이션.** `application-networking.k8s.aws/idle-timeout-seconds`(v2.1.4, HTTPRoute·GRPCRoute·TLSRoute)는 Route 서비스의 유휴 연결 타임아웃을 설정합니다. 컨트롤러 문서 기준 범위는 60~600초이고 VPC Lattice 기본값은 60초입니다. 어노테이션을 제거해도 마지막으로 적용된 값은 남습니다. `application-networking.k8s.aws/dns-endpoint: disabled`(v2.2.0)는 컨트롤러가 Route의 `DNSEndpoint`를 관리하지 않게 하고 기존 컨트롤러 소유 객체를 삭제합니다. ExternalDNS는 `--policy=sync`일 때만 DNS 레코드를 제거합니다.
+
+권장 IAM 정책 파일은 v2.1.3과 v2.4.0에서 동일하며, 두 버전 사이에 바뀐 CRD는 VpcAssociationPolicy뿐입니다.
 
 ### 서비스 네트워크 생성
 
@@ -727,6 +740,14 @@ Organizations 공유가 활성화된 조직 내부 소비자는 초대 없이 �
 
 서비스, 네트워크와 리소스 구성은 공유할 수 있지만 개별 IAM 역할을 RAM 소비자로 지정할 수는 없습니다. 공유 중단은 새 연결을 막지만 **기존 연결을 제거하지 않습니다**. 접근 철회 시 연결도 명시적으로 검토하세요.
 
+### 2026년 11월 업데이트: 공유 서브넷의 리소스 게이트웨이와 생성 후 프라이빗 DNS 변경
+
+VPC Lattice 사용 설명서의 [문서 기록](https://docs.aws.amazon.com/vpc-lattice/latest/ug/doc-history.html)에는 리소스 접근 모델의 다음 변경이 기록되어 있습니다.
+
+- **공유 VPC 서브넷의 리소스 게이트웨이(2026년 11월 10일).** 서브넷을 공유받은 참여자 계정도 그 서브넷에 리소스 게이트웨이를 만들 수 있으며, 게이트웨이의 리소스 구성은 게이트웨이 소유 계정만 만들 수 있습니다. 참여자는 자신이 소유한 보안 그룹을 하나 이상 지정해야 하며 VPC 기본 보안 그룹이나 공유받은 보안 그룹은 거부됩니다. IP·CIDR 대상은 해당 참여자에게 공유된 서브넷 안에 있어야 하고(CIDR 하나는 서브넷 하나 안), ARN으로 지정한 RDS 대상은 게이트웨이 소유 계정에 있어야 합니다. 공유 서브넷 밖의 리소스는 도메인 이름 대상으로 연결합니다. VPC 소유자는 이 게이트웨이를 보거나 수정할 수 없으며, VPC당 리소스 게이트웨이 할당량은 VPC 소유자 계정에서 집계되고 증가 요청도 VPC 소유자만 할 수 있습니다.
+- **생성 후 프라이빗 DNS 설정 변경(2026년 11월 17일).** 리소스 VPC 엔드포인트, 서비스 네트워크 VPC 엔드포인트, 서비스 네트워크 VPC 연결에서 생성 후에도 프라이빗 DNS를 켜거나 끄고, 프라이빗 DNS 기본 설정과 지정 도메인을 바꿀 수 있습니다. VPC 연결은 `aws vpc-lattice update-service-network-vpc-association`에 `--private-dns-enabled` 또는 `--no-private-dns-enabled`와 `--dns-options`를 사용합니다. `--dns-options`를 지정할 때는 유지할 옵션을 모두 넣어야 하며, 빠진 옵션은 기본값으로 재설정됩니다. 프라이빗 DNS를 끄면 이후 연결되는 리소스 구성에 적용되고, 기존 레코드는 리소스 구성 연결이 해제되거나 VPC 연결이 삭제될 때까지 남습니다. 리소스 게이트웨이의 Resource Config DNS Resolution 설정도 생성 후 변경할 수 있습니다.
+- **네트워크 소유자 설정이 우선.** 서비스 네트워크 리소스 연결의 프라이빗 DNS 설정은 서비스 네트워크 엔드포인트나 VPC 연결의 설정보다 우선합니다. 소유자가 이를 끈 상태로 두면 연결된 어떤 VPC에도 해당 리소스 구성의 프라이빗 호스팅 영역이 만들어지지 않습니다(2026년 11월 26일 사용 설명서에서 명확화).
+
 ### TLS와 사용자 지정 도메인
 
 예제 Gateway는 HTTPS만 노출합니다. 사용자 지정 호스트 이름은 서비스 생성 시 설정하고 일치하는 ACM 인증서와 실제 할당 도메인을 가리키는 DNS를 구성하세요. 서비스당 사용자 지정 도메인은 하나이며 생성 후 변경할 수 없습니다.
@@ -803,6 +824,16 @@ aws cloudwatch put-metric-alarm --alarm-name LatticeApi5xx \
 ```
 
 이 경보는 **3개 구간 중 2개에서 분당 5xx가 5건 초과**라는 뜻이며 오류율 5%가 아닙니다. 알림이 필요하면 검토된 경보 동작을 별도로 설정하세요. 누락 데이터 처리도 명시합니다. 트래픽이 시작되어야 지표가 발행되며 NoData를 조용히 정상으로 간주하면 안 됩니다. 대시보드와 경보 값은 예시이며 워크로드별 SLO가 아닙니다.
+
+### 2026년 11월 업데이트: VPC 리소스용 CloudWatch 지표
+
+[2026년 11월 20일 발표](https://aws.amazon.com/about-aws/whats-new/2026/11/vpc-lattice-cloudwatch-metrics/)에 따라 VPC Lattice는 리소스 접근 모델을 지나는 TCP 트래픽의 CloudWatch 지표를 발행합니다. 이전에는 주로 리소스 액세스 로그로만 볼 수 있었습니다. 위 서비스 지표와 같은 `AWS/VpcLattice` 네임스페이스를 쓰지만 차원이 다릅니다.
+
+- **리소스 소유자.** 리소스 게이트웨이를 소유한 계정이 `BytesProcessed`, `NewFlows`, `ActiveFlows`, `PacketsDropped`, `PortAllocationErrors`를 받습니다. 공유 서브넷의 게이트웨이라면 VPC 소유자가 아니라 참여자 계정입니다. 차원 조합은 `Resource Gateway Id`, `Resource Configuration Id`, `Service Network Resource Association Id`, `VPC Endpoint Association Id` 중 하나이며 각각 `AvailabilityZone`을 더할 수 있고, 서로 다른 조합의 차원은 섞을 수 없습니다.
+- **소비자.** 리소스 VPC 엔드포인트, 서비스 네트워크 VPC 엔드포인트, 서비스 네트워크 VPC 연결을 소유한 계정이 `VPC Endpoint Id` 또는 `Service Network VPC Association Id`(각각 `AvailabilityZone` 추가 가능) 기준으로 `BytesProcessed`, `NewFlows`, `ActiveFlows`, `PacketsDropped`를 받습니다. 발표는 새 흐름이 0으로 떨어지거나 드롭 패킷이 늘 때의 경보를 예로 듭니다. 서비스 네트워크 소유자는 두 지표 세트 모두 받지 않습니다.
+- **해석.** 이 리소스 지표들은 트래픽이 있는 1분 구간에만 보고되므로 위 경보처럼 누락 데이터 처리를 의도적으로 정하세요. 발표는 `PortAllocationErrors`를 ENI당 IPv4 주소 부족과 연결하며, 사용 설명서의 지표 참조는 이 값이 늘면 대개 리소스 게이트웨이에 ENI당 IPv4 주소나 가용 영역이 더 필요하다는 뜻이며 기존 게이트웨이에서는 둘 다 바꿀 수 없다고 설명합니다. 따라서 필요한 설정으로 새 게이트웨이를 만들고 리소스 구성을 다시 만들어야 합니다.
+
+VPC Lattice를 제공하는 모든 리전에서 사용할 수 있습니다.
 
 ### 액세스 로깅
 
@@ -920,10 +951,10 @@ AWS 서비스 사고가 발생하면 AWS Health와 관련 계정 이벤트를 �
 
 - [VPC Lattice 개요](https://docs.aws.amazon.com/vpc-lattice/latest/ug/what-is-vpc-lattice.html)
 - [서비스 네트워크 연결](https://docs.aws.amazon.com/vpc-lattice/latest/ug/service-network-associations.html)
-- [컨트롤러 v2.1.3 설치](https://github.com/aws/aws-application-networking-k8s/blob/v2.1.3/docs/guides/deploy.md)
-- [컨트롤러 v2.1 업그레이드 요구사항](https://github.com/aws/aws-application-networking-k8s/blob/v2.1.3/docs/guides/upgrading-v2-0-x-to-v2-1-y.md)
-- [컨트롤러 API 참조](https://github.com/aws/aws-application-networking-k8s/tree/v2.1.3/docs/api-types)
-- [컨트롤러 HTTPS와 백엔드 TLS](https://github.com/aws/aws-application-networking-k8s/blob/v2.1.3/docs/guides/https.md)
+- [컨트롤러 v2.4.0 설치](https://github.com/aws/aws-application-networking-k8s/blob/v2.4.0/docs/guides/deploy.md)
+- [컨트롤러 v2.1 업그레이드 요구사항](https://github.com/aws/aws-application-networking-k8s/blob/v2.4.0/docs/guides/upgrading-v2-0-x-to-v2-1-y.md)
+- [컨트롤러 API 참조](https://github.com/aws/aws-application-networking-k8s/tree/v2.4.0/docs/api-types)
+- [컨트롤러 HTTPS와 백엔드 TLS](https://github.com/aws/aws-application-networking-k8s/blob/v2.4.0/docs/guides/https.md)
 - [VPC Lattice 인증 정책](https://docs.aws.amazon.com/vpc-lattice/latest/ug/auth-policies.html)
 - [요청 서명](https://docs.aws.amazon.com/vpc-lattice/latest/ug/sigv4-authenticated-requests.html)
 - [리소스 공유](https://docs.aws.amazon.com/vpc-lattice/latest/ug/sharing.html)
@@ -931,6 +962,16 @@ AWS 서비스 사고가 발생하면 AWS Health와 관련 계정 이벤트를 �
 - [액세스 로그](https://docs.aws.amazon.com/vpc-lattice/latest/ug/monitoring-access-logs.html)
 - [CloudWatch Logs 전달 권한](https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/AWS-logs-infrastructure-CWL.html)
 - [S3 전달 권한](https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/AWS-logs-infrastructure-S3.html)
+- 컨트롤러 릴리스 노트: [v2.1.4](https://github.com/aws/aws-application-networking-k8s/releases/tag/v2.1.4), [v2.2.0](https://github.com/aws/aws-application-networking-k8s/releases/tag/v2.2.0), [v2.3.0](https://github.com/aws/aws-application-networking-k8s/releases/tag/v2.3.0), [v2.4.0](https://github.com/aws/aws-application-networking-k8s/releases/tag/v2.4.0) (2026-12-19 확인)
+- [컨트롤러 v2.4.0 `go.mod`(Gateway API 의존성)](https://github.com/aws/aws-application-networking-k8s/blob/v2.4.0/go.mod) (2026-12-19 확인)
+- [컨트롤러 ReferenceGrant와 업그레이드 가이드](https://github.com/aws/aws-application-networking-k8s/blob/v2.4.0/docs/api-types/reference-grant.md) (2026-12-19 확인)
+- [컨트롤러 IAMAuthPolicy 상태](https://github.com/aws/aws-application-networking-k8s/blob/v2.4.0/docs/api-types/iam-auth-policy.md) (2026-12-19 확인)
+- [컨트롤러 HTTPRoute 어노테이션](https://github.com/aws/aws-application-networking-k8s/blob/v2.4.0/docs/api-types/http-route.md) (2026-12-19 확인)
+- [컨트롤러 VpcAssociationPolicy](https://github.com/aws/aws-application-networking-k8s/blob/v2.4.0/docs/api-types/vpc-association-policy.md) (2026-12-19 확인)
+- [Gateway API 릴리스](https://github.com/kubernetes-sigs/gateway-api/releases) (2026-12-19 확인)
+- [VPC Lattice VPC 리소스 CloudWatch 지표 발표](https://aws.amazon.com/about-aws/whats-new/2026/11/vpc-lattice-cloudwatch-metrics/) (2026-12-19 확인)
+- [VPC Lattice 사용 설명서 문서 기록](https://docs.aws.amazon.com/vpc-lattice/latest/ug/doc-history.html) (2026-12-19 확인)
+- [리소스 게이트웨이, 공유 서브넷 고려 사항](https://docs.aws.amazon.com/vpc-lattice/latest/ug/resource-gateway.html)과 [PrivateLink 가이드 판](https://docs.aws.amazon.com/vpc/latest/privatelink/resource-gateway.html) (2026-12-19 확인)
 
 ## 퀴즈
 

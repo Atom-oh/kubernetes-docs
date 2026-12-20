@@ -1,6 +1,6 @@
 # Account Structure and IAM Boundaries
 
-> **Last Updated**: September 13, 2026
+> **Last Updated**: December 19, 2026
 
 ## 1. Account Partitioning: What Should the Basis Be?
 
@@ -86,6 +86,22 @@ Allow static access keys only as an exception for legacy integrations that don't
 
 The primary Pod Identity association role is in the cluster Account. Setting targetRoleArn chains two roles, while supported resource policies can instead authorize that source role directly. IRSA can also federate directly to a target-account OIDC provider/role. Role reuse and session tag/policy design determine role counts; “exactly two per workload” is not universal. Workload roles for AWS APIs are counted separately from Access Entries for Kubernetes API access.
 
+### Account security baseline: contacts, IMDS and access keys
+
+Four baseline gaps are common; check them for every account (and, for IMDS, every Region in use), not only at account creation.
+
+| Gap | How to find it | Fix and guardrail |
+|---|---|---|
+| No security alternate contact | Security Hub CSPM control `Account.1` (AWS Config rule `security-account-information-provided`), or `aws account get-alternate-contact --account-id <member> --alternate-contact-type SECURITY` | With all features and trusted access for AWS Account Management enabled, the management or delegated admin account sets member contacts: `aws account put-alternate-contact --account-id <member> --alternate-contact-type SECURITY ...`. The management account can't pass its own ID; set it in that account without `--account-id`. Use a monitored distribution list |
+| Security events with no owner | List who reads the root email, the security contact, AWS Health abuse events and Security Incident Response cases | Route `aws.health` events with detail-type `AWS Health Abuse Event` through EventBridge to an owned queue or channel; Health organizational view gives the management or delegated admin account one feed for all accounts. Security Incident Response emails case notifications to its incident response team members and emits `aws.security-ir` events |
+| Instances still allowing IMDSv1 | `ImdsV1Enabled` metric or `describe-instances --filters Name=metadata-options.http-tokens,Values=optional`; `MetadataNoToken` counts actual IMDSv1 calls | Update software until `MetadataNoToken` stays at zero, then `modify-instance-metadata-options --http-tokens required`. For new launches set `aws ec2 modify-instance-metadata-defaults --http-tokens required` per Region, add `--http-tokens-enforced enabled`, register AMIs with `--imds-support v2.0`, and apply org-wide with an EC2 declarative policy (`instance_metadata_defaults`) or an SCP on `ec2:MetadataHttpTokens` |
+| Unused or unrotated IAM user access keys | IAM credential report, `aws iam get-access-key-last-used`, IAM Access Analyzer unused access findings | Deactivate and delete unused keys. Move people to Identity Center (section 3) and workloads to roles (table above); keep only the documented exceptions and rotate them |
+
+- **Contacts**: alternate contacts are in addition to the root email, which keeps receiving all communications. The security contact receives security-related notices from AWS Support and other service teams.
+- **IMDS defaults**: the account default applies only to new instances and can be overridden at launch; `--http-tokens-enforced enabled` makes non-compliant launches fail. Neither changes existing instances. `imds-support v2.0` can't be reverted on an AMI. A declarative policy locks the setting so account admins can't change it, and an SCP or IAM policy statement with `"Effect": "Deny"` and `"NumericLessThan": {"ec2:RoleDelivery": "2.0"}` rejects API calls signed with EC2 role credentials obtained through IMDSv1. AWS examples use a hop limit of 2 for container hosts; whether ordinary Pods should reach node credentials is an EKS decision covered in the [workload identity lab, step 6](../labs/security/17-eks-workload-identity-migration-lab.md) and [Auto Mode NodeClass](../eks-auto-mode/02-nodepool-configuration.md).
+- **Access keys**: the credential report is per account, regenerated at most every four hours, covers the first two access keys per user and excludes service-specific credentials. Unused access findings can run org-wide from a delegated admin account. Well-Architected SEC02-BP05 rotates unavoidable long-term keys regularly, at most every 90 days.
+- **Response**: assign the incident roles and runbook described in [Defense in Depth and Incident Response](../security/13-defense-in-depth-incident-response.md) before routing events to them.
+
 ## 5. Kubernetes API Access
 
 | Method | Configuration | Status |
@@ -113,3 +129,19 @@ Once Account and IAM boundaries are settled, the next decision is how many EKS c
 - [EKS shared subnet requirements](https://docs.aws.amazon.com/eks/latest/userguide/network-reqs.html)
 - [Unsharing subnets](https://docs.aws.amazon.com/vpc/latest/userguide/vpc-sharing-share-subnet-working-with.html)
 - [EKS resource-policy patterns](https://docs.aws.amazon.com/eks/latest/best-practices/subnets.html)
+- [Update the alternate contacts for your AWS account](https://docs.aws.amazon.com/accounts/latest/reference/manage-acct-update-contact-alternate.html) (accessed 2026-12-19)
+- [PutAlternateContact API: management account `AccountId` rule](https://docs.aws.amazon.com/accounts/latest/APIReference/API_PutAlternateContact.html) (accessed 2026-12-19)
+- [Security Hub CSPM controls for AWS accounts (Account.1)](https://docs.aws.amazon.com/securityhub/latest/userguide/account-controls.html) (accessed 2026-12-19)
+- [AWS Health events in EventBridge](https://docs.aws.amazon.com/eventbridge/latest/ref/events-ref-health.html) (accessed 2026-12-19)
+- [Aggregating AWS Health events across accounts](https://docs.aws.amazon.com/health/latest/ug/aggregate-events.html) (accessed 2026-12-19)
+- [Validating your AWS Security Incident Response configuration](https://docs.aws.amazon.com/security-ir/latest/userguide/config-validation.html) (accessed 2026-12-19)
+- [Using AWS Security Incident Response events](https://docs.aws.amazon.com/security-ir/latest/userguide/using-events.html) (accessed 2026-12-19)
+- [Transition to IMDSv2](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/instance-metadata-transition-to-version-2.html) (accessed 2026-12-19)
+- [EC2 example policies: require role credentials from IMDSv2](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ExamplePolicies_EC2.html) (accessed 2026-12-19)
+- [Configure instance metadata options for new instances](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configuring-IMDS-new-instances.html) (accessed 2026-12-19)
+- [AWS Organizations EC2 policies: Instance Metadata](https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_ec2_syntax.html) (accessed 2026-12-19)
+- [IAM credential reports](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_getting-report.html) (accessed 2026-12-19)
+- [get-access-key-last-used](https://docs.aws.amazon.com/cli/latest/reference/iam/get-access-key-last-used.html) (accessed 2026-12-19)
+- [IAM Access Analyzer unused access findings](https://docs.aws.amazon.com/IAM/latest/UserGuide/access-analyzer-concepts.html) (accessed 2026-12-19)
+- [IAM security best practices](https://docs.aws.amazon.com/IAM/latest/UserGuide/best-practices.html) (accessed 2026-12-19)
+- [Well-Architected SEC02-BP05: Audit and rotate credentials periodically](https://docs.aws.amazon.com/wellarchitected/latest/security-pillar/sec_identities_audit.html) (accessed 2026-12-19)

@@ -1,6 +1,6 @@
 # Gateway API Quiz
 
-Based on the v1.6 API baseline and the guide’s implementation-specific prerequisites. Each code example is a separate scenario.
+Based on the v1.7 API baseline and the guide’s implementation-specific prerequisites. Each code example is a separate scenario.
 
 ## 1. Which is NOT a design goal of Gateway API?
 
@@ -163,7 +163,7 @@ The shared-api Service must exist in backend-services. to.name limits the grant 
 
 </details>
 
-## 6. Which resource is outside the Gateway API v1.6 Standard bundle?
+## 6. Which resource is outside the Gateway API v1.7 Standard bundle?
 
 - A. GatewayClass
 - B. GRPCRoute
@@ -173,7 +173,7 @@ The shared-api Service must exist in backend-services. to.name limits the grant 
 <details>
 <summary>Show answer</summary>
 
-D. VirtualService is an Istio API. The v1.6 Standard bundle includes HTTPRoute, GRPCRoute, TCPRoute, TLSRoute and UDPRoute, among other resources. The old answer that TCPRoute is Experimental is no longer correct. Channel and API version differ: ReferenceGrant v1beta1 remains served in Standard alongside v1, while experimental fields can exist on v1 resources in the Experimental bundle.
+D. VirtualService is an Istio API. The v1.7 Standard bundle includes HTTPRoute, GRPCRoute, TCPRoute, TLSRoute and UDPRoute, among other resources. The old answer that TCPRoute is Experimental is no longer correct. Channel and API version differ: ReferenceGrant v1beta1 remains served in Standard alongside v1, while experimental fields can exist on v1 resources in the Experimental bundle.
 
 </details>
 
@@ -341,6 +341,20 @@ The method name is case-sensitive under the default Exact matching. The backend 
 <summary>Show answer</summary>
 
 D. Gateway API introduces multiple resource types. Ingress also has IngressClass and can use RBAC/admission; it is inaccurate to say that it has no authorization or ownership controls. Gateway API makes several responsibility and cross-namespace handshakes more explicit. Check controller/version support instead of assuming every API field behaves identically everywhere.
+
+</details>
+
+## 13. With the Gateway API v1.7 Standard CRDs, what does `retry.attempts: 0` on an HTTPRoute rule mean?
+
+- A. The API server rejects it because the minimum value is 1
+- B. Retries are disabled for that rule
+- C. The gateway keeps retrying until `timeouts.request` expires and then returns an error
+- D. The field is accepted only after installing the Experimental bundle
+
+<details>
+<summary>Show answer</summary>
+
+B. Since v1.7.0, HTTPRoute `retry` is in the Standard channel with Extended support. `attempts` defaults to 1, its minimum was lowered from 1 to 0, and an explicit 0 must disable retries. The old Experimental v1.6 field had a minimum of 1. The CRD accepting the field does not prove the controller implements it: check that its conformance report lists `HTTPRouteRetryCodes` or `HTTPRouteRetryConnectionError` as supported.
 
 </details>
 

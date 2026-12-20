@@ -204,7 +204,7 @@ StringEquals는 /api/*를 문자 그대로 매칭합니다. 이 정책은 정해
 
 </details>
 
-## 13. IRSA를 사용하는 AWS Gateway API Controller v2.1.3 설치를 설명하세요.
+## 13. IRSA를 사용하는 AWS Gateway API Controller v2.4.0 설치를 설명하세요.
 
 <details>
 <summary>정답 보기</summary>
@@ -213,7 +213,7 @@ StringEquals는 /api/*를 문자 그대로 매칭합니다. 이 정책은 정해
 
 ```bash
 curl --fail --location --output controller-policy-upstream.json \
-  https://raw.githubusercontent.com/aws/aws-application-networking-k8s/v2.1.3/files/controller-installation/recommended-inline-policy.json
+  https://raw.githubusercontent.com/aws/aws-application-networking-k8s/v2.4.0/files/controller-installation/recommended-inline-policy.json
 
 # Use the policy reviewed for this account and the enabled controller features.
 export REVIEWED_POLICY_FILE=controller-policy-reviewed.json
@@ -239,11 +239,11 @@ curl --fail --location --output gateway-api-v1.5.0.yaml \
 kubectl apply --server-side -f gateway-api-v1.5.0.yaml
 
 helm pull oci://public.ecr.aws/aws-application-networking-k8s/aws-gateway-controller-chart \
-  --version v2.1.3
-helm show crds ./aws-gateway-controller-chart-v2.1.3.tgz > lattice-crds.yaml
+  --version v2.4.0
+helm show crds ./aws-gateway-controller-chart-v2.4.0.tgz > lattice-crds.yaml
 kubectl apply --server-side -f lattice-crds.yaml
 
-helm install gateway-api-controller ./aws-gateway-controller-chart-v2.1.3.tgz \
+helm install gateway-api-controller ./aws-gateway-controller-chart-v2.4.0.tgz \
   --namespace aws-application-networking-system --create-namespace \
   --set serviceAccount.create=false \
   --set serviceAccount.name=gateway-api-controller \
@@ -351,6 +351,20 @@ spec:
 
 </details>
 
-13–15개 정답이면 이 장의 개념을 잘 이해한 상태이고, 10–12개면 틀린 주제를 복습하고, 0–9개면 본문을 다시 읽어보세요. 퀴즈 점수가 운영 경험을 증명하지는 않습니다.
+## 16. 컨트롤러 v2.4.0에서 `frontend` 네임스페이스의 HTTPRoute가 `backend` 네임스페이스의 Service를 `backendRef`로 참조하고 ReferenceGrant는 없습니다. 어떻게 되나요?
+
+- A) 모든 v2 릴리스처럼 참조는 동작하고 컨트롤러는 경고만 남김
+- B) Route에 `ResolvedRefs=False`(`RefNotPermitted`)가 설정되고 해당 백엔드로 트래픽이 가지 않음
+- C) Route가 `Accepted=False`로 거부되고 Lattice 서비스가 삭제됨
+- D) ReferenceGrant는 다른 네임스페이스의 TLS Secret을 참조하는 Gateway 리스너에만 적용되므로 트래픽이 정상적으로 흐름
+
+<details>
+<summary>정답 보기</summary>
+
+B. v2.3.0부터 컨트롤러는 HTTPRoute, GRPCRoute, TLSRoute의 네임스페이스 간 `backendRefs`에 ReferenceGrant를 강제합니다. Route는 `Accepted` 상태를 유지하지만 `ResolvedRefs`가 `False`(사유 `RefNotPermitted`)가 되며, 모든 백엔드가 차단된 규칙은 HTTP 500을 반환합니다. A는 `CrossNamespaceRefNotPermitted` Warning 이벤트만 남기던 v2.2.0의 동작입니다. 참조를 허용하려면 **대상** 네임스페이스(`backend`)에 `from`이 `frontend`의 HTTPRoute를 지정하는 ReferenceGrant를 만들거나 `backendRef`를 바꾸세요. 같은 네임스페이스 참조에는 grant가 필요 없습니다.
+
+</details>
+
+14–16개 정답이면 이 장의 개념을 잘 이해한 상태이고, 11–13개면 틀린 주제를 복습하고, 0–10개면 본문을 다시 읽어보세요. 퀴즈 점수가 운영 경험을 증명하지는 않습니다.
 
 [본문으로 돌아가기](../../networking/02-vpc-lattice.md)
