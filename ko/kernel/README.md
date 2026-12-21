@@ -39,7 +39,7 @@ Kubernetes 문서는 대부분 **선언적 API를 중심으로** 설명합니다
 | 1 | [컨테이너를 지탱하는 커널 기능](./01-container-primitives.md) | 컨테이너는 무엇으로 만들어지는가. cgroup v1과 v2의 차이가 왜 운영에 영향을 주는가 |
 | 2 | [커널 네트워킹 스택](./02-network-stack.md) | 패킷이 socket에서 NIC까지 어떤 경로를 지나는가. 어디에 훅을 걸 수 있는가 |
 | 3 | [EKS 노드 커널 튜닝](./03-eks-node-tuning.md) | 어떤 파라미터를 언제 건드려야 하는가. 기본값을 두는 게 정답인 경우는 언제인가 |
-| 4 | [컨테이너는 커널을 공유한다](./04-containers-share-kernel.md) | 네임스페이스·seccomp·cgroup을 모두 적용한 뒤에도 컨테이너끼리 공유하는 것은 무엇인가 |
+| 4 | [커널 공유 컨테이너](./04-containers-share-kernel.md) | 네임스페이스·seccomp·cgroup을 모두 적용한 뒤에도 컨테이너끼리 공유하는 것은 무엇인가 |
 
 ## 이 섹션을 읽는 순서
 

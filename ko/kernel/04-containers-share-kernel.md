@@ -1,4 +1,4 @@
-# 컨테이너는 커널을 공유한다
+# 커널 공유 컨테이너
 
 > **re:Invent 2026 시리즈 · 1편**\
 > **실측 환경**: Amazon Linux 2023 (커널 6.18.35, aarch64), Docker Engine 25.0.16, cgroup v2\

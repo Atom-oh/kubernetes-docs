@@ -351,4 +351,4 @@
 - [컨테이너를 지탱하는 커널 기능 퀴즈](./kernel/01-container-primitives-quiz.md)
 - [커널 네트워킹 스택 퀴즈](./kernel/02-network-stack-quiz.md)
 - [EKS 노드 커널 튜닝 퀴즈](./kernel/03-eks-node-tuning-quiz.md)
-- [컨테이너는 커널을 공유한다 퀴즈](./kernel/04-containers-share-kernel-quiz.md)
+- [커널 공유 컨테이너 퀴즈](./kernel/04-containers-share-kernel-quiz.md)

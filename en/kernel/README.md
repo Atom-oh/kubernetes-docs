@@ -39,7 +39,7 @@ But the knowledge you need when diagnosing an incident lives one layer below.
 | 1 | [Kernel Features Behind Containers](./01-container-primitives.md) | What is a container made of? Why does the cgroup v1 → v2 change matter operationally? |
 | 2 | [Kernel Networking Stack](./02-network-stack.md) | What path does a packet travel from socket to NIC? Where can you attach hooks? |
 | 3 | [EKS Node Kernel Tuning](./03-eks-node-tuning.md) | Which parameters should you change and when? When is leaving the default the right answer? |
-| 4 | [Containers Share a Kernel](./04-containers-share-kernel.md) | After namespaces, seccomp and cgroups are all applied, what do containers still share? |
+| 4 | [Kernel-Sharing Containers](./04-containers-share-kernel.md) | After namespaces, seccomp and cgroups are all applied, what do containers still share? |
 
 ## How to Read This Section
 

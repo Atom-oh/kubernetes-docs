@@ -1,4 +1,4 @@
-# Containers Share a Kernel Quiz
+# Kernel-Sharing Containers Quiz
 
 This quiz reviews what namespaces, seccomp and cgroups reduce, and what containers still share.
 
@@ -98,4 +98,4 @@ According to the announcements, Lambda MicroVMs provide VM-level isolation on Fi
 
 </details>
 
-[Containers Share a Kernel](../../kernel/04-containers-share-kernel.md)
+[Kernel-Sharing Containers](../../kernel/04-containers-share-kernel.md)
