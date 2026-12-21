@@ -1,9 +1,9 @@
 # 클러스터 아키텍처
 
-> **지원 버전**: Kubernetes 1.35, 1.36, 1.37
-> **마지막 업데이트**: 2026년 12월 14일
+> **지원 버전**: Kubernetes 1.36, 1.37, 1.38
+> **마지막 업데이트**: 2026년 12월 21일
 
-버전 헤더는 업스트림 Kubernetes 기준입니다. Kubernetes 프로젝트는 최신 세 마이너 버전(1.35–1.37)의 릴리스 브랜치를 유지합니다. upstream 1.34는 유지 관리 모드로 **2026년 10월 27일** 지원 종료(EOL) 전까지 패치 릴리스를 계속 받으며, 이는 EKS의 AWS 지원 종료일과 별도입니다.
+버전 헤더는 업스트림 Kubernetes 기준입니다. Kubernetes 프로젝트는 최신 세 마이너 버전(1.36–1.38)의 릴리스 브랜치를 유지합니다. upstream 1.35는 유지 관리 모드로 전환되어 지원 종료(EOL) 전까지 패치 릴리스를 계속 받으며, 이는 EKS의 AWS 지원 종료일과 별도입니다(upstream 1.34는 2026년 10월 27일 지원이 종료되었습니다).
 
 2026년 10월 12일 기준 EKS 표준 지원 버전은 1.34–1.37이고, EKS 1.37은 2026년 10월 1일 제공을 시작했습니다. 버전 선택 전 [Kubernetes 릴리스 상태](https://kubernetes.io/releases/)와 [EKS 수명 주기](https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions.html)를 확인하세요.
 
@@ -1594,6 +1594,18 @@ v1.38 사이클의 첫 릴리스 후보(release candidate) [Kubernetes v1.38.0-r
 ### 2026년 12월 업데이트: v1.38.0-rc.1 공개
 
 [Kubernetes v1.38.0-rc.1](https://github.com/kubernetes/kubernetes/releases/tag/v1.38.0-rc.1)이 2026년 12월 10일 공개되었습니다. v1.38 라인의 release candidate이며, [v1.38 릴리스 일정](https://www.kubernetes.dev/resources/release/)상 v1.38.0 GA는 2026년 12월 16일로 예정되어 있습니다. RC 태그는 테스트용 프리릴리스이며 프로덕션 버전이 아닙니다.
+
+### 2026년 12월 업데이트: Kubernetes v1.38.0 "The Lotus of the Heart" 정식 릴리스
+
+[Kubernetes v1.38 "The Lotus of the Heart"](https://kubernetes.io/blog/2026/12/16/kubernetes-v1-38-release/)가 2026년 12월 16일 정식(GA) 릴리스되었습니다. 총 69개 개선 사항 중 12개가 Stable, 28개가 Beta로 승격되고 29개가 Alpha로 추가되었습니다. 주요 내용:
+
+- **Stable**: 파드 수준 리소스(`spec.resources`)와 인플레이스 파드 수준 리사이즈(`UpdatePodSandboxResources`를 구현한 containerd/CRI-O 필요), DRA partitionable devices(NVIDIA MIG 등 파티션 단위 할당), kubectl `exec`/`attach`/`cp`/`port-forward`의 SPDY→WebSocket 전환 완료, informer streaming list(5,000노드 테스트에서 P99 파드 목록 지연 약 60초→30초), kuberc(`kubectl.config.k8s.io/v1`)
+- **Beta**: 워크로드 인지 스케줄링(WAS) 코어([스케줄링 문서](./08-scheduling-preemption-eviction.md) 참고), gRPC 프로브 TLS 모드, h2c(HTTP/2) 컨테이너 프로브, 컨테이너 stop signal 지정 등
+- **Alpha**: 실행 중인 파드에 컨테이너를 추가/제거하는 Dynamic Pods(`pods/dynamic` 서브리소스), EvictionRequest API, 컨테이너별 ulimit, ML-DSA를 포함한 kubelet 인증서 키 알고리즘 설정 등
+- **사용 중단·제거**: `metrics.k8s.io/v1alpha1`·`apidiscovery.k8s.io/v2beta1` API 제거, WebSocket 옵트아웃 환경 변수(`KUBECTL_REMOTE_COMMAND_WEBSOCKETS` 등) 제거, `NodeSwap`·`DynamicResourceAllocation` 등 오래 안정화된 feature gate 스위치 제거(업그레이드 전 `--feature-gates`에서 삭제 필요)
+- **동작 변경**: cgroup v2 `LimitedSwap` 노드에서 파드 수준 리소스의 memory request=limit이면 swap 미사용, 엄격한 IP/CIDR 검증(leading zero IPv4 등 신규 값 거부)
+
+같은 날 v1.39 개발 사이클이 시작되었으며, 이번 사이클에는 최대 328개 기업·2,762명의 개인이 기여했습니다.
 
 ### 업그레이드 전략
 

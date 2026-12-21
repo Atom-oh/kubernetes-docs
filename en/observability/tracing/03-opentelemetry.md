@@ -1,7 +1,7 @@
 # OpenTelemetry
 
 > **Review baseline**: Collector Contrib 0.160.0; Operator 0.158.0; language versions below
-> **Last Updated**: December 7, 2026
+> **Last Updated**: December 21, 2026
 
 ## Introduction
 
@@ -1487,6 +1487,10 @@ Per the [November 27, 2026 announcement](https://aws.amazon.com/about-aws/whats-
 ### December 2026 Update: Scaling OTel Collectors and Measuring eBPF Overhead
 
 In a [December 2 CNCF post](https://www.cncf.io/blog/2026/12/02/lessons-from-production-scaling-opentelemetry-and-measuring-ebpf-overhead/), STCLab's SRE team reports production lessons from its OTel/LGTM platform. With gateway Collectors scaled behind one Service, replicas wrote the same cumulative counter series without a distinguishing label — `rate()` read the interleaving as resets and a service graph showed 6,801 req/s for an API actually serving about 26 — and span metrics generated after tail sampling reflected kept traces, not served traffic; they fixed both by splitting the gateway into two stages that route spans by trace ID and build metrics before sampling. They also instrumented an uninstrumentable daemon with OpenTelemetry eBPF Instrumentation (OBI), measuring roughly 1% of the workload's CPU limit in steady use, and stripped session tokens from captured query strings in the Collector. The numbers are that team's measurements, not general sizing guidance.
+
+### December 2026 Update: OTLP Delivery from CloudWatch Logs Subscription Filters
+
+Per a [December 16, 2026 announcement](https://aws.amazon.com/about-aws/whats-new/2026/12/cloudwatch-logs-otlp-delivery/), Amazon CloudWatch Logs subscription filters can now deliver logs and traces **directly to OpenTelemetry Protocol (OTLP) endpoints over HTTP** in near real time. Previously, subscription filters only targeted destinations such as Kinesis Data Streams, Data Firehose, and Lambda, so routing to an OTel backend required an intermediate pipeline; now log and trace events ingested into CloudWatch can be exported straight to any OTLP-capable Collector or vendor endpoint. For EKS workloads, this adds one more option for consolidating CloudWatch-ingested logs into an OTel-based backend.
 
 ## Best Practices
 

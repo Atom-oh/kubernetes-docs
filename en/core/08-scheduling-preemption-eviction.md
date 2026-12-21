@@ -1,7 +1,7 @@
 # Kubernetes Scheduling, Preemption, and Eviction
 
-> **Supported Versions**: Kubernetes 1.35 - 1.37 (Descheduler v0.37 example)
-> **Last Updated**: December 19, 2026
+> **Supported Versions**: Kubernetes 1.35 - 1.38 (Descheduler v0.37 example)
+> **Last Updated**: December 21, 2026
 
 In Kubernetes, scheduling is the process of placing pods on appropriate nodes. Preemption is the process of removing lower-priority pods to make room for higher-priority pods, and eviction terminates a Pod; its workload controller may create a replacement that the scheduler places separately. In this chapter, we will learn about Kubernetes scheduling mechanisms, node selection, preemption, eviction, and scheduling optimization methods in Amazon EKS.
 
@@ -560,6 +560,15 @@ Things to consider when using preemption:
 3. **System Priority Classes**: Kubernetes provides priority classes for system components
    - `system-cluster-critical`: Pods critical for cluster operation
    - `system-node-critical`: Pods critical for node operation
+
+### December 2026 Update: Workload-Aware Scheduling (WAS) Core Graduates to Beta (Kubernetes v1.38)
+
+In Kubernetes v1.38, the [Workload-Aware Scheduling core graduated to Beta](https://kubernetes.io/blog/2026/12/17/kubernetes-v1-38-workload-aware-scheduling/). WAS is a SIG Scheduling effort to schedule groups of pods as a unit rather than one pod at a time, with gang scheduling (all-or-nothing placement) for ML/batch workloads at its core.
+
+- **Graduated to Beta in v1.38**: topology-aware scheduling (`TopologyAwareWorkloadScheduling`), the CompositePodGroup API (`scheduling.k8s.io/v1beta1`), the controller integration APIs, and Job controller integration (`WorkloadWithJob` — declare gang and topology constraints via `spec.scheduling` on a Job)
+- **Already Beta since v1.37**: the Workload/PodGroup APIs with gang scheduling and workload-aware preemption (`GenericWorkload`) — GA slipped to v1.39
+- **New Alpha**: Deployment controller integration (`WorkloadWithDeployment`) — gang scheduling on a Deployment requires the `Recreate` strategy
+- **Caveats**: everything is off by default; you must enable the feature gates on the API server, controller manager, and scheduler together with the `scheduling.k8s.io/v1beta1` runtime-config. The `GangScheduling` plugin no longer implements the `Permit` extension point, so the scheduler fails to start if it remains under `plugins.permit.enabled` in the scheduler configuration. CompositePodGroup manifests must be migrated from `v1alpha3` to `v1beta1`.
 
 ## Pod Eviction
 

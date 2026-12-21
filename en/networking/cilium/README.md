@@ -4,7 +4,7 @@
 
 This section covers Cilium networking, policy and observability. Examples are reviewed against **Cilium/Helm chart 1.20.3**, Cilium CLI **0.20.1** and Hubble CLI **1.20.2**. The Cilium 1.20 Kubernetes compatibility page lists **1.33–1.36** as tested; an upstream 1.37 release does not extend that matrix automatically. Supported hosts are AMD64/AArch64 Linux with kernel **5.10+**, or the documented distribution equivalent such as RHEL 8.10's backported 4.18 kernel. Individual features have additional requirements.
 
-> **Last Updated**: December 7, 2026
+> **Last Updated**: December 21, 2026
 
 ### Historical Release Notes
 
@@ -29,6 +29,7 @@ The dates below are GitHub publication dates in UTC and describe those releases,
 | October 23, 2026 | [1.20.4](https://github.com/cilium/cilium/releases/tag/v1.20.4), [1.19.10](https://github.com/cilium/cilium/releases/tag/v1.19.10), [1.18.16](https://github.com/cilium/cilium/releases/tag/v1.18.16) | Out-of-band security patch releases for CVE-2026-111943: Go upgraded to 1.26.10 so the compromised eMudhra intermediate CA certificates are no longer trusted, plus dependency patch updates and backported fixes |
 | November 2, 2026 | [1.21.0-pre.4](https://github.com/cilium/cilium/releases/tag/v1.21.0-pre.4) | 1.21 pre-release: interface-based BGP unnumbered peering, BPF masquerading enabled by default, Gateway API frontend client-certificate validation (mTLS) and listener TLS version options, multi-pool Resource IPAM in the agent/operator, Gateway API Inference Extension support |
 | December 2, 2026 | [1.21.0-pre.5](https://github.com/cilium/cilium/releases/tag/v1.21.0-pre.5) | Latest 1.21 pre-release: ENA Express for operator-attached ENIs in AWS ENI IPAM mode (`eni-ena-express` option: `disabled`/`enabled`/`inherit`), Kubernetes ClusterNetworkPolicy support and operator CRD installation enabled by default, alpha Network QoS API CRDs (gated by `--enable-qos`), multi-pool IPAM observability metrics, an FQDN-subsystem performance fix, and a gate rejecting IPv6 combined with IPsec in ENI IPAM mode. **1.21 is pre-release only (GA is targeted for early 2027)** and items marked 1.21 in this guide may change |
+| December 17, 2026 | [1.20.6](https://github.com/cilium/cilium/releases/tag/v1.20.6), [1.19.12](https://github.com/cilium/cilium/releases/tag/v1.19.12), [1.18.18](https://github.com/cilium/cilium/releases/tag/v1.18.18) | Routine patch releases for the three supported lines. For 1.20.6: fixes for an FQDN-subsystem performance issue causing stalls when many hostnames map to few IPs, BGP advertisement across multiple interfaces, stale IP entries in etcd from the clustermesh-apiserver, persistent Envoy NACK caused by reintroducing a removed endpoint's policy, a StateDB issue that temporarily pruned load-balancer BPF state at agent start, and an ipcache leak of policy CIDRs, plus hardening such as reduced read permissions on `/var/run/cilium` and HTTP server timeouts/header limits |
 
 On September 14, 2026, the CNCF blog published a [Cilium 1.20 feature recap](https://www.cncf.io/blog/2026/09/14/cilium-1-20-gateway-api-externalauth-tcproute-udproute-eni-ipam-for-ipv6-and-more/) (Gateway API ExternalAuth, TCPRoute/UDPRoute, IPv6 ENI IPAM, and more), covering the same scope as the 1.20.0 announcement summary below.
 

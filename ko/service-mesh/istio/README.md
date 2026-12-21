@@ -1,8 +1,16 @@
 # Istio
 
-> **마지막 업데이트**: 2026년 12월 19일
+> **마지막 업데이트**: 2026년 12월 21일
 
 Amazon EKS에서 Istio Service Mesh를 활용한 실용적인 가이드입니다.
+
+### 2026년 12월 업데이트: 포스트 양자 암호(PQC) 대응 안내
+
+2026년 12월 18일 Istio PSWG·Steering Committee·TOC가 포스트 양자 암호(post-quantum cryptography) 즉시 도입을 권고한 NSA 권고에 대한 [공식 입장과 가이드](https://istio.io/latest/blog/2026/pqc-update/)를 발표했습니다. 양자 내성이 없는 키 교환으로 보호된 트래픽은 지금 기록해 두었다가 나중에 복호화될 수 있다는 위험("harvest now, decrypt later")이 배경입니다. 핵심 내용: Istio **1.32 이상**으로 업그레이드하면 모든 컴포넌트에서 하이브리드 키 교환 `X25519MLKEM768`이 지원되고, 이전 버전도 게이트웨이에는 `meshConfig.tlsDefaults.ecdhCurves`로 추가할 수 있습니다. 메시 mTLS(사이드카·ambient)에는 아직 curve 설정이 없고, 실험적 환경 변수 `COMPLIANCE_POLICY=pqc`(istiod·사이드카·ztunnel에 설정, TLS 1.3 + `X25519MLKEM768` 전용, 폴백 없음)만 제공됩니다. 포스트 양자 서명(ML-DSA) 인증서는 아직 미지원이며, 프로젝트는 하이브리드 PQC 키 교환을 기본값으로 만드는 작업을 진행 중입니다.
+
+### 2026년 12월 업데이트: 1.32.2·1.31.6·1.30.10 보안 패치 릴리스
+
+2026년 12월 17일 지원 중인 세 브랜치 모두에 보안 패치 릴리스 [1.32.2](https://istio.io/latest/news/releases/1.32.x/announcing-1.32.2/), [1.31.6](https://istio.io/news/releases/1.31.x/announcing-1.31.6/), [1.30.10](https://istio.io/news/releases/1.30.x/announcing-1.30.10/)이 공개되었습니다. [ISTIO-SECURITY-2026-010](https://istio.io/latest/news/security/istio-security-2026-010/)(GHSA-2crx-44xc-8wq7 / CVE-2026-145367)에서 다룬 ztunnel이 `source.trustDomain` 조건의 `DENY` AuthorizationPolicy를 적용하지 않던 문제가 이전 패치에서 완전히 수정되지 않아 이번 릴리스로 수정이 완결되었습니다. 그 외 인증된 호출자의 클러스터와 일치하지 않는 `CLUSTER_ID`를 주장하는 xDS 연결을 istiod가 거부하도록 하는 수정(GHSA-gf6w-6mxv-5fj4 우회 차단), loopback 주소로 해석되는 `RequestAuthentication` `jwksUri`를 istiod가 가져오지 않도록 하는 수정 등이 포함됩니다. ambient 모드 또는 멀티클러스터를 사용 중이라면 우선 업그레이드하세요.
 
 ### 2026년 12월 업데이트: 1.32.1·1.31.5·1.30.9 패치 릴리스
 

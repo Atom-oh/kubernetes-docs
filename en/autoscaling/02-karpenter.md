@@ -1,7 +1,7 @@
 # Karpenter
 
 > **Supported Versions**: Karpenter 1.14 LTS (examples: 1.14.1); select Kubernetes/EKS versions using the compatibility and provider support tables.
-> **Last Updated**: December 14, 2026
+> **Last Updated**: December 21, 2026
 
 ## Table of Contents
 - [Introduction](#introduction)
@@ -378,6 +378,10 @@ On November 9, 2026, AWS announced Kubernetes Dynamic Resource Allocation (DRA) 
 ### December 2026 Update: v1.15.4 and LTS Patch Releases
 
 On December 7, 2026 patch releases shipped across the three supported lines: [v1.15.4](https://github.com/aws/karpenter-provider-aws/releases/tag/v1.15.4), [v1.14.5](https://github.com/aws/karpenter-provider-aws/releases/tag/v1.14.5) on the 1.14 LTS line and [v1.9.5](https://github.com/aws/karpenter-provider-aws/releases/tag/v1.9.5) on the 1.9 LTS line. The fix common to all three restricts the Karpenter controller to **launching nodes only from launch templates it created itself**; each line also bumps its upstream `sigs.k8s.io/karpenter` version.
+
+### December 2026 Update: v1.15.5 Patch Release
+
+On December 16, 2026 the bug-fix patch [v1.15.5](https://github.com/aws/karpenter-provider-aws/releases/tag/v1.15.5) shipped on the 1.15 line. It is a small release that bumps upstream `sigs.k8s.io/karpenter` to v1.15.3 and backports the associated fix (#10051). v1.15.4 is now marked as an old patch; v1.15.5 is the latest patch on the 1.15 line.
 
 ### December 2026 Update: Kueue CapacityBuffer Admission Check
 
