@@ -1,4 +1,4 @@
-# Containers Share a Kernel
+# Kernel-Sharing Containers
 
 > **re:Invent 2026 Series · Part 1**\
 > **Test environment**: Amazon Linux 2023 (kernel 6.18.35, aarch64), Docker Engine 25.0.16, cgroup v2\

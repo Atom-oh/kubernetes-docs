@@ -24,7 +24,7 @@
 * [컨테이너를 지탱하는 커널 기능](kernel/01-container-primitives.md)
 * [커널 네트워킹 스택](kernel/02-network-stack.md)
 * [EKS 노드 커널 튜닝](kernel/03-eks-node-tuning.md)
-* [컨테이너는 커널을 공유한다](kernel/04-containers-share-kernel.md)
+* [커널 공유 컨테이너](kernel/04-containers-share-kernel.md)
 
 ## Kubernetes 핵심 개념
 
@@ -491,7 +491,7 @@
     * [컨테이너를 지탱하는 커널 기능 퀴즈](quizzes/kernel/01-container-primitives-quiz.md)
     * [커널 네트워킹 스택 퀴즈](quizzes/kernel/02-network-stack-quiz.md)
     * [EKS 노드 커널 튜닝 퀴즈](quizzes/kernel/03-eks-node-tuning-quiz.md)
-    * [컨테이너는 커널을 공유한다 퀴즈](quizzes/kernel/04-containers-share-kernel-quiz.md)
+    * [커널 공유 컨테이너 퀴즈](quizzes/kernel/04-containers-share-kernel-quiz.md)
   * 블록체인
     * [블록체인 기초 개념 퀴즈](quizzes/blockchain/01-fundamentals-quiz.md)
     * [EKS 블록체인 노드 운영 퀴즈](quizzes/blockchain/02-nodes-on-eks-quiz.md)

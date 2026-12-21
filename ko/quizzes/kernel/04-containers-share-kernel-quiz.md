@@ -1,4 +1,4 @@
-# 컨테이너는 커널을 공유한다 퀴즈
+# 커널 공유 컨테이너 퀴즈
 
 이 퀴즈는 네임스페이스, seccomp, cgroup이 줄여 주는 것과 컨테이너끼리 여전히 공유하는 것을 복습합니다.
 
@@ -98,4 +98,4 @@ Docker 문서는 기본 프로필이 300개가 넘는 시스템 콜 가운데 �
 
 </details>
 
-[컨테이너는 커널을 공유한다](../../kernel/04-containers-share-kernel.md)
+[커널 공유 컨테이너](../../kernel/04-containers-share-kernel.md)

@@ -24,7 +24,7 @@
 * [Kernel Features Behind Containers](kernel/01-container-primitives.md)
 * [Kernel Networking Stack](kernel/02-network-stack.md)
 * [EKS Node Kernel Tuning](kernel/03-eks-node-tuning.md)
-* [Containers Share a Kernel](kernel/04-containers-share-kernel.md)
+* [Kernel-Sharing Containers](kernel/04-containers-share-kernel.md)
 
 ## Kubernetes Core Concepts
 
@@ -491,7 +491,7 @@
     * [Kernel Features Behind Containers Quiz](quizzes/kernel/01-container-primitives-quiz.md)
     * [Kernel Networking Stack Quiz](quizzes/kernel/02-network-stack-quiz.md)
     * [EKS Node Kernel Tuning Quiz](quizzes/kernel/03-eks-node-tuning-quiz.md)
-    * [Containers Share a Kernel Quiz](quizzes/kernel/04-containers-share-kernel-quiz.md)
+    * [Kernel-Sharing Containers Quiz](quizzes/kernel/04-containers-share-kernel-quiz.md)
   * Blockchain
     * [Blockchain Fundamentals Quiz](quizzes/blockchain/01-fundamentals-quiz.md)
     * [Running Blockchain Nodes on EKS Quiz](quizzes/blockchain/02-nodes-on-eks-quiz.md)

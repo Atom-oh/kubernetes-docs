@@ -31,7 +31,7 @@ This training content provides quizzes for each topic along with the learning ma
 3. [Kernel Features Behind Containers](./kernel/01-container-primitives.md) | [Quiz](./quizzes/kernel/01-container-primitives-quiz.md)
 4. [Kernel Networking Stack](./kernel/02-network-stack.md) | [Quiz](./quizzes/kernel/02-network-stack-quiz.md)
 5. [EKS Node Kernel Tuning](./kernel/03-eks-node-tuning.md) | [Quiz](./quizzes/kernel/03-eks-node-tuning-quiz.md)
-6. [Containers Share a Kernel](./kernel/04-containers-share-kernel.md) | [Quiz](./quizzes/kernel/04-containers-share-kernel-quiz.md)
+6. [Kernel-Sharing Containers](./kernel/04-containers-share-kernel.md) | [Quiz](./quizzes/kernel/04-containers-share-kernel-quiz.md)
 
 ### Kubernetes Core Concepts
 1. [Introduction to Kubernetes](./basics/04-kubernetes-introduction.md) | [Quiz](./quizzes/basics/04-kubernetes-introduction-quiz.md)

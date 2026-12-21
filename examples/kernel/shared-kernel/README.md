@@ -1,4 +1,4 @@
-# Containers share a kernel: local measurement
+# Kernel-Sharing Containers: local measurement
 
 These files produce the output quoted in the [English guide](../../../en/kernel/04-containers-share-kernel.md)
 and the [한국어 가이드](../../../ko/kernel/04-containers-share-kernel.md).

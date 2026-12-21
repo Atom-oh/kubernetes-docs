@@ -31,7 +31,7 @@
 3. [컨테이너를 지탱하는 커널 기능](./kernel/01-container-primitives.md) | [퀴즈](./quizzes/kernel/01-container-primitives-quiz.md)
 4. [커널 네트워킹 스택](./kernel/02-network-stack.md) | [퀴즈](./quizzes/kernel/02-network-stack-quiz.md)
 5. [EKS 노드 커널 튜닝](./kernel/03-eks-node-tuning.md) | [퀴즈](./quizzes/kernel/03-eks-node-tuning-quiz.md)
-6. [컨테이너는 커널을 공유한다](./kernel/04-containers-share-kernel.md) | [퀴즈](./quizzes/kernel/04-containers-share-kernel-quiz.md)
+6. [커널 공유 컨테이너](./kernel/04-containers-share-kernel.md) | [퀴즈](./quizzes/kernel/04-containers-share-kernel-quiz.md)
 
 ### Kubernetes 핵심 개념
 1. [Kubernetes 소개](./basics/04-kubernetes-introduction.md) | [퀴즈](./quizzes/basics/04-kubernetes-introduction-quiz.md)
