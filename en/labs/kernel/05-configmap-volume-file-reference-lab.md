@@ -17,8 +17,9 @@
 ## Prerequisites
 
 - [ ] Docker running, [kind](https://kind.sigs.k8s.io/docs/user/quick-start/#installation) v0.33.0, and kubectl v1.36 or later
-- [ ] bash. Run the commands in order in **one newly opened terminal**. They share shell variables and functions, so do not switch terminals partway.
+- [ ] bash. Run the commands in order in **one newly opened terminal**. They share shell variables and functions, so do not switch terminals partway. A new terminal does not have the dedicated `KUBECONFIG`, so `kubectl` would send commands to your usual cluster.
 - [ ] Internet access (to pull the kind node image and a Python image)
+- [ ] A Linux host. We ran this only on arm64 and did not check macOS or Windows.
 
 A second terminal is optional. You need it only if you want to follow the logs live in step 1.
 
@@ -42,7 +43,7 @@ Expected output of the last command. Continue once it shows `Ready`.
 
 ```text
 NAME                       STATUS   ROLES           AGE   VERSION
-cm-ref-lab-control-plane   Ready    control-plane   21s   v1.37.0
+cm-ref-lab-control-plane   Ready    control-plane   22s   v1.37.0
 ```
 
 <details>
@@ -190,8 +191,8 @@ kubectl logs reader -c subpath
 ```
 
 ```text
-13:15:56 path=INFO fd=INFO memory=INFO
-13:15:57 path=INFO fd=INFO memory=INFO
+13:33:50 path=INFO fd=INFO memory=INFO
+13:33:50 path=INFO fd=INFO memory=INFO
 ```
 
 All three values still match in both containers.
@@ -217,12 +218,12 @@ in_dir readlink -f /config/log_level
 
 ```text
 total 0
-drwxrwxrwx    3 root     root            77 Dec 22 13:15 .
-drwxr-xr-x    1 root     root            82 Dec 22 13:15 ..
-drwxr-xr-x    2 root     root            23 Dec 22 13:15 ..2026_12_22_13_15_52.1127162019
-lrwxrwxrwx    1 root     root            32 Dec 22 13:15 ..data -> ..2026_12_22_13_15_52.1127162019
-lrwxrwxrwx    1 root     root            16 Dec 22 13:15 log_level -> ..data/log_level
-/config/..2026_12_22_13_15_52.1127162019/log_level
+drwxrwxrwx    3 root     root            77 Dec 22 13:33 .
+drwxr-xr-x    1 root     root            82 Dec 22 13:33 ..
+drwxr-xr-x    2 root     root            23 Dec 22 13:33 ..2026_12_22_13_33_46.3752568784
+lrwxrwxrwx    1 root     root            32 Dec 22 13:33 ..data -> ..2026_12_22_13_33_46.3752568784
+lrwxrwxrwx    1 root     root            16 Dec 22 13:33 log_level -> ..data/log_level
+/config/..2026_12_22_13_33_46.3752568784/log_level
 ```
 
 `log_level`, which looked like a file, is a link, and so is `..data`. It takes two links to reach the real file inside the timestamped directory.
@@ -236,8 +237,8 @@ show_inode
 ```
 
 ```text
-link   inode=43716394  '/config/log_level' -> '..data/log_level'
-target inode=85240773  links=1
+link   inode=104664341  '/config/log_level' -> '..data/log_level'
+target inode=127562822  links=1
 ```
 
 Change the value to `DEBUG` and read the file right away.
@@ -263,7 +264,7 @@ wait_level DEBUG
 ```
 
 ```text
-DEBUG visible after 60s
+DEBUG visible after 59s
 ```
 
 Compare again.
@@ -274,14 +275,14 @@ in_dir ls -la /config
 ```
 
 ```text
-link   inode=43716394  '/config/log_level' -> '..data/log_level'
-target inode=722713994  links=1
+link   inode=104664341  '/config/log_level' -> '..data/log_level'
+target inode=631049549  links=1
 total 0
-drwxrwxrwx    3 root     root            76 Dec 22 13:17 .
-drwxr-xr-x    1 root     root            82 Dec 22 13:15 ..
-drwxr-xr-x    2 root     root            23 Dec 22 13:17 ..2026_12_22_13_17_27.113991329
-lrwxrwxrwx    1 root     root            31 Dec 22 13:17 ..data -> ..2026_12_22_13_17_27.113991329
-lrwxrwxrwx    1 root     root            16 Dec 22 13:15 log_level -> ..data/log_level
+drwxrwxrwx    3 root     root            77 Dec 22 13:35 .
+drwxr-xr-x    1 root     root            82 Dec 22 13:33 ..
+drwxr-xr-x    2 root     root            23 Dec 22 13:35 ..2026_12_22_13_35_20.3270150209
+lrwxrwxrwx    1 root     root            32 Dec 22 13:35 ..data -> ..2026_12_22_13_35_20.3270150209
+lrwxrwxrwx    1 root     root            16 Dec 22 13:33 log_level -> ..data/log_level
 ```
 
 - The inode of the `log_level` link is **the same**. The text stored in it, `..data/log_level`, is unchanged too.
@@ -302,8 +303,8 @@ in_dir stat -L -c 'fd 3 inode=%i  links=%h' /proc/1/fd/3
 ```text
 DEBUG
 INFO
-/config/..2026_12_22_13_15_52.1127162019/log_level (deleted)
-fd 3 inode=85240773  links=0
+/config/..2026_12_22_13_33_46.3752568784/log_level (deleted)
+fd 3 inode=127562822  links=0
 ```
 
 Opening the path gives `DEBUG`. Reading through the fd the process holds gives `INFO`. Compare the inode of fd 3 with the value from before the change in step 3. It is the same number. All of its names are gone and its link count is 0, yet the file is still there.
@@ -315,8 +316,8 @@ kubectl logs reader -c dir
 ```
 
 ```text
-13:15:56 path=INFO fd=INFO memory=INFO
-13:17:27 path=DEBUG fd=INFO memory=INFO
+13:33:50 path=INFO fd=INFO memory=INFO
+13:35:20 path=DEBUG fd=INFO memory=INFO
 ```
 
 `memory` is `INFO` as well. The symptom looks the same as the fd, but this value lives in a variable, not in a file. The two diverge in step 6.
@@ -332,10 +333,10 @@ in_sub stat -c 'inode=%i  links=%h  %F' /config/log_level
 
 ```text
 INFO
-inode=85240773  links=0  regular file
+inode=127562822  links=0  regular file
 ```
 
-The file was just opened, yet it says `INFO`, and its inode matches fd 3 from step 4. It is also a regular file, not a symbolic link. Compare the mount sources of the two containers.
+The file was just opened, yet it says `INFO`, and its inode matches fd 3 from step 4. It is also a regular file, not a symbolic link. Compare the mount sources of the two containers. `/proc/1/mountinfo` lists the mounts PID 1 sees. Its fourth field is the path of the source and its fifth is the mount point. `show_mount` keeps just those two fields for lines under `/config` and cuts the long kubelet prefix.
 
 ```bash
 show_mount() { sed -nE 's#^.*kubernetes.io~configmap/(config[^ ]*) (/config[^ ]*) .*#\1  ->  \2#p'; }
@@ -345,18 +346,19 @@ in_sub cat /proc/1/mountinfo | show_mount
 
 ```text
 config  ->  /config
-config/..2026_12_22_13_15_52.1127162019/log_level//deleted  ->  /config/log_level
+config/..2026_12_22_13_33_46.3752568784/log_level//deleted  ->  /config/log_level
 ```
 
 `dir` has the volume directory mounted. `subpath` has a single file from the old directory. `//deleted` means that file's name has been removed.
 
-Now restart only the `subpath` container. The program exits on `SIGTERM`, and the kubelet starts the container again in the same Pod.
+Now restart only the `subpath` container. The program exits on `SIGTERM`, and the kubelet starts the container again in the same Pod. Run this block only once. It waits for a restart count of 1, so a second run ends in a timeout.
 
 ```bash
 in_sub kill -TERM 1
 kubectl wait pod/reader --timeout=60s \
   --for=jsonpath='{.status.containerStatuses[?(@.name=="subpath")].restartCount}'=1
 kubectl wait --for=condition=Ready pod/reader --timeout=60s
+sleep 1
 kubectl logs reader -c subpath
 in_sub cat /proc/1/mountinfo | show_mount
 in_dir readlink /proc/1/fd/3
@@ -365,9 +367,9 @@ in_dir readlink /proc/1/fd/3
 ```text
 pod/reader condition met
 pod/reader condition met
-13:17:59 path=DEBUG fd=DEBUG memory=DEBUG
-config/..2026_12_22_13_17_27.113991329/log_level  ->  /config/log_level
-/config/..2026_12_22_13_15_52.1127162019/log_level (deleted)
+13:35:52 path=DEBUG fd=DEBUG memory=DEBUG
+config/..2026_12_22_13_35_20.3270150209/log_level  ->  /config/log_level
+/config/..2026_12_22_13_33_46.3752568784/log_level (deleted)
 ```
 
 The restarted container mounted the new file, so all three values are `DEBUG`. In `dir`, which was not restarted, fd 3 still points to the deleted file. What held the old file was not the Pod but **the running container and its process**.
@@ -383,7 +385,7 @@ kubectl logs reader -c dir --tail=1
 ```
 
 ```text
-13:18:04 path=DEBUG fd=INFO memory=DEBUG
+13:36:00 path=DEBUG fd=INFO memory=DEBUG
 ```
 
 `memory` is now `DEBUG`, and `fd` is still `INFO`. This reload opens the path again to update the variable. It does not close and reopen the fd it was holding.
@@ -400,11 +402,11 @@ kubectl logs reader -c dir --tail=1
 
 ```text
 configmap/app-config patched
-WARN visible after 72s
-13:19:23 path=WARN fd=INFO memory=DEBUG
+WARN visible after 50s
+13:36:56 path=WARN fd=INFO memory=DEBUG
 ```
 
-The file says `WARN`, but `memory` says `DEBUG`. The reload did not fail. At that moment the path still led to the old file. Now that the file has changed, send the signal again.
+The file says `WARN`, but `memory` says `DEBUG`. The reload did not fail. At that moment the path still led to the old file. If a sync happened to come before the signal, you may see `memory=WARN` instead. Now that the file has changed, send the signal again.
 
 ```bash
 in_dir kill -HUP 1
@@ -413,11 +415,11 @@ kubectl logs reader -c dir
 ```
 
 ```text
-13:15:56 path=INFO fd=INFO memory=INFO
-13:17:27 path=DEBUG fd=INFO memory=INFO
-13:18:04 path=DEBUG fd=INFO memory=DEBUG
-13:19:23 path=WARN fd=INFO memory=DEBUG
-13:19:29 path=WARN fd=INFO memory=WARN
+13:33:50 path=INFO fd=INFO memory=INFO
+13:35:20 path=DEBUG fd=INFO memory=INFO
+13:36:00 path=DEBUG fd=INFO memory=DEBUG
+13:36:56 path=WARN fd=INFO memory=DEBUG
+13:37:02 path=WARN fd=INFO memory=WARN
 ```
 
 In the last line, `fd` is still the `INFO` it first opened, two changes later.
@@ -457,7 +459,7 @@ kind get clusters
 
 You are done when `cm-ref-lab` is not in the last line. If you have no other kind clusters, it prints `No kind clusters found.` You can close this terminal.
 
-On a busy host you may see `failed to delete cluster`, and the cluster stays behind. This happened once in the verification run, when Docker did not see the node container exit in time. Running `kind delete cluster --name cm-ref-lab` again removed it.
+On a busy host you may see `failed to delete cluster`, and the cluster stays behind. This happened once while we were verifying this document, when Docker did not see the node container exit in time. Running `kind delete cluster --name cm-ref-lab` again removed it.
 
 ## Summarize Your Results
 
@@ -475,10 +477,10 @@ Fill in the blanks with your own results.
 
 | Observation | Before the first change | After the first change |
 |---|---|---|
-| Inode of the `log_level` link | 43716394 | 43716394 (same) |
-| Inode of the file behind the link | 85240773 | 722713994 (different) |
-| Inode and link count behind fd 3 in `dir` | 85240773, 1 | 85240773, 0 |
-| Inode and link count of the file `subpath` opens | 85240773, 1 | 85240773, 0 |
+| Inode of the `log_level` link | 104664341 | 104664341 (same) |
+| Inode of the file behind the link | 127562822 | 631049549 (different) |
+| Inode and link count behind fd 3 in `dir` | 127562822, 1 | 127562822, 0 |
+| Inode and link count of the file `subpath` opens | 127562822, 1 | 127562822, 0 |
 
 The lab does not print the fd 3 and `subpath` values from before the change. All three references point to the same file at that point, so they come from step 3.
 
@@ -486,7 +488,7 @@ The lab does not print the fd 3 and `subpath` values from before the change. All
 
 ## Verification Scope
 
-On December 22, 2026, we ran the `bash` blocks in this document from start to finish in the environment above, unmodified and with a 5-second pause between blocks, and copied the output. These outputs come from a single run, so the wait time is not representative. The [principles document](../../kernel/05-configmap-volume-file-reference.md#when-the-swap-happens) has results from repeated delay measurements. We did not run the lab on macOS, Windows or other container runtimes.
+On December 22, 2026, we ran the `bash` blocks in this document from start to finish in the environment above, unmodified and with a 5-second pause between blocks, and copied the output. These outputs come from a single run, so the wait time is not representative. The [principles document](../../kernel/05-configmap-volume-file-reference.md#when-the-swap-happens) has results from repeated delay measurements.
 
 ## Next Steps
 

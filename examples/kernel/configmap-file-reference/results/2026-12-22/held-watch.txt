@@ -1,0 +1,31 @@
+server v1.37.0
+== run 1
+after change 1         path=DEBUG held-fd=deleted
+  watch-own    y:..data e:log_level D:log_level x:log_level
+  watch-shared y:..data e:log_level
+after change 2         path=WARN  held-fd=deleted
+  watch-own    y:..data e:log_level D:log_level x:log_level y:..data
+  watch-shared y:..data e:log_level y:..data
+after holder restarted path=WARN  held-fd=current
+  watch-own    y:..data e:log_level D:log_level x:log_level y:..data
+  watch-shared y:..data e:log_level y:..data D:log_level x:log_level
+== run 2
+after change 1         path=DEBUG held-fd=deleted
+  watch-own    y:..data e:log_level D:log_level x:log_level
+  watch-shared y:..data e:log_level
+after change 2         path=WARN  held-fd=deleted
+  watch-own    y:..data e:log_level D:log_level x:log_level y:..data
+  watch-shared y:..data e:log_level y:..data
+after holder restarted path=WARN  held-fd=current
+  watch-own    y:..data e:log_level D:log_level x:log_level y:..data
+  watch-shared y:..data e:log_level y:..data D:log_level x:log_level
+== run 3
+after change 1         path=DEBUG held-fd=deleted
+  watch-own    y:..data e:log_level D:log_level x:log_level
+  watch-shared y:..data e:log_level
+after change 2         path=WARN  held-fd=deleted
+  watch-own    y:..data e:log_level D:log_level x:log_level y:..data
+  watch-shared y:..data e:log_level y:..data
+after holder restarted path=WARN  held-fd=current
+  watch-own    y:..data e:log_level D:log_level x:log_level y:..data
+  watch-shared y:..data e:log_level y:..data D:log_level x:log_level

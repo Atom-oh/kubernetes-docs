@@ -41,7 +41,7 @@ COPY = {
 }
 
 STYLE = """<style>
-  svg{--paper:#f7f1e3;--ink:#2b2724;--soft:#6f675e;--accent:#c2410c;--blue:#1864ab;--wash:#efe5cf}
+  svg{--paper:#f7f1e3;--ink:#2b2724;--soft:#675f56;--accent:#c2410c;--blue:#1864ab;--wash:#efe5cf}
   @media (prefers-color-scheme:dark){svg{--paper:#1e2240;--ink:#ece6d6;--soft:#a9afca;--accent:#ff8b5e;--blue:#8cc8ff;--wash:#272c52}}
   .paper{fill:var(--paper)}
   .box{fill:var(--paper);stroke:var(--ink);stroke-width:1.8;stroke-linejoin:round}
@@ -49,7 +49,7 @@ STYLE = """<style>
   .gone{stroke-dasharray:6 5;stroke:var(--accent)}
   .rule{stroke:var(--soft);stroke-width:1;stroke-dasharray:2 6}
   .line{fill:none;stroke-width:2.2;stroke-linecap:round}
-  .line.bl{stroke:var(--blue)} .line.acc{stroke:var(--accent)}
+  .line.bl{stroke:var(--blue);stroke-dasharray:9 6} .line.acc{stroke:var(--accent)}
   .head.bl{fill:var(--blue)} .head.acc{fill:var(--accent)}
   .h{fill:var(--ink);font-size:18px;font-weight:700}
   .t{fill:var(--ink);font-size:15px;font-weight:600} .s{fill:var(--soft);font-size:13px}

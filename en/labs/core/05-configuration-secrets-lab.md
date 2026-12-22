@@ -301,5 +301,5 @@ Validation covers shell syntax, manifests and local fixtures. No Kubernetes Secr
 
 ## Next Steps
 - [Configuration Quiz](../../quizzes/core/05-configuration-secrets-quiz.md)
-- [ConfigMap Volume Update and File Reference Lab](../kernel/05-configmap-volume-file-reference-lab.md): examine the volume update from Lab 3 through links, inodes and file descriptors
+- [ConfigMap Volume Update and File Reference Lab](../kernel/05-configmap-volume-file-reference-lab.md): examine the volume update from Exercise 3 through links, inodes and file descriptors
 - [EKS Cluster Creation Lab](../eks/01-eks-cluster-creation-lab.md)

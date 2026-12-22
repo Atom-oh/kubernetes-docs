@@ -8,7 +8,7 @@ This quiz practices reading observations to work out which file a process is hol
    $ cat /config/log_level
    DEBUG
    $ readlink /proc/1/fd/3
-   /config/..2026_12_22_13_15_52.1127162019/log_level (deleted)
+   /config/..2026_12_22_13_33_46.3752568784/log_level (deleted)
    ```
 
    PID 1 opened this file at startup and keeps reading it through fd 3.
@@ -31,8 +31,8 @@ This quiz practices reading observations to work out which file a process is hol
 
    | Command | Before | After |
    |---|---|---|
-   | `stat -c %i /config/log_level` | 43716394 | 43716394 |
-   | `stat -L -c %i /config/log_level` | 85240773 | 722713994 |
+   | `stat -c %i /config/log_level` | 104664341 | 104664341 |
+   | `stat -L -c %i /config/log_level` | 127562822 | 631049549 |
 
    - A) Correct. The same inode means the same file, so nothing was updated.
    - B) The two commands disagree, so the volume is corrupted.
@@ -52,7 +52,7 @@ This quiz practices reading observations to work out which file a process is hol
 3. Two containers run the same code, which opens `/config/log_level` afresh every time. One reads `DEBUG`, the other `INFO`. Taking the source and mount point from `mountinfo` in the container that reads `INFO` gives the following. Which interpretation is correct?
 
    ```text
-   config/..2026_12_22_13_15_52.1127162019/log_level//deleted  ->  /config/log_level
+   config/..2026_12_22_13_33_46.3752568784/log_level//deleted  ->  /config/log_level
    ```
 
    - A) A single file was mounted with `subPath`, and that mount is pinned to the old file, whose name has been removed.
@@ -70,7 +70,7 @@ The mount source is a file inside the old directory, not the volume directory. A
 
 </details>
 
-4. An app opens the path again when it receives `SIGHUP`. You send `SIGHUP` right after `kubectl patch configmap`. A minute later, `cat /config/log_level` prints `WARN`, but the app uses the previous value, `DEBUG`. The signal was handled normally. What is the most likely explanation?
+4. When an app receives `SIGHUP`, it opens the path again and stores the value it reads in memory. You send `SIGHUP` right after `kubectl patch configmap`. A minute later, `cat /config/log_level` in that app's container prints `WARN`, but the app uses the previous value, `DEBUG`. The signal was handled normally. What is the most likely explanation?
    - A) `SIGHUP` cannot change a value in memory.
    - B) The app read a file mounted with `subPath`.
    - C) When the signal arrived, the path still led to the old file, so the app read the old value again.
@@ -112,8 +112,8 @@ A file watch is tied to the inode found when the watch was added. When that file
 
 </details>
 
-6. You fix a file watcher so that it re-adds its watch on `/config/log_level` when it receives `IN_IGNORED`. It works on a volume it has to itself. In a Pod where another process keeps a file on the same volume open, it gets a single `IN_ATTRIB` on the first change and misses everything from the second change on. Why?
-   - A) Another process holds the old file, so the file did not go away and `IN_IGNORED` never arrived.
+6. You fix a file watcher so that it re-adds its watch on `/config/log_level` when it receives `IN_IGNORED`. It works on a volume it has to itself. In a Pod where another process keeps the same `/config/log_level` file open, it gets a single `IN_ATTRIB` on the first change and misses everything from the second change on. Why?
+   - A) Another process holds the old file, so the file did not go away and `IN_IGNORED` has not arrived yet.
    - B) The kubelet does not update a volume while a process has a file open.
    - C) With `inotify`, only one process can watch a given file.
    - D) `IN_ATTRIB` means a new file was created, so the watch had already moved to the new file.
@@ -121,10 +121,10 @@ A file watch is tied to the inode found when the watch was added. When that file
 <details>
 <summary>Show Answer</summary>
 
-**Answer: A) Another process holds the old file, so the file did not go away and `IN_IGNORED` never arrived.**
+**Answer: A) Another process holds the old file, so the file did not go away and `IN_IGNORED` has not arrived yet.**
 
 **Explanation:**
-Removing the name lowers the link count, which produces `IN_ATTRIB`. But while someone has the file open, the file itself remains, so `IN_DELETE_SELF` and `IN_IGNORED`, which report the deletion, do not arrive. Nothing triggers the re-add, and the watch stays on the old inode. Watching the directory for `IN_MOVED_TO` on `..data` detects the swap whether or not the old file goes away.
+Removing the name lowers the link count, which produces `IN_ATTRIB`. But while someone has the file open, the file itself remains, so `IN_DELETE_SELF` and `IN_IGNORED` do not arrive. They come only after that process lets go of the file. Until then the watch stays on the old inode and misses every change in between. Watching the directory for `IN_MOVED_TO` on `..data` detects the swap whether or not the old file goes away.
 
 </details>
 

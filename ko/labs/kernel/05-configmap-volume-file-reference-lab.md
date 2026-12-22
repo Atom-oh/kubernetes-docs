@@ -17,8 +17,9 @@
 ## 사전 요구 사항
 
 - [ ] 실행 중인 Docker, [kind](https://kind.sigs.k8s.io/docs/user/quick-start/#installation) v0.33.0, kubectl v1.36 이상
-- [ ] bash. 아래 명령은 **새로 연 터미널 하나**에서 순서대로 실행합니다. 셸 변수와 함수를 이어서 쓰므로 중간에 터미널을 바꾸지 마세요.
+- [ ] bash. 아래 명령은 **새로 연 터미널 하나**에서 순서대로 실행합니다. 셸 변수와 함수를 이어서 쓰므로 중간에 터미널을 바꾸지 마세요. 새 터미널에는 전용 `KUBECONFIG`가 없어서 `kubectl`이 평소에 쓰는 클러스터로 명령을 보냅니다.
 - [ ] 인터넷 연결 (kind 노드 이미지와 Python 이미지를 내려받음)
+- [ ] Linux 호스트. arm64에서만 실행해 봤습니다. macOS와 Windows에서는 확인하지 않았습니다.
 
 두 번째 터미널은 선택입니다. 단계 1에서 로그를 실시간으로 보고 싶을 때만 엽니다.
 
@@ -42,7 +43,7 @@ kubectl get nodes
 
 ```text
 NAME                       STATUS   ROLES           AGE   VERSION
-cm-ref-lab-control-plane   Ready    control-plane   21s   v1.37.0
+cm-ref-lab-control-plane   Ready    control-plane   22s   v1.37.0
 ```
 
 <details>
@@ -190,8 +191,8 @@ kubectl logs reader -c subpath
 ```
 
 ```text
-13:15:56 path=INFO fd=INFO memory=INFO
-13:15:57 path=INFO fd=INFO memory=INFO
+13:33:50 path=INFO fd=INFO memory=INFO
+13:33:50 path=INFO fd=INFO memory=INFO
 ```
 
 아직은 두 컨테이너 모두 세 값이 같습니다.
@@ -217,12 +218,12 @@ in_dir readlink -f /config/log_level
 
 ```text
 total 0
-drwxrwxrwx    3 root     root            77 Dec 22 13:15 .
-drwxr-xr-x    1 root     root            82 Dec 22 13:15 ..
-drwxr-xr-x    2 root     root            23 Dec 22 13:15 ..2026_12_22_13_15_52.1127162019
-lrwxrwxrwx    1 root     root            32 Dec 22 13:15 ..data -> ..2026_12_22_13_15_52.1127162019
-lrwxrwxrwx    1 root     root            16 Dec 22 13:15 log_level -> ..data/log_level
-/config/..2026_12_22_13_15_52.1127162019/log_level
+drwxrwxrwx    3 root     root            77 Dec 22 13:33 .
+drwxr-xr-x    1 root     root            82 Dec 22 13:33 ..
+drwxr-xr-x    2 root     root            23 Dec 22 13:33 ..2026_12_22_13_33_46.3752568784
+lrwxrwxrwx    1 root     root            32 Dec 22 13:33 ..data -> ..2026_12_22_13_33_46.3752568784
+lrwxrwxrwx    1 root     root            16 Dec 22 13:33 log_level -> ..data/log_level
+/config/..2026_12_22_13_33_46.3752568784/log_level
 ```
 
 파일처럼 쓰던 `log_level`은 링크이고, `..data`도 링크입니다. 링크 두 개를 지나야 시각이 적힌 디렉터리 안의 실제 파일에 닿습니다.
@@ -236,8 +237,8 @@ show_inode
 ```
 
 ```text
-link   inode=43716394  '/config/log_level' -> '..data/log_level'
-target inode=85240773  links=1
+link   inode=104664341  '/config/log_level' -> '..data/log_level'
+target inode=127562822  links=1
 ```
 
 값을 `DEBUG`로 바꾸고 곧바로 파일을 읽어 봅니다.
@@ -256,14 +257,14 @@ INFO
 
 API의 값은 `DEBUG`인데 파일은 아직 `INFO`입니다. kubelet이 다음에 이 Pod를 동기화할 때 파일이 바뀝니다. 우연히 동기화 직전에 바꿨다면 두 줄 모두 `DEBUG`일 수 있습니다.
 
-**갱신 기다리기.** 정해진 시간만큼 자는 대신 값이 보일 때까지 1초마다 다시 엽니다. 기본 설정에서는 대개 90초 안에 끝납니다.
+**갱신 기다리기.** `sleep`으로 정해진 시간을 기다리는 대신 값이 보일 때까지 1초마다 다시 엽니다. 기본 설정에서는 대개 90초 안에 끝납니다.
 
 ```bash
 wait_level DEBUG
 ```
 
 ```text
-DEBUG visible after 60s
+DEBUG visible after 59s
 ```
 
 다시 비교합니다.
@@ -274,14 +275,14 @@ in_dir ls -la /config
 ```
 
 ```text
-link   inode=43716394  '/config/log_level' -> '..data/log_level'
-target inode=722713994  links=1
+link   inode=104664341  '/config/log_level' -> '..data/log_level'
+target inode=631049549  links=1
 total 0
-drwxrwxrwx    3 root     root            76 Dec 22 13:17 .
-drwxr-xr-x    1 root     root            82 Dec 22 13:15 ..
-drwxr-xr-x    2 root     root            23 Dec 22 13:17 ..2026_12_22_13_17_27.113991329
-lrwxrwxrwx    1 root     root            31 Dec 22 13:17 ..data -> ..2026_12_22_13_17_27.113991329
-lrwxrwxrwx    1 root     root            16 Dec 22 13:15 log_level -> ..data/log_level
+drwxrwxrwx    3 root     root            77 Dec 22 13:35 .
+drwxr-xr-x    1 root     root            82 Dec 22 13:33 ..
+drwxr-xr-x    2 root     root            23 Dec 22 13:35 ..2026_12_22_13_35_20.3270150209
+lrwxrwxrwx    1 root     root            32 Dec 22 13:35 ..data -> ..2026_12_22_13_35_20.3270150209
+lrwxrwxrwx    1 root     root            16 Dec 22 13:33 log_level -> ..data/log_level
 ```
 
 - `log_level` 링크의 inode는 **그대로**입니다. 링크에 적힌 글자 `..data/log_level`도 같습니다.
@@ -302,8 +303,8 @@ in_dir stat -L -c 'fd 3 inode=%i  links=%h' /proc/1/fd/3
 ```text
 DEBUG
 INFO
-/config/..2026_12_22_13_15_52.1127162019/log_level (deleted)
-fd 3 inode=85240773  links=0
+/config/..2026_12_22_13_33_46.3752568784/log_level (deleted)
+fd 3 inode=127562822  links=0
 ```
 
 경로로 열면 `DEBUG`, 프로세스가 쥔 fd로 읽으면 `INFO`입니다. fd 3의 inode를 단계 3의 변경 전 값과 비교하세요. 같은 번호입니다. 이름이 모두 지워져 링크 수가 0인데도 파일은 남아 있습니다.
@@ -315,8 +316,8 @@ kubectl logs reader -c dir
 ```
 
 ```text
-13:15:56 path=INFO fd=INFO memory=INFO
-13:17:27 path=DEBUG fd=INFO memory=INFO
+13:33:50 path=INFO fd=INFO memory=INFO
+13:35:20 path=DEBUG fd=INFO memory=INFO
 ```
 
 `memory`도 `INFO`입니다. 겉으로는 fd와 같은 증상이지만, 이 값은 파일이 아니라 변수에 있습니다. 단계 6에서 둘이 갈립니다.
@@ -332,10 +333,10 @@ in_sub stat -c 'inode=%i  links=%h  %F' /config/log_level
 
 ```text
 INFO
-inode=85240773  links=0  regular file
+inode=127562822  links=0  regular file
 ```
 
-새로 열었는데 `INFO`이고, inode는 단계 4의 fd 3과 같습니다. 종류도 심볼릭 링크가 아니라 일반 파일입니다. 두 컨테이너의 마운트 원본을 비교합니다.
+새로 열었는데 `INFO`이고, inode는 단계 4의 fd 3과 같습니다. 종류도 심볼릭 링크가 아니라 일반 파일입니다. 두 컨테이너의 마운트 원본을 비교합니다. `/proc/1/mountinfo`는 PID 1이 보는 마운트 목록이고, 네 번째 칸이 원본의 경로, 다섯 번째 칸이 마운트 지점입니다. `show_mount`는 `/config` 아래의 줄에서 이 두 칸만 뽑아 kubelet 경로의 긴 앞부분을 뗍니다.
 
 ```bash
 show_mount() { sed -nE 's#^.*kubernetes.io~configmap/(config[^ ]*) (/config[^ ]*) .*#\1  ->  \2#p'; }
@@ -345,18 +346,19 @@ in_sub cat /proc/1/mountinfo | show_mount
 
 ```text
 config  ->  /config
-config/..2026_12_22_13_15_52.1127162019/log_level//deleted  ->  /config/log_level
+config/..2026_12_22_13_33_46.3752568784/log_level//deleted  ->  /config/log_level
 ```
 
 `dir`에는 볼륨 디렉터리가, `subpath`에는 옛 디렉터리 안의 파일 하나가 붙어 있습니다. `//deleted`는 그 파일의 이름이 지워졌다는 표시입니다.
 
-이제 `subpath` 컨테이너만 재시작합니다. `SIGTERM`을 받으면 프로그램이 끝나고, kubelet이 같은 Pod 안에서 컨테이너를 다시 띄웁니다.
+이제 `subpath` 컨테이너만 재시작합니다. `SIGTERM`을 받으면 프로그램이 끝나고, kubelet이 같은 Pod 안에서 컨테이너를 다시 띄웁니다. 이 블록은 한 번만 실행하세요. 재시작 횟수가 1이 되기를 기다리므로 두 번째에는 시간 초과로 끝납니다.
 
 ```bash
 in_sub kill -TERM 1
 kubectl wait pod/reader --timeout=60s \
   --for=jsonpath='{.status.containerStatuses[?(@.name=="subpath")].restartCount}'=1
 kubectl wait --for=condition=Ready pod/reader --timeout=60s
+sleep 1
 kubectl logs reader -c subpath
 in_sub cat /proc/1/mountinfo | show_mount
 in_dir readlink /proc/1/fd/3
@@ -365,9 +367,9 @@ in_dir readlink /proc/1/fd/3
 ```text
 pod/reader condition met
 pod/reader condition met
-13:17:59 path=DEBUG fd=DEBUG memory=DEBUG
-config/..2026_12_22_13_17_27.113991329/log_level  ->  /config/log_level
-/config/..2026_12_22_13_15_52.1127162019/log_level (deleted)
+13:35:52 path=DEBUG fd=DEBUG memory=DEBUG
+config/..2026_12_22_13_35_20.3270150209/log_level  ->  /config/log_level
+/config/..2026_12_22_13_33_46.3752568784/log_level (deleted)
 ```
 
 재시작한 컨테이너는 새 파일을 다시 마운트해 세 값 모두 `DEBUG`입니다. 재시작하지 않은 `dir`의 fd 3은 여전히 지워진 파일을 가리킵니다. 옛 파일을 붙잡고 있던 것은 Pod가 아니라 **실행 중인 컨테이너와 그 프로세스**입니다.
@@ -383,7 +385,7 @@ kubectl logs reader -c dir --tail=1
 ```
 
 ```text
-13:18:04 path=DEBUG fd=INFO memory=DEBUG
+13:36:00 path=DEBUG fd=INFO memory=DEBUG
 ```
 
 `memory`는 `DEBUG`가 됐고 `fd`는 `INFO` 그대로입니다. 이 리로드는 경로를 다시 열어 변수를 바꿀 뿐, 쥐고 있던 fd를 닫고 다시 열지 않기 때문입니다.
@@ -400,11 +402,11 @@ kubectl logs reader -c dir --tail=1
 
 ```text
 configmap/app-config patched
-WARN visible after 72s
-13:19:23 path=WARN fd=INFO memory=DEBUG
+WARN visible after 50s
+13:36:56 path=WARN fd=INFO memory=DEBUG
 ```
 
-파일은 `WARN`인데 `memory`는 `DEBUG`입니다. 리로드가 실패한 것이 아니라, 그때 경로가 가리키던 파일이 아직 옛 파일이었습니다. 파일이 바뀐 지금 다시 보냅니다.
+파일은 `WARN`인데 `memory`는 `DEBUG`입니다. 리로드가 실패한 것이 아니라, 그때 경로가 가리키던 파일이 아직 옛 파일이었습니다. 우연히 신호보다 동기화가 먼저 일어났다면 `memory=WARN`이 나올 수 있습니다. 파일이 바뀐 지금 다시 보냅니다.
 
 ```bash
 in_dir kill -HUP 1
@@ -413,11 +415,11 @@ kubectl logs reader -c dir
 ```
 
 ```text
-13:15:56 path=INFO fd=INFO memory=INFO
-13:17:27 path=DEBUG fd=INFO memory=INFO
-13:18:04 path=DEBUG fd=INFO memory=DEBUG
-13:19:23 path=WARN fd=INFO memory=DEBUG
-13:19:29 path=WARN fd=INFO memory=WARN
+13:33:50 path=INFO fd=INFO memory=INFO
+13:35:20 path=DEBUG fd=INFO memory=INFO
+13:36:00 path=DEBUG fd=INFO memory=DEBUG
+13:36:56 path=WARN fd=INFO memory=DEBUG
+13:37:02 path=WARN fd=INFO memory=WARN
 ```
 
 마지막 줄에서 `fd`는 두 번의 변경을 지나고도 처음 연 `INFO`입니다.
@@ -457,7 +459,7 @@ kind get clusters
 
 마지막 줄에 `cm-ref-lab`이 없으면 끝입니다. 다른 kind 클러스터가 없으면 `No kind clusters found.`가 나옵니다. 이 터미널은 닫아도 됩니다.
 
-호스트가 바쁘면 `failed to delete cluster`가 나오고 클러스터가 남을 수 있습니다. 검증 실행에서도 Docker가 노드 컨테이너의 종료를 제때 확인하지 못해 한 번 실패했고, `kind delete cluster --name cm-ref-lab`을 다시 실행해 지웠습니다.
+호스트가 바쁘면 `failed to delete cluster`가 나오고 클러스터가 남을 수 있습니다. 이 문서를 검증할 때도 Docker가 노드 컨테이너의 종료를 제때 확인하지 못해 한 번 실패했고, `kind delete cluster --name cm-ref-lab`을 다시 실행해 지웠습니다.
 
 ## 결과 정리
 
@@ -475,10 +477,10 @@ kind get clusters
 
 | 관찰 | 첫 변경 전 | 첫 변경 후 |
 |---|---|---|
-| `log_level` 링크의 inode | 43716394 | 43716394 (같음) |
-| 링크를 따라간 파일의 inode | 85240773 | 722713994 (다름) |
-| `dir`의 fd 3이 가리키는 inode와 링크 수 | 85240773, 1 | 85240773, 0 |
-| `subpath`가 연 파일의 inode와 링크 수 | 85240773, 1 | 85240773, 0 |
+| `log_level` 링크의 inode | 104664341 | 104664341 (같음) |
+| 링크를 따라간 파일의 inode | 127562822 | 631049549 (다름) |
+| `dir`의 fd 3이 가리키는 inode와 링크 수 | 127562822, 1 | 127562822, 0 |
+| `subpath`가 연 파일의 inode와 링크 수 | 127562822, 1 | 127562822, 0 |
 
 변경 전의 fd 3과 `subpath` 값은 실습에서 따로 출력하지 않았습니다. 세 참조 모두 같은 파일을 가리키므로 단계 3의 값에서 얻습니다.
 
@@ -486,7 +488,7 @@ kind get clusters
 
 ## 검증 범위
 
-이 문서의 `bash` 블록을 2026년 12월 22일에 위 검증 환경에서 처음부터 끝까지 그대로 실행하고 그 출력을 옮겼습니다. 블록 사이는 5초씩 쉬었습니다. 출력은 한 번의 실행에서 나온 것이므로 기다린 시간은 대표값이 아닙니다. 지연을 여러 번 잰 결과는 [원리 문서](../../kernel/05-configmap-volume-file-reference.md#언제-교체되나)에 있습니다. macOS, Windows, 다른 컨테이너 런타임에서는 실행하지 않았습니다.
+이 문서의 `bash` 블록을 2026년 12월 22일에 위 검증 환경에서 처음부터 끝까지 그대로 실행하고 그 출력을 옮겼습니다. 블록 사이는 5초씩 쉬었습니다. 출력은 한 번의 실행에서 나온 것이므로 기다린 시간은 대표값이 아닙니다. 지연을 여러 번 잰 결과는 [원리 문서](../../kernel/05-configmap-volume-file-reference.md#언제-교체되나)에 있습니다.
 
 ## 다음 단계
 

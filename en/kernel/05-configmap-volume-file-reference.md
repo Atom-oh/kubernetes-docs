@@ -65,20 +65,22 @@ Step 4 is the key. [rename(2)](https://man7.org/linux/man-pages/man2/rename.2.ht
 
 Atomicity covers only a single resolution of `..data`. If a ConfigMap has several keys and the swap lands between two opens, the first file can come from the old version and the second from the new one.
 
+The diagram shows which file each of three references reaches before and after the swap. It leaves out the `log_level` link, which does not change, and draws only `..data`.
+
 ![What three references point at before and after a ConfigMap volume swap. Before the swap, the path /config/log_level, the held fd 3 and the subPath mount all point at inode A (INFO, link count 1) in the old directory. After the swap, the ..data link points at the new directory, so only the path reaches inode B (DEBUG, link count 1). fd 3 and the subPath mount still point at inode A (INFO), which has no name left and a link count of 0.](../.gitbook/assets/en-kernel-05-configmap-volume-file-reference-0.svg)
 
 ### When the Swap Happens
 
-Changing a ConfigMap does not trigger the swap at once. The kubelet has to reach its next sync of that Pod. The default sync interval is 60 seconds, and the v1.37 source adds up to 50% at random ([pod_workers.go](https://github.com/kubernetes/kubernetes/blob/v1.37.0/pkg/kubelet/pod_workers.go)).
+Changing a ConfigMap does not trigger the swap at once. The kubelet has to reach its next sync of that Pod. The default sync interval is 60 seconds, and the v1.37 source adds up to 50% at random ([pod_workers.go](https://github.com/kubernetes/kubernetes/blob/v1.37.0/pkg/kubelet/pod_workers.go)). On top of that comes the time for the new value to reach the kubelet, which depends on its change detection strategy. The measurements below use the default, `Watch`.
 
-The blog measured the time from the completed API change until the new file was visible. After each new file appeared, the test waited a random 5–95 seconds before the next change. Each environment used one Pod on one node.
+A [blog post that measured this topic](https://blog.atomai.click/configmap-stale-value/#sync) (in Korean) recorded the time from the completed API change until the new file was visible. After each new file appeared, the test waited a random 5–95 seconds before the next change. Each environment used one Pod on one node.
 
 | Environment | Samples | Median | Maximum |
 |---|---|---|---|
 | kind (Kubernetes v1.37.0) | 30 | 43.9 s | 83.3 s |
 | EKS (node v1.37.4, Seoul Region) | 30 | 41.7 s | 82.2 s |
 
-Source: [the ConfigMap stale-value measurements](https://blog.atomai.click/configmap-stale-value/#sync) (in Korean). The same post covers a run with a shorter sync interval and a way to trigger the update sooner.
+The same post covers a run with a shorter sync interval and a way to trigger the update sooner.
 
 ## 4. An Open File Outlives Its Name
 
@@ -97,7 +99,7 @@ Source: [snapshot.jsonl in the measurement data](https://github.com/Atom-oh/tech
 
 The process reads `INFO` without an error. **That is what makes the problem hard to notice.** The read succeeded. It just read the old file.
 
-## Local Exercise — The Same Situation Without Kubernetes
+### The Same Situation Without Kubernetes
 
 Nothing so far is specific to Kubernetes. Directories, symbolic links and `rename` in a Linux terminal are enough to reproduce it. GNU `mv -T` replaces the link itself instead of moving into the directory it points to.
 
@@ -157,7 +159,7 @@ Here is AtomicWriter's sequence from the watcher's side.
 |---|---|---|
 | Writes new files in a new directory | Nothing (a different inode) | `IN_CREATE` for the new directory |
 | Creates `..data_tmp` | Nothing | `IN_CREATE`, name `..data_tmp` |
-| Renames `..data_tmp` to `..data` | Nothing | `IN_MOVED_TO`, name `..data` |
+| Renames `..data_tmp` to `..data` | Nothing | `IN_MOVED_FROM` `..data_tmp`, `IN_MOVED_TO` `..data` |
 | Removes the old file's name | `IN_ATTRIB` → `IN_DELETE_SELF` → `IN_IGNORED` | `IN_DELETE` for the old directory |
 
 Three ways to miss an update follow from this.
@@ -168,30 +170,37 @@ Three ways to miss an update follow from this.
 
 The blog compared five watching methods over the 30 changes that followed the first. The three above noticed 0 of 30 on both kind (v1.37.0) and EKS (v1.37.4). Watching for `IN_MOVED_TO` on `..data` noticed 30 of 30 on both ([file watch results](https://blog.atomai.click/configmap-stale-value/#watch), in Korean). AtomicWriter's own comments also tell consumers to monitor the `..data` link.
 
-### If Someone Holds the Old File, the Delete Signal Never Comes
+### While Someone Holds the Old File, the Delete Signal Is Delayed
 
-A program that re-adds its watch on `IN_IGNORED` is not safe either. As section 4 showed, a file someone still holds stays around after its name is removed. The file has not gone away, so `IN_DELETE_SELF` and `IN_IGNORED` do not arrive.
+Is it enough, then, to re-add the watch on every `IN_IGNORED`? On a volume that only the watcher uses, it works. In the same blog measurement it noticed 30 of 30 changes in both environments. It is different when another process has the old file open. The inode stays after its name is removed, and `IN_DELETE_SELF` and `IN_IGNORED` arrive only when the inode actually goes away. Any change in between is missed.
 
-We compared two volumes in the same Pod as this document's [lab](../labs/kernel/05-configmap-volume-file-reference-lab.md) (kind v1.37.0). We repeated the test three times with a fresh Pod and changed the ConfigMap twice each time. To shorten the wait, we changed a Pod annotation after each update, which triggers an earlier sync.
+We checked this three times on kind (v1.37.0), with a fresh Pod each time. One volume was used only by the watcher. On the other, a separate process kept `/config/log_level` open. We changed the ConfigMap twice and then stopped that process. The table lists the events the **file watch** received. All three runs gave the same result.
 
-| Volume whose `/config/log_level` was watched | First change | Second change |
+| When | Volume used only by the watcher | Volume where another process has the old file open |
 |---|---|---|
-| Used only by the watcher | `IN_ATTRIB`, `IN_DELETE_SELF`, `IN_IGNORED` (3/3) | Nothing (3/3) |
-| Old file held by another process's fd and a `subPath` mount | `IN_ATTRIB` only (3/3) | Nothing (3/3) |
+| First change | `IN_ATTRIB`, `IN_DELETE_SELF`, `IN_IGNORED` | `IN_ATTRIB` only |
+| Second change | Nothing (the watch has already ended) | Nothing (the watch is still on the old inode) |
+| After the holding process stopped | Nothing | `IN_DELETE_SELF`, `IN_IGNORED` |
 
-In the second row, only `IN_ATTRIB` arrived, reporting the lower link count. Watching the directory for `..data` does not wait for the old file to disappear, so it is not affected.
+In the same test, watching the directory for `..data` noticed both changes on both volumes. It looks at the name at the moment of the swap, so it does not matter when the old file goes away. To shorten the wait, the test changed a Pod annotation after each update, which triggers an earlier sync. The [script and raw output](https://github.com/Atom-oh/kubernetes-docs/blob/main/examples/kernel/configmap-file-reference/README.md) are available.
 
 ## Narrowing Down the Cause from What You Observe
 
-When a process reads an old value, `/proc` shows what is holding it. This assumes you have waited long enough for the update.
+When a process reads an old value, `/proc` shows what is holding it. Wait long enough for the update, then check three things inside the container. If the process is not PID 1, replace the `1`.
 
-| What you see in the container | What holds the old value |
+```bash
+cat /config/log_level                             # the value the path leads to now
+ls -l /proc/1/fd | grep '/config/.*(deleted)'     # fds holding a deleted config file
+grep ' /config' /proc/1/mountinfo                 # mounts under /config and their sources
+```
+
+| What you see | What holds the old value |
 |---|---|
-| `cat` on the path prints the new value, and `/proc/<PID>/fd` shows `(deleted)` | An fd the process opened |
-| `cat` on the path prints the old value, and `mountinfo` shows `//deleted` | A `subPath` mount |
+| The path has the new value, and the `fd` list shows `/config/..<timestamp>/log_level (deleted)` | An fd the process opened |
+| The path has the old value too, and the source in `mountinfo` shows `//deleted` | A `subPath` mount |
 | The path has the new value and neither trace is present | A value stored in process memory or an environment variable. Not a file reference problem |
 
-The last row is **a copy inside the process**, not an old file. Until something makes the process read again, inspecting the file will not give you the answer.
+`(deleted)` also appears on deleted temporary files and logs, so check that the path is your config file. The last row is **a copy inside the process**, not an old file. Inspecting the file will not give you the answer.
 
 Whether to restart, reload or wait once you know the cause is an operational decision. See the blog's [restart decision table](https://blog.atomai.click/configmap-stale-value/#decision) (in Korean).
 
