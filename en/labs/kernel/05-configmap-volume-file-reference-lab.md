@@ -336,7 +336,7 @@ INFO
 inode=127562822  links=0  regular file
 ```
 
-The file was just opened, yet it says `INFO`, and its inode matches fd 3 from step 4. It is also a regular file, not a symbolic link. Compare the mount sources of the two containers. `/proc/1/mountinfo` lists the mounts PID 1 sees. Its fourth field is the path of the source and its fifth is the mount point. `show_mount` keeps just those two fields for lines under `/config` and cuts the long kubelet prefix.
+The file was just opened, yet it says `INFO`, and its inode matches fd 3 from step 4. It is also a regular file, not a symbolic link. Compare the mount sources of the two containers. `/proc/1/mountinfo` lists the mounts PID 1 sees. Its fourth field is the path of the source and its fifth is the mount point. `show_mount` keeps just those two fields for lines under `/config` and cuts the long kubelet prefix. It is written for this lab's Pod, whose volume names start with `config`. On other Pods, look at the whole line with `grep ' /config' /proc/1/mountinfo`.
 
 ```bash
 show_mount() { sed -nE 's#^.*kubernetes.io~configmap/(config[^ ]*) (/config[^ ]*) .*#\1  ->  \2#p'; }

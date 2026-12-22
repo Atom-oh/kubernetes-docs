@@ -182,7 +182,7 @@ We checked this three times on kind (v1.37.0), with a fresh Pod each time. One v
 | Second change | Nothing (the watch has already ended) | Nothing (the watch is still on the old inode) |
 | After the holding process stopped | Nothing | `IN_DELETE_SELF`, `IN_IGNORED` |
 
-In the same test, watching the directory for `..data` noticed both changes on both volumes. It looks at the name at the moment of the swap, so it does not matter when the old file goes away. To shorten the wait, the test changed a Pod annotation after each update, which triggers an earlier sync. The [script and raw output](https://github.com/Atom-oh/kubernetes-docs/blob/main/examples/kernel/configmap-file-reference/README.md) are available.
+In the same test, watching the directory for `..data` noticed both changes on both volumes. It looks at the name at the moment of the swap, so it does not matter when the old file goes away. To shorten the wait, the test changed a Pod annotation after each update, which triggers an earlier sync. The script and raw output are in the [example directory](https://github.com/Atom-oh/kubernetes-docs/blob/main/examples/kernel/configmap-file-reference/README.md).
 
 ## Narrowing Down the Cause from What You Observe
 
@@ -198,6 +198,7 @@ grep ' /config' /proc/1/mountinfo                 # mounts under /config and the
 |---|---|
 | The path has the new value, and the `fd` list shows `/config/..<timestamp>/log_level (deleted)` | An fd the process opened |
 | The path has the old value too, and the source in `mountinfo` shows `//deleted` | A `subPath` mount |
+| The path has the old value too, and there is no `//deleted` | Nothing. The volume has not been updated yet. Wait longer, or check that you changed the right ConfigMap and that the Pod events show no errors |
 | The path has the new value and neither trace is present | A value stored in process memory or an environment variable. Not a file reference problem |
 
 `(deleted)` also appears on deleted temporary files and logs, so check that the path is your config file. The last row is **a copy inside the process**, not an old file. Inspecting the file will not give you the answer.

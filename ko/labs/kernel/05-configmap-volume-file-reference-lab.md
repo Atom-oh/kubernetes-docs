@@ -336,7 +336,7 @@ INFO
 inode=127562822  links=0  regular file
 ```
 
-새로 열었는데 `INFO`이고, inode는 단계 4의 fd 3과 같습니다. 종류도 심볼릭 링크가 아니라 일반 파일입니다. 두 컨테이너의 마운트 원본을 비교합니다. `/proc/1/mountinfo`는 PID 1이 보는 마운트 목록이고, 네 번째 칸이 원본의 경로, 다섯 번째 칸이 마운트 지점입니다. `show_mount`는 `/config` 아래의 줄에서 이 두 칸만 뽑아 kubelet 경로의 긴 앞부분을 뗍니다.
+새로 열었는데 `INFO`이고, inode는 단계 4의 fd 3과 같습니다. 종류도 심볼릭 링크가 아니라 일반 파일입니다. 두 컨테이너의 마운트 원본을 비교합니다. `/proc/1/mountinfo`는 PID 1이 보는 마운트 목록이고, 네 번째 칸이 원본의 경로, 다섯 번째 칸이 마운트 지점입니다. `show_mount`는 `/config` 아래의 줄에서 이 두 칸만 뽑아 kubelet 경로의 긴 앞부분을 뗍니다. 볼륨 이름이 `config`로 시작하는 이 실습의 Pod에 맞춘 함수이므로, 다른 Pod에서는 `grep ' /config' /proc/1/mountinfo`로 줄 전체를 보세요.
 
 ```bash
 show_mount() { sed -nE 's#^.*kubernetes.io~configmap/(config[^ ]*) (/config[^ ]*) .*#\1  ->  \2#p'; }

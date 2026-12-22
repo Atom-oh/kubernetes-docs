@@ -65,7 +65,7 @@ ConfigMap 볼륨의 파일은 노드의 kubelet이 씁니다. 이 일을 맡은 
 
 원자성은 `..data`를 한 번 해석하는 데까지만 보장합니다. 키가 여러 개라 경로를 두 번 여는 사이에 교체가 일어나면, 앞 파일은 이전 버전이고 뒤 파일은 새 버전일 수 있습니다.
 
-아래 그림은 교체 전후에 세 가지 참조가 닿는 파일입니다. 바뀌지 않는 `log_level` 링크는 줄이고 `..data`만 그렸습니다.
+아래 그림은 교체 전후에 세 가지 참조가 닿는 파일입니다. 바뀌지 않는 `log_level` 링크는 생략하고 `..data`만 그렸습니다.
 
 ![ConfigMap 볼륨 교체 전후에 세 가지 참조가 가리키는 파일. 교체 전에는 경로 /config/log_level, 열어 둔 fd 3, subPath 마운트가 모두 옛 디렉터리의 inode A(INFO, 링크 수 1)를 가리킨다. 교체 후에는 ..data 링크가 새 디렉터리를 가리켜 경로만 inode B(DEBUG, 링크 수 1)에 닿는다. fd 3과 subPath 마운트는 이름이 지워져 링크 수가 0인 inode A(INFO)를 그대로 가리킨다.](../.gitbook/assets/ko-kernel-05-configmap-volume-file-reference-0.svg)
 
@@ -170,7 +170,7 @@ AtomicWriter의 순서를 감시하는 쪽에서 보면 이렇습니다.
 
 블로그는 첫 변경 뒤 이어진 30회를 다섯 가지 방법으로 감시했습니다. 위의 세 방법은 kind(v1.37.0)와 EKS(v1.37.4) 모두 30회 중 0회, `..data`의 `IN_MOVED_TO`를 보는 방법은 모두 30회 중 30회 알아챘습니다([파일 감시 결과](https://blog.atomai.click/configmap-stale-value/#watch)). AtomicWriter의 주석도 `..data` 링크를 감시하라고 안내합니다.
 
-### 옛 파일을 쥐고 있는 동안에는 삭제 신호가 늦어진다
+### 옛 파일을 열어 둔 동안에는 삭제 신호가 늦어진다
 
 그러면 `IN_IGNORED`를 받을 때마다 감시를 다시 걸면 될까요? 감시 프로그램만 쓰는 볼륨에서는 잘 동작합니다. 블로그의 같은 측정에서 두 환경 모두 30회 중 30회 알아챘습니다. 하지만 다른 프로세스가 옛 파일을 열어 두었다면 사정이 다릅니다. 이름이 지워져도 inode는 남고, `IN_DELETE_SELF`와 `IN_IGNORED`는 inode가 실제로 없어질 때 옵니다. 그 사이의 변경은 놓칩니다.
 
@@ -182,7 +182,7 @@ kind(v1.37.0)에서 Pod를 새로 만들어 3회 확인했습니다. 한 볼륨�
 | 두 번째 변경 | 없음 (감시가 이미 끝남) | 없음 (감시가 옛 inode에 남음) |
 | 연 프로세스를 끝낸 뒤 | 없음 | `IN_DELETE_SELF`, `IN_IGNORED` |
 
-같은 시험에서 디렉터리의 `..data`를 본 감시는 두 볼륨 모두 두 번의 변경을 전부 알아챘습니다. 교체하는 순간의 이름을 보므로 옛 파일이 언제 없어지는지와 관계가 없습니다. 시험할 때는 기다리는 시간을 줄이려고 Pod의 annotation을 바꿔 동기화를 앞당겼습니다. [스크립트와 원본 출력](https://github.com/Atom-oh/kubernetes-docs/blob/main/examples/kernel/configmap-file-reference/README.md)을 공개합니다.
+같은 시험에서 디렉터리의 `..data`를 본 감시는 두 볼륨 모두 두 번의 변경을 전부 알아챘습니다. 교체하는 순간의 이름을 보므로 옛 파일이 언제 없어지는지와 관계가 없습니다. 시험할 때는 기다리는 시간을 줄이려고 Pod의 annotation을 바꿔 동기화를 앞당겼습니다. 스크립트와 원본 출력은 [예제 디렉터리](https://github.com/Atom-oh/kubernetes-docs/blob/main/examples/kernel/configmap-file-reference/README.md)에 있습니다.
 
 ## 관찰로 원인 좁히기
 
@@ -198,6 +198,7 @@ grep ' /config' /proc/1/mountinfo                 # /config 아래의 마운트�
 |---|---|
 | 경로는 새 값, `fd` 목록에 `/config/..<시각>/log_level (deleted)` | 프로세스가 연 fd |
 | 경로도 이전 값, `mountinfo`의 원본에 `//deleted` | `subPath` 마운트 |
+| 경로도 이전 값, `//deleted` 없음 | 없음. 볼륨이 아직 갱신되지 않음. 더 기다리거나 바꾼 ConfigMap이 맞는지, Pod 이벤트에 오류가 없는지 확인 |
 | 경로는 새 값이고 위의 두 흔적이 없음 | 프로세스 메모리에 저장한 값이나 환경 변수. 파일 참조의 문제가 아님 |
 
 `(deleted)`는 지워진 임시 파일이나 로그에도 붙으므로 설정 파일의 경로인지 함께 보세요. 마지막 줄은 옛 파일이 아니라 **프로세스 안의 사본**입니다. 파일을 아무리 확인해도 답이 나오지 않습니다.

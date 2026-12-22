@@ -27,7 +27,9 @@ Requirements: Docker, kind, kubectl, jq and bash. Use a disposable cluster. The
 script creates the namespace `held-watch` in the current context and deletes it.
 
 ```bash
-kind create cluster --name held-watch --kubeconfig ./held-watch.kubeconfig
+cd examples/kernel/configmap-file-reference
+kind create cluster --name held-watch --kubeconfig ./held-watch.kubeconfig \
+  --image kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
 KUBECONFIG="$PWD/held-watch.kubeconfig" ./held-watch.sh 3
 kind delete cluster --name held-watch --kubeconfig ./held-watch.kubeconfig
 rm ./held-watch.kubeconfig
