@@ -2,7 +2,7 @@
 
 > **난이도**: 초급
 > **예상 소요 시간**: 35분
-> **마지막 업데이트**: 2026년 9월 11일
+> **마지막 업데이트**: 2026년 12월 22일
 
 ## 학습 목표
 - ConfigMap을 생성하고 Pod에서 활용합니다
@@ -301,4 +301,5 @@ unset -f config_kubectl
 
 ## 다음 단계
 - [구성 퀴즈](../../quizzes/core/05-configuration-secrets-quiz.md)
+- [ConfigMap 볼륨 갱신과 파일 참조 실습](../kernel/05-configmap-volume-file-reference-lab.md): 실습 3에서 본 볼륨 갱신을 링크, inode, 파일 디스크립터로 확인합니다
 - [EKS 클러스터 생성 실습](../eks/01-eks-cluster-creation-lab.md)

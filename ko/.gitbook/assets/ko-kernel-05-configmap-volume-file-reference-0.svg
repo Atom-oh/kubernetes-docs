@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 662" width="680" height="662" role="img" aria-labelledby="title desc" font-family="system-ui,-apple-system,'Noto Sans KR','Apple SD Gothic Neo',sans-serif">
+<title id="title">ConfigMap 볼륨 교체 전후에 경로, fd, subPath 마운트가 가리키는 파일</title><desc id="desc">교체 전에는 경로, 열어 둔 fd 3, subPath 마운트가 모두 옛 디렉터리의 inode A(INFO)를 가리킨다. 교체 후에는 ..data를 거치는 경로만 새 디렉터리의 inode B(DEBUG)에 닿고, fd 3과 subPath 마운트는 링크 수가 0이 된 inode A(INFO)를 그대로 가리킨다.</desc>
+<style>
+  svg{--paper:#f7f1e3;--ink:#2b2724;--soft:#675f56;--accent:#c2410c;--blue:#1864ab;--wash:#efe5cf}
+  @media (prefers-color-scheme:dark){svg{--paper:#1e2240;--ink:#ece6d6;--soft:#a9afca;--accent:#ff8b5e;--blue:#8cc8ff;--wash:#272c52}}
+  .paper{fill:var(--paper)}
+  .box{fill:var(--paper);stroke:var(--ink);stroke-width:1.8;stroke-linejoin:round}
+  .card{fill:var(--wash);stroke:var(--ink);stroke-width:2;stroke-linejoin:round}
+  .gone{stroke-dasharray:6 5;stroke:var(--accent)}
+  .rule{stroke:var(--soft);stroke-width:1;stroke-dasharray:2 6}
+  .line{fill:none;stroke-width:2.2;stroke-linecap:round}
+  .line.bl{stroke:var(--blue);stroke-dasharray:9 6} .line.acc{stroke:var(--accent)}
+  .head.bl{fill:var(--blue)} .head.acc{fill:var(--accent)}
+  .h{fill:var(--ink);font-size:18px;font-weight:700}
+  .t{fill:var(--ink);font-size:15px;font-weight:600} .s{fill:var(--soft);font-size:13px}
+  .v{fill:var(--ink);font-size:20px;font-weight:700}
+  .m{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+</style>
+<rect class="paper" width="680" height="662"/>
+<text class="h" x="24" y="32">교체 전</text>
+<rect class="card" x="452" y="116" width="204" height="92" rx="7"/><text class="s" x="466" y="138">옛 디렉터리</text><text class="v m" x="466" y="166">INFO</text><text class="s" x="466" y="192">inode A · 링크 수 1</text>
+<path class="line bl" d="M204 78 C232.0 78 232.0 78 251 78"/><path class="head bl" d="M260 78 l-11 -6 l0 12 z"/>
+<path class="line bl" d="M356 78 C404.0 78 404.0 138 443 138"/><path class="head bl" d="M452 138 l-11 -6 l0 12 z"/>
+<path class="line acc" d="M204 162 C328.0 162 328.0 162 443 162"/><path class="head acc" d="M452 162 l-11 -6 l0 12 z"/>
+<path class="line acc" d="M204 242 C328.0 242 328.0 186 443 186"/><path class="head acc" d="M452 186 l-11 -6 l0 12 z"/>
+<rect class="box" x="24" y="52" width="180" height="52" rx="7"/><text class="t" x="36" y="74">경로</text><text class="s m" x="36" y="93">/config/log_level</text>
+<rect class="box" x="24" y="136" width="180" height="52" rx="7"/><text class="t" x="36" y="158">열어 둔 fd 3</text><text class="s" x="36" y="177">open할 때 찾은 파일</text>
+<rect class="box" x="24" y="216" width="180" height="52" rx="7"/><text class="t" x="36" y="238">subPath 마운트</text><text class="s" x="36" y="257">시작할 때 찾은 파일</text>
+<rect class="box" x="260" y="52" width="96" height="52" rx="7"/><text class="t m" x="308" y="74" text-anchor="middle">..data</text><text class="s" x="308" y="93" text-anchor="middle">링크</text>
+<line class="rule" x1="24" x2="656" y1="294" y2="294"/>
+<text class="h" x="24" y="332">교체 후</text>
+<rect class="card" x="452" y="338" width="204" height="92" rx="7"/><text class="s" x="466" y="360">새 디렉터리</text><text class="v m" x="466" y="388">DEBUG</text><text class="s" x="466" y="414">inode B · 링크 수 1</text>
+<rect class="card gone" x="452" y="476" width="204" height="92" rx="7"/><text class="s" x="466" y="498">이름이 지워진 파일</text><text class="v m" x="466" y="526">INFO</text><text class="s" x="466" y="552">inode A · 링크 수 0</text>
+<path class="line bl" d="M204 378 C232.0 378 232.0 378 251 378"/><path class="head bl" d="M260 378 l-11 -6 l0 12 z"/>
+<path class="line bl" d="M356 378 C404.0 378 404.0 378 443 378"/><path class="head bl" d="M452 378 l-11 -6 l0 12 z"/>
+<path class="line acc" d="M204 462 C328.0 462 328.0 508 443 508"/><path class="head acc" d="M452 508 l-11 -6 l0 12 z"/>
+<path class="line acc" d="M204 542 C328.0 542 328.0 538 443 538"/><path class="head acc" d="M452 538 l-11 -6 l0 12 z"/>
+<rect class="box" x="24" y="352" width="180" height="52" rx="7"/><text class="t" x="36" y="374">경로</text><text class="s m" x="36" y="393">/config/log_level</text>
+<rect class="box" x="24" y="436" width="180" height="52" rx="7"/><text class="t" x="36" y="458">열어 둔 fd 3</text><text class="s" x="36" y="477">open할 때 찾은 파일</text>
+<rect class="box" x="24" y="516" width="180" height="52" rx="7"/><text class="t" x="36" y="538">subPath 마운트</text><text class="s" x="36" y="557">시작할 때 찾은 파일</text>
+<rect class="box" x="260" y="352" width="96" height="52" rx="7"/><text class="t m" x="308" y="374" text-anchor="middle">..data</text><text class="s" x="308" y="393" text-anchor="middle">링크</text>
+<path class="line bl" d="M24 628 C44.0 628 44.0 628 55 628"/><path class="head bl" d="M64 628 l-11 -6 l0 12 z"/><text class="s" x="74" y="633">쓸 때마다 다시 따라가는 참조</text>
+<path class="line acc" d="M344 628 C364.0 628 364.0 628 375 628"/><path class="head acc" d="M384 628 l-11 -6 l0 12 z"/><text class="s" x="394" y="633">한 번 찾은 파일에 고정된 참조</text>
+</svg>

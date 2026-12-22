@@ -1,0 +1,35 @@
+# One Pod, one ConfigMap, two volumes. Only the "shared" volume has a process holding the file open.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: held-watch
+spec:
+  automountServiceAccountToken: false
+  terminationGracePeriodSeconds: 2
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 10001
+    runAsGroup: 10001
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+  - name: holder            # opens the file once and keeps fd 3 until SIGTERM
+    image: public.ecr.aws/docker/library/python:3.13-alpine
+    command: ["sh", "-c", "exec 3</config/log_level; trap 'exit 0' TERM; while :; do sleep 1; done"]
+    volumeMounts:
+    - {name: shared, mountPath: /config, readOnly: true}
+  - name: watch-shared      # file watch on the volume the holder uses
+    image: public.ecr.aws/docker/library/python:3.13-alpine
+    command: ["inotifyd", "-", "/config/log_level:cweDMx", "/config:y"]
+    volumeMounts:
+    - {name: shared, mountPath: /config, readOnly: true}
+  - name: watch-own         # the same watch on a volume nobody else uses
+    image: public.ecr.aws/docker/library/python:3.13-alpine
+    command: ["inotifyd", "-", "/config/log_level:cweDMx", "/config:y"]
+    volumeMounts:
+    - {name: own, mountPath: /config, readOnly: true}
+  volumes:
+  - name: shared
+    configMap: {name: held-watch}
+  - name: own
+    configMap: {name: held-watch}
