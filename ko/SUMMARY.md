@@ -25,6 +25,7 @@
 * [커널 네트워킹 스택](kernel/02-network-stack.md)
 * [EKS 노드 커널 튜닝](kernel/03-eks-node-tuning.md)
 * [커널 공유 컨테이너](kernel/04-containers-share-kernel.md)
+* [ConfigMap 볼륨 갱신과 파일 참조의 원리](kernel/05-configmap-volume-file-reference.md)
 
 ## Kubernetes 핵심 개념
 
@@ -465,6 +466,7 @@
   * [스토리지 실습](labs/core/04-storage-lab.md)
   * [ConfigMap과 Secret 실습](labs/core/05-configuration-secrets-lab.md)
   * [스케줄러 스코어링 전략 실습](labs/core/08-scheduling-preemption-eviction-lab.md)
+  * [ConfigMap 볼륨 갱신과 파일 참조 실습](labs/kernel/05-configmap-volume-file-reference-lab.md)
   * [EKS 클러스터 생성 실습](labs/eks/01-eks-cluster-creation-lab.md)
   * [EKS 워크로드 IAM 이전 실습](labs/security/17-eks-workload-identity-migration-lab.md)
   * [Observability End-to-End 실습](lab-guides/labs/observability-end-to-end/README.md)
@@ -492,6 +494,7 @@
     * [커널 네트워킹 스택 퀴즈](quizzes/kernel/02-network-stack-quiz.md)
     * [EKS 노드 커널 튜닝 퀴즈](quizzes/kernel/03-eks-node-tuning-quiz.md)
     * [커널 공유 컨테이너 퀴즈](quizzes/kernel/04-containers-share-kernel-quiz.md)
+    * [ConfigMap 볼륨 갱신과 파일 참조의 원리 퀴즈](quizzes/kernel/05-configmap-volume-file-reference-quiz.md)
   * 블록체인
     * [블록체인 기초 개념 퀴즈](quizzes/blockchain/01-fundamentals-quiz.md)
     * [EKS 블록체인 노드 운영 퀴즈](quizzes/blockchain/02-nodes-on-eks-quiz.md)

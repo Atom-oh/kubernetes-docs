@@ -1,7 +1,7 @@
 # Configuration and Secrets
 
 > **Supported Versions**: Kubernetes 1.35, 1.36, 1.37
-> **Last Updated**: October 16, 2026
+> **Last Updated**: December 22, 2026
 
 In Kubernetes, configuration management is an important part of managing application settings separately from code. In this chapter, we'll explore Kubernetes configuration management methods in detail, including ConfigMaps, Secrets, environment variables, and mounting configuration through volumes.
 
@@ -283,7 +283,7 @@ spec:
 
 ### ConfigMap Updates
 
-Mutable ConfigMaps and Secrets mounted as full volumes update eventually; delay depends on kubelet sync and change-detection/cache settings. Applications must reread or reload the files. `subPath` mounts do not receive updates. Environment values do not change in a running process; recreate Pods (for example, a Deployment rollout) to use new values.
+Mutable ConfigMaps and Secrets mounted as full volumes update eventually; delay depends on kubelet sync and change-detection/cache settings. Applications must reread or reload the files. `subPath` mounts do not receive updates. Environment values do not change in a running process; recreate Pods (for example, a Deployment rollout) to use new values. [Principles of ConfigMap Volume Updates and File References](../kernel/05-configmap-volume-file-reference.md) explains why these cases differ, using inodes and file descriptors.
 
 ```bash
 kubectl edit configmap my-config

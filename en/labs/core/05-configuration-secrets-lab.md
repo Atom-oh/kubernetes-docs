@@ -2,7 +2,7 @@
 
 > **Difficulty**: Beginner
 > **Estimated Time**: 35 minutes
-> **Last Updated**: September 11, 2026
+> **Last Updated**: December 22, 2026
 
 ## Learning Objectives
 - Create ConfigMaps and use them in Pods
@@ -301,4 +301,5 @@ Validation covers shell syntax, manifests and local fixtures. No Kubernetes Secr
 
 ## Next Steps
 - [Configuration Quiz](../../quizzes/core/05-configuration-secrets-quiz.md)
+- [ConfigMap Volume Update and File Reference Lab](../kernel/05-configmap-volume-file-reference-lab.md): examine the volume update from Lab 3 through links, inodes and file descriptors
 - [EKS Cluster Creation Lab](../eks/01-eks-cluster-creation-lab.md)

@@ -32,6 +32,7 @@
 4. [커널 네트워킹 스택](./kernel/02-network-stack.md) | [퀴즈](./quizzes/kernel/02-network-stack-quiz.md)
 5. [EKS 노드 커널 튜닝](./kernel/03-eks-node-tuning.md) | [퀴즈](./quizzes/kernel/03-eks-node-tuning-quiz.md)
 6. [커널 공유 컨테이너](./kernel/04-containers-share-kernel.md) | [퀴즈](./quizzes/kernel/04-containers-share-kernel-quiz.md)
+7. [ConfigMap 볼륨 갱신과 파일 참조의 원리](./kernel/05-configmap-volume-file-reference.md) | [퀴즈](./quizzes/kernel/05-configmap-volume-file-reference-quiz.md) | [실습](./labs/kernel/05-configmap-volume-file-reference-lab.md)
 
 ### Kubernetes 핵심 개념
 1. [Kubernetes 소개](./basics/04-kubernetes-introduction.md) | [퀴즈](./quizzes/basics/04-kubernetes-introduction-quiz.md)
