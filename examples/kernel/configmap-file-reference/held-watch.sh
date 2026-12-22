@@ -24,6 +24,7 @@ change() {
 kubectl version -o json | jq -r '"server \(.serverVersion.gitVersion)"'
 kubectl create namespace held-watch > /dev/null
 trap 'kubectl delete namespace held-watch --wait=true > /dev/null' EXIT
+kubectl --namespace held-watch wait --for=create serviceaccount/default --timeout=60s > /dev/null
 for run in $(seq 1 "${1:-3}"); do
   echo "== run $run"
   k create configmap held-watch --from-literal=log_level=INFO > /dev/null
