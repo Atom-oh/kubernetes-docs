@@ -96,7 +96,7 @@ If a key arrives that differs from the record, ssh warns `REMOTE HOST IDENTIFICA
 
 **ssh does not know which of these it is.** A person has to decide. First verify the new fingerprint through another path, and only if it is right remove the old record with `ssh-keygen -R servername`. Removing the record first, or turning the check off with `StrictHostKeyChecking no`, also lets through the case the warning exists to stop.
 
-After the check, both sides start using the session keys. In `ssh -v`, the `SSH2_MSG_NEWKEYS` lines mark that point. Up to here, **the user key has not been sent to the server**. The `identity file` lines near the top of the output only mean that ssh read the key file on your computer.
+After the check, both sides start using the session keys. In `ssh -v`, the `SSH2_MSG_NEWKEYS` lines mark that point. Up to here, **the user key has not been sent to the server**. The `identity file` lines near the top of the output only show ssh looking for key files on your computer. `type -1` means it could not load a public key there, for example because the file does not exist.
 
 ## 4. User Key: Logging In Through the Encrypted Channel
 

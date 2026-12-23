@@ -49,7 +49,7 @@ The first line shows that the server check passed, and `NEWKEYS` shows that the 
 
 3. A server that worked until yesterday now gives `REMOTE HOST IDENTIFICATION HAS CHANGED!`. What should you do first?
 
-   - A) Get the new fingerprint through a path other than SSH and compare it.
+   - A) Get the new fingerprint through a path other than SSH and compare it with the warning.
    - B) Remove the old record with `ssh-keygen -R`, connect again and type `yes`.
    - C) Set `StrictHostKeyChecking no` for this server only, then connect.
    - D) Create a new user key and register it in `authorized_keys`.
@@ -57,7 +57,7 @@ The first line shows that the server check passed, and `NEWKEYS` shows that the 
 <details>
 <summary>Show Answer</summary>
 
-**Answer: A) Get the new fingerprint through a path other than SSH and compare it.**
+**Answer: A) Get the new fingerprint through a path other than SSH and compare it with the warning.**
 
 **Explanation:**
 ssh cannot tell a reinstalled server from someone in the middle. Ask the administrator why the key changed and compare the fingerprint with the one in the warning. The command in B is right **after** you have verified the fingerprint. Used first, it can record a fake server's key. C removes the check without resolving the cause. The user key in D has nothing to do with this step.
@@ -117,7 +117,7 @@ The key exchange, host key and user key are decided separately. Changing one lea
 **Answer: D) Intercept a user's connection and pose as that server.**
 
 **Explanation:**
-The host key protects the server's identity. An attacker who is in a position to intercept connections can pose as the server. Whoever holds its private half can produce signatures that match `known_hosts`, so no warning appears. Past traffic is protected by temporary keys made fresh for each connection, and the host key does not decrypt it. Logging in requires a user private key. Regenerate the leaked host key and tell users the new fingerprint through another path.
+The host key protects the server's identity. An attacker who is in a position to intercept connections can pose as the server. Whoever holds the host private key can produce signatures that match `known_hosts`, so no warning appears. Past traffic is protected by temporary keys made fresh for each connection, and the host key does not decrypt it. Logging in requires a user private key. Regenerate the leaked host key and tell users the new fingerprint through another path.
 
 </details>
 
