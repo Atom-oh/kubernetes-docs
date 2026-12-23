@@ -1,11 +1,13 @@
 # 5. SSH로 원격 접속하기
 
 > **지원 버전**: Ubuntu Server 24.04 LTS(기본), Rocky Linux 9(대안)
-> **마지막 업데이트**: 2026년 9월 15일
+> **마지막 업데이트**: 2026년 12월 23일
 
 [이전: DNS와 연결 진단](04-dns-connectivity.md) | [과정](README.md) | [퀴즈](../../quizzes/networking/beginner/05-ssh-access-quiz.md) | [다음: 호스트 보안](06-firewalls-host-security.md)
 
 SSH는 다른 컴퓨터의 터미널을 암호화된 연결로 제공합니다. 암호화만으로 충분하지는 않습니다. 클라이언트는 서버가 누구인지 확인하고 서버는 접속 계정을 인증해야 합니다. 로그인 정책을 바꾸기 전에 이 두 신원을 따로 확인합니다.
+
+두 키가 연결의 어느 순간에 쓰이는지, 통신을 암호화하는 것은 무엇인지는 [SSH 키 교환과 호스트 키·사용자 키의 원리](05-ssh-access-key-principles.md)에서 설명합니다. VM 없이 컨테이너만으로 먼저 관찰하려면 [실습](../../labs/networking/beginner/05-ssh-access-key-principles-lab.md)부터 해도 됩니다.
 
 ## 사전 준비, 목표, 복구 경계
 

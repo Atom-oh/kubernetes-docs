@@ -120,6 +120,7 @@ This training content provides quizzes for each topic along with the learning ma
    - [3. Persistent Network Configuration](./networking/beginner/03-persistent-configuration.md) | [Quiz](./quizzes/networking/beginner/03-persistent-configuration-quiz.md)
    - [4. DNS and Connectivity](./networking/beginner/04-dns-connectivity.md) | [Quiz](./quizzes/networking/beginner/04-dns-connectivity-quiz.md)
    - [5. Remote Access with SSH](./networking/beginner/05-ssh-access.md) | [Quiz](./quizzes/networking/beginner/05-ssh-access-quiz.md)
+     - [Principles of SSH Key Exchange, Host Keys and User Keys](./networking/beginner/05-ssh-access-key-principles.md) | [Quiz](./quizzes/networking/beginner/05-ssh-access-key-principles-quiz.md) | [Lab](./labs/networking/beginner/05-ssh-access-key-principles-lab.md)
    - [6. Firewalls and Host Security](./networking/beginner/06-firewalls-host-security.md) | [Quiz](./quizzes/networking/beginner/06-firewalls-host-security-quiz.md)
    - [7. Monitoring and Performance](./networking/beginner/07-monitoring-performance.md) | [Quiz](./quizzes/networking/beginner/07-monitoring-performance-quiz.md)
    - [8. Capstone and Cloud Connections](./networking/beginner/08-container-cloud-capstone.md) | [Quiz](./quizzes/networking/beginner/08-container-cloud-capstone-quiz.md)

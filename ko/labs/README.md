@@ -1,7 +1,7 @@
 # 실습 가이드
 
 
-> **마지막 업데이트**: 2026년 12월 22일
+> **마지막 업데이트**: 2026년 12월 23일
 
 이 섹션에서는 Kubernetes와 관련 기술을 직접 실습해볼 수 있는 가이드를 제공합니다. 각 실습은 단계별 지침과 검증 방법을 포함하고 있어, 이론으로 배운 내용을 실제 환경에서 확인할 수 있습니다.
 
@@ -26,10 +26,11 @@
 | 15 | [Observability E2E: 분산 추적 분석](observability/06-distributed-tracing-lab.md) | 고급 | Part 5 완료 |
 | 16 | [EKS 워크로드 IAM 이전 실습](security/17-eks-workload-identity-migration-lab.md) | 고급 | 기존 EKS 클러스터, AWS CLI, kubectl, jq |
 | 17 | [ConfigMap 볼륨 갱신과 파일 참조 실습](kernel/05-configmap-volume-file-reference-lab.md) | 중급 | Docker, kind, kubectl |
+| 18 | [SSH 키 교환과 호스트 키·사용자 키 실습](networking/beginner/05-ssh-access-key-principles-lab.md) | 초급 | Docker |
 
 ## 권장 학습 순서
 
-1. **기초 실습** (1→2→3): Linux와 컨테이너 기술 익히기
+1. **기초 실습** (1→2→3→18): Linux와 컨테이너 기술 익히기. 18은 컨테이너 두 개로 SSH 연결을 관찰합니다
 2. **핵심 실습** (4→7→17→5→6): Kubernetes 핵심 리소스 다루기. 17은 7의 볼륨 갱신을 inode와 파일 디스크립터로 들여다봅니다
 3. **EKS 실습** (8): 실제 클라우드 환경에서 클러스터 운영
 4. **Observability 실습** (9→10→11→12→13→14→15): End-to-End 관측성 스택 구축 및 운영

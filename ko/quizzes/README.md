@@ -199,6 +199,7 @@
 - [Gateway API 퀴즈](./networking/04-gateway-api-quiz.md)
 - [Cross-Org VPC 연결 퀴즈](./networking/05-cross-org-vpc-connectivity-quiz.md)
 - [Pod 네트워크 실측 벤치마크 퀴즈](./networking/06-pod-network-benchmark-quiz.md)
+- [SSH 키 교환과 호스트 키·사용자 키의 원리 퀴즈](./networking/beginner/05-ssh-access-key-principles-quiz.md)
 - [Calico 소개 퀴즈](./networking/calico/01-introduction-quiz.md)
 - [Calico 아키텍처 퀴즈](./networking/calico/02-architecture-quiz.md)
 - [Calico 네트워킹 모드 퀴즈](./networking/calico/03-networking-modes-quiz.md)

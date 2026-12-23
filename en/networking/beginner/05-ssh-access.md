@@ -1,11 +1,13 @@
 # 5. Remote access with SSH
 
 > **Supported Versions**: Ubuntu Server 24.04 LTS (primary), Rocky Linux 9 (alternate)
-> **Last Updated**: September 15, 2026
+> **Last Updated**: December 23, 2026
 
 [Previous: DNS and connectivity](04-dns-connectivity.md) | [Course](README.md) | [Quiz](../../quizzes/networking/beginner/05-ssh-access-quiz.md) | [Next: Host security](06-firewalls-host-security.md)
 
 SSH gives you an encrypted terminal on another computer. Encryption alone is insufficient: the client must identify the server, and the server must authenticate your account. We establish those two identities separately before changing login policy.
+
+[Principles of SSH Key Exchange, Host Keys and User Keys](05-ssh-access-key-principles.md) explains when in a connection each key is used and what actually encrypts the traffic. To observe this first with containers and no VMs, start with the [lab](../../labs/networking/beginner/05-ssh-access-key-principles-lab.md).
 
 ## Prerequisites, outcomes, and recovery boundary
 

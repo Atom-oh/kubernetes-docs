@@ -199,6 +199,7 @@ For exercises, check the guide’s versions, prerequisites and validation scope 
 - [Gateway API Quiz](./networking/04-gateway-api-quiz.md)
 - [Cross-Org VPC Connectivity Quiz](./networking/05-cross-org-vpc-connectivity-quiz.md)
 - [Pod Network Benchmark Quiz](./networking/06-pod-network-benchmark-quiz.md)
+- [Principles of SSH Key Exchange, Host Keys and User Keys Quiz](./networking/beginner/05-ssh-access-key-principles-quiz.md)
 - [Calico Introduction Quiz](./networking/calico/01-introduction-quiz.md)
 - [Calico Architecture Quiz](./networking/calico/02-architecture-quiz.md)
 - [Calico Networking Modes Quiz](./networking/calico/03-networking-modes-quiz.md)
