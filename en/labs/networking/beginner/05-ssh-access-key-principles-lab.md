@@ -16,9 +16,10 @@
 
 ## Prerequisites
 
-- [ ] Docker running, and internet access (to pull an image and packages)
+- [ ] Docker running, and internet access (to pull an image and packages). Docker is ready if `docker version` prints a `Server` section. If Docker is new to you, start with the [Container Technology Lab](../../basics/03-container-technology-lab.md).
 - [ ] bash. Run everything in order in **one newly opened terminal**. If you switch terminals partway, define the two functions from step 0 again.
-- [ ] We ran this only on Linux arm64 and did not check macOS or Windows (WSL2).
+
+We ran this only on Linux arm64 and did not check Linux x86_64, macOS or Windows (WSL2).
 
 **The lab does not use your SSH setup.** Both the client and the server run in containers, and all keys and records are created only inside them. Your computer's `~/.ssh`, ssh-agent and sshd are neither read nor changed, and no port is opened.
 
@@ -133,7 +134,7 @@ on_server ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
 256 SHA256:clK7uCctUx8cRDyyte33gVS3HC7rUxeqPdpaIScbDN8 root@server (ED25519)
 ```
 
-Now connect for the first time. `-v` prints each step in detail, and `-E first.log` collects that output in a file. This command has to ask you a question, so it runs with `docker exec -it`.
+Now connect for the first time. `-v` prints each step in detail, and `-E first.log` collects that output in a file. Commands that have to ask you a question run with `docker exec -it`.
 
 ```bash
 docker exec -it sshkey-lab-client \
@@ -150,7 +151,7 @@ Are you sure you want to continue connecting (yes/no/[fingerprint])? SHA256:clK7
 lab
 ```
 
-The last line, `lab`, is the result of `whoami` on the server. You are logged in. Pick out the important lines from the log.
+The last line, `lab`, is the result of `whoami` on the server. You are logged in. Because of `-E`, the `Permanently added` notice about recording the server went to the file instead of the screen. Pick out the important lines from the log.
 
 ```bash
 on_client grep -E 'remote software|kex: (algorithm|host key)|Server host key|NEWKEYS received|Offering|accepts key|Authenticated' first.log
@@ -184,7 +185,7 @@ There are two different fingerprints. The one on `Server host key` must match wh
 
 ## Step 3: The `known_hosts` Record and Its Fingerprint
 
-You confirmed the fingerprint, so ssh recorded the server's public host key.
+You confirmed the fingerprint, so ssh recorded the server's host public key.
 
 ```bash
 on_client cat known_hosts
@@ -198,7 +199,7 @@ server ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAzrgJuFTSoVSQeZlhfO/ZBdFXY2nCqO/wQaB
 256 SHA256:clK7uCctUx8cRDyyte33gVS3HC7rUxeqPdpaIScbDN8 root@server (ED25519)
 ```
 
-The first line records that the server named `server` uses this public key. The two fingerprints below it match. A fingerprint is a hash of the public key, so equal fingerprints can be treated as the same key.
+The first line records that the server named `server` uses this public key. The two fingerprints below it match. A fingerprint is a hash of the public key, so equal fingerprints can be treated as the same key. In your everyday `~/.ssh/known_hosts`, server names may be hidden as hashes. In that case, find an entry with `ssh-keygen -F servername`.
 
 Connect again and there is no question.
 
@@ -460,7 +461,7 @@ docker ps -a --filter name=sshkey-lab --format '{{.Names}}'
 docker network ls --filter name=sshkey-lab --format '{{.Name}}'
 ```
 
-You are done if the last two commands print nothing. The downloaded Ubuntu image stays, because something else may use it.
+You are done if the last two commands print nothing. The downloaded Ubuntu image and the Docker build cache stay, because other work may use them.
 
 ## If You Get Stuck
 

@@ -16,9 +16,10 @@
 
 ## 사전 요구 사항
 
-- [ ] 실행 중인 Docker와 인터넷 연결(이미지와 패키지를 내려받음)
+- [ ] 실행 중인 Docker와 인터넷 연결(이미지와 패키지를 내려받음). `docker version`에 `Server` 항목이 나오면 준비된 것입니다. Docker가 처음이면 [컨테이너 기술 실습](../../basics/03-container-technology-lab.md)을 먼저 보세요.
 - [ ] bash. **새로 연 터미널 하나**에서 순서대로 실행합니다. 중간에 터미널을 바꾸면 단계 0의 함수 두 개를 다시 정의해야 합니다.
-- [ ] Linux arm64에서만 실행해 봤습니다. macOS와 Windows(WSL2)에서는 확인하지 않았습니다.
+
+Linux arm64에서만 실행해 봤습니다. Linux x86_64, macOS, Windows(WSL2)에서는 확인하지 않았습니다.
 
 **여러분의 SSH 설정은 쓰지 않습니다.** 클라이언트와 서버를 모두 컨테이너로 띄우고, 키와 기록도 컨테이너 안에만 만듭니다. 컴퓨터의 `~/.ssh`, ssh-agent, sshd는 읽지도 바꾸지도 않으며 포트도 열지 않습니다.
 
@@ -67,7 +68,7 @@ OpenSSH_10.2p1 Ubuntu-2ubuntu3.8, OpenSSL 3.5.5 27 Jan 2026
 
 ## 단계 1: 실험용 사용자 키 만들기
 
-클라이언트에서 키 한 쌍을 만듭니다. `-N ''`는 암호문구를 비운다는 뜻으로, **곧 버릴 실험용 키라서** 씁니다. 실제로 쓸 키에는 암호문구를 거세요([SSH로 원격 접속하기](../../../networking/beginner/05-ssh-access.md)).
+클라이언트에서 키 한 쌍을 만듭니다. `-N ''`는 암호문구를 비운다는 뜻으로, **곧 버릴 실험용 키라서** 씁니다. 실제로 쓸 키에는 암호문구를 설정하세요([SSH로 원격 접속하기](../../../networking/beginner/05-ssh-access.md)).
 
 ```bash
 on_client ssh-keygen -q -t ed25519 -N '' -C lab-user-key -f id_ed25519
@@ -133,7 +134,7 @@ on_server ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
 256 SHA256:clK7uCctUx8cRDyyte33gVS3HC7rUxeqPdpaIScbDN8 root@server (ED25519)
 ```
 
-이제 처음으로 접속합니다. `-v`는 진행 과정을 자세히 출력하고, `-E first.log`는 그 출력을 파일에 모읍니다. 질문에 답해야 하므로 이 명령만 `docker exec -it`로 실행합니다.
+이제 처음으로 접속합니다. `-v`는 진행 과정을 자세히 출력하고, `-E first.log`는 그 출력을 파일에 모읍니다. 질문에 답해야 하는 명령은 `docker exec -it`로 실행합니다.
 
 ```bash
 docker exec -it sshkey-lab-client \
@@ -150,7 +151,7 @@ Are you sure you want to continue connecting (yes/no/[fingerprint])? SHA256:clK7
 lab
 ```
 
-마지막 줄 `lab`은 서버에서 실행한 `whoami`의 결과입니다. 로그인됐습니다. 기록에서 중요한 줄만 뽑습니다.
+마지막 줄 `lab`은 서버에서 실행한 `whoami`의 결과입니다. 로그인됐습니다. 서버를 기록에 추가했다는 `Permanently added` 안내는 `-E` 때문에 화면 대신 파일에 들어갔습니다. 기록에서 중요한 줄만 뽑습니다.
 
 ```bash
 on_client grep -E 'remote software|kex: (algorithm|host key)|Server host key|NEWKEYS received|Offering|accepts key|Authenticated' first.log
@@ -184,7 +185,7 @@ Authenticated to server ([172.26.0.2]:22) using "publickey".
 
 ## 단계 3: `known_hosts` 기록과 지문 대조
 
-지문이 맞다고 답했으므로 ssh가 서버의 공개 호스트 키를 기록했습니다.
+지문이 맞다고 답했으므로 ssh가 서버의 호스트 공개 키를 기록했습니다.
 
 ```bash
 on_client cat known_hosts
@@ -198,7 +199,7 @@ server ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAzrgJuFTSoVSQeZlhfO/ZBdFXY2nCqO/wQaB
 256 SHA256:clK7uCctUx8cRDyyte33gVS3HC7rUxeqPdpaIScbDN8 root@server (ED25519)
 ```
 
-첫 줄은 "`server`라는 이름의 서버는 이 공개 키를 쓴다"는 기록입니다. 아래 두 줄의 지문이 같습니다. 지문은 공개 키를 해시로 줄인 값이라, 같으면 같은 키로 볼 수 있습니다.
+첫 줄은 "`server`라는 이름의 서버는 이 공개 키를 쓴다"는 기록입니다. 아래 두 줄의 지문이 같습니다. 지문은 공개 키를 해시로 줄인 값이라, 같으면 같은 키로 볼 수 있습니다. 평소 쓰는 `~/.ssh/known_hosts`에서는 서버 이름이 해시로 가려져 있을 수 있습니다. 그때는 `ssh-keygen -F 서버이름`으로 찾습니다.
 
 다시 접속하면 묻지 않습니다.
 
@@ -257,7 +258,7 @@ Host key verification failed.
 --- Offering: 0
 ```
 
-경고는 두 가지 가능성을 함께 말합니다. 누군가 중간에 끼어들었거나, 호스트 키가 정말 바뀌었거나입니다. **ssh는 둘을 구분하지 못합니다.** 마지막 줄의 0은 내 공개 키를 내밀기도 전에 멈췄다는 뜻입니다.
+경고는 두 가지 가능성을 함께 말합니다. 누군가 중간에 끼어들었거나 호스트 키가 정말 바뀐 것입니다. **ssh는 둘을 구분하지 못합니다.** 마지막 줄의 0은 내 공개 키를 내밀기도 전에 멈췄다는 뜻입니다.
 
 구분하는 방법은 서버 콘솔에서 지문을 다시 읽는 것입니다.
 
@@ -460,7 +461,7 @@ docker ps -a --filter name=sshkey-lab --format '{{.Names}}'
 docker network ls --filter name=sshkey-lab --format '{{.Name}}'
 ```
 
-마지막 두 명령이 아무것도 출력하지 않으면 끝입니다. 내려받은 Ubuntu 이미지는 다른 곳에서 쓸 수 있어 남겨 둡니다.
+마지막 두 명령이 아무것도 출력하지 않으면 끝입니다. 내려받은 Ubuntu 이미지와 Docker 빌드 캐시는 다른 작업에서도 쓸 수 있어 남겨 둡니다.
 
 ## 막혔을 때
 

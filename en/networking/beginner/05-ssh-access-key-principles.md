@@ -20,6 +20,7 @@ After reading this page, you can find the three parts in `ssh -v` output and say
 - A **key pair** is a private key and a public key created together. Only the owner holds the private key. Anyone may see the public key.
 - A **signature** is made with the private key and checked with the public key. If the check succeeds, whoever holds the other half of this public key signed this content. The private key is never sent to the other side.
 - A **fingerprint** is a short hash of a public key (`SHA256:…`), used for comparison in place of the long key.
+- Keys come in **types** such as ED25519, ECDSA and RSA. These are names of signature methods. `curve25519` looks similar but is a key exchange method.
 
 In SSH, both the host key and the user key are **signing keys**. They are not used to encrypt content.
 
@@ -62,7 +63,7 @@ A key exchange does not tell you **who** the other side is. Someone in the middl
 
 ## 3. Host Key: Checking the Server
 
-A server keeps a **host key** pair, created when it was first set up. It sends the host public key and a signature along with its key exchange reply. What it signs is a hash over both versions, the algorithm lists, the host public key, the temporary public values and the secret just created.
+A server keeps the **host keys** created when it was first set up. There is usually one pair per type, and the server uses the type chosen in the negotiation. It sends the host public key and a signature along with its key exchange reply. What it signs is a hash over both versions, the algorithm lists, the host public key, the temporary public values and the secret just created.
 
 The client checks two things.
 
@@ -95,7 +96,7 @@ If a key arrives that differs from the record, ssh warns `REMOTE HOST IDENTIFICA
 
 **ssh does not know which of these it is.** A person has to decide. First verify the new fingerprint through another path, and only if it is right remove the old record with `ssh-keygen -R servername`. Removing the record first, or turning the check off with `StrictHostKeyChecking no`, also lets through the case the warning exists to stop.
 
-After the check, both sides start using the session keys. In `ssh -v`, the `SSH2_MSG_NEWKEYS` lines mark that point. Up to here, **the user key has not appeared at all**.
+After the check, both sides start using the session keys. In `ssh -v`, the `SSH2_MSG_NEWKEYS` lines mark that point. Up to here, **the user key has not been sent to the server**. The `identity file` lines near the top of the output only mean that ssh read the key file on your computer.
 
 ## 4. User Key: Logging In Through the Encrypted Channel
 
@@ -118,7 +119,7 @@ The session identifier comes from the key exchange in step 2, so it differs for 
 
 | | `known_hosts` | `authorized_keys` |
 |---|---|---|
-| Location | The client | Each account on the server |
+| Location | `~/.ssh/known_hosts` on the client | `~/.ssh/authorized_keys` in the server account |
 | Contains | **Host public keys** of servers | **User public keys** of users |
 | Who checks → whom | Client → server | Server → user |
 | If empty | Asks as if the server were new | `Permission denied (publickey)` |
@@ -135,7 +136,7 @@ Both hold only public keys, but **not just anyone may edit them.** Whoever can a
 | `Permission denied (publickey)` with no `Offering` | 4. Login | Whether the client found a key to offer (`-i` path, configuration) |
 | `Offering` but no `Server accepts key` | 4. Login | The account and `authorized_keys` on the server, file permissions, allowed key types |
 
-In the last case the client cannot know why the key was refused. Only the server's log has the reason.
+In the last case the client cannot know why the key was refused. Look for the reason on the server, where you may need to raise `LogLevel` to `VERBOSE` or higher to see it. If the server also allows password login, ssh may ask for a password instead of failing right away.
 
 ## Post-Quantum: The Three Parts Change Separately {#post-quantum}
 
@@ -143,10 +144,10 @@ A large enough quantum computer could break the public-key cryptography in wide 
 
 | Part | Example of a post-quantum method | On by default in OpenSSH | Urgent? |
 |---|---|---|---|
-| Key exchange | `mlkem768x25519-sha256` | A post-quantum method since 9.0, this one since 10.0 | First |
-| Host key, user key | `ssh-mldsa44-ed25519` | Available since 10.6 | Later |
+| Key exchange | `mlkem768x25519-sha256` | A post-quantum method by default since 9.0. This one is on since 9.9 and the first choice since 10.0 | First |
+| Host key, user key | `ssh-mldsa44-ed25519` | 10.6 | Later |
 
-**Key exchange goes first because of "store now, decrypt later".** Traffic recorded today could be kept and decrypted in the future, so today's traffic is protected only if you change today. Since OpenSSH 10.1, ssh tells you `connection is not using a post-quantum key exchange algorithm` when the key exchange is classical. It is not telling you to disconnect. It is a reminder that the server is due for an update.
+**Key exchange goes first because of "store now, decrypt later".** Traffic recorded today could be kept and decrypted in the future, so today's traffic is protected only if you change today. Since OpenSSH 10.1, ssh tells you `connection is not using a post-quantum key exchange algorithm` when the key exchange is classical. It is not telling you to disconnect. It means the server's OpenSSH is old or its configuration leaves out the post-quantum methods, so check which.
 
 **Signing keys are less urgent.** A signature is checked only at the moment of connection. Being able to forge signatures in the future does not let anyone into a connection that has already ended. Moving before such a computer exists is enough ([OpenSSH's explanation](https://www.openssh.org/pq.html)).
 
