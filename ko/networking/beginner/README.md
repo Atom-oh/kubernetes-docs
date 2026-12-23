@@ -2,7 +2,7 @@
 
 > **학습 기준**: Ubuntu Server 24.04 LTS, Rocky Linux 9 대체 경로
 >
-> **마지막 업데이트**: 2026년 9월 15일
+> **마지막 업데이트**: 2026년 12월 23일
 
 터미널을 처음 여는 사람을 위한 과정입니다. 파일을 만들고 프로그램을 설치하는 것부터 시작해 IP·DNS 설정, SSH 접속, 방화벽, 패킷 관측을 직접 수행합니다. 마지막에는 작은 웹 서비스의 장애를 진단하고 Docker·Kubernetes·클라우드 학습으로 이어갑니다.
 
@@ -18,7 +18,7 @@
 | 2 | [주소와 인터페이스](02-addressing-interfaces.md) · [퀴즈](../../quizzes/networking/beginner/02-addressing-interfaces-quiz.md) | IP·서브넷·게이트웨이·DNS 역할을 구분하고 NIC를 식별한다 | 2–3시간 |
 | 3 | [영구 네트워크 설정](03-persistent-configuration.md) · [퀴즈](../../quizzes/networking/beginner/03-persistent-configuration-quiz.md) | Netplan 또는 NetworkManager로 설정하고 재부팅·복구를 확인한다 | 3–4시간 |
 | 4 | [DNS와 연결 진단](04-dns-connectivity.md) · [퀴즈](../../quizzes/networking/beginner/04-dns-connectivity-quiz.md) | 이름 해석·경로·포트·HTTP 문제를 나눠 조사한다 | 2–3시간 |
-| 5 | [SSH 원격 접속](05-ssh-access.md) · [퀴즈](../../quizzes/networking/beginner/05-ssh-access-quiz.md) | 호스트 키를 확인하고 사용자 키로 로그인한 뒤 설정을 검증한다 | 2–3시간 |
+| 5 | [SSH 원격 접속](05-ssh-access.md) · [퀴즈](../../quizzes/networking/beginner/05-ssh-access-quiz.md)<br>더 읽기: [키 교환과 두 키의 원리](05-ssh-access-key-principles.md) | 호스트 키를 확인하고 사용자 키로 로그인한 뒤 설정을 검증한다 | 2–3시간 |
 | 6 | [방화벽과 호스트 보안](06-firewalls-host-security.md) · [퀴즈](../../quizzes/networking/beginner/06-firewalls-host-security-quiz.md) | 필요한 통신만 허용하고 SELinux·Fail2ban의 역할을 설명한다 | 3–4시간 |
 | 7 | [관측과 성능](07-monitoring-performance.md) · [퀴즈](../../quizzes/networking/beginner/07-monitoring-performance-quiz.md) | 소켓·패킷·트래픽을 관측하고 측정 결과의 한계를 설명한다 | 2–3시간 |
 | 8 | [종합 실습과 클라우드 연결](08-container-cloud-capstone.md) · [퀴즈](../../quizzes/networking/beginner/08-container-cloud-capstone-quiz.md) | 작은 장애를 재현·분리·복구하고 다음 학습 경로를 고른다 | 3–4시간 |

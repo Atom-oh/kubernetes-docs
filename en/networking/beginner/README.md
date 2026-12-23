@@ -2,7 +2,7 @@
 
 > **Learning baseline**: Ubuntu Server 24.04 LTS, with an alternate Rocky Linux 9 path
 >
-> **Last Updated**: September 15, 2026
+> **Last Updated**: December 23, 2026
 
 This course starts at your first terminal. Create files and install programs, then configure IP and DNS, connect with SSH, apply firewall rules, and observe packets. Finish by diagnosing a small web service and connecting what you learned to Docker, Kubernetes, and cloud networking.
 
@@ -18,7 +18,7 @@ Start at lesson 1 if you are new. Experienced Linux users still need the shared 
 | 2 | [Addresses and interfaces](02-addressing-interfaces.md) · [Quiz](../../quizzes/networking/beginner/02-addressing-interfaces-quiz.md) | Distinguish IP, subnet, gateway and DNS roles and identify a NIC | 2–3 hours |
 | 3 | [Persistent network configuration](03-persistent-configuration.md) · [Quiz](../../quizzes/networking/beginner/03-persistent-configuration-quiz.md) | Configure Netplan or NetworkManager and verify reboot/recovery behavior | 3–4 hours |
 | 4 | [DNS and connectivity](04-dns-connectivity.md) · [Quiz](../../quizzes/networking/beginner/04-dns-connectivity-quiz.md) | Investigate names, routes, ports and HTTP separately | 2–3 hours |
-| 5 | [Remote access with SSH](05-ssh-access.md) · [Quiz](../../quizzes/networking/beginner/05-ssh-access-quiz.md) | Verify host keys, sign in with a user key and check effective settings | 2–3 hours |
+| 5 | [Remote access with SSH](05-ssh-access.md) · [Quiz](../../quizzes/networking/beginner/05-ssh-access-quiz.md)<br>Read more: [Key exchange and the two keys](05-ssh-access-key-principles.md) | Verify host keys, sign in with a user key and check effective settings | 2–3 hours |
 | 6 | [Firewalls and host security](06-firewalls-host-security.md) · [Quiz](../../quizzes/networking/beginner/06-firewalls-host-security-quiz.md) | Allow required traffic and explain SELinux and Fail2ban | 3–4 hours |
 | 7 | [Monitoring and performance](07-monitoring-performance.md) · [Quiz](../../quizzes/networking/beginner/07-monitoring-performance-quiz.md) | Observe sockets, packets and traffic and explain measurement limits | 2–3 hours |
 | 8 | [Capstone and cloud connections](08-container-cloud-capstone.md) · [Quiz](../../quizzes/networking/beginner/08-container-cloud-capstone-quiz.md) | Reproduce, isolate and recover from small failures and choose a next step | 3–4 hours |

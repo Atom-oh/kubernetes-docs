@@ -120,6 +120,7 @@
    - [3. 영구 네트워크 설정](./networking/beginner/03-persistent-configuration.md) | [퀴즈](./quizzes/networking/beginner/03-persistent-configuration-quiz.md)
    - [4. DNS와 연결 진단](./networking/beginner/04-dns-connectivity.md) | [퀴즈](./quizzes/networking/beginner/04-dns-connectivity-quiz.md)
    - [5. SSH 원격 접속](./networking/beginner/05-ssh-access.md) | [퀴즈](./quizzes/networking/beginner/05-ssh-access-quiz.md)
+     - [SSH 키 교환과 호스트 키·사용자 키의 원리](./networking/beginner/05-ssh-access-key-principles.md) | [퀴즈](./quizzes/networking/beginner/05-ssh-access-key-principles-quiz.md) | [실습](./labs/networking/beginner/05-ssh-access-key-principles-lab.md)
    - [6. 방화벽과 호스트 보안](./networking/beginner/06-firewalls-host-security.md) | [퀴즈](./quizzes/networking/beginner/06-firewalls-host-security-quiz.md)
    - [7. 관측과 성능](./networking/beginner/07-monitoring-performance.md) | [퀴즈](./quizzes/networking/beginner/07-monitoring-performance-quiz.md)
    - [8. 종합 실습과 클라우드 연결](./networking/beginner/08-container-cloud-capstone.md) | [퀴즈](./quizzes/networking/beginner/08-container-cloud-capstone-quiz.md)

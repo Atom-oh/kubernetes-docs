@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 742" width="720" height="742" role="img" aria-labelledby="title desc" font-family="system-ui,-apple-system,'Noto Sans KR','Apple SD Gothic Neo',sans-serif">
+<title id="title">SSH 연결 순서와 키 교환, 호스트 키, 사용자 키가 쓰이는 위치</title><desc id="desc">위에서 아래로 네 단계다. 1 협상: 양쪽이 버전과 알고리즘 목록을 주고받는다. 2 키 교환: 양쪽이 임시 키의 공개 값만 주고받아 같은 세션 키를 만든다. 3 서버 확인: 서버가 호스트 개인 키로 서명해 보내고 클라이언트가 known_hosts와 비교한다. 여기서부터 세션 키로 암호화된다. 4 로그인: 클라이언트가 사용자 개인 키로 서명해 보내고 서버가 authorized_keys와 비교한다.</desc>
+<style>
+  svg{--paper:#f7f1e3;--ink:#2b2724;--soft:#5f574f;--accent:#b93a0a;--blue:#1864ab;--green:#2b6e3f;--wash:#eadfc5}
+  @media (prefers-color-scheme:dark){svg{--paper:#1e2240;--ink:#ece6d6;--soft:#b3b9d2;--accent:#ff8b5e;--blue:#8cc8ff;--green:#8fdba6;--wash:#2b3160}}
+  .paper{fill:var(--paper)} .wash{fill:var(--wash)}
+  .card{fill:var(--paper);stroke:var(--ink);stroke-width:2;stroke-linejoin:round}
+  .card.bl{stroke:var(--blue)} .card.acc{stroke:var(--accent)} .card.gr{stroke:var(--green)}
+  .line{fill:none;stroke:var(--ink);stroke-width:2.2;stroke-linecap:round}
+  .line.bl{stroke:var(--blue)} .line.acc{stroke:var(--accent)} .line.gr{stroke:var(--green)}
+  .head{fill:var(--ink)} .head.bl{fill:var(--blue)} .head.acc{fill:var(--accent)} .head.gr{fill:var(--green)}
+  .rule{stroke:var(--soft);stroke-width:1.5;stroke-dasharray:3 6}
+  .h{fill:var(--ink);font-size:19px;font-weight:700}
+  .t{fill:var(--ink);font-size:16px;font-weight:600} .s{fill:var(--soft);font-size:14px}
+</style>
+<rect class="paper" width="720" height="742"/>
+<rect class="wash" y="482" width="720" height="260"/>
+<line class="rule" x1="0" x2="720" y1="482" y2="482"/>
+<text class="h" x="124.0" y="34" text-anchor="middle">클라이언트</text>
+<text class="h" x="596.0" y="34" text-anchor="middle">서버</text>
+<text class="s" x="360.0" y="34" text-anchor="middle">아직 암호화되지 않음</text>
+<text class="t" x="360.0" y="512" text-anchor="middle">여기서부터 세션 키로 암호화</text>
+<text class="t" x="360.0" y="80" text-anchor="middle">1. 협상</text>
+<rect class="card ink" x="20" y="90" width="208" height="78" rx="7"/><text class="t" x="34" y="123" text-anchor="start">알고리즘 목록</text><text class="s" x="34" y="144" text-anchor="start">원하는 순서대로</text>
+<rect class="card ink" x="492" y="90" width="208" height="78" rx="7"/><text class="t" x="506" y="123" text-anchor="start">알고리즘 목록</text><text class="s" x="506" y="144" text-anchor="start">지원하는 것</text>
+<path class="line ink" d="M244 122 H476"/><path class="head ink" d="M482 122 l-12 -6 l0 12 z"/><path class="head ink" d="M238 122 l12 -6 l0 12 z"/>
+<text class="s" x="360.0" y="148" text-anchor="middle">버전, 알고리즘 목록</text>
+<text class="t" x="360.0" y="222" text-anchor="middle">2. 키 교환</text>
+<rect class="card bl" x="20" y="232" width="208" height="78" rx="7"/><text class="t" x="34" y="256" text-anchor="start">임시 키</text><text class="s" x="34" y="277" text-anchor="start">이번 연결에만 씀</text><text class="s" x="34" y="298" text-anchor="start">→ 세션 키 계산</text>
+<rect class="card bl" x="492" y="232" width="208" height="78" rx="7"/><text class="t" x="506" y="256" text-anchor="start">임시 키</text><text class="s" x="506" y="277" text-anchor="start">이번 연결에만 씀</text><text class="s" x="506" y="298" text-anchor="start">→ 같은 세션 키 계산</text>
+<path class="line bl" d="M244 264 H476"/><path class="head bl" d="M482 264 l-12 -6 l0 12 z"/><path class="head bl" d="M238 264 l12 -6 l0 12 z"/>
+<text class="s" x="360.0" y="290" text-anchor="middle">임시 키의 공개 값</text>
+<text class="t" x="360.0" y="364" text-anchor="middle">3. 서버 확인</text>
+<rect class="card acc" x="20" y="374" width="208" height="78" rx="7"/><text class="t" x="34" y="407" text-anchor="start">known_hosts</text><text class="s" x="34" y="428" text-anchor="start">내가 아는 그 서버인가?</text>
+<rect class="card acc" x="492" y="374" width="208" height="78" rx="7"/><text class="t" x="506" y="407" text-anchor="start">호스트 개인 키</text><text class="s" x="506" y="428" text-anchor="start">이번 키 교환에 서명</text>
+<path class="line acc" d="M244 406 H476"/><path class="head acc" d="M238 406 l12 -6 l0 12 z"/>
+<text class="s" x="360.0" y="432" text-anchor="middle">호스트 공개 키, 서명</text>
+<text class="t" x="360.0" y="570" text-anchor="middle">4. 로그인</text>
+<rect class="card gr" x="20" y="580" width="208" height="78" rx="7"/><text class="t" x="34" y="613" text-anchor="start">사용자 개인 키</text><text class="s" x="34" y="634" text-anchor="start">이번 연결에 서명</text>
+<rect class="card gr" x="492" y="580" width="208" height="78" rx="7"/><text class="t" x="506" y="613" text-anchor="start">authorized_keys</text><text class="s" x="506" y="634" text-anchor="start">허용한 사용자인가?</text>
+<path class="line gr" d="M244 612 H476"/><path class="head gr" d="M482 612 l-12 -6 l0 12 z"/>
+<text class="s" x="360.0" y="638" text-anchor="middle">사용자 공개 키, 서명</text>
+<path class="line ink" d="M244 686 H476"/><path class="head ink" d="M482 686 l-12 -6 l0 12 z"/><path class="head ink" d="M238 686 l12 -6 l0 12 z"/>
+<text class="s" x="360.0" y="714" text-anchor="middle">이후의 명령과 출력도 같은 통로로 오간다</text>
+</svg>
