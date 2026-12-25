@@ -4,6 +4,154 @@
     "ko": {
       "entries": [
         {
+          "id": "b1b84a4b2fea1f64",
+          "period": "2026-W52",
+          "week": "2026-W52",
+          "documents": [
+            "core/01-cluster-architecture.md"
+          ],
+          "sources": [
+            "https://kubernetes.io/blog/2026/12/16/kubernetes-v1-38-release/"
+          ],
+          "title": "Kubernetes v1.38.0 \"The Lotus of the Heart\" 정식",
+          "summary": "Kubernetes v1.38.0 \"The Lotus of the Heart\" 정식(GA) 릴리스(개선 69건: Stable 12·Beta 28·Alpha 29, 파드 수준 리소스·DRA partitionable devices·kubectl WebSocket 전환 Stable 승격, metrics.k8s.io/v1alpha1·apidiscovery.k8s.io/v2beta1 API 제거) 반영",
+          "topic": "kubernetes",
+          "category": "release"
+        },
+        {
+          "id": "799c076bbf3d88ff",
+          "period": "2026-W52",
+          "week": "2026-W52",
+          "documents": [
+            "core/08-scheduling-preemption-eviction.md"
+          ],
+          "sources": [
+            "https://kubernetes.io/blog/2026/12/17/kubernetes-v1-38-workload-aware-scheduling/"
+          ],
+          "title": "Kubernetes v1.38 워크로드 인지 스케줄링",
+          "summary": "Kubernetes v1.38 워크로드 인지 스케줄링(WAS) 코어 Beta 승격(토폴로지 인지 스케줄링·CompositePodGroup API·Job 컨트롤러 통합, Workload/PodGroup API의 GA는 v1.39로 연기, Deployment 통합은 신규 Alpha) 반영",
+          "topic": "kubernetes",
+          "category": "release"
+        },
+        {
+          "id": "5d78068e6d19eb5a",
+          "period": "2026-W52",
+          "week": "2026-W52",
+          "documents": [
+            "service-mesh/istio/README.md"
+          ],
+          "sources": [
+            "https://istio.io/latest/news/releases/1.32.x/announcing-1.32.2/"
+          ],
+          "title": "Istio 1.32.2/1.31.6/1.30.10 보안 패치 릴리스",
+          "summary": "Istio 1.32.2/1.31.6/1.30.10 보안 패치 릴리스(ISTIO-SECURITY-2026-010 / CVE-2026-145367의 ztunnel DENY AuthorizationPolicy 미적용 수정 완결, xDS CLUSTER_ID 검증·loopback jwksUri 수정 포함) 반영",
+          "topic": "mesh",
+          "category": "security"
+        },
+        {
+          "id": "7086e0da28c4713c",
+          "period": "2026-W52",
+          "week": "2026-W52",
+          "documents": [
+            "service-mesh/istio/README.md"
+          ],
+          "sources": [
+            "https://istio.io/latest/blog/2026/pqc-update/"
+          ],
+          "title": "Istio PSWG·Steering Committee·TOC의 포스트 양자 암호",
+          "summary": "Istio PSWG·Steering Committee·TOC의 포스트 양자 암호(PQC) 대응 발표(PQC 즉시 도입을 권고한 NSA 권고에 대한 입장, 1.32+의 X25519MLKEM768 하이브리드 키 교환 지원과 실험적 COMPLIANCE_POLICY=pqc 안내, ML-DSA 인증서는 미지원) 반영",
+          "topic": "mesh",
+          "category": "feature"
+        },
+        {
+          "id": "31c14aa11d3a766b",
+          "period": "2026-W52",
+          "week": "2026-W52",
+          "documents": [
+            "networking/cilium/README.md"
+          ],
+          "sources": [
+            "https://github.com/cilium/cilium/releases/tag/v1.20.6"
+          ],
+          "title": "Cilium 1.20.6/1.19.12/1.18.18 정기 패치 릴리스",
+          "summary": "Cilium 1.20.6/1.19.12/1.18.18 정기 패치 릴리스(FQDN 서브시스템 성능 저하, BGP 다중 인터페이스 광고, clustermesh-apiserver의 etcd stale IP, Envoy 정책 NACK 등 버그 수정) 반영",
+          "topic": "networking",
+          "category": "release"
+        },
+        {
+          "id": "59af3c6aff69bbc9",
+          "period": "2026-W52",
+          "week": "2026-W52",
+          "documents": [
+            "gitops/argocd/README.md"
+          ],
+          "sources": [
+            "https://github.com/argoproj/argo-cd/releases/tag/v3.6.7"
+          ],
+          "title": "Argo CD v3.6.7/v3.5.13/v3.4.19 보안 패치 릴리스",
+          "summary": "Argo CD v3.6.7/v3.5.13/v3.4.19 보안 패치 릴리스(2026-12-15자 GHSA 패치 세트: ARGOCD_GPG_ENABLED=false가 첫 source의 무결성 검사만 건너뛰던 문제, 암묵적 bare 리포지터리 거부, extension 백엔드로의 클라이언트 헤더 전달 차단 등) 반영",
+          "topic": "gitops",
+          "category": "security"
+        },
+        {
+          "id": "0ed7ddc13470d67d",
+          "period": "2026-W52",
+          "week": "2026-W52",
+          "documents": [
+            "gitops/argocd/README.md"
+          ],
+          "sources": [
+            "https://github.com/argoproj/argo-cd/releases/tag/v3.7.0-rc1"
+          ],
+          "title": "Argo CD v3.7.0-rc1 release candidate 공개",
+          "summary": "Argo CD v3.7.0-rc1 release candidate 공개(3.7 라인 첫 RC, 프로덕션 기준 아님) 반영",
+          "topic": "gitops",
+          "category": "preview"
+        },
+        {
+          "id": "574370fc68129977",
+          "period": "2026-W52",
+          "week": "2026-W52",
+          "documents": [
+            "autoscaling/02-karpenter.md"
+          ],
+          "sources": [
+            "https://github.com/aws/karpenter-provider-aws/releases/tag/v1.15.5"
+          ],
+          "title": "Karpenter v1.15.5 버그 수정 패치 릴리스",
+          "summary": "Karpenter v1.15.5 버그 수정 패치 릴리스(업스트림 sigs.k8s.io/karpenter를 v1.15.3으로 갱신하고 관련 수정 백포트) 반영",
+          "topic": "autoscaling",
+          "category": "release"
+        },
+        {
+          "id": "ed523b2feb660144",
+          "period": "2026-W52",
+          "week": "2026-W52",
+          "documents": [
+            "observability/tracing/03-opentelemetry.md"
+          ],
+          "sources": [
+            "https://aws.amazon.com/about-aws/whats-new/2026/12/cloudwatch-logs-otlp-delivery/"
+          ],
+          "title": "Amazon CloudWatch Logs 구독 필터의 OTLP",
+          "summary": "Amazon CloudWatch Logs 구독 필터의 OTLP(OpenTelemetry Protocol) HTTP 엔드포인트 직접 전송 지원 발표(로그·트레이스를 OTel Collector·백엔드로 거의 실시간 전달) 반영",
+          "topic": "observability",
+          "category": "feature"
+        },
+        {
+          "id": "d625489497464037",
+          "period": "2026-W52",
+          "week": "2026-W52",
+          "documents": [],
+          "sources": [
+            "https://aws.amazon.com/about-aws/whats-new/2026/12/amazon-eks-event-notifications-eventbridge/"
+          ],
+          "title": "Amazon EKS가 클러스터 수명 주기 이벤트를 Amazon EventBridge에 게시: 클러스터 생성·업데이트·삭제와 플랫폼 버전 업데이트·자동 Kubernetes 버전 업그레이드 이벤트를 추가 비용 없이 모든 상용·GovCloud",
+          "summary": "Amazon EKS가 클러스터 수명 주기 이벤트를 Amazon EventBridge에 게시: 클러스터 생성·업데이트·삭제와 플랫폼 버전 업데이트·자동 Kubernetes 버전 업그레이드 이벤트를 추가 비용 없이 모든 상용·GovCloud(US) Region에서 제공, API 폴링 없이 모니터링·자동 대응 가능",
+          "topic": "eks",
+          "category": "feature"
+        },
+        {
           "id": "4b43c93d467efb6e",
           "period": "2026-W51",
           "week": "2026-W51",
@@ -2180,10 +2328,158 @@
           "category": "breaking"
         }
       ],
-      "updated": "2026-12-14"
+      "updated": "2026-12-21"
     },
     "en": {
       "entries": [
+        {
+          "id": "b1b84a4b2fea1f64",
+          "period": "2026-W52",
+          "week": "2026-W52",
+          "documents": [
+            "core/01-cluster-architecture.md"
+          ],
+          "sources": [
+            "https://kubernetes.io/blog/2026/12/16/kubernetes-v1-38-release/"
+          ],
+          "title": "Kubernetes v1.38.0 \"The Lotus of the Heart\" GA release",
+          "summary": "applied the Kubernetes v1.38.0 \"The Lotus of the Heart\" GA release (69 enhancements: 12 Stable, 28 Beta, 29 Alpha; pod-level resources, DRA partitionable devices and the kubectl WebSocket transition graduated to Stable; the metrics.k8s.io/v1alpha1 and apidiscovery.k8s.io/v2beta1 APIs were removed)",
+          "topic": "kubernetes",
+          "category": "release"
+        },
+        {
+          "id": "799c076bbf3d88ff",
+          "period": "2026-W52",
+          "week": "2026-W52",
+          "documents": [
+            "core/08-scheduling-preemption-eviction.md"
+          ],
+          "sources": [
+            "https://kubernetes.io/blog/2026/12/17/kubernetes-v1-38-workload-aware-scheduling/"
+          ],
+          "title": "Kubernetes v1.38 Workload-Aware Scheduling",
+          "summary": "applied the Kubernetes v1.38 Workload-Aware Scheduling (WAS) core Beta graduation (topology-aware scheduling, the CompositePodGroup API and Job controller integration; GA for the Workload/PodGroup APIs slipped to v1.39; Deployment integration is new Alpha)",
+          "topic": "kubernetes",
+          "category": "release"
+        },
+        {
+          "id": "5d78068e6d19eb5a",
+          "period": "2026-W52",
+          "week": "2026-W52",
+          "documents": [
+            "service-mesh/istio/README.md"
+          ],
+          "sources": [
+            "https://istio.io/latest/news/releases/1.32.x/announcing-1.32.2/"
+          ],
+          "title": "Istio 1.32.2/1.31.6/1.30.10 security patch releases",
+          "summary": "applied the Istio 1.32.2/1.31.6/1.30.10 security patch releases (completing the ISTIO-SECURITY-2026-010 / CVE-2026-145367 fix for ztunnel not enforcing DENY AuthorizationPolicy, plus xDS CLUSTER_ID validation and a loopback jwksUri fix)",
+          "topic": "mesh",
+          "category": "security"
+        },
+        {
+          "id": "7086e0da28c4713c",
+          "period": "2026-W52",
+          "week": "2026-W52",
+          "documents": [
+            "service-mesh/istio/README.md"
+          ],
+          "sources": [
+            "https://istio.io/latest/blog/2026/pqc-update/"
+          ],
+          "title": "Istio PSWG/Steering Committee/TOC post-quantum cryptography",
+          "summary": "applied the Istio PSWG/Steering Committee/TOC post-quantum cryptography (PQC) response (position on the NSA advisory recommending immediate PQC adoption, X25519MLKEM768 hybrid key exchange support in 1.32+, experimental COMPLIANCE_POLICY=pqc guidance, ML-DSA certificates not yet supported)",
+          "topic": "mesh",
+          "category": "feature"
+        },
+        {
+          "id": "31c14aa11d3a766b",
+          "period": "2026-W52",
+          "week": "2026-W52",
+          "documents": [
+            "networking/cilium/README.md"
+          ],
+          "sources": [
+            "https://github.com/cilium/cilium/releases/tag/v1.20.6"
+          ],
+          "title": "Cilium 1.20.6/1.19.12/1.18.18 routine patch releases",
+          "summary": "applied the Cilium 1.20.6/1.19.12/1.18.18 routine patch releases (bug fixes including FQDN-subsystem performance stalls, BGP advertisement across multiple interfaces, stale etcd IP entries from the clustermesh-apiserver and persistent Envoy policy NACK)",
+          "topic": "networking",
+          "category": "release"
+        },
+        {
+          "id": "59af3c6aff69bbc9",
+          "period": "2026-W52",
+          "week": "2026-W52",
+          "documents": [
+            "gitops/argocd/README.md"
+          ],
+          "sources": [
+            "https://github.com/argoproj/argo-cd/releases/tag/v3.6.7"
+          ],
+          "title": "Argo CD v3.6.7/v3.5.13/v3.4.19 security patch releases",
+          "summary": "applied the Argo CD v3.6.7/v3.5.13/v3.4.19 security patch releases (the December 15, 2026 GHSA patch set: ARGOCD_GPG_ENABLED=false skipping only the first source's integrity check, refusing implicit bare repositories, no longer forwarding client-supplied headers to extension backends, and more)",
+          "topic": "gitops",
+          "category": "security"
+        },
+        {
+          "id": "0ed7ddc13470d67d",
+          "period": "2026-W52",
+          "week": "2026-W52",
+          "documents": [
+            "gitops/argocd/README.md"
+          ],
+          "sources": [
+            "https://github.com/argoproj/argo-cd/releases/tag/v3.7.0-rc1"
+          ],
+          "title": "Argo CD v3.7.0-rc1 release candidate",
+          "summary": "applied the Argo CD v3.7.0-rc1 release candidate (first RC of the 3.7 line, not a production baseline)",
+          "topic": "gitops",
+          "category": "preview"
+        },
+        {
+          "id": "574370fc68129977",
+          "period": "2026-W52",
+          "week": "2026-W52",
+          "documents": [
+            "autoscaling/02-karpenter.md"
+          ],
+          "sources": [
+            "https://github.com/aws/karpenter-provider-aws/releases/tag/v1.15.5"
+          ],
+          "title": "Karpenter v1.15.5 bug-fix patch release",
+          "summary": "applied the Karpenter v1.15.5 bug-fix patch release (bumps upstream sigs.k8s.io/karpenter to v1.15.3 and backports the associated fix)",
+          "topic": "autoscaling",
+          "category": "release"
+        },
+        {
+          "id": "ed523b2feb660144",
+          "period": "2026-W52",
+          "week": "2026-W52",
+          "documents": [
+            "observability/tracing/03-opentelemetry.md"
+          ],
+          "sources": [
+            "https://aws.amazon.com/about-aws/whats-new/2026/12/cloudwatch-logs-otlp-delivery/"
+          ],
+          "title": "announcement that Amazon CloudWatch Logs subscription filters now deliver logs and traces directly to OTLP",
+          "summary": "applied the announcement that Amazon CloudWatch Logs subscription filters now deliver logs and traces directly to OTLP (OpenTelemetry Protocol) HTTP endpoints in near real time, straight to OTel Collectors and backends",
+          "topic": "observability",
+          "category": "feature"
+        },
+        {
+          "id": "d625489497464037",
+          "period": "2026-W52",
+          "week": "2026-W52",
+          "documents": [],
+          "sources": [
+            "https://aws.amazon.com/about-aws/whats-new/2026/12/amazon-eks-event-notifications-eventbridge/"
+          ],
+          "title": "Amazon EKS now publishes cluster lifecycle events to Amazon EventBridge: cluster create/update/delete plus platform-version updates and automatic Kubernetes version upgrades, at no additional cost in all commercial and GovCloud",
+          "summary": "Amazon EKS now publishes cluster lifecycle events to Amazon EventBridge: cluster create/update/delete plus platform-version updates and automatic Kubernetes version upgrades, at no additional cost in all commercial and GovCloud (US) Regions, enabling monitoring and automated response without polling EKS APIs",
+          "topic": "eks",
+          "category": "feature"
+        },
         {
           "id": "4b43c93d467efb6e",
           "period": "2026-W51",
@@ -4361,7 +4657,7 @@
           "category": "breaking"
         }
       ],
-      "updated": "2026-12-14"
+      "updated": "2026-12-21"
     }
   }
 }

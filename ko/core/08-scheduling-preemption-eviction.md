@@ -1,7 +1,7 @@
 # Kubernetes 스케줄링, 선점 및 축출
 
-> **지원 버전**: Kubernetes 1.35 - 1.37 (Descheduler v0.37 예시)
-> **마지막 업데이트**: 2026년 12월 19일
+> **지원 버전**: Kubernetes 1.35 - 1.38 (Descheduler v0.37 예시)
+> **마지막 업데이트**: 2026년 12월 21일
 
 Kubernetes에서 스케줄링은 포드를 적절한 노드에 배치하는 과정입니다. 선점은 우선순위가 높은 포드를 위해 우선순위가 낮은 포드를 제거하는 과정이며, 축출은 파드를 종료하는 과정으로, 워크로드 컨트롤러가 생성한 대체 파드를 스케줄러가 별도로 배치할 수 있습니다. 이 장에서는 Kubernetes의 스케줄링 메커니즘, 노드 선택, 선점, 축출 등의 개념과 Amazon EKS에서의 스케줄링 최적화 방법에 대해 알아보겠습니다.
 
@@ -559,6 +559,15 @@ spec:
 3. **시스템 우선순위 클래스**: Kubernetes는 시스템 컴포넌트를 위한 우선순위 클래스를 제공
    - `system-cluster-critical`: 클러스터 작동에 중요한 포드
    - `system-node-critical`: 노드 작동에 중요한 포드
+
+### 2026년 12월 업데이트: 워크로드 인지 스케줄링(WAS) 코어 Beta 승격 (Kubernetes v1.38)
+
+Kubernetes v1.38에서 [워크로드 인지 스케줄링(Workload-Aware Scheduling) 코어가 Beta로 승격](https://kubernetes.io/blog/2026/12/17/kubernetes-v1-38-workload-aware-scheduling/)되었습니다. WAS는 파드를 하나씩이 아니라 파드 그룹 단위로 스케줄링하는 SIG Scheduling 주도의 기능으로, ML/배치 워크로드의 gang 스케줄링(전부 배치되거나 전혀 배치되지 않음)이 핵심입니다.
+
+- **Beta 승격(v1.38)**: 토폴로지 인지 스케줄링(`TopologyAwareWorkloadScheduling`), CompositePodGroup API(`scheduling.k8s.io/v1beta1`), 컨트롤러 통합 API, Job 컨트롤러 통합(`WorkloadWithJob` — Job의 `spec.scheduling`으로 gang·토폴로지 제약 선언)
+- **기존 Beta(v1.37부터)**: Workload/PodGroup API와 gang 스케줄링, 워크로드 인지 선점(`GenericWorkload`) — GA는 v1.39로 연기
+- **Alpha(신규)**: Deployment 컨트롤러 통합(`WorkloadWithDeployment`) — Deployment의 gang 스케줄링에는 `Recreate` 전략 필요
+- **주의**: 모든 기능은 기본 비활성화이며 API 서버·컨트롤러 매니저·스케줄러에서 feature gate와 `scheduling.k8s.io/v1beta1` runtime-config를 함께 켜야 합니다. `GangScheduling` 플러그인은 더 이상 `Permit` 확장 지점을 구현하지 않으므로 스케줄러 설정의 `plugins.permit.enabled`에 남아 있으면 스케줄러가 시작되지 않습니다. CompositePodGroup 매니페스트는 `v1alpha3`에서 `v1beta1`로 마이그레이션해야 합니다.
 
 ## 포드 축출
 

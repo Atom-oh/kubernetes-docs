@@ -1,7 +1,7 @@
 # Karpenter
 
 > **지원 버전**: Karpenter 1.14 LTS(예제: 1.14.1); Kubernetes/EKS는 호환성 표와 공급자 지원 범위로 선택하세요.
-> **마지막 업데이트**: 2026년 12월 14일
+> **마지막 업데이트**: 2026년 12월 21일
 
 ## 목차
 - [소개](#소개)
@@ -378,6 +378,10 @@ AWS는 2026년 7월 22일 발표에서 Karpenter/EKS Auto Mode의 EFA 인터페�
 ### 2026년 12월 업데이트: v1.15.4 및 LTS 패치 릴리스
 
 2026년 12월 7일 지원 중인 세 라인의 패치 릴리스가 공개되었습니다: [v1.15.4](https://github.com/aws/karpenter-provider-aws/releases/tag/v1.15.4), 1.14 LTS 라인의 [v1.14.5](https://github.com/aws/karpenter-provider-aws/releases/tag/v1.14.5), 1.9 LTS 라인의 [v1.9.5](https://github.com/aws/karpenter-provider-aws/releases/tag/v1.9.5)입니다. 세 릴리스의 공통 수정은 Karpenter 컨트롤러가 **자신이 생성한 시작 템플릿(launch template)에서만 노드를 시작하도록 제한**하는 버그 수정이며, 각 라인의 업스트림 `sigs.k8s.io/karpenter` 버전 갱신이 함께 포함되었습니다.
+
+### 2026년 12월 업데이트: v1.15.5 패치 릴리스
+
+2026년 12월 16일 1.15 라인의 버그 수정 패치 [v1.15.5](https://github.com/aws/karpenter-provider-aws/releases/tag/v1.15.5)가 공개되었습니다. 업스트림 `sigs.k8s.io/karpenter`를 v1.15.3으로 올리고 관련 수정(#10051)을 백포트한 소규모 릴리스입니다. v1.15.4는 이제 구(old) 패치로 표시되며 v1.15.5가 1.15 라인의 최신 패치입니다.
 
 ### 2026년 12월 업데이트: Kueue CapacityBuffer admission check
 

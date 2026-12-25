@@ -1,5 +1,5 @@
 # 소식
-> **마지막 업데이트**: 2026년 12월 14일
+> **마지막 업데이트**: 2026년 12월 21일
 
 Kubernetes, Amazon EKS와 CNCF 소식에 따른 문서 변경 이력입니다. GitHub Actions는 매주 월요일 09:00 KST에 갱신안을 만들고 품질 검사를 통과하면 PR을 엽니다. 실제 사이트에는 PR 검토·머지와 배포가 완료된 뒤 반영됩니다.
 
@@ -12,6 +12,16 @@ Kubernetes, Amazon EKS와 CNCF 소식에 따른 문서 변경 이력입니다. G
 
 ## 갱신 로그
 
+- 2026-W52: [core/01-cluster-architecture.md](../core/01-cluster-architecture.md) — Kubernetes v1.38.0 "The Lotus of the Heart" 정식(GA) 릴리스(개선 69건: Stable 12·Beta 28·Alpha 29, 파드 수준 리소스·DRA partitionable devices·kubectl WebSocket 전환 Stable 승격, `metrics.k8s.io/v1alpha1`·`apidiscovery.k8s.io/v2beta1` API 제거) 반영 ([원문](https://kubernetes.io/blog/2026/12/16/kubernetes-v1-38-release/))
+- 2026-W52: [core/08-scheduling-preemption-eviction.md](../core/08-scheduling-preemption-eviction.md) — Kubernetes v1.38 워크로드 인지 스케줄링(WAS) 코어 Beta 승격(토폴로지 인지 스케줄링·CompositePodGroup API·Job 컨트롤러 통합, Workload/PodGroup API의 GA는 v1.39로 연기, Deployment 통합은 신규 Alpha) 반영 ([원문](https://kubernetes.io/blog/2026/12/17/kubernetes-v1-38-workload-aware-scheduling/))
+- 2026-W52: [service-mesh/istio/README.md](../service-mesh/istio/README.md) — Istio 1.32.2/1.31.6/1.30.10 보안 패치 릴리스(ISTIO-SECURITY-2026-010 / CVE-2026-145367의 ztunnel `DENY` AuthorizationPolicy 미적용 수정 완결, xDS `CLUSTER_ID` 검증·loopback `jwksUri` 수정 포함) 반영 ([원문](https://istio.io/latest/news/releases/1.32.x/announcing-1.32.2/))
+- 2026-W52: [service-mesh/istio/README.md](../service-mesh/istio/README.md) — Istio PSWG·Steering Committee·TOC의 포스트 양자 암호(PQC) 대응 발표(PQC 즉시 도입을 권고한 NSA 권고에 대한 입장, 1.32+의 X25519MLKEM768 하이브리드 키 교환 지원과 실험적 `COMPLIANCE_POLICY=pqc` 안내, ML-DSA 인증서는 미지원) 반영 ([원문](https://istio.io/latest/blog/2026/pqc-update/))
+- 2026-W52: [networking/cilium/README.md](../networking/cilium/README.md) — Cilium 1.20.6/1.19.12/1.18.18 정기 패치 릴리스(FQDN 서브시스템 성능 저하, BGP 다중 인터페이스 광고, clustermesh-apiserver의 etcd stale IP, Envoy 정책 NACK 등 버그 수정) 반영 ([원문](https://github.com/cilium/cilium/releases/tag/v1.20.6))
+- 2026-W52: [gitops/argocd/README.md](../gitops/argocd/README.md) — Argo CD v3.6.7/v3.5.13/v3.4.19 보안 패치 릴리스(2026-12-15자 GHSA 패치 세트: `ARGOCD_GPG_ENABLED=false`가 첫 source의 무결성 검사만 건너뛰던 문제, 암묵적 bare 리포지터리 거부, extension 백엔드로의 클라이언트 헤더 전달 차단 등) 반영 ([원문](https://github.com/argoproj/argo-cd/releases/tag/v3.6.7))
+- 2026-W52: [gitops/argocd/README.md](../gitops/argocd/README.md) — Argo CD v3.7.0-rc1 release candidate 공개(3.7 라인 첫 RC, 프로덕션 기준 아님) 반영 ([원문](https://github.com/argoproj/argo-cd/releases/tag/v3.7.0-rc1))
+- 2026-W52: [autoscaling/02-karpenter.md](../autoscaling/02-karpenter.md) — Karpenter v1.15.5 버그 수정 패치 릴리스(업스트림 sigs.k8s.io/karpenter를 v1.15.3으로 갱신하고 관련 수정 백포트) 반영 ([원문](https://github.com/aws/karpenter-provider-aws/releases/tag/v1.15.5))
+- 2026-W52: [observability/tracing/03-opentelemetry.md](../observability/tracing/03-opentelemetry.md) — Amazon CloudWatch Logs 구독 필터의 OTLP(OpenTelemetry Protocol) HTTP 엔드포인트 직접 전송 지원 발표(로그·트레이스를 OTel Collector·백엔드로 거의 실시간 전달) 반영 ([원문](https://aws.amazon.com/about-aws/whats-new/2026/12/cloudwatch-logs-otlp-delivery/))
+- 2026-W52: 매칭 문서 없음 — Amazon EKS가 클러스터 수명 주기 이벤트를 Amazon EventBridge에 게시: 클러스터 생성·업데이트·삭제와 플랫폼 버전 업데이트·자동 Kubernetes 버전 업그레이드 이벤트를 추가 비용 없이 모든 상용·GovCloud(US) Region에서 제공, API 폴링 없이 모니터링·자동 대응 가능 ([원문](https://aws.amazon.com/about-aws/whats-new/2026/12/amazon-eks-event-notifications-eventbridge/))
 - 2026-W51: [core/01-cluster-architecture.md](../core/01-cluster-architecture.md) — Kubernetes v1.37.4/v1.36.8/v1.35.12 패치 릴리스(CVE-2026-78663·CVE-2026-78661·CVE-2026-97045를 해결하는 golang.org/x/net·x/text 보안 패치 의존성 업데이트와 DRA admin access·client-go JSONPath 등 버그 수정) 반영 ([원문](https://github.com/kubernetes/kubernetes/releases/tag/v1.37.4))
 - 2026-W51: [core/01-cluster-architecture.md](../core/01-cluster-architecture.md) — Kubernetes v1.38.0-rc.1 release candidate 공개(v1.38.0 GA는 2026-12-16 예정) 반영 ([원문](https://github.com/kubernetes/kubernetes/releases/tag/v1.38.0-rc.1))
 - 2026-W51: [gitops/argocd/README.md](../gitops/argocd/README.md) — Argo CD v3.6.6/v3.5.12/v3.4.18 패치 릴리스(v3.6.5는 빌드 실패로 미공개; v3.6.6은 `values.schema.json`의 외부 `$ref` 해석을 중단하는 Helm 4.3.3 보안 패치 GHSA-93vf-7wpc-3qjq 포함) 반영 ([원문](https://github.com/argoproj/argo-cd/releases/tag/v3.6.6))

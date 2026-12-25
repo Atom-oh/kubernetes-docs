@@ -1,9 +1,9 @@
 # Cluster Architecture
 
-> **Supported Versions**: Kubernetes 1.35, 1.36, 1.37
-> **Last Updated**: December 14, 2026
+> **Supported Versions**: Kubernetes 1.36, 1.37, 1.38
+> **Last Updated**: December 21, 2026
 
-The version header refers to upstream Kubernetes. The project maintains release branches for the three most recent minor releases (1.35–1.37). Upstream 1.34 is in maintenance mode and still receives patch releases until its end of life on **October 27, 2026**, separately from its AWS support end date on EKS.
+The version header refers to upstream Kubernetes. The project maintains release branches for the three most recent minor releases (1.36–1.38). Upstream 1.35 has moved to maintenance mode and still receives patch releases until its end of life, separately from its AWS support end date on EKS (upstream 1.34 reached end of life on October 27, 2026).
 
 As of October 12, 2026, EKS standard support covers 1.34–1.37; EKS 1.37 became available on October 1, 2026. Check the [Kubernetes release status](https://kubernetes.io/releases/) and [EKS lifecycle](https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions.html) before selecting a version.
 
@@ -1597,6 +1597,18 @@ On December 9, 2026 patch releases for all supported minor versions were publish
 ### December 2026 Update: v1.38.0-rc.1 Published
 
 [Kubernetes v1.38.0-rc.1](https://github.com/kubernetes/kubernetes/releases/tag/v1.38.0-rc.1) was published on December 10, 2026, a release candidate on the v1.38 line. Per the [v1.38 release schedule](https://www.kubernetes.dev/resources/release/), v1.38.0 GA remains targeted for December 16, 2026. An RC tag is a pre-release for testing, not a production version.
+
+### December 2026 Update: Kubernetes v1.38.0 "The Lotus of the Heart" Released
+
+[Kubernetes v1.38 "The Lotus of the Heart"](https://kubernetes.io/blog/2026/12/16/kubernetes-v1-38-release/) was released (GA) on December 16, 2026. Of 69 enhancements, 12 graduated to Stable, 28 to Beta, and 29 entered Alpha. Highlights:
+
+- **Stable**: pod-level resources (`spec.resources`) and in-place pod-level resize (requires a runtime implementing `UpdatePodSandboxResources` — containerd/CRI-O), DRA partitionable devices (partition-level allocation such as NVIDIA MIG), completed SPDY→WebSocket transition for kubectl `exec`/`attach`/`cp`/`port-forward`, streaming list for informers (P99 pod list latency roughly 60s→30s in 5,000-node tests), and kuberc (`kubectl.config.k8s.io/v1`)
+- **Beta**: the Workload-Aware Scheduling (WAS) core (see the [scheduling document](./08-scheduling-preemption-eviction.md)), TLS mode for gRPC probes, h2c (HTTP/2) container probes, container stop signals, and more
+- **Alpha**: Dynamic Pods for adding/removing containers in running Pods (`pods/dynamic` subresource), the EvictionRequest API, per-container ulimits, and configurable kubelet certificate key algorithms including ML-DSA
+- **Deprecations/removals**: the `metrics.k8s.io/v1alpha1` and `apidiscovery.k8s.io/v2beta1` APIs were removed, the WebSocket opt-out environment variables (`KUBECTL_REMOTE_COMMAND_WEBSOCKETS`, etc.) were removed, and feature-gate switches for long-stable features (`NodeSwap`, `DynamicResourceAllocation`, etc.) were removed — drop them from `--feature-gates` before upgrading
+- **Behavior changes**: on cgroup v2 `LimitedSwap` nodes, Pods using pod-level resources with memory request == limit get no swap; strict IP/CIDR validation now rejects new values such as IPv4 with leading zeros
+
+The v1.39 development cycle started the same day; up to 328 companies and 2,762 individuals contributed to this cycle.
 
 ### Upgrade Strategies
 

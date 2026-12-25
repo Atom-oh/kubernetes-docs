@@ -1,7 +1,7 @@
 # ArgoCD
 
 > **검토 기준**: Argo CD 3.5.2, Argo Rollouts 1.10.0. Argo CD 매니페스트 고정 버전은 릴리스 노트 검토 후 패치 3.5.5로 갱신(예제 재실행 안 함)
-> **마지막 업데이트**: 2026년 12월 14일
+> **마지막 업데이트**: 2026년 12월 21일
 
 ## 목차
 
@@ -231,6 +231,8 @@ spec:
 - 3.6.3: 2026-11-24 공개. **보안 패치 릴리스**입니다. 보안 권고 7건을 수정했으며 HIGH 4건은 update 권한 없이 upsert로 기존 리포지터리를 덮어쓰는 문제(GHSA-mfgm-4p7x-3ccr), 인증되지 않은 요청 1건으로 API 서버가 크래시하는 문제(GHSA-w7rw-fg89-2cjf), Helm 차트 home 링크를 통한 stored XSS(GHSA-rxm8-qc6h-3c8h), 허용된 네임스페이스를 무시하는 ApplicationSet delete API(GHSA-rvmf-gjc9-wjgq)입니다. 같은 날 v3.5.9/v3.4.15에 동일 수정이 백포트되었습니다. **잠재적 breaking change**: Helm release 이름(`spec.source.helm.releaseName`)이 템플릿으로 평가되지 않고 그대로 Helm에 전달되므로 유효한 Helm release 이름이어야 하며, 템플릿 문법에 의존하던 Application은 매니페스트 생성이 실패합니다. [릴리스 노트](https://github.com/argoproj/argo-cd/releases/tag/v3.6.3)를 확인하고 업그레이드하세요.
 - 3.6.4: 2026-12-02 공개된 버그 수정 패치 릴리스이며, v3.5.10/v3.4.16이 2026-12-01 함께 공개되었습니다. 그에 앞서 11월 하순에는 dlclark/regexp2 의존성을 올려 CVE-2026-77299를 수정한 v3.6.2와, 7개 보안 권고(advisory)의 수정을 담은 2026-11-24의 v3.6.3/v3.5.9/v3.4.15 세트가 공개되었습니다. [릴리스 노트](https://github.com/argoproj/argo-cd/releases/tag/v3.6.4)를 확인하세요.
 - 3.6.6: 2026-12-10 공개. **v3.6.5는 태그만 생성되고 릴리스 빌드 실패로 공개되지 않아**(바이너리·이미지 없음) v3.6.4 다음 릴리스는 v3.6.6입니다. 번들 Helm을 4.3.3으로 올리는 **보안 패치**([GHSA-93vf-7wpc-3qjq](https://github.com/helm/helm/security/advisories/GHSA-93vf-7wpc-3qjq))를 포함해, Helm이 `values.schema.json`의 외부 `$ref`(`http://`·`https://`·`file://`, 서브차트 스키마 포함)를 더 이상 해석하지 않습니다. 이런 `$ref`를 쓰는 차트는 매니페스트 생성이 실패하므로 차트 스키마에 참조 정의를 직접 넣거나, 스키마 검증 전체를 끄는 `spec.source.helm.skipSchemaValidation: true`로 우회해야 합니다. 같은 시기 버그 수정 패치 v3.5.12/v3.4.18(Go 1.26.12, Kustomize 5.8.3)이 함께 공개되었습니다. [릴리스 노트](https://github.com/argoproj/argo-cd/releases/tag/v3.6.6)를 확인하세요.
+- 3.6.7: 2026-12-15 공개된 **보안 패치 릴리스**이며, 같은 날 v3.5.13/v3.4.19에 동일 수정이 백포트되었습니다. 2026-12-15자 GHSA 보안 권고 패치 세트로, `ARGOCD_GPG_ENABLED=false`가 첫 번째 source의 무결성 검사만 건너뛰던 문제, 암묵적 bare 리포지터리 거부, 클라이언트가 보낸 Argo CD 헤더를 extension 백엔드로 전달하지 않는 수정, 상태 배지 SVG 텍스트 이스케이프, Kustomize Helm 래퍼의 Helm post-renderer 거부, 순환 parentRef로 인한 PodLogs 스택 오버플로 수정 등을 포함합니다. [릴리스 노트](https://github.com/argoproj/argo-cd/releases/tag/v3.6.7)를 확인하고 업그레이드하세요.
+- [3.7.0-rc1](https://github.com/argoproj/argo-cd/releases/tag/v3.7.0-rc1): 2026-12-16 공개된 3.7 라인 첫 release candidate. 프로덕션 기준 버전이 아닙니다.
 
 ### 2026년 10월 업데이트: Argo CD 4.0 비저닝 시작
 
