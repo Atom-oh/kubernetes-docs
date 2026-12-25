@@ -37,7 +37,7 @@ COPY = {
 }
 
 STYLE = """<style>
-  svg{--paper:#f7f1e3;--ink:#2b2724;--soft:#675f56;--accent:#c2410c;--wash:#efe5cf}
+  svg{--paper:#f7f1e3;--ink:#2b2724;--soft:#675f56;--accent:#ad3608;--wash:#efe5cf}
   @media (prefers-color-scheme:dark){svg{--paper:#1e2240;--ink:#ece6d6;--soft:#a9afca;--accent:#ff8b5e;--wash:#272c52}}
   .paper{fill:var(--paper)}
   .card{fill:var(--wash);stroke:var(--ink);stroke-width:1.8;stroke-linejoin:round}

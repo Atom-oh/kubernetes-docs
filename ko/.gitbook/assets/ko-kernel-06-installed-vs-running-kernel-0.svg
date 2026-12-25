@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 614" width="680" height="614" role="img" aria-labelledby="title desc" font-family="system-ui,-apple-system,'Noto Sans KR','Apple SD Gothic Neo',sans-serif">
 <title id="title">업데이트, 재부팅, 라이브 패치가 디스크와 메모리에서 바꾸는 것</title><desc id="desc">업데이트 전에는 디스크와 메모리에 모두 커널 A가 있다. 업데이트 뒤에는 디스크에 커널 B가 추가되고 다음 부팅이 B로 바뀌지만 메모리는 그대로다. 재부팅 뒤에는 메모리가 커널 B와 새 boot_id로 바뀐다. 업데이트 전 상태에서 라이브 패치를 하면 커널 A의 함수 하나만 바뀌고 uname -r과 boot_id는 그대로다.</desc>
 <style>
-  svg{--paper:#f7f1e3;--ink:#2b2724;--soft:#675f56;--accent:#c2410c;--wash:#efe5cf}
+  svg{--paper:#f7f1e3;--ink:#2b2724;--soft:#675f56;--accent:#ad3608;--wash:#efe5cf}
   @media (prefers-color-scheme:dark){svg{--paper:#1e2240;--ink:#ece6d6;--soft:#a9afca;--accent:#ff8b5e;--wash:#272c52}}
   .paper{fill:var(--paper)}
   .card{fill:var(--wash);stroke:var(--ink);stroke-width:1.8;stroke-linejoin:round}

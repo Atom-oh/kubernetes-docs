@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 614" width="680" height="614" role="img" aria-labelledby="title desc" font-family="system-ui,-apple-system,'Noto Sans KR','Apple SD Gothic Neo',sans-serif">
 <title id="title">What an update, a reboot and a live patch change on disk and in memory</title><desc id="desc">Before the update, kernel A is both on disk and in memory. After the update, kernel B is added on disk and the next boot points at B, but memory is unchanged. After the reboot, memory holds kernel B and a new boot_id. A live patch applied to the state before the update changes one function of kernel A and leaves uname -r and boot_id as they were.</desc>
 <style>
-  svg{--paper:#f7f1e3;--ink:#2b2724;--soft:#675f56;--accent:#c2410c;--wash:#efe5cf}
+  svg{--paper:#f7f1e3;--ink:#2b2724;--soft:#675f56;--accent:#ad3608;--wash:#efe5cf}
   @media (prefers-color-scheme:dark){svg{--paper:#1e2240;--ink:#ece6d6;--soft:#a9afca;--accent:#ff8b5e;--wash:#272c52}}
   .paper{fill:var(--paper)}
   .card{fill:var(--wash);stroke:var(--ink);stroke-width:1.8;stroke-linejoin:round}

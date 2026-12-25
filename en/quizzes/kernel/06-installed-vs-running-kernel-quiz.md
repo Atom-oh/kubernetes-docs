@@ -29,7 +29,7 @@ This quiz practices reading the state of disk and memory from command output. `A
 
 </details>
 
-2. A security check reported that the kernel on your nodes is old. The team moved every app to the latest base image and redeployed them all. How do you interpret the result?
+2. A security check reported that the kernel on your nodes is old. The team changed the base image of every app from Alpine to Debian and redeployed them all. How do you interpret the result?
 
    | | Before the rollout | After the rollout |
    |---|---|---|
@@ -97,7 +97,7 @@ A live patch only redirects function calls to new functions in the running kerne
 **Answer: C) The default for the next boot is `A`, so the boot loader picked `A` again.**
 
 **Explanation:**
-`boot_id` changed, so the reboot happened. The boot loader reads the kernel recorded as the default, not the newest one. Find out why the default is `A` (someone may have pinned it), set it to `B`, and reboot again. This is why you check `uname -r` again instead of assuming that a reboot means the new kernel.
+`boot_id` changed, so the reboot happened. The boot loader reads the kernel recorded as the default, not the newest one. Find out why the default is `A` (someone may have set it back after the installation, or on AL2023 a kernel from a different series may have been installed, such as 6.18 over 6.1), set it to `B`, and reboot again. This is why you check `uname -r` again instead of assuming that a reboot means the new kernel.
 
 </details>
 

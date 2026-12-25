@@ -29,7 +29,7 @@ Powering on goes through these steps ([bootup(7)](https://man7.org/linux/man-pag
 
 1. The firmware runs the **boot loader**. Amazon Linux 2023 uses GRUB.
 2. The boot loader picks one kernel, **reads that kernel and its initramfs into memory**, and starts the kernel.
-3. The kernel unpacks the initramfs, runs the `init` inside it, and the real root disk is found and mounted.
+3. The kernel unpacks the initramfs and runs the `init` inside it. That `init` finds and mounts the real root disk.
 4. Control passes to `systemd` on the root disk, which starts the services.
 
 Once step 2 is done, the kernel runs from memory. Adding a new `/boot/vmlinuz-…` or deleting one later **does not affect the kernel that is already in memory.**
@@ -42,7 +42,7 @@ Updating the kernel package does the following on disk.
 
 | | What the update does |
 |---|---|
-| Changes | **Adds** a new `vmlinuz`, `initramfs` and module directory, adds a boot menu entry, and changes the default for the next boot |
+| Changes | **Adds** a new `vmlinuz`, `initramfs` and module directory, and adds a boot menu entry. It can also change the default for the next boot ([section 3](#_3-the-default-decides-the-next-kernel)) |
 | Keeps | The files of the old kernel that is running now. They are the way back if the new kernel fails to boot, and the running kernel needs them when it loads a module later |
 | Does not touch | The kernel running in memory |
 
@@ -52,7 +52,7 @@ This is the output right after an update in the VM from the [lab](../labs/kernel
 installed: kernel-6.1.193-244.421.amzn2023.aarch64 kernel-6.1.193-244.422.amzn2023.aarch64
 next boot: /boot/vmlinuz-6.1.193-244.422.amzn2023.aarch64
 running:   6.1.193-244.421.amzn2023.aarch64
-boot_id:   ad1cd17a-861b-4fbb-b836-eda04b32f520
+boot_id:   98da5df1-0b4c-4bcf-b47f-d6460119a8c4
 ```
 
 The four lines answer four different questions: what is on disk, what will boot next, what is running now, and which boot this is. Only the first two show the new kernel.
@@ -67,7 +67,15 @@ Each bootable kernel has a small configuration file in `/boot/loader/entries/`. 
 sudo grubby --default-kernel
 ```
 
-In the lab's VM, the package update also switched the default to the new kernel. Do not assume that it always does. If someone picked the old kernel with `grubby --set-default`, the old kernel comes up even after you install a new one and reboot. The last step of the lab creates this situation. The [AWS documentation](https://docs.aws.amazon.com/linux/al2023/ug/kernel-update.html) has the procedure for changing the default. Tools and default behavior differ between distributions.
+In the lab's VM, the package update also switched the default to the new kernel. That is not always the case. The script that runs when a kernel is installed (`20-grub.install` in `grub2-common` 2.06-61) moves the default **only when the new kernel is in the same series as the current default**.
+
+| Situation | Kernel that comes up after a reboot |
+|---|---|
+| Update within the 6.1 series | The new kernel, even if the old one had been picked as the default earlier |
+| Install a different series, such as going from 6.1 to 6.18 | The old kernel. You must switch with `grubby --set-default` ([AWS procedure](https://docs.aws.amazon.com/linux/al2023/ug/kernel-update.html)) |
+| Someone sets the default back to the old kernel **after** the installation | The old kernel. You create this case in the last step of the lab |
+
+Tools and default behavior differ between distributions.
 
 ## 4. What a reboot changes
 
@@ -86,7 +94,7 @@ Reading them together separates the cases.
 | Changed | Changed | Rebooted into a different kernel |
 | Changed | Same | Rebooted, but into the same kernel. Check the default |
 
-There is also `kexec`, which moves to a new kernel without a full reboot. It only skips the firmware stage. It replaces the whole running kernel and starts over ([kexec(8)](https://man7.org/linux/man-pages/man8/kexec.8.html)), so, as with a reboot, running programs do not carry on.
+There is also `kexec`, which goes straight into a new kernel without passing through the firmware or the boot loader. It replaces the whole running kernel and starts over ([kexec(8)](https://man7.org/linux/man-pages/man8/kexec.8.html)), so, as with an ordinary reboot, running programs do not carry on.
 
 ## 5. A live patch changes only functions
 
@@ -100,7 +108,7 @@ The [blog's measurements](https://blog.atomai.click/running-kernel-after-patch/#
 
 The limits follow from how it works.
 
-- **It exists only in memory.** It is gone after a reboot, so it must be loaded again at boot, or the machine must boot a new kernel that contains the fix.
+- **The applied state exists only in memory.** The patch module file stays on disk, but the corrected functions are gone after a reboot, so it must be loaded again at boot, or the machine must boot a new kernel that contains the fix.
 - **Only functions that can be traced** can be patched. Not every defect can be fixed with a live patch.
 - Each patch fixes different defects. The fact that something is loaded does not mean **the defect you care about** is fixed.
 
@@ -157,7 +165,7 @@ With several nodes, each line can differ. Do not judge the whole cluster by `una
 
 | Question | Where to look | What answers |
 |---|---|---|
-| Kernels installed on disk | `rpm -q kernel` (the package name differs by distribution and kernel series), `ls /boot` | Disk |
+| Kernels installed on disk | `rpm -q kernel` (the package name differs by distribution and kernel series; the 6.18 series on AL2023 is `kernel6.18`), `ls /boot` | Disk |
 | Kernel for the next boot | `sudo grubby --default-kernel` | Boot configuration on disk |
 | Running kernel | `uname -r`, the node's `kernelVersion` | Memory |
 | Which boot this is | `/proc/sys/kernel/random/boot_id`, the node's `bootID` | Memory |

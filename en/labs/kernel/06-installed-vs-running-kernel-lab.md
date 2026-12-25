@@ -21,7 +21,7 @@ It does not change the kernel, packages or boot configuration of your computer, 
 ## Prerequisites
 
 - [ ] Docker running, [kind](https://kind.sigs.k8s.io/docs/user/quick-start/#installation) v0.33.0, and kubectl v1.36 or later
-- [ ] bash. Run the commands in order in **one newly opened terminal**. They share shell variables and functions, so do not switch terminals partway.
+- [ ] bash. Run the commands in order in **one newly opened terminal**. They share shell variables and functions, so do not switch terminals partway. A new terminal does not have the dedicated `KUBECONFIG`, so `kubectl` would send commands to your usual cluster.
 - [ ] Internet access
 - [ ] The optional part also needs 6 GB of free disk space and 3 GB of free memory.
 
@@ -56,7 +56,7 @@ kernel-lab-control-plane   Ready    control-plane   21s   v1.37.0
 
 Before looking at the kernel, ask the same question about an ordinary program. **If you replace a file with a new one, does the program that is already running change too?**
 
-The practice program is a copy of `sleep`. To tell the editions apart, `v1` is appended to the end of the file. The extra text does not affect execution.
+The practice program is a copy of `sleep`. To tell the versions apart, `v1` is appended to the end of the file. The extra text does not affect execution.
 
 ```bash
 docker run -d --name kernel-lab-app "$DEBIAN" sleep infinity
@@ -79,8 +79,8 @@ show_app
 This is the last part of the expected output. The inode and PID differ on every run.
 
 ```text
-disk:    v1  inode=3414184320
-process: v1  inode=3414184320  pid=15
+disk:    v1  inode=59758327
+process: v1  inode=59758327  pid=15
 exe ->   /lab/app
 ```
 
@@ -94,8 +94,8 @@ show_app
 ```
 
 ```text
-disk:    v2  inode=3414184321
-process: v1  inode=3414184320  pid=15
+disk:    v2  inode=59758328
+process: v1  inode=59758327  pid=15
 exe ->   /lab/app (deleted)
 ```
 
@@ -111,8 +111,8 @@ show_app
 ```
 
 ```text
-disk:    v2  inode=3414184321
-process: v2  inode=3414184321  pid=60
+disk:    v2  inode=59758328
+process: v2  inode=59758328  pid=60
 exe ->   /lab/app
 ```
 
@@ -191,7 +191,7 @@ Pod OS:   Alpine Linux v3.22
 
 ## Step 4: Deploy a New Image
 
-Change the app's image from Alpine to Debian and roll it out.
+Change the app's image from Alpine to Debian and roll it out. It pauses for about 30 seconds while the old Pod terminates.
 
 ```bash
 kubectl set image deployment/web alpine="$DEBIAN"
@@ -303,7 +303,7 @@ The last command prints nothing while it downloads 2 GB. When it finishes, you s
 disk.qcow2: OK
 ```
 
-Start the VM and wait until you can log in. It took 60 seconds during verification.
+Start the VM and wait until you can log in. It took about a minute during verification.
 
 ```bash
 vm() { docker exec kernel-lab-vm in-vm "$@"; }
@@ -327,7 +327,7 @@ wait_boot none
 ```
 
 ```text
-VM is up after 60s
+VM is up after 65s
 ```
 
 ### Step 6: Before the Update, After It, and After a Reboot
@@ -350,7 +350,7 @@ This is the state **before the update**. From this step on, the values come from
 installed: kernel-6.1.193-244.421.amzn2023.aarch64
 next boot: /boot/vmlinuz-6.1.193-244.421.amzn2023.aarch64
 running:   6.1.193-244.421.amzn2023.aarch64
-boot_id:   ad1cd17a-861b-4fbb-b836-eda04b32f520
+boot_id:   98da5df1-0b4c-4bcf-b47f-d6460119a8c4
 ```
 
 Ask the container that holds the VM the same question.
@@ -372,7 +372,7 @@ vm sudo dnf upgrade -y --releasever=2023.12.20261219 kernel
 echo "dnf exit code: $?"
 ```
 
-This is the last part of the expected output. Check that it says `dnf exit code: 0`.
+The `depmod: WARNING`, `dracut[E]` and `efivar` lines along the way also appeared during verification and did not stop the VM from booting. This is the last part of the expected output. Check that it says `dnf exit code: 0`.
 
 ```text
 Installed:
@@ -394,7 +394,7 @@ This is the state **after the update and before the reboot**.
 installed: kernel-6.1.193-244.421.amzn2023.aarch64 kernel-6.1.193-244.422.amzn2023.aarch64
 next boot: /boot/vmlinuz-6.1.193-244.422.amzn2023.aarch64
 running:   6.1.193-244.421.amzn2023.aarch64
-boot_id:   ad1cd17a-861b-4fbb-b836-eda04b32f520
+boot_id:   98da5df1-0b4c-4bcf-b47f-d6460119a8c4
 initramfs-6.1.193-244.421.amzn2023.aarch64.img
 initramfs-6.1.193-244.422.amzn2023.aarch64.img
 vmlinuz-6.1.193-244.421.amzn2023.aarch64
@@ -420,7 +420,7 @@ VM is up after 64s
 installed: kernel-6.1.193-244.421.amzn2023.aarch64 kernel-6.1.193-244.422.amzn2023.aarch64
 next boot: /boot/vmlinuz-6.1.193-244.422.amzn2023.aarch64
 running:   6.1.193-244.422.amzn2023.aarch64
-boot_id:   bfa04654-1e84-4154-9922-34466f925059
+boot_id:   411eabd2-5bf8-459f-b8ba-94e3f7eaa9ab
 ```
 
 `installed` and `next boot` are unchanged, and this time `running` and `boot_id` changed.
@@ -440,11 +440,11 @@ show_vm
 ```text
 The default is /boot/loader/entries/ff23b237199c46668611c02a42c44b29-6.1.193-244.421.amzn2023.aarch64.conf with index 0 and kernel /boot/vmlinuz-6.1.193-244.421.amzn2023.aarch64
 Connection to 127.0.0.1 closed by remote host.
-VM is up after 67s
+VM is up after 63s
 installed: kernel-6.1.193-244.421.amzn2023.aarch64 kernel-6.1.193-244.422.amzn2023.aarch64
 next boot: /boot/vmlinuz-6.1.193-244.421.amzn2023.aarch64
 running:   6.1.193-244.421.amzn2023.aarch64
-boot_id:   99d702e4-4b14-47a5-ba53-1baaadc2a2d6
+boot_id:   ce24912c-c04b-4bd8-a86a-be5b57473157
 ```
 
 `boot_id` changed again, so the reboot did happen. The new kernel is installed as well. Yet the running kernel is the old one. This is why you check `uname -r` again after a reboot.
@@ -459,16 +459,28 @@ for c in kernel-lab-app kernel-lab-alpine kernel-lab-vm; do
   docker rm -f "$c" 2>/dev/null
 done
 docker image rm kernel-lab-vm 2>/dev/null
-rm -f -- "$LAB_DIR"/kubeconfig "$LAB_DIR"/vm/{get-image,start-vm,in-vm,Dockerfile}
-[ ! -d "$LAB_DIR/vm" ] || rmdir -- "$LAB_DIR/vm"
-rmdir -- "$LAB_DIR"
+rm -f -- "${LAB_DIR:?}"/kubeconfig "${LAB_DIR:?}"/vm/{get-image,start-vm,in-vm,Dockerfile}
+[ ! -d "${LAB_DIR:?}/vm" ] || rmdir -- "${LAB_DIR:?}/vm"
+rmdir -- "${LAB_DIR:?}"
 unset KUBECONFIG LAB_DIR
 docker ps -a --filter name=kernel-lab --format '{{.Names}}'
 ```
 
-If the last command prints nothing, you are done. The VM's disk was inside the container, so it is gone too. You can close this terminal.
+This is the expected output when you also did the optional part.
 
-The downloaded Debian, Alpine and kind node images are left in place because other work may use them. If you do not need them, check with `docker image ls` and remove them yourself.
+```text
+Deleting cluster "kernel-lab" ...
+Deleted nodes: ["kernel-lab-control-plane"]
+kernel-lab-app
+kernel-lab-alpine
+kernel-lab-vm
+Untagged: kernel-lab-vm:latest
+Deleted: sha256:a8f919a7499fe306c66ed3a6cb076fcce8c8303c30fd95a4346712cd5c13d766
+```
+
+The `kernel-lab-…` names confirm the containers that were removed. The final `docker ps` prints only containers that **remain**, so it adds nothing when the cleanup succeeded. To check, run just the last line again. The VM's disk was inside the container, so it is gone too. You can close this terminal.
+
+The downloaded Debian, Alpine and kind node images are left in place because other work may use them. If you do not need them, check with `docker image ls` and remove them yourself. Build cache from the image in the optional part may also remain. `docker builder prune` removes it, but it also clears the cache of your other projects.
 
 ## Record Your Results
 

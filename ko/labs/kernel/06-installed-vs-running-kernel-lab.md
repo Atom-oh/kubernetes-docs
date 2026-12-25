@@ -21,7 +21,7 @@
 ## 사전 요구 사항
 
 - [ ] 실행 중인 Docker, [kind](https://kind.sigs.k8s.io/docs/user/quick-start/#installation) v0.33.0, kubectl v1.36 이상
-- [ ] bash. **새로 연 터미널 하나**에서 순서대로 실행합니다. 셸 변수와 함수를 이어서 쓰므로 중간에 터미널을 바꾸지 마세요.
+- [ ] bash. **새로 연 터미널 하나**에서 순서대로 실행합니다. 셸 변수와 함수를 이어서 쓰므로 중간에 터미널을 바꾸지 마세요. 새 터미널에는 전용 `KUBECONFIG`가 없어서 `kubectl`이 평소에 쓰는 클러스터로 명령을 보냅니다.
 - [ ] 인터넷 연결
 - [ ] 선택 실습에는 디스크 여유 6GB와 메모리 여유 3GB가 더 필요합니다.
 
@@ -56,7 +56,7 @@ kernel-lab-control-plane   Ready    control-plane   21s   v1.37.0
 
 커널을 보기 전에 일반 프로그램으로 같은 질문을 해 봅니다. **파일을 새것으로 바꾸면 이미 돌고 있는 프로그램도 바뀔까요?**
 
-연습용 프로그램은 `sleep`을 복사한 파일입니다. 어느 판인지 알아볼 수 있게 파일 끝에 `v1`이라고 덧붙입니다. 끝에 붙은 글자는 실행에 영향을 주지 않습니다.
+연습용 프로그램은 `sleep`을 복사한 파일입니다. 어느 버전인지 알아볼 수 있게 파일 끝에 `v1`이라고 덧붙입니다. 끝에 붙은 글자는 실행에 영향을 주지 않습니다.
 
 ```bash
 docker run -d --name kernel-lab-app "$DEBIAN" sleep infinity
@@ -79,8 +79,8 @@ show_app
 마지막 부분의 예상 출력입니다. inode와 PID는 실행할 때마다 다릅니다.
 
 ```text
-disk:    v1  inode=3414184320
-process: v1  inode=3414184320  pid=15
+disk:    v1  inode=59758327
+process: v1  inode=59758327  pid=15
 exe ->   /lab/app
 ```
 
@@ -94,8 +94,8 @@ show_app
 ```
 
 ```text
-disk:    v2  inode=3414184321
-process: v1  inode=3414184320  pid=15
+disk:    v2  inode=59758328
+process: v1  inode=59758327  pid=15
 exe ->   /lab/app (deleted)
 ```
 
@@ -111,8 +111,8 @@ show_app
 ```
 
 ```text
-disk:    v2  inode=3414184321
-process: v2  inode=3414184321  pid=60
+disk:    v2  inode=59758328
+process: v2  inode=59758328  pid=60
 exe ->   /lab/app
 ```
 
@@ -191,7 +191,7 @@ Pod OS:   Alpine Linux v3.22
 
 ## 단계 4: 이미지를 새로 배포하기
 
-앱 이미지를 Alpine에서 Debian으로 바꿔 배포합니다.
+앱 이미지를 Alpine에서 Debian으로 바꿔 배포합니다. 옛 Pod가 끝나기를 기다리느라 30초쯤 멈춥니다.
 
 ```bash
 kubectl set image deployment/web alpine="$DEBIAN"
@@ -303,7 +303,7 @@ docker exec kernel-lab-vm get-image
 disk.qcow2: OK
 ```
 
-VM을 켜고 로그인할 수 있을 때까지 기다립니다. 검증할 때는 60초 걸렸습니다.
+VM을 켜고 로그인할 수 있을 때까지 기다립니다. 검증할 때는 1분쯤 걸렸습니다.
 
 ```bash
 vm() { docker exec kernel-lab-vm in-vm "$@"; }
@@ -327,7 +327,7 @@ wait_boot none
 ```
 
 ```text
-VM is up after 60s
+VM is up after 65s
 ```
 
 ### 단계 6: 업데이트 전, 업데이트 뒤, 재부팅 뒤
@@ -350,7 +350,7 @@ show_vm
 installed: kernel-6.1.193-244.421.amzn2023.aarch64
 next boot: /boot/vmlinuz-6.1.193-244.421.amzn2023.aarch64
 running:   6.1.193-244.421.amzn2023.aarch64
-boot_id:   ad1cd17a-861b-4fbb-b836-eda04b32f520
+boot_id:   98da5df1-0b4c-4bcf-b47f-d6460119a8c4
 ```
 
 VM을 품은 컨테이너에도 같은 질문을 해 보세요.
@@ -372,7 +372,7 @@ vm sudo dnf upgrade -y --releasever=2023.12.20261219 kernel
 echo "dnf exit code: $?"
 ```
 
-마지막 부분의 예상 출력입니다. `dnf exit code: 0`인지 확인하세요.
+중간에 나오는 `depmod: WARNING`, `dracut[E]`, `efivar` 줄은 검증할 때도 나왔고 부팅에는 문제가 없었습니다. 마지막 부분의 예상 출력입니다. `dnf exit code: 0`인지 확인하세요.
 
 ```text
 Installed:
@@ -394,7 +394,7 @@ vm 'ls /boot | grep -E "^(vmlinuz|initramfs)"'
 installed: kernel-6.1.193-244.421.amzn2023.aarch64 kernel-6.1.193-244.422.amzn2023.aarch64
 next boot: /boot/vmlinuz-6.1.193-244.422.amzn2023.aarch64
 running:   6.1.193-244.421.amzn2023.aarch64
-boot_id:   ad1cd17a-861b-4fbb-b836-eda04b32f520
+boot_id:   98da5df1-0b4c-4bcf-b47f-d6460119a8c4
 initramfs-6.1.193-244.421.amzn2023.aarch64.img
 initramfs-6.1.193-244.422.amzn2023.aarch64.img
 vmlinuz-6.1.193-244.421.amzn2023.aarch64
@@ -420,7 +420,7 @@ VM is up after 64s
 installed: kernel-6.1.193-244.421.amzn2023.aarch64 kernel-6.1.193-244.422.amzn2023.aarch64
 next boot: /boot/vmlinuz-6.1.193-244.422.amzn2023.aarch64
 running:   6.1.193-244.422.amzn2023.aarch64
-boot_id:   bfa04654-1e84-4154-9922-34466f925059
+boot_id:   411eabd2-5bf8-459f-b8ba-94e3f7eaa9ab
 ```
 
 `installed`와 `next boot`는 그대로이고 이번에는 `running`과 `boot_id`가 바뀌었습니다.
@@ -440,11 +440,11 @@ show_vm
 ```text
 The default is /boot/loader/entries/ff23b237199c46668611c02a42c44b29-6.1.193-244.421.amzn2023.aarch64.conf with index 0 and kernel /boot/vmlinuz-6.1.193-244.421.amzn2023.aarch64
 Connection to 127.0.0.1 closed by remote host.
-VM is up after 67s
+VM is up after 63s
 installed: kernel-6.1.193-244.421.amzn2023.aarch64 kernel-6.1.193-244.422.amzn2023.aarch64
 next boot: /boot/vmlinuz-6.1.193-244.421.amzn2023.aarch64
 running:   6.1.193-244.421.amzn2023.aarch64
-boot_id:   99d702e4-4b14-47a5-ba53-1baaadc2a2d6
+boot_id:   ce24912c-c04b-4bd8-a86a-be5b57473157
 ```
 
 `boot_id`가 또 바뀌었으니 재부팅은 분명히 했습니다. 새 커널도 설치되어 있습니다. 그런데 실행 중인 커널은 옛것입니다. 재부팅한 뒤에도 `uname -r`을 다시 보는 이유입니다.
@@ -459,16 +459,28 @@ for c in kernel-lab-app kernel-lab-alpine kernel-lab-vm; do
   docker rm -f "$c" 2>/dev/null
 done
 docker image rm kernel-lab-vm 2>/dev/null
-rm -f -- "$LAB_DIR"/kubeconfig "$LAB_DIR"/vm/{get-image,start-vm,in-vm,Dockerfile}
-[ ! -d "$LAB_DIR/vm" ] || rmdir -- "$LAB_DIR/vm"
-rmdir -- "$LAB_DIR"
+rm -f -- "${LAB_DIR:?}"/kubeconfig "${LAB_DIR:?}"/vm/{get-image,start-vm,in-vm,Dockerfile}
+[ ! -d "${LAB_DIR:?}/vm" ] || rmdir -- "${LAB_DIR:?}/vm"
+rmdir -- "${LAB_DIR:?}"
 unset KUBECONFIG LAB_DIR
 docker ps -a --filter name=kernel-lab --format '{{.Names}}'
 ```
 
-마지막 명령이 아무것도 출력하지 않으면 끝입니다. VM의 디스크는 컨테이너 안에 있었으므로 함께 사라집니다. 이 터미널은 닫아도 됩니다.
+선택 실습까지 했을 때의 예상 출력입니다.
 
-내려받은 Debian, Alpine, kind 노드 이미지는 다른 작업에서 쓰고 있을 수 있어 지우지 않았습니다. 필요 없다면 `docker image ls`로 확인한 뒤 직접 지우세요.
+```text
+Deleting cluster "kernel-lab" ...
+Deleted nodes: ["kernel-lab-control-plane"]
+kernel-lab-app
+kernel-lab-alpine
+kernel-lab-vm
+Untagged: kernel-lab-vm:latest
+Deleted: sha256:a8f919a7499fe306c66ed3a6cb076fcce8c8303c30fd95a4346712cd5c13d766
+```
+
+`kernel-lab-…` 이름은 지운 컨테이너를 알려 주는 줄입니다. 맨 끝의 `docker ps`는 **남은** 컨테이너만 출력하므로 성공하면 아무것도 덧붙지 않습니다. 확인하려면 마지막 줄만 다시 실행해 보세요. VM의 디스크는 컨테이너 안에 있었으므로 함께 사라집니다. 이 터미널은 닫아도 됩니다.
+
+내려받은 Debian, Alpine, kind 노드 이미지는 다른 작업에서 쓰고 있을 수 있어 지우지 않았습니다. 필요 없다면 `docker image ls`로 확인한 뒤 직접 지우세요. 선택 실습에서 이미지를 만들 때 생긴 빌드 캐시도 남을 수 있습니다. `docker builder prune`으로 지울 수 있지만 다른 프로젝트의 캐시도 함께 지워집니다.
 
 ## 결과 정리
 
