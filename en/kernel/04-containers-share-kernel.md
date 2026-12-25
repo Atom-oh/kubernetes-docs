@@ -64,7 +64,7 @@ $ docker exec ep01-debian cat /proc/version
 Linux version 6.18.35-68.127.amzn2023.aarch64 (mockbuild@ip-10-0-62-53) (gcc (GCC) 11.5.0 20240719 (Red Hat 11.5.0-5), GNU ld version 2.41-50.amzn2023.0.5) #2 SMP Tue Jun 16 17:21:46 UTC 2026
 ```
 
-A container image does not contain a kernel. The Alpine and Debian images bring user-space files: a C library, a shell, packages. [Container Technology](../basics/03-container-technology.md) covers images and runtimes.
+A container image does not contain a kernel. The Alpine and Debian images bring user-space files: a C library, a shell, packages. [Container Technology](../basics/03-container-technology.md) covers images and runtimes, and [Principles of Installed and Running Kernels](./06-installed-vs-running-kernel.md) covers when a node's kernel changes.
 
 ## Measurement 2: what namespaces hide and what they cannot
 

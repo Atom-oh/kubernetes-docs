@@ -1,7 +1,7 @@
 # Lab Guide
 
 
-> **Last Updated**: December 23, 2026
+> **Last Updated**: December 25, 2026
 
 This section provides hands-on lab guides for practicing Kubernetes and related technologies. Each lab includes step-by-step instructions and verification methods, allowing you to confirm what you learned in theory in a real environment.
 
@@ -27,11 +27,12 @@ This section provides hands-on lab guides for practicing Kubernetes and related 
 | 16 | [EKS Workload IAM Migration Lab](security/17-eks-workload-identity-migration-lab.md) | Advanced | Existing EKS cluster, AWS CLI, kubectl, jq |
 | 17 | [ConfigMap Volume Update and File Reference Lab](kernel/05-configmap-volume-file-reference-lab.md) | Intermediate | Docker, kind, kubectl |
 | 18 | [SSH Key Exchange, Host Key and User Key Lab](networking/beginner/05-ssh-access-key-principles-lab.md) | Beginner | Docker |
+| 19 | [Installed vs. Running Kernel Lab](kernel/06-installed-vs-running-kernel-lab.md) | Beginner | Docker, kind, kubectl |
 
 ## Recommended Learning Path
 
 1. **Basic Labs** (1→2→3→18): Learn Linux and container technology. Lab 18 observes an SSH connection between two containers
-2. **Core Labs** (4→7→17→5→6): Work with Kubernetes core resources. Lab 17 looks at the volume update from lab 7 through inodes and file descriptors
+2. **Core Labs** (4→19→7→17→5→6): Work with Kubernetes core resources. Lab 19 looks at the kernel that Pods and nodes share, and lab 17 at the volume update from lab 7 through inodes and file descriptors
 3. **EKS Labs** (8): Operate clusters in a real cloud environment
 4. **Observability Labs** (9→10→11→12→13→14→15): Build and operate an end-to-end observability stack
 5. **Security Labs** (16): Move EKS workload IAM from the node role to IRSA and Pod Identity

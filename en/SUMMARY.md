@@ -26,6 +26,7 @@
 * [EKS Node Kernel Tuning](kernel/03-eks-node-tuning.md)
 * [Kernel-Sharing Containers](kernel/04-containers-share-kernel.md)
 * [Principles of ConfigMap Volume Updates and File References](kernel/05-configmap-volume-file-reference.md)
+* [Principles of Installed and Running Kernels](kernel/06-installed-vs-running-kernel.md)
 
 ## Kubernetes Core Concepts
 
@@ -469,6 +470,7 @@
   * [ConfigMap and Secret Lab](labs/core/05-configuration-secrets-lab.md)
   * [Scheduler Scoring Strategy Lab](labs/core/08-scheduling-preemption-eviction-lab.md)
   * [ConfigMap Volume Update and File Reference Lab](labs/kernel/05-configmap-volume-file-reference-lab.md)
+  * [Installed vs. Running Kernel Lab](labs/kernel/06-installed-vs-running-kernel-lab.md)
   * [EKS Cluster Creation Lab](labs/eks/01-eks-cluster-creation-lab.md)
   * [EKS Workload IAM Migration Lab](labs/security/17-eks-workload-identity-migration-lab.md)
   * [Observability End-to-End Labs](lab-guides/labs/observability-end-to-end/README.md)
@@ -497,6 +499,7 @@
     * [EKS Node Kernel Tuning Quiz](quizzes/kernel/03-eks-node-tuning-quiz.md)
     * [Kernel-Sharing Containers Quiz](quizzes/kernel/04-containers-share-kernel-quiz.md)
     * [Principles of ConfigMap Volume Updates and File References Quiz](quizzes/kernel/05-configmap-volume-file-reference-quiz.md)
+    * [Principles of Installed and Running Kernels Quiz](quizzes/kernel/06-installed-vs-running-kernel-quiz.md)
   * Blockchain
     * [Blockchain Fundamentals Quiz](quizzes/blockchain/01-fundamentals-quiz.md)
     * [Running Blockchain Nodes on EKS Quiz](quizzes/blockchain/02-nodes-on-eks-quiz.md)

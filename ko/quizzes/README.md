@@ -354,3 +354,4 @@
 - [EKS 노드 커널 튜닝 퀴즈](./kernel/03-eks-node-tuning-quiz.md)
 - [커널 공유 컨테이너 퀴즈](./kernel/04-containers-share-kernel-quiz.md)
 - [ConfigMap 볼륨 갱신과 파일 참조의 원리 퀴즈](./kernel/05-configmap-volume-file-reference-quiz.md)
+- [설치된 커널과 실행 중인 커널의 원리 퀴즈](./kernel/06-installed-vs-running-kernel-quiz.md)

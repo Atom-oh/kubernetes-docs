@@ -83,6 +83,8 @@ conntrack -S | head
 
 특정 커널에 고정해야 하면 **버전 지정 AMI**(`al2023-ami-kernel-6.1-*` 등)를 명시적으로 쓰십시오.
 
+노드에 설치된 커널과 실행 중인 커널이 다를 수 있는 이유와 노드 `kernelVersion`의 뜻은 [설치된 커널과 실행 중인 커널의 원리](./06-installed-vs-running-kernel.md)에서 설명합니다.
+
 **커널이 바뀔 때 점검할 것들:**
 
 | 항목 | 이유 |
