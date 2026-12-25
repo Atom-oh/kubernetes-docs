@@ -83,7 +83,7 @@ A live patch only redirects function calls to new functions in the running kerne
    |---|---|---|
    | `boot_id` | `ad1c…` | `72e9…` |
    | `uname -r` | `A` | `A` |
-   | `rpm -q kernel` | `A`, `B` | `A`, `B` |
+   | Installed kernels | `A`, `B` | `A`, `B` |
    | `grubby --default-kernel` | `vmlinuz-A` | `vmlinuz-A` |
 
    - A) The reboot command was ignored and the server never went down.

@@ -67,7 +67,7 @@ Each bootable kernel has a small configuration file in `/boot/loader/entries/`. 
 sudo grubby --default-kernel
 ```
 
-In the lab's VM, the package update also switched the default to the new kernel. That is not always the case. The script that runs when a kernel is installed (`20-grub.install` in `grub2-common` 2.06-61) moves the default **only when the new kernel is in the same series as the current default**.
+In the lab's VM, the package update also switched the default to the new kernel. That is not always the case. The script that runs when a kernel is installed (`20-grub.install` in `grub2-common` 2.06-61) moves the default **only when the new kernel is in the same series as the current default**. If `GRUB_UPDATE_DEFAULT_KERNEL` in `/etc/default/grub` is not `true`, it does not move the default even within a series.
 
 | Situation | Kernel that comes up after a reboot |
 |---|---|
@@ -130,7 +130,7 @@ The result is the same as for the kernel: changing the disk does not change what
 | If the old file's name is removed | The process holds the inode, so the content remains | The kernel does not hold the file. It only has a copy in memory |
 | To switch to the new one | Restart that program alone | Reboot. Every program runs on top of the kernel |
 
-The analogy breaks in two more places. If a file is **overwritten in place** instead of being replaced, the inode stays the same, so the explanation for programs no longer holds. And the kernel reads only its main image once. Modules are read from `/lib/modules/<version>/` when they are needed. That is why you should not delete the old kernel's modules right away.
+The analogy breaks in two more places. If a file is **overwritten in place** instead of being replaced, the inode stays the same, so the explanation for programs no longer holds. Linux normally blocks such a write to a running file with the error `Text file busy` (`ETXTBSY` in [open(2)](https://man7.org/linux/man-pages/man2/open.2.html)). And the kernel reads only its main image once. Modules are read from `/lib/modules/<version>/` when they are needed. That is why you should not delete the old kernel's modules right away.
 
 ## 7. Containers and Pods use the node's running kernel
 

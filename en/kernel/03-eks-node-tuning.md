@@ -81,9 +81,9 @@ This is the change to know about right now.
 
 The default-kernel **AMI family** changed, but replacement uses the AMI selected by your launch template or provisioning policy. A pinned AMI ID does not change its kernel merely because a new node starts. A refreshed latest/default AMI lookup can select a new kernel; EKS-optimized AMIs have their own release selection.
 
-[Principles of Installed and Running Kernels](./06-installed-vs-running-kernel.md) explains why the installed kernel and the running kernel on a node can differ, and what a node's `kernelVersion` means.
-
 If you must pin a kernel, use **version-specific AMIs** (`al2023-ami-kernel-6.1-*`, etc.) explicitly.
+
+[Principles of Installed and Running Kernels](./06-installed-vs-running-kernel.md) explains why the installed kernel and the running kernel on a node can differ, and what a node's `kernelVersion` means.
 
 **What to check when the kernel changes:**
 

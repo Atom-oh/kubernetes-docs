@@ -478,7 +478,7 @@ Untagged: kernel-lab-vm:latest
 Deleted: sha256:a8f919a7499fe306c66ed3a6cb076fcce8c8303c30fd95a4346712cd5c13d766
 ```
 
-The `kernel-lab-…` names confirm the containers that were removed. The final `docker ps` prints only containers that **remain**, so it adds nothing when the cleanup succeeded. To check, run just the last line again. The VM's disk was inside the container, so it is gone too. You can close this terminal.
+The `kernel-lab-…` names confirm the containers that were removed, and the `sha256:` value can differ on your computer. The final `docker ps` prints only containers that **remain**, so it adds nothing when the cleanup succeeded. To check, run just the last line again. The VM's disk was inside the container, so it is gone too. You can close this terminal.
 
 The downloaded Debian, Alpine and kind node images are left in place because other work may use them. If you do not need them, check with `docker image ls` and remove them yourself. Build cache from the image in the optional part may also remain. `docker builder prune` removes it, but it also clears the cache of your other projects.
 

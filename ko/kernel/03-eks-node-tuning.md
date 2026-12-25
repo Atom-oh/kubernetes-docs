@@ -81,9 +81,9 @@ conntrack -S | head
 
 기본 kernel **AMI 계열**이 바뀌어도 교체 노드는 launch template/provisioning 정책이 선택한 AMI를 사용합니다. 고정 AMI ID의 kernel은 새 노드를 시작한다고 바뀌지 않습니다. Latest/default AMI를 다시 조회하면 새 kernel을 선택할 수 있으며 EKS-optimized AMI는 별도 release 선택을 확인해야 합니다.
 
-노드에 설치된 커널과 실행 중인 커널이 다를 수 있는 이유와 노드 `kernelVersion`의 뜻은 [설치된 커널과 실행 중인 커널의 원리](./06-installed-vs-running-kernel.md)에서 설명합니다.
-
 특정 커널에 고정해야 하면 **버전 지정 AMI**(`al2023-ami-kernel-6.1-*` 등)를 명시적으로 쓰십시오.
+
+노드에 설치된 커널과 실행 중인 커널이 다를 수 있는 이유와 노드 `kernelVersion`의 뜻은 [설치된 커널과 실행 중인 커널의 원리](./06-installed-vs-running-kernel.md)에서 설명합니다.
 
 **커널이 바뀔 때 점검할 것들:**
 
