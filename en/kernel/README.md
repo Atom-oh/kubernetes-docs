@@ -1,7 +1,7 @@
 # Linux Kernel Overview
 
 > **Supported Versions**: Linux 6.1 / 6.12 / 6.18 (Amazon Linux 2023), Kubernetes 1.33+ (Amazon EKS)
-> **Last Updated**: December 22, 2026
+> **Last Updated**: December 25, 2026
 
 ## What This Section Covers
 
@@ -41,6 +41,7 @@ But the knowledge you need when diagnosing an incident lives one layer below.
 | 3 | [EKS Node Kernel Tuning](./03-eks-node-tuning.md) | Which parameters should you change and when? When is leaving the default the right answer? |
 | 4 | [Kernel-Sharing Containers](./04-containers-share-kernel.md) | After namespaces, seccomp and cgroups are all applied, what do containers still share? |
 | 5 | [Principles of ConfigMap Volume Updates and File References](./05-configmap-volume-file-reference.md) | Why does a running process read the old value when the config file's path already shows the new one? |
+| 6 | [Principles of Installed and Running Kernels](./06-installed-vs-running-kernel.md) | Why does `uname -r` stay the same after a new kernel is installed? Does deploying a new image change the node's kernel? |
 
 ## How to Read This Section
 
@@ -51,6 +52,8 @@ If you came here to diagnose a network problem, **document 2 plus the network se
 Read document 4 after document 1. It measures the features document 1 explains and covers the limits of confining untrusted code with a container alone.
 
 If you came here because an app keeps using an old value after a configuration change, **the intro plus document 5** is enough. Document 5 applies the file descriptors from the intro to ConfigMap volumes.
+
+If you came here because the version did not change after a kernel update, start with **document 6**. If it is new to you that containers share a kernel, continue with document 4.
 
 ## Related Documents
 

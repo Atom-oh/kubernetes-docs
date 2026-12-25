@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 614" width="680" height="614" role="img" aria-labelledby="title desc" font-family="system-ui,-apple-system,'Noto Sans KR','Apple SD Gothic Neo',sans-serif">
+<title id="title">What an update, a reboot and a live patch change on disk and in memory</title><desc id="desc">Before the update, kernel A is both on disk and in memory. After the update, kernel B is added on disk and the next boot points at B, but memory is unchanged. After the reboot, memory holds kernel B and a new boot_id. A live patch applied to the state before the update changes one function of kernel A and leaves uname -r and boot_id as they were.</desc>
+<style>
+  svg{--paper:#f7f1e3;--ink:#2b2724;--soft:#675f56;--accent:#c2410c;--wash:#efe5cf}
+  @media (prefers-color-scheme:dark){svg{--paper:#1e2240;--ink:#ece6d6;--soft:#a9afca;--accent:#ff8b5e;--wash:#272c52}}
+  .paper{fill:var(--paper)}
+  .card{fill:var(--wash);stroke:var(--ink);stroke-width:1.8;stroke-linejoin:round}
+  .chip{fill:var(--paper);stroke:var(--ink);stroke-width:1.5}
+  .chip.new{stroke:var(--accent);stroke-width:2.6}
+  .rule{stroke:var(--soft);stroke-width:1;stroke-dasharray:2 6}
+  .h{fill:var(--ink);font-size:16px;font-weight:700}
+  .t{fill:var(--ink);font-size:14px;font-weight:600} .s{fill:var(--soft);font-size:13px}
+  .new-t{fill:var(--accent);font-weight:700}
+  .m{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+</style>
+<rect class="paper" width="680" height="614"/>
+<text class="h" x="158" y="36">Disk (installed)</text>
+<text class="h" x="424" y="36">Memory (running)</text>
+<text class="h" x="20" y="84">Before update</text>
+<rect class="card" x="158" y="58" width="232" height="100" rx="8"/>
+<rect class="chip" x="170" y="70" width="82" height="30" rx="6"/><text class="t" x="211.0" y="90" text-anchor="middle">kernel A</text>
+<rect class="card" x="424" y="58" width="232" height="100" rx="8"/>
+<rect class="chip" x="436" y="70" width="82" height="30" rx="6"/><text class="t" x="477.0" y="90" text-anchor="middle">kernel A</text>
+<text class="s m" x="172" y="124">next boot: A</text>
+<text class="s m" x="438" y="124">uname -r: A</text>
+<text class="s m" x="438" y="144">boot_id:  1</text>
+<line class="rule" x1="20" x2="660" y1="172" y2="172"/>
+<text class="h" x="20" y="212">After update</text>
+<rect class="card" x="158" y="186" width="232" height="100" rx="8"/>
+<rect class="chip" x="170" y="198" width="82" height="30" rx="6"/><text class="t" x="211.0" y="218" text-anchor="middle">kernel A</text>
+<rect class="chip new" x="262" y="198" width="82" height="30" rx="6"/><text class="t new-t" x="303.0" y="218" text-anchor="middle">kernel B</text>
+<rect class="card" x="424" y="186" width="232" height="100" rx="8"/>
+<rect class="chip" x="436" y="198" width="82" height="30" rx="6"/><text class="t" x="477.0" y="218" text-anchor="middle">kernel A</text>
+<text class="s m new-t" x="172" y="252">next boot: B</text>
+<text class="s m" x="438" y="252">uname -r: A</text>
+<text class="s m" x="438" y="272">boot_id:  1</text>
+<line class="rule" x1="20" x2="660" y1="300" y2="300"/>
+<text class="h" x="20" y="340">After reboot</text>
+<rect class="card" x="158" y="314" width="232" height="100" rx="8"/>
+<rect class="chip" x="170" y="326" width="82" height="30" rx="6"/><text class="t" x="211.0" y="346" text-anchor="middle">kernel A</text>
+<rect class="chip" x="262" y="326" width="82" height="30" rx="6"/><text class="t" x="303.0" y="346" text-anchor="middle">kernel B</text>
+<rect class="card" x="424" y="314" width="232" height="100" rx="8"/>
+<rect class="chip new" x="436" y="326" width="82" height="30" rx="6"/><text class="t new-t" x="477.0" y="346" text-anchor="middle">kernel B</text>
+<text class="s m" x="172" y="380">next boot: B</text>
+<text class="s m new-t" x="438" y="380">uname -r: B</text>
+<text class="s m new-t" x="438" y="400">boot_id:  2</text>
+<line class="rule" x1="20" x2="660" y1="428" y2="428"/>
+<text class="h" x="20" y="468">Live patch</text>
+<text class="s" x="20" y="488">(from the state</text>
+<text class="s" x="20" y="508">before update)</text>
+<rect class="card" x="158" y="442" width="232" height="100" rx="8"/>
+<rect class="chip" x="170" y="454" width="82" height="30" rx="6"/><text class="t" x="211.0" y="474" text-anchor="middle">kernel A</text>
+<rect class="chip new" x="262" y="454" width="116" height="30" rx="6"/><text class="t new-t" x="320.0" y="474" text-anchor="middle">patch module</text>
+<rect class="card" x="424" y="442" width="232" height="100" rx="8"/>
+<rect class="chip" x="436" y="454" width="82" height="30" rx="6"/><text class="t" x="477.0" y="474" text-anchor="middle">kernel A</text>
+<rect class="chip new" x="528" y="454" width="116" height="30" rx="6"/><text class="t new-t" x="586.0" y="474" text-anchor="middle">new function f</text>
+<text class="s m" x="172" y="508">next boot: A</text>
+<text class="s m" x="438" y="508">uname -r: A</text>
+<text class="s m" x="438" y="528">boot_id:  1</text>
+<rect class="chip new" x="158" y="580" width="30" height="18" rx="5"/><text class="s" x="198" y="594">changed in this step</text>
+</svg>

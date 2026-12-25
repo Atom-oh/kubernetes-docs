@@ -354,3 +354,4 @@ For exercises, check the guide’s versions, prerequisites and validation scope 
 - [EKS Node Kernel Tuning Quiz](./kernel/03-eks-node-tuning-quiz.md)
 - [Kernel-Sharing Containers Quiz](./kernel/04-containers-share-kernel-quiz.md)
 - [Principles of ConfigMap Volume Updates and File References Quiz](./kernel/05-configmap-volume-file-reference-quiz.md)
+- [Principles of Installed and Running Kernels Quiz](./kernel/06-installed-vs-running-kernel-quiz.md)

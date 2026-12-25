@@ -64,7 +64,7 @@ $ docker exec ep01-debian cat /proc/version
 Linux version 6.18.35-68.127.amzn2023.aarch64 (mockbuild@ip-10-0-62-53) (gcc (GCC) 11.5.0 20240719 (Red Hat 11.5.0-5), GNU ld version 2.41-50.amzn2023.0.5) #2 SMP Tue Jun 16 17:21:46 UTC 2026
 ```
 
-컨테이너 이미지에는 커널이 들어 있지 않습니다. Alpine과 Debian 이미지가 가져온 것은 C 라이브러리, 셸, 패키지 같은 사용자 공간 파일입니다. 이미지와 런타임의 구조는 [컨테이너 기술](../basics/03-container-technology.md)에서 다룹니다.
+컨테이너 이미지에는 커널이 들어 있지 않습니다. Alpine과 Debian 이미지가 가져온 것은 C 라이브러리, 셸, 패키지 같은 사용자 공간 파일입니다. 이미지와 런타임의 구조는 [컨테이너 기술](../basics/03-container-technology.md)에서, 노드의 커널이 언제 바뀌는지는 [설치된 커널과 실행 중인 커널의 원리](./06-installed-vs-running-kernel.md)에서 다룹니다.
 
 ## 실측 2 — 네임스페이스가 숨기는 것과 숨기지 못하는 것
 

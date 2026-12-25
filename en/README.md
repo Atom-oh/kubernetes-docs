@@ -33,6 +33,7 @@ This training content provides quizzes for each topic along with the learning ma
 5. [EKS Node Kernel Tuning](./kernel/03-eks-node-tuning.md) | [Quiz](./quizzes/kernel/03-eks-node-tuning-quiz.md)
 6. [Kernel-Sharing Containers](./kernel/04-containers-share-kernel.md) | [Quiz](./quizzes/kernel/04-containers-share-kernel-quiz.md)
 7. [Principles of ConfigMap Volume Updates and File References](./kernel/05-configmap-volume-file-reference.md) | [Quiz](./quizzes/kernel/05-configmap-volume-file-reference-quiz.md) | [Lab](./labs/kernel/05-configmap-volume-file-reference-lab.md)
+8. [Principles of Installed and Running Kernels](./kernel/06-installed-vs-running-kernel.md) | [Quiz](./quizzes/kernel/06-installed-vs-running-kernel-quiz.md) | [Lab](./labs/kernel/06-installed-vs-running-kernel-lab.md)
 
 ### Kubernetes Core Concepts
 1. [Introduction to Kubernetes](./basics/04-kubernetes-introduction.md) | [Quiz](./quizzes/basics/04-kubernetes-introduction-quiz.md)

@@ -77,6 +77,8 @@ This is the change to know about right now.
 | April 2025 | Kernel **6.12** support added |
 | **August 17, 2026** | **The default kernel for `al2023-ami-kernel-default` AMIs changed from 6.1 to 6.18** |
 
+[Principles of Installed and Running Kernels](./06-installed-vs-running-kernel.md) explains why the installed kernel and the running kernel on a node can differ, and what a node's `kernelVersion` means.
+
 **Two implications follow.**
 
 The default-kernel **AMI family** changed, but replacement uses the AMI selected by your launch template or provisioning policy. A pinned AMI ID does not change its kernel merely because a new node starts. A refreshed latest/default AMI lookup can select a new kernel; EKS-optimized AMIs have their own release selection.
