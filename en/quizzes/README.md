@@ -56,6 +56,7 @@ For exercises, check the guide’s versions, prerequisites and validation scope 
 - [Network Fundamentals Part 2 Quiz: Transport and TLS](./basics/06-network-fundamentals-part2-quiz.md)
 - [Network Fundamentals Part 3 Quiz: Application Protocols](./basics/06-network-fundamentals-part3-quiz.md)
 - [Network Fundamentals Part 4 Quiz: The Journey and the Cloud](./basics/06-network-fundamentals-part4-quiz.md)
+- [Principles of systemd Autostart and File Origin Quiz](./basics/07-systemd-autostart-file-origin-quiz.md)
 
 ### Container Registries
 

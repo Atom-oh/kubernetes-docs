@@ -56,6 +56,7 @@
 - [네트워크 기초 Part 2 퀴즈: 전송 계층과 TLS](./basics/06-network-fundamentals-part2-quiz.md)
 - [네트워크 기초 Part 3 퀴즈: 애플리케이션 프로토콜](./basics/06-network-fundamentals-part3-quiz.md)
 - [네트워크 기초 Part 4 퀴즈: 요청의 여정과 클라우드](./basics/06-network-fundamentals-part4-quiz.md)
+- [systemd 자동 실행과 파일 출처의 원리 퀴즈](./basics/07-systemd-autostart-file-origin-quiz.md)
 
 ### 컨테이너 레지스트리
 

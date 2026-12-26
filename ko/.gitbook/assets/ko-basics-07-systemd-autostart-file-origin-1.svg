@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 556" width="420" height="556" role="img" aria-labelledby="title desc" font-family="system-ui,-apple-system,'Noto Sans KR','Apple SD Gothic Neo',sans-serif">
+<title id="title">부팅에서 실행 파일까지 이어지는 길</title><desc id="desc">위에서 아래로 이어진다. PID 1인 systemd가 부팅 목표의 별칭인 default.target을 켠다. multi-user.target은 직접 또는 graphical.target을 거쳐 켜진다. multi-user.target.wants 폴더에는 lab-clock.service의 링크만 있다. 링크가 가리키는 유닛 파일을 읽고 ExecStart에 적힌 /usr/local/bin/lab-clock을 실행한다. lab-manual.service는 유닛 파일이 있어도 링크가 없어 부팅할 때 닿지 않는다.</desc>
+<style>
+  svg{--paper:#f7f1e3;--ink:#2b2724;--soft:#675f56;--accent:#ad3608;--wash:#efe5cf}
+  @media (prefers-color-scheme:dark){svg{--paper:#1e2240;--ink:#ece6d6;--soft:#a9afca;--accent:#ff8b5e;--wash:#272c52}}
+  .paper{fill:var(--paper)}
+  .card{fill:var(--wash);stroke:var(--ink);stroke-width:1.8}
+  .card.none{fill:var(--paper);stroke-dasharray:7 5}
+  .card.hot{stroke:var(--accent);stroke-width:2.8}
+  .line{fill:none;stroke:var(--ink);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .line.none{stroke-dasharray:3 6} .line.hot{stroke:var(--accent);stroke-width:2.6}
+  .guide{stroke:var(--soft);stroke-width:1.2;stroke-dasharray:3 5}
+  .bar{fill:var(--accent)}
+  .h{fill:var(--ink);font-size:16px;font-weight:700}
+  .t{fill:var(--ink);font-size:15px;font-weight:600} .s{fill:var(--soft);font-size:15px}
+  .hot-t{fill:var(--accent);font-weight:700}
+  .m{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:14.8px}
+</style>
+<rect class="paper" width="420" height="556"/>
+<rect class="card " x="16" y="14" width="388" height="54" rx="8"/><text class="t m" x="28" y="37" text-anchor="start">systemd (PID 1)</text><text class="s" x="28" y="57" text-anchor="start">커널이 처음 실행하는 프로그램</text>
+<path class="line " d="M210.0 70V90"/><path class="line" d="M204.0 81L210.0 90L216.0 81"/>
+<rect class="card " x="16" y="92" width="388" height="54" rx="8"/><text class="t m" x="28" y="115" text-anchor="start">default.target</text><text class="s" x="28" y="135" text-anchor="start">부팅 목표를 가리키는 별칭</text>
+<path class="line " d="M210.0 148V168"/><path class="line" d="M204.0 159L210.0 168L216.0 159"/>
+<rect class="card " x="16" y="170" width="388" height="54" rx="8"/><text class="t m" x="28" y="193" text-anchor="start">multi-user.target</text><text class="s" x="28" y="213" text-anchor="start">직접 또는 graphical.target을 거쳐</text>
+<path class="line " d="M210.0 226V246"/><path class="line" d="M204.0 237L210.0 246L216.0 237"/>
+<rect class="card " x="16" y="248" width="388" height="106" rx="8"/>
+<text class="t m" x="28" y="271" text-anchor="start">multi-user.target.wants/</text>
+<text class="s" x="28" y="291" text-anchor="start">enable이 링크를 만드는 폴더</text>
+<rect class="card hot" x="28" y="302" width="168" height="40" rx="8"/>
+<text class="s hot-t" x="109.0" y="327" text-anchor="middle">링크 있음</text>
+<rect class="card none" x="224" y="302" width="168" height="40" rx="8"/>
+<text class="s" x="311.0" y="327" text-anchor="middle">링크 없음</text>
+<path class="line hot" d="M109.0 344V380"/><path class="line hot" d="M103.0 371L109.0 380L115.0 371"/>
+<rect class="card " x="16" y="382" width="186" height="54" rx="8"/><text class="t m" x="28" y="405" text-anchor="start">lab-clock.service</text><text class="s" x="28" y="425" text-anchor="start">유닛 파일</text>
+<rect class="card none" x="218" y="382" width="186" height="54" rx="8"/><text class="t m" x="230" y="405" text-anchor="start">lab-manual.service</text><text class="s" x="230" y="425" text-anchor="start">유닛 파일</text>
+<path class="line hot" d="M109.0 438V484"/><path class="line hot" d="M103.0 475L109.0 484L115.0 475"/>
+<text class="s m" x="121.0" y="465" text-anchor="start">ExecStart=</text>
+<rect class="card hot" x="16" y="486" width="262" height="54" rx="8"/><text class="t m" x="28" y="509" text-anchor="start">/usr/local/bin/lab-clock</text><text class="s" x="28" y="529" text-anchor="start">실제로 도는 프로그램</text>
+<text class="s" x="404" y="462" text-anchor="end">부르는 쪽이</text>
+<text class="s" x="404" y="480" text-anchor="end">없어 실행 안 됨</text>
+</svg>

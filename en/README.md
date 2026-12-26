@@ -24,6 +24,7 @@ This training content provides quizzes for each topic along with the learning ma
 2. [Linux Operations Skills](./basics/02-linux-advanced.md) | [Quiz](./quizzes/basics/02-linux-advanced-quiz.md) | [Lab](./labs/basics/02-linux-advanced-lab.md)
 3. [Container Technology](./basics/03-container-technology.md) | [Quiz](./quizzes/basics/03-container-technology-quiz.md) | [Lab](./labs/basics/03-container-technology-lab.md)
 4. [eBPF Fundamentals and Practical Applications](./basics/05-ebpf-fundamentals.md) | [Quiz](./quizzes/basics/05-ebpf-fundamentals-quiz.md)
+5. [Principles of systemd Autostart and File Origin](./basics/07-systemd-autostart-file-origin.md) | [Quiz](./quizzes/basics/07-systemd-autostart-file-origin-quiz.md) | [Lab](./labs/basics/07-systemd-autostart-file-origin-lab.md)
 
 ### Linux Kernel
 1. [Linux Kernel Overview](./kernel/README.md)

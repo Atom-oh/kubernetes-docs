@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 684" width="420" height="684" role="img" aria-labelledby="title desc" font-family="system-ui,-apple-system,'Noto Sans KR','Apple SD Gothic Neo',sans-serif">
+<title id="title">유닛 폴더의 우선순위: 가리기와 덧붙이기</title><desc id="desc">위는 가리기다. systemd-tmpfiles-clean.timer를 우선순위가 높은 폴더부터 찾아 /etc의 파일을 읽고, 이름이 같은 /usr/lib의 원본은 읽지 않는다. 아래는 덧붙이기다. systemd-tmpfiles-clean.service는 /usr/lib의 원본을 먼저 읽고 /etc의 drop-in인 lab.conf를 이어서 읽어, 원본의 ExecStart와 drop-in의 ExecStartPost를 모두 실행한다.</desc>
+<style>
+  svg{--paper:#f7f1e3;--ink:#2b2724;--soft:#675f56;--accent:#ad3608;--wash:#efe5cf}
+  @media (prefers-color-scheme:dark){svg{--paper:#1e2240;--ink:#ece6d6;--soft:#a9afca;--accent:#ff8b5e;--wash:#272c52}}
+  .paper{fill:var(--paper)}
+  .card{fill:var(--wash);stroke:var(--ink);stroke-width:1.8}
+  .card.none{fill:var(--paper);stroke-dasharray:7 5}
+  .card.hot{stroke:var(--accent);stroke-width:2.8}
+  .line{fill:none;stroke:var(--ink);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .line.none{stroke-dasharray:3 6} .line.hot{stroke:var(--accent);stroke-width:2.6}
+  .guide{stroke:var(--soft);stroke-width:1.2;stroke-dasharray:3 5}
+  .bar{fill:var(--accent)}
+  .h{fill:var(--ink);font-size:16px;font-weight:700}
+  .t{fill:var(--ink);font-size:15px;font-weight:600} .s{fill:var(--soft);font-size:15px}
+  .hot-t{fill:var(--accent);font-weight:700}
+  .m{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:14.8px}
+</style>
+<rect class="paper" width="420" height="684"/>
+<text class="h" x="16" y="30" text-anchor="start">같은 이름으로 가리기: 하나만 읽는다</text>
+<text class="s m" x="16" y="52" text-anchor="start">systemd-tmpfiles-clean.timer</text>
+<rect class="card hot" x="56" y="66" width="348" height="54" rx="8"/>
+<text class="t m" x="68" y="89" text-anchor="start">/etc/systemd/system</text>
+<text class="s hot-t" x="68" y="109" text-anchor="start">이것만 읽음</text>
+<rect class="card none" x="56" y="128" width="348" height="54" rx="8"/>
+<text class="t m" x="68" y="151" text-anchor="start">/run/systemd/system</text>
+<text class="s" x="68" y="171" text-anchor="start">같은 이름 없음</text>
+<rect class="card none" x="56" y="190" width="348" height="54" rx="8"/>
+<text class="t m" x="68" y="213" text-anchor="start">/usr/local/lib/systemd/system</text>
+<text class="s" x="68" y="233" text-anchor="start">같은 이름 없음</text>
+<rect class="card " x="56" y="252" width="348" height="54" rx="8"/>
+<text class="t m" x="68" y="275" text-anchor="start">/usr/lib/systemd/system</text>
+<text class="s" x="68" y="295" text-anchor="start">원본이 있지만 읽지 않음</text>
+<path class="line " d="M23 70V302"/><path class="line" d="M17 293L23 302L29 293"/>
+<text class="s" transform="translate(42 186) rotate(-90)" text-anchor="middle">찾는 순서</text>
+<text class="h" x="16" y="354" text-anchor="start">조각 덧붙이기: 원본 뒤에 이어 읽는다</text>
+<text class="s m" x="16" y="376" text-anchor="start">systemd-tmpfiles-clean.service</text>
+<rect class="card " x="16" y="390" width="388" height="78" rx="8"/>
+<text class="s hot-t" x="28" y="412" text-anchor="start">1. 원본</text>
+<text class="t m" x="28" y="433" text-anchor="start">/usr/lib/systemd/system</text>
+<text class="s m" x="28" y="455" text-anchor="start">ExecStart=systemd-tmpfiles --clean</text>
+<rect class="card " x="16" y="488" width="388" height="78" rx="8"/>
+<text class="s hot-t" x="28" y="510" text-anchor="start">2. drop-in</text>
+<text class="t m" x="28" y="531" text-anchor="start">/etc/…/….service.d/lab.conf</text>
+<text class="s m" x="28" y="553" text-anchor="start">ExecStartPost=/bin/sh -c &#x27;…&#x27;</text>
+<path class="line " d="M210.0 469V486"/><path class="line" d="M204.0 477L210.0 486L216.0 477"/>
+<path class="line " d="M210.0 567V584"/><path class="line" d="M204.0 575L210.0 584L216.0 575"/>
+<rect class="card hot" x="16" y="586" width="388" height="84" rx="8"/>
+<text class="s hot-t" x="28" y="608" text-anchor="start">합친 결과: 둘 다 실행</text>
+<text class="t m" x="28" y="630" text-anchor="start">ExecStart: systemd-tmpfiles --clean</text>
+<text class="t m" x="28" y="653" text-anchor="start">ExecStartPost: /bin/sh -c &#x27;…&#x27;</text>
+</svg>

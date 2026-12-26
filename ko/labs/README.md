@@ -29,10 +29,11 @@
 | 18 | [SSH 키 교환과 호스트 키·사용자 키 실습](networking/beginner/05-ssh-access-key-principles-lab.md) | 초급 | Docker |
 | 19 | [설치된 커널과 실행 중인 커널 구분 실습](kernel/06-installed-vs-running-kernel-lab.md) | 초급 | Docker, kind, kubectl |
 | 20 | [이미지 속 패키지 목록과 Pod 잇기 실습](security/19-image-package-records-lab.md) | 중급 | Docker, kind, kubectl, jq |
+| 21 | [systemd 자동 실행과 파일 출처 추적 실습](basics/07-systemd-autostart-file-origin-lab.md) | 초급 | Docker, kind, kubectl |
 
 ## 권장 학습 순서
 
-1. **기초 실습** (1→2→3→18): Linux와 컨테이너 기술 익히기. 18은 컨테이너 두 개로 SSH 연결을 관찰합니다
+1. **기초 실습** (1→2→3→18→21): Linux와 컨테이너 기술 익히기. 18은 컨테이너 두 개로 SSH 연결을 관찰하고, 21은 kind 노드 안에서 자동 실행되는 서비스와 파일의 출처를 추적합니다
 2. **핵심 실습** (4→19→7→17→5→6): Kubernetes 핵심 리소스 다루기. 19는 Pod와 노드가 함께 쓰는 커널을, 17은 7의 볼륨 갱신을 inode와 파일 디스크립터로 들여다봅니다
 3. **EKS 실습** (8): 실제 클라우드 환경에서 클러스터 운영
 4. **Observability 실습** (9→10→11→12→13→14→15): End-to-End 관측성 스택 구축 및 운영

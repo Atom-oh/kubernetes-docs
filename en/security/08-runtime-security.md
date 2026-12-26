@@ -19,6 +19,8 @@ Runtime security observes process, file, and network activity and restricts sele
 
 eBPF alone does not guarantee low overhead or safety. Measure hooks, event volume, filtering, output cost, CPU, and memory on the actual nodes. Do not automatically kill a production process merely because its command name matches an indicator.
 
+Runtime tools watch behavior while it happens. What is configured to start by itself on a node, and who put those files there, needs a separate inventory. See [Principles of systemd Autostart and File Origin](../basics/07-systemd-autostart-file-origin.md).
+
 <span id="default-rule-examples"></span>
 
 ## Falco

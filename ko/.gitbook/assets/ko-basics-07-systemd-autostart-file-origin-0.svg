@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 870" width="420" height="870" role="img" aria-labelledby="title desc" font-family="system-ui,-apple-system,'Noto Sans KR','Apple SD Gothic Neo',sans-serif">
+<title id="title">자동 실행의 두 조각과 각각의 출처</title><desc id="desc">위 상자는 설정 파일, 아래 상자는 그 설정이 실행하는 파일이다. 다섯 가지 경우를 보인다. 둘 다 패키지 소속이고 그대로인 경우, 실행 파일의 내용만 바뀐 경우, 패키지 밖의 설정이 패키지의 셸을 부르는 경우, 둘 다 패키지 밖이지만 노드 이미지가 넣은 kubelet, 둘 다 패키지 밖이고 사람이 넣은 lab-clock. 마지막 두 경우는 패키지 기록의 답이 같다.</desc>
+<style>
+  svg{--paper:#f7f1e3;--ink:#2b2724;--soft:#675f56;--accent:#ad3608;--wash:#efe5cf}
+  @media (prefers-color-scheme:dark){svg{--paper:#1e2240;--ink:#ece6d6;--soft:#a9afca;--accent:#ff8b5e;--wash:#272c52}}
+  .paper{fill:var(--paper)}
+  .card{fill:var(--wash);stroke:var(--ink);stroke-width:1.8}
+  .card.none{fill:var(--paper);stroke-dasharray:7 5}
+  .card.hot{stroke:var(--accent);stroke-width:2.8}
+  .line{fill:none;stroke:var(--ink);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .line.none{stroke-dasharray:3 6} .line.hot{stroke:var(--accent);stroke-width:2.6}
+  .guide{stroke:var(--soft);stroke-width:1.2;stroke-dasharray:3 5}
+  .bar{fill:var(--accent)}
+  .h{fill:var(--ink);font-size:16px;font-weight:700}
+  .t{fill:var(--ink);font-size:15px;font-weight:600} .s{fill:var(--soft);font-size:15px}
+  .hot-t{fill:var(--accent);font-weight:700}
+  .m{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:14.8px}
+</style>
+<rect class="paper" width="420" height="870"/>
+<text class="h" x="16" y="30" text-anchor="start">1. 둘 다 패키지가 넣은 그대로</text>
+<rect class="card same" x="16" y="42" width="388" height="54" rx="8"/>
+<text class="t m" x="28" y="65" text-anchor="start">systemd-tmpfiles-clean.service</text>
+<text class="s" x="28" y="85" text-anchor="start">systemd 패키지, 그대로</text>
+<text class="s" x="392" y="65" text-anchor="end">설정</text>
+<rect class="card same" x="16" y="112" width="388" height="54" rx="8"/>
+<text class="t m" x="28" y="135" text-anchor="start">systemd-tmpfiles</text>
+<text class="s" x="28" y="155" text-anchor="start">systemd 패키지, 그대로</text>
+<text class="s" x="392" y="135" text-anchor="end">실행</text>
+<path class="line " d="M210.0 98V110"/><path class="line" d="M204.0 101L210.0 110L216.0 101"/>
+<text class="h" x="16" y="202" text-anchor="start">2. 설정만 물으면 놓친다</text>
+<rect class="card same" x="16" y="214" width="388" height="54" rx="8"/>
+<text class="t m" x="28" y="237" text-anchor="start">systemd-tmpfiles-clean.service</text>
+<text class="s" x="28" y="257" text-anchor="start">systemd 패키지, 그대로</text>
+<text class="s" x="392" y="237" text-anchor="end">설정</text>
+<rect class="card hot" x="16" y="284" width="388" height="54" rx="8"/>
+<text class="t m" x="28" y="307" text-anchor="start">systemd-tmpfiles</text>
+<text class="s hot-t" x="28" y="327" text-anchor="start">systemd 패키지, 내용이 바뀜</text>
+<text class="s" x="392" y="307" text-anchor="end">실행</text>
+<path class="line " d="M210.0 270V282"/><path class="line" d="M204.0 273L210.0 282L216.0 273"/>
+<text class="h" x="16" y="374" text-anchor="start">3. 실행 파일만 물으면 놓친다</text>
+<rect class="card none" x="16" y="386" width="388" height="54" rx="8"/>
+<text class="t m" x="28" y="409" text-anchor="start">….service.d/lab.conf</text>
+<text class="s" x="28" y="429" text-anchor="start">패키지 밖</text>
+<text class="s" x="392" y="409" text-anchor="end">설정</text>
+<rect class="card same" x="16" y="456" width="388" height="54" rx="8"/>
+<text class="t m" x="28" y="479" text-anchor="start">/bin/sh</text>
+<text class="s" x="28" y="499" text-anchor="start">dash 패키지, 그대로</text>
+<text class="s" x="392" y="479" text-anchor="end">실행</text>
+<path class="line " d="M210.0 442V454"/><path class="line" d="M204.0 445L210.0 454L216.0 445"/>
+<text class="h" x="16" y="546" text-anchor="start">4. 정상: kind 노드 이미지가 넣음</text>
+<rect class="card none" x="16" y="558" width="388" height="54" rx="8"/>
+<text class="t m" x="28" y="581" text-anchor="start">kubelet.service</text>
+<text class="s" x="28" y="601" text-anchor="start">패키지 밖</text>
+<text class="s" x="392" y="581" text-anchor="end">설정</text>
+<rect class="card none" x="16" y="628" width="388" height="54" rx="8"/>
+<text class="t m" x="28" y="651" text-anchor="start">/usr/bin/kubelet</text>
+<text class="s" x="28" y="671" text-anchor="start">패키지 밖</text>
+<text class="s" x="392" y="651" text-anchor="end">실행</text>
+<path class="line " d="M210.0 614V626"/><path class="line" d="M204.0 617L210.0 626L216.0 617"/>
+<text class="h" x="16" y="718" text-anchor="start">5. 실습에서 넣음. 4번과 답이 같다</text>
+<rect class="card none" x="16" y="730" width="388" height="54" rx="8"/>
+<text class="t m" x="28" y="753" text-anchor="start">lab-clock.service</text>
+<text class="s" x="28" y="773" text-anchor="start">패키지 밖</text>
+<text class="s" x="392" y="753" text-anchor="end">설정</text>
+<rect class="card none" x="16" y="800" width="388" height="54" rx="8"/>
+<text class="t m" x="28" y="823" text-anchor="start">/usr/local/bin/lab-clock</text>
+<text class="s" x="28" y="843" text-anchor="start">패키지 밖</text>
+<text class="s" x="392" y="823" text-anchor="end">실행</text>
+<path class="line " d="M210.0 786V798"/><path class="line" d="M204.0 789L210.0 798L216.0 789"/>
+</svg>

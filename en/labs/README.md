@@ -29,10 +29,11 @@ This section provides hands-on lab guides for practicing Kubernetes and related 
 | 18 | [SSH Key Exchange, Host Key and User Key Lab](networking/beginner/05-ssh-access-key-principles-lab.md) | Beginner | Docker |
 | 19 | [Installed vs. Running Kernel Lab](kernel/06-installed-vs-running-kernel-lab.md) | Beginner | Docker, kind, kubectl |
 | 20 | [Image Package Lists and Pods Lab](security/19-image-package-records-lab.md) | Intermediate | Docker, kind, kubectl, jq |
+| 21 | [systemd Autostart and File Origin Lab](basics/07-systemd-autostart-file-origin-lab.md) | Beginner | Docker, kind, kubectl |
 
 ## Recommended Learning Path
 
-1. **Basic Labs** (1→2→3→18): Learn Linux and container technology. Lab 18 observes an SSH connection between two containers
+1. **Basic Labs** (1→2→3→18→21): Learn Linux and container technology. Lab 18 observes an SSH connection between two containers, and lab 21 traces autostarted services and the origin of their files inside a kind node
 2. **Core Labs** (4→19→7→17→5→6): Work with Kubernetes core resources. Lab 19 looks at the kernel that Pods and nodes share, and lab 17 at the volume update from lab 7 through inodes and file descriptors
 3. **EKS Labs** (8): Operate clusters in a real cloud environment
 4. **Observability Labs** (9→10→11→12→13→14→15): Build and operate an end-to-end observability stack
