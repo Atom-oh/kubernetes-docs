@@ -28,7 +28,7 @@ This section provides hands-on lab guides for practicing Kubernetes and related 
 | 17 | [ConfigMap Volume Update and File Reference Lab](kernel/05-configmap-volume-file-reference-lab.md) | Intermediate | Docker, kind, kubectl |
 | 18 | [SSH Key Exchange, Host Key and User Key Lab](networking/beginner/05-ssh-access-key-principles-lab.md) | Beginner | Docker |
 | 19 | [Installed vs. Running Kernel Lab](kernel/06-installed-vs-running-kernel-lab.md) | Beginner | Docker, kind, kubectl |
-| 21 | [Image Package Lists and Pods Lab](security/19-image-package-records-lab.md) | Intermediate | Docker, kind, kubectl, jq |
+| 20 | [Image Package Lists and Pods Lab](security/19-image-package-records-lab.md) | Intermediate | Docker, kind, kubectl, jq |
 
 ## Recommended Learning Path
 
@@ -36,7 +36,7 @@ This section provides hands-on lab guides for practicing Kubernetes and related 
 2. **Core Labs** (4→19→7→17→5→6): Work with Kubernetes core resources. Lab 19 looks at the kernel that Pods and nodes share, and lab 17 at the volume update from lab 7 through inodes and file descriptors
 3. **EKS Labs** (8): Operate clusters in a real cloud environment
 4. **Observability Labs** (9→10→11→12→13→14→15): Build and operate an end-to-end observability stack
-5. **Security Labs** (21→16): Lab 21 connects images that contain a package to running Pods on a local kind cluster, and lab 16 moves EKS workload IAM from the node role to IRSA and Pod Identity
+5. **Security Labs** (20→16): Lab 20 connects images that contain a package to running Pods on a local kind cluster, and lab 16 moves EKS workload IAM from the node role to IRSA and Pod Identity
 
 ## Lab Environment Setup
 

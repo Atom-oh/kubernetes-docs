@@ -28,7 +28,7 @@
 | 17 | [ConfigMap 볼륨 갱신과 파일 참조 실습](kernel/05-configmap-volume-file-reference-lab.md) | 중급 | Docker, kind, kubectl |
 | 18 | [SSH 키 교환과 호스트 키·사용자 키 실습](networking/beginner/05-ssh-access-key-principles-lab.md) | 초급 | Docker |
 | 19 | [설치된 커널과 실행 중인 커널 구분 실습](kernel/06-installed-vs-running-kernel-lab.md) | 초급 | Docker, kind, kubectl |
-| 21 | [이미지 속 패키지 목록과 Pod 잇기 실습](security/19-image-package-records-lab.md) | 중급 | Docker, kind, kubectl, jq |
+| 20 | [이미지 속 패키지 목록과 Pod 잇기 실습](security/19-image-package-records-lab.md) | 중급 | Docker, kind, kubectl, jq |
 
 ## 권장 학습 순서
 
@@ -36,7 +36,7 @@
 2. **핵심 실습** (4→19→7→17→5→6): Kubernetes 핵심 리소스 다루기. 19는 Pod와 노드가 함께 쓰는 커널을, 17은 7의 볼륨 갱신을 inode와 파일 디스크립터로 들여다봅니다
 3. **EKS 실습** (8): 실제 클라우드 환경에서 클러스터 운영
 4. **Observability 실습** (9→10→11→12→13→14→15): End-to-End 관측성 스택 구축 및 운영
-5. **보안 실습** (21→16): 21은 로컬 kind에서 패키지가 든 이미지를 실행 중인 Pod와 잇고, 16은 EKS 워크로드 IAM을 노드 역할에서 IRSA와 Pod Identity로 이전합니다
+5. **보안 실습** (20→16): 20은 로컬 kind에서 패키지가 든 이미지를 실행 중인 Pod와 잇고, 16은 EKS 워크로드 IAM을 노드 역할에서 IRSA와 Pod Identity로 이전합니다
 
 ## 실습 환경 준비
 
