@@ -1,32 +1,32 @@
-# Network Policies
+# ネットワークポリシー
 
-> **レビュー基準**: Kubernetes 1.35 OpenAPI、Cilium 1.20.3、Calico 3.32.2、および現行の AWS ドキュメント。オフライン確認ではクラスター互換性は確立されません。
-> **最終更新**: 2026 年 10 月 16 日
+> **レビューの基準**: Kubernetes 1.35 OpenAPI、Cilium 1.20.6、Calico 3.32.2、および現在の AWS ドキュメント。オフラインでの確認では、クラスターとの互換性は確認できません。
+> **最終更新日**: 2026年12月19日
 
-Kubernetes Network Policies は、Pod 間のトラフィックを制御するファイアウォールルールです。このドキュメントでは、基本的な NetworkPolicy と Cilium/Calico 拡張を扱います。各セクションは独立した例です。すべてのポリシーをマージすると、有効な権限が変わります。クラスターまたはクラウドへのデプロイ、ライブ接続テストは実施していません。
+Kubernetes NetworkPolicy は、Pod 間のトラフィックを制御するファイアウォールルールです。このドキュメントでは、基本的な NetworkPolicy と Cilium/Calico の拡張機能を扱います。各セクションは独立した例です。すべてのポリシーを統合すると、実効権限が変わります。クラスターやクラウドへのデプロイ、実際の接続テストは実施していません。
 
 ## 目次
 
-1. [Network Policy の概要](#network-policy-overview)
-2. [Kubernetes NetworkPolicy Spec](#kubernetes-networkpolicy-spec)
+1. [ネットワークポリシーの概要](#network-policy-overview)
+2. [Kubernetes NetworkPolicy の仕様](#kubernetes-networkpolicy-spec)
 3. [デフォルト拒否ポリシー](#default-deny-policies)
 4. [ポリシーの順序と評価](#policy-order-and-evaluation)
-5. [Cilium Network Policy 拡張](#cilium-network-policy-extensions)
-6. [Calico Network Policy 拡張](#calico-network-policy-extensions)
+5. [Cilium Network Policy の拡張機能](#cilium-network-policy-extensions)
+6. [Calico Network Policy の拡張機能](#calico-network-policy-extensions)
 7. [設計パターン](#design-patterns)
-8. [Network Policies のテスト](#testing-network-policies)
-9. [EKS の考慮事項](#eks-considerations)
+8. [ネットワークポリシーのテスト](#testing-network-policies)
+9. [EKS に関する考慮事項](#eks-considerations)
 10. [可視化ツール](#visualization-tools)
 
 ---
 
-## Network Policy の概要 {#network-policy-overview}
+## ネットワークポリシーの概要 {#network-policy-overview}
 
-### Network Policy とは
+### ネットワークポリシーとは？
 
-Kubernetes NetworkPolicy は自身の namespace 内の Pod を選択し、サポート対象の Ingress と Egress トラフィックを制御します。ある方向に対して選択するポリシーがない Pod は、その方向について NetworkPolicy により隔離されません。ルーティング、security group、NACL、その他のポリシーエンジンは、引き続き接続を防止できます。
+Kubernetes NetworkPolicy は、自身の namespace 内の Pod を選択し、サポート対象の ingress および egress トラフィックを制御します。ある方向について、その Pod を選択するポリシーが存在しない場合、NetworkPolicy によってその方向の通信が隔離されることはありません。ただし、ルーティング、セキュリティグループ、NACL、その他のポリシーエンジンによって接続が妨げられることはあります。
 
-Pod 間接続には**両方のエンドポイントの許可が必要**です。すなわち、送信元の有効な Egress ルールと送信先の有効な Ingress ルールの両方が許可しなければなりません。許可された接続の戻りトラフィックは暗黙的に許可されます。ポリシーは対応するネットワークプラグインによって非同期に実装されます。API オブジェクトだけでは強制を証明しません。Node/hostNetwork トラフィックおよび TCP/UDP/SCTP 以外のプロトコルには、実装固有の確認が必要です。以下の図はポリシーの意図を示しており、到達可能性を保証するものではありません。
+**Pod 間の接続では、両方のエンドポイントが許可する必要があります**。送信元の実効 egress ルールと宛先の実効 ingress ルールの両方が接続を許可しなければなりません。許可された接続の戻りトラフィックは暗黙的に許可されます。ポリシーは対応するネットワークプラグインによって非同期に実装されます。API オブジェクトが存在するだけでは、適用されていることの証明にはなりません。Node/hostNetwork のトラフィックや、TCP/UDP/SCTP 以外のプロトコルについては、実装ごとの確認が必要です。以下の図はポリシーの意図を示すものであり、到達可能性を保証するものではありません。
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────┐
@@ -56,33 +56,33 @@ Pod 間接続には**両方のエンドポイントの許可が必要**です。
 └─────────────────────────────────────────────────────────────────────────┘
 ```
 
-### Network Policy の特性
+### ネットワークポリシーの特性
 
 | プロパティ | 説明 |
 |----------|-------------|
-| **Namespace Scoped** | NetworkPolicy は namespace 内のリソースに適用されます |
-| **Additive** | 選択する Kubernetes NetworkPolicy の許可ルールは、方向ごとに和集合を形成します。Cilium の拒否、Calico の Tier、AWS の管理ポリシーには別のセマンティクスがあります |
-| **Selective Application** | podSelector で指定した対象 Pod |
-| **Directional Control** | Ingress（受信）と Egress（送信）を個別に制御 |
-| **CNI Dependent** | CNI プラグインが NetworkPolicy をサポートする必要があります |
+| **Namespace スコープ** | NetworkPolicy は namespace 内のリソースに適用されます |
+| **加算型** | 選択対象の Kubernetes NetworkPolicy の許可ルールは、各方向について和集合になります。Cilium の拒否、Calico の Tier、AWS の管理者ポリシーには、それぞれ異なるセマンティクスがあります |
+| **選択的な適用** | podSelector で対象の Pod を指定します |
+| **方向別の制御** | Ingress（受信）と Egress（送信）を個別に制御します |
+| **CNI への依存** | CNI プラグインが NetworkPolicy をサポートしている必要があります |
 
-### CNI による NetworkPolicy サポート
+### CNI の NetworkPolicy サポート
 
-| CNI | 基本 NetworkPolicy | 拡張 | L7 ポリシー |
+| CNI | 基本的な NetworkPolicy | 拡張機能 | L7 ポリシー |
 |-----|---------------------|------------|-----------|
 | **Cilium** | ✓ | CiliumNetworkPolicy, CiliumClusterwideNetworkPolicy | ✓ |
-| **Calico** | ✓ | GlobalNetworkPolicy, NetworkSet, Tier | 任意の Istio/Dikastes 統合。デプロイ済みの製品とバージョンを確認してください |
-| **Weave Net (archived project)** | 過去にはサポート | レガシーな参照。新規デプロイでは保守されている実装を評価してください | ✗ |
-| **Flannel alone** | 単体ではポリシーを強制しない | 別のサポート対象ポリシーエンジンが必要 | ✗ |
-| **Amazon VPC CNI** | 対応する EC2 Linux node で有効化した場合 ✓ | 標準 NetworkPolicy、VPC CNI 1.21+ の ClusterNetworkPolicy | EKS Auto Mode node での DNS Egress。EKS の考慮事項を参照 |
+| **Calico** | ✓ | GlobalNetworkPolicy, NetworkSet, Tier | Istio/Dikastes との連携は任意。デプロイ済みの製品とバージョンを確認してください |
+| **Weave Net（アーカイブ済みプロジェクト）** | 過去にサポート | レガシーな参照例です。新規デプロイでは、保守されている実装を評価してください | ✗ |
+| **Flannel 単体** | ポリシーの適用なし | 別途、サポート対象のポリシーエンジンが必要です | ✗ |
+| **Amazon VPC CNI** | サポート対象の EC2 Linux ノードで有効化した場合 ✓ | 標準の NetworkPolicy。VPC CNI 1.21 以降では ClusterNetworkPolicy | EKS Auto Mode ノードでの DNS egress。EKS に関する考慮事項を参照 |
 
 ---
 
-## Kubernetes NetworkPolicy Spec {#kubernetes-networkpolicy-spec}
+## Kubernetes NetworkPolicy の仕様 {#kubernetes-networkpolicy-spec}
 
 ### 基本構造
 
-`policyTypes` を明示的に指定します。省略した場合、Kubernetes は Ingress をデフォルトとし、少なくとも 1 つの Egress ルールがあれば Egress を追加します。空のルール配列だけでは両方向を意味しません。
+`policyTypes` は明示的に指定してください。省略した場合、Kubernetes は Ingress をデフォルトにし、egress ルールが少なくとも1つあれば Egress も追加します。ルール配列が空であるだけでは、両方向が対象になるとは限りません。
 
 ```yaml
 apiVersion: networking.k8s.io/v1
@@ -133,7 +133,7 @@ spec:
 
 ### podSelector
 
-ポリシーが自身の namespace 内で適用される Pod を選択します。以下はスタンドアロン API リソースではなく、代替の spec フラグメントです。
+自身の namespace 内で、ポリシーを適用する Pod を選択します。以下は仕様の断片であり、単独で適用する API リソースではありません。
 
 ```yaml
 # Apply to Pods with specific labels
@@ -166,7 +166,7 @@ spec:
 
 ### namespaceSelector
 
-現在の namespace が一致する場合を含め、ラベルで namespace を選択します。`name` は自動的に割り当てられる namespace ラベルではありません。厳密な namespace 名には、組み込みの不変ラベル `kubernetes.io/metadata.name` を使用してください。カスタムのテナンシーラベルを変更できる主体を制限してください。
+ラベルによって namespace を選択します。一致する場合は現在の namespace も選択されます。`name` は自動的に割り当てられる namespace ラベルではありません。namespace 名を正確に指定するには、組み込みの変更不可ラベル `kubernetes.io/metadata.name` を使用してください。カスタムのテナントラベルを変更できるユーザーも制限してください。
 
 ```yaml
 apiVersion: networking.k8s.io/v1
@@ -195,7 +195,7 @@ spec:
               role: frontend
 ```
 
-**注:** `namespaceSelector` と `podSelector` を併用する場合の AND と OR の違い:
+**注意:** `namespaceSelector` と `podSelector` を同時に使う場合の AND と OR の違い：
 
 ```yaml
 # OR condition (two separate peer entries)
@@ -222,7 +222,7 @@ ingress:
 
 ### ipBlock
 
-`ipBlock` は、そのルール内で CIDR から `except` 範囲を除いた範囲を許可します。例外はグローバルな拒否ではなく、別のポリシーで許可できます。Service/load-balancer のアドレス変換により、CNI に見える送信元または送信先が変わることがあります。実際のパスを確認してください。以下のドキュメント用 CIDR は例示であり、到達可能な本番エンドポイントではありません。
+`ipBlock` は、そのルール内で CIDR から `except` の範囲を除いたアドレスを許可します。例外は全体に適用される拒否ルールではなく、別のポリシーで許可される場合があります。Service/ロードバランサーによるアドレス変換で、CNI から見える送信元または宛先が変わることがあります。実際の経路を確認してください。以下のドキュメント用 CIDR は例示であり、本番環境で到達可能なエンドポイントではありません。
 
 ```yaml
 apiVersion: networking.k8s.io/v1
@@ -261,7 +261,7 @@ spec:
 
 ### ports
 
-許可するポートとプロトコルを指定します。`endPort` には数値の開始ポートと CNI による範囲サポートが必要です。名前付きポートを範囲の開始にはできません。API に受け入れられただけでは、すべてのプラグインによる強制を証明しません。
+許可するポートとプロトコルを指定します。`endPort` を使うには、開始ポートを数値で指定し、CNI が範囲指定をサポートしている必要があります。範囲の開始ポートに名前付きポートは指定できません。API が受け付けたことだけでは、すべてのプラグインが適用する証明にはなりません。
 
 ```yaml
 apiVersion: networking.k8s.io/v1
@@ -295,11 +295,11 @@ spec:
 
 ## デフォルト拒否ポリシー {#default-deny-policies}
 
-空のベースラインは許可を何も付与しません。他の選択ポリシーでは依然としてトラフィックを許可できます。ポリシー変更後の既存接続の動作は実装に依存するため、別途テストする必要があります。
+空のベースライン自体は許可ルールを追加しませんが、ほかの選択対象ポリシーがトラフィックを許可する場合があります。ポリシー変更後の既存接続の挙動は実装によって異なるため、別途テストする必要があります。
 
-### デフォルト拒否 Ingress
+### Ingress のデフォルト拒否
 
-自身の許可を持たない Ingress 隔離ベースラインです。他の選択ポリシーでは依然として Ingress を許可できます。
+許可ルールを含まない ingress 隔離のベースラインです。ほかの選択対象ポリシーが ingress を許可する場合があります。
 
 ```yaml
 apiVersion: networking.k8s.io/v1
@@ -314,9 +314,9 @@ spec:
   # No ingress rules = block all inbound traffic
 ```
 
-### デフォルト拒否 Egress
+### Egress のデフォルト拒否
 
-自身の許可を持たない Egress 隔離ベースラインです。他の選択ポリシーでは依然として Egress を許可できます。
+許可ルールを含まない egress 隔離のベースラインです。ほかの選択対象ポリシーが egress を許可する場合があります。
 
 ```yaml
 apiVersion: networking.k8s.io/v1
@@ -331,7 +331,7 @@ spec:
   # No egress rules = block all outbound traffic
 ```
 
-### 完全拒否（Ingress + Egress）
+### 全通信を拒否（Ingress + Egress）
 
 ```yaml
 apiVersion: networking.k8s.io/v1
@@ -348,7 +348,7 @@ spec:
 
 ### DNS を許可するデフォルト拒否
 
-このプロファイルは、`kube-system` 内で `k8s-app=kube-dns` を持つ Pod ベースの CoreDNS を前提とします。TCP と UDP の両方の 53 を許可します。DNS 自体に Ingress 隔離がある場合、そのポリシーもクライアントを許可する必要があります。NodeLocal DNSCache と Auto Mode node-local CoreDNS では、実際のリゾルバーパス/IP プロファイルが必要です。そこでこの Pod selector をそのまま適用しないでください。
+このプロファイルは、`kube-system` 内にあり、`k8s-app=kube-dns` の Pod ベース CoreDNS を前提とします。TCP と UDP の 53 番ポートの両方を許可します。DNS 自体が ingress 隔離されている場合、そのポリシーでもクライアントを許可する必要があります。NodeLocal DNSCache や Auto Mode のノードローカル CoreDNS では、実際のリゾルバー経路/IP プロファイルが必要です。ここにある Pod セレクターを変更せずに適用しないでください。
 
 ```yaml
 apiVersion: networking.k8s.io/v1
@@ -375,9 +375,9 @@ spec:
       port: 53
 ```
 
-### Zero Trust Architecture のデフォルトポリシー
+### ゼロトラストアーキテクチャのデフォルトポリシー
 
-frontend→API の両方向が存在します。これは frontend への受信トラフィックも API→database も許可しません。レビュー済みのフローだけを追加してください。上記の Pod ベース DNS 前提を使用します。
+frontend→API の両方向が含まれています。frontend への着信や API→database は許可しません。確認済みの通信フローだけを追加してください。上記の Pod ベース DNS の前提を使用してください。
 
 ```yaml
 apiVersion: networking.k8s.io/v1
@@ -459,9 +459,9 @@ spec:
 
 ## ポリシーの順序と評価 {#policy-order-and-evaluation}
 
-### ポリシー評価ルール
+### ポリシーの評価ルール
 
-各エンドポイントと方向について、以下のように選択する **Kubernetes NetworkPolicies** だけを評価します。その後、もう一方のエンドポイントの方向と、その他すべてのネットワーク制御を確認します。Ingress 専用ポリシーは Egress を隔離しません。
+各エンドポイントおよび方向について、以下のように、その Pod を選択する **Kubernetes NetworkPolicy** だけを評価します。その後、もう一方のエンドポイントの方向と、ほかのすべてのネットワーク制御を確認してください。Ingress だけを指定したポリシーは、egress を隔離しません。
 
 ```
 ┌─────────────────────────────────────────────────────────────────┐
@@ -491,9 +491,9 @@ spec:
 └─────────────────────────────────────────────────────────────────┘
 ```
 
-### 複数ポリシーの組み合わせ
+### 複数のポリシーの組み合わせ
 
-複数の NetworkPolicies が同じ Pod に適用される場合、すべてのポリシールールが結合（和集合）されます。
+複数の NetworkPolicy が同じ Pod に適用される場合、すべてのポリシールールが結合されます（和集合）。
 
 ```yaml
 ---
@@ -542,11 +542,11 @@ spec:
           port: 9090
 ```
 
-**結果:** API の Ingress は、8080 の frontend Pod と、8080/9090 の monitoring namespace Pod を許可します。それらの Egress ルール、実際の listener、および他のネットワーク制御も接続を許可する必要があります。
+**結果:** API の ingress では、frontend の Pod からの 8080 番ポート、および monitoring namespace の Pod からの 8080/9090 番ポートを許可します。接続には、それぞれの egress ルール、実際のリスナー、その他のネットワーク制御も許可している必要があります。
 
-### ポリシー評価順序
+### ポリシーの評価順序
 
-Kubernetes NetworkPolicy API には優先順位も明示的な拒否ルールもありません。その許可の和集合は、Calico のポリシー順序/Tier アクション、Cilium の明示的拒否、または AWS 管理ポリシー評価を表すものではありません。
+Kubernetes NetworkPolicy API には優先順位も明示的な拒否ルールもありません。その許可ルールの和集合は、Calico のポリシー順序/Tier アクション、Cilium の明示的な拒否、または AWS 管理者ポリシーの評価を表すものではありません。
 
 ```
 ┌─────────────────────────────────────────────────────────────────┐
@@ -571,13 +571,13 @@ Kubernetes NetworkPolicy API には優先順位も明示的な拒否ルールも
 
 ---
 
-## Cilium Network Policy 拡張 {#cilium-network-policy-extensions}
+## Cilium Network Policy の拡張機能 {#cilium-network-policy-extensions}
 
-これらの例では、リリース済みの Cilium 1.20.3 ポリシースキーマを使用しており、すべてのクラスターをアップグレードする指示ではありません。HTTP ルールには、サポートされる L7 proxy パスが必要です。AWS VPC CNI chaining には L7 ポリシーを含む、文書化された高度な機能の制約があります。このモードでこれらの HTTP 例が動作すると想定しないでください。数値の Cilium security identity はラベルセットへの割り当てであり、恒久的なアプリケーション ID ではありません。
+これらの例は、リリース済みの Cilium 1.20.6 のポリシースキーマを使用しており、すべてのクラスターをアップグレードする指示ではありません。HTTP ルールには、サポート対象の L7 プロキシ経路が必要です。AWS VPC CNI chaining には、L7 ポリシーなど、ドキュメントに記載された高度な機能の制限があります。このモードで以下の HTTP 例が使えるとは想定しないでください。数値の Cilium security identity はラベルセットに割り当てられるもので、永続的なアプリケーション ID ではありません。
 
 ### CiliumNetworkPolicy
 
-Cilium は、より強力な機能で基本 NetworkPolicy を拡張します。
+Cilium は、基本的な NetworkPolicy をより強力な機能で拡張します。
 
 ```yaml
 apiVersion: cilium.io/v2
@@ -613,7 +613,7 @@ spec:
 
 ### L7 HTTP ポリシー
 
-Cilium HTTP ルールは、その L7 proxy から見えるリクエストをフィルタリングします。API key を認証したり管理者ロールを確立したりするものではありません。呼び出し元は `X-User-Role` header を指定できます。この例ではメソッド、パス、および正確な `Content-Type` をフィルタリングします。認証と認可はアプリケーションまたは認証済み gateway で強制してください。エンドツーエンド TLS は HTTP 検査のために自動復号されません。同じトラフィックを L4 で許可する可能性がある他のポリシーを確認してください。
+Cilium の HTTP ルールは、L7 プロキシから見えるリクエストをフィルタリングします。API キーを認証したり、管理者の役割を確立したりするものではありません。呼び出し元は `X-User-Role` ヘッダーを指定できます。この例では、メソッド、パス、完全一致の `Content-Type` をフィルタリングします。認証と認可は、アプリケーションまたは認証済みゲートウェイで実施してください。エンドツーエンド TLS が HTTP 検査のために自動的に復号されることはありません。L4 で同じトラフィックを許可する可能性のあるほかのポリシーも確認してください。
 
 ```yaml
 apiVersion: cilium.io/v2
@@ -646,13 +646,13 @@ spec:
             value: application/json
 ```
 
-[HTTP API — Cilium 1.20.3](https://github.com/cilium/cilium/blob/v1.20.3/pkg/policy/api/http.go)
+[HTTP API（Cilium 1.20.6）](https://github.com/cilium/cilium/blob/v1.20.6/pkg/policy/api/http.go)
 
 ### L7 Kafka ポリシー
 
-リリース済みの Cilium 1.20.3 CNP スキーマは HTTP と DNS の L7 ルールをサポートしますが、`rules.kafka` はありません。以前の `role`、`topic`、`clientID` のレシピは、現在デプロイ可能な API ではありません。broker 接続は network policy で制限し、`orders` と `events` の producer/consumer 権限は Kafka 認証および ACL で強制してください。client ID は認証済み principal ではありません。
+リリース済みの Cilium 1.20.6 CNP スキーマは HTTP と DNS の L7 ルールをサポートしますが、`rules.kafka` はありません。以前の `role`、`topic`、`clientID` を使ったレシピは、現在デプロイ可能な API ではありません。ネットワークポリシーでブローカーへの接続を制限し、そのうえで Kafka 認証と ACL を使って `orders` および `events` の producer/consumer 権限を適用してください。client ID は認証済みプリンシパルではありません。
 
-この L4 例は、TCP 9093 上で既に構成された TLS broker listener、同一 namespace の client、および別途認可された client Egress/DNS を前提としています。TLS、broker ACL、topic 権限は構成しません。
+以下の L4 例は、TCP 9093 で設定済みの TLS ブローカーリスナー、同一 namespace のクライアント、および別途認可されたクライアント egress/DNS を前提とします。TLS、ブローカー ACL、トピック権限は設定しません。
 
 ```yaml
 apiVersion: cilium.io/v2
@@ -676,11 +676,11 @@ spec:
         protocol: TCP
 ```
 
-[CNP schema — Cilium 1.20.3](https://github.com/cilium/cilium/blob/v1.20.3/pkg/k8s/apis/cilium.io/client/crds/v2/ciliumnetworkpolicies.yaml)
+[CNP スキーマ（Cilium 1.20.6）](https://github.com/cilium/cilium/blob/v1.20.6/pkg/k8s/apis/cilium.io/client/crds/v2/ciliumnetworkpolicies.yaml)
 
 ### L7 DNS ポリシー
 
-この例では Pod ベースの CoreDNS を使用します。port53 の `ANY` は UDP と TCP をカバーします。DNS query の許可と、返された IP への接続許可は別です。以下で database 名を解決しても database 接続は許可されません。例の domain を置き換え、DNS search suffix/cache/TTL を考慮し、実際のリゾルバープロファイルを確認してください。FQDN ルールは DNS から IP を学習します。SaaS tenant を認証したり、TLS/アプリケーション認可を置き換えたりするものではありません。
+この例では Pod ベース CoreDNS を使用します。ポート 53 の `ANY` は UDP と TCP の両方を対象とします。DNS クエリの許可と、応答された IP への接続許可は別々です。以下のデータベース名を解決できても、データベースへの接続が許可されるわけではありません。例のドメインを置き換え、DNS 検索サフィックス、キャッシュ、TTL を考慮し、実際のリゾルバープロファイルを確認してください。FQDN ルールは DNS から IP を学習するものであり、SaaS テナントを認証したり、TLS/アプリケーション認可を置き換えたりするものではありません。
 
 ```yaml
 apiVersion: cilium.io/v2
@@ -715,7 +715,7 @@ spec:
 
 ### CiliumClusterwideNetworkPolicy
 
-このリソースは cluster-scoped ですが、selector により `production/app=api` に明示的に限定されています。TCP8080 上の gateway Pod を許可します。Ingress だけを制御します。Egress 隔離/DNS と gateway 自身の Egress には対応するポリシーが必要です。以前の、全 endpoint/世界を許可する例はデフォルト拒否ポリシーではありませんでした。
+このリソースはクラスター全体をスコープとしますが、セレクターによって対象を `production/app=api` に明示的に限定しています。TCP 8080 で gateway の Pod を許可します。制御するのは ingress のみです。egress 隔離/DNS と gateway 自身の egress には、それぞれ対応するポリシーが必要です。以前の全エンドポイント/全 world を許可するクラスター全体の例は、デフォルト拒否ポリシーではありませんでした。
 
 ```yaml
 apiVersion: cilium.io/v2
@@ -738,9 +738,9 @@ spec:
         protocol: TCP
 ```
 
-### Cilium Entity-Based ポリシー
+### Cilium の Entity ベースポリシー
 
-`host` には local node とその host-network container が含まれます。`cluster` にはアプリケーション Pod 以上のものが含まれます。`world` は cluster 外部の endpoint を対象とし、詳細な Internet/SaaS allowlist ではありません。外部アクセスを狭めるときは明示的な CIDR/FQDN ルールを使用してください。この例はラベル付き Kubernetes API client に TCP443 アクセスだけを与えます。API endpoint、TLS trust、credentials、RBAC は別途構成してください。managed-control-plane のネットワークパスでは source identity が変わる可能性があるため、Ingress をクラスター全体に広げるのではなく、実際の flow identity を検査してください。
+`host` にはローカルノードと、その host-network コンテナが含まれます。`cluster` にはアプリケーション Pod 以外も含まれます。`world` はクラスター外のエンドポイントを対象とし、詳細なインターネット/SaaS 許可リストではありません。外部アクセスを絞り込む場合は、明示的な CIDR/FQDN ルールを使用してください。この例では、ラベル付き Kubernetes API クライアントに TCP 443 のみを許可しています。API エンドポイント、TLS の信頼設定、認証情報、RBAC は別途設定してください。マネージドコントロールプレーンのネットワーク経路では送信元の identity が変わる場合があるため、ingress をクラスター全体に拡大するのではなく、実際のフロー identity を調査してください。
 
 ```yaml
 apiVersion: cilium.io/v2
@@ -761,11 +761,11 @@ spec:
         protocol: TCP
 ```
 
-## Calico Network Policy 拡張 {#calico-network-policy-extensions}
+## Calico Network Policy の拡張機能 {#calico-network-policy-extensions}
 
-ポリシー/Tier 例は Calico Open Source3.32.2 リソースに従います。`projectcalico.org/v3` には、対応する Calico API server または一致する `calicoctl` workflow が必要です。これは raw Kubernetes `crd.projectcalico.org/v1` storage API ではありません。適用前にインストール済み datastore/API を確認してください。順序付きの Calico action と Tier delegation は、加算的な Kubernetes NetworkPolicy API とは異なります。
+ポリシー/Tier の例は、Calico Open Source 3.32.2 のリソースに準拠しています。`projectcalico.org/v3` を使うには、サポート対象の Calico API server、または対応する `calicoctl` のワークフローが必要です。Kubernetes の生の `crd.projectcalico.org/v1` ストレージ API ではありません。適用前に、インストール済みの datastore/API を確認してください。Calico の順序付きアクションと Tier の委譲は、加算型の Kubernetes NetworkPolicy API とは異なります。
 
-現行の Open Source ドキュメントでは、[Istio/Dikastes application-layer integration](https://docs.tigera.io/calico/latest/network-policy/istio/app-layer-policy) も説明されています。HTTPMatch API には別のセットアップが必要で、Ingress Allow ルールをサポートします。以下の Calico 例は L3/L4 ポリシーを扱います。このレビューでは L7 統合をデプロイまたはテストしていません。
+現在の Open Source ドキュメントでは、[Istio/Dikastes のアプリケーション層連携](https://docs.tigera.io/calico/latest/network-policy/istio/app-layer-policy)についても説明されています。HTTPMatch API には別途セットアップが必要で、Ingress の Allow ルールをサポートします。以下の Calico の例は L3/L4 ポリシーを扱います。このレビューでは L7 連携をデプロイもテストもしていません。
 
 ### Calico NetworkPolicy
 
@@ -805,7 +805,7 @@ spec:
 
 ### GlobalNetworkPolicy
 
-これら 2 つの global resource は `production` namespace 内の workload のみを選択します。制約のない `selector: all()` は host endpoint にも影響する可能性があります。明示的な範囲と回復パスなしに cluster-wide deny を適用しないでください。Tier 内では低い `order` が先に評価されます。この例は Pod ベース DNS を許可し、それ以外は拒否ベースラインを提供します。レビュー済みアプリケーションフローを追加し、より上位 Tier の action を考慮してください。
+この2つのグローバルリソースは、`production` namespace 内のワークロードのみを選択します。制約のない `selector: all()` は host endpoint にも影響する可能性があります。明示的なスコープと復旧手順なしに、クラスター全体の拒否ポリシーを適用しないでください。Tier 内では、`order` の値が小さいものから評価されます。この例では Pod ベース DNS を許可し、それ以外には拒否のベースラインを設けています。確認済みのアプリケーション通信フローを追加し、上位 Tier のアクションを考慮してください。
 
 ```yaml
 apiVersion: projectcalico.org/v3
@@ -851,7 +851,7 @@ spec:
 
 ### NetworkSet
 
-NetworkSet selector はリソース名ではなく `metadata.labels` に一致します。最初の set は namespace-scoped です。blocked set は global で、以下の security-tier 例で使用されます。ここにあるすべての CIDR はドキュメント用範囲であり、レビュー済みの送信先に置き換える必要があります。Egress 例は、ラベル付き namespace-scoped set への TCP443 を許可します。DNS は別ルールです。
+NetworkSet のセレクターは、リソース名ではなく `metadata.labels` に一致します。最初のセットは namespace スコープです。ブロック対象のセットはグローバルで、以下の security-tier の例で使用されます。ここにあるすべての CIDR はドキュメント用の範囲であり、確認済みの宛先に置き換える必要があります。egress の例では、ラベル付きの namespace スコープのセットに対する TCP 443 を許可します。DNS は別のルールです。
 
 ```yaml
 apiVersion: projectcalico.org/v3
@@ -894,9 +894,9 @@ spec:
       - 443
 ```
 
-### Tier-Based ポリシー
+### Tier ベースのポリシー
 
-Tier は Enterprise のみではなく、参照している Calico Open Source release でも利用できます。選択する Tier は、ルールが action を実行しない場合、デフォルトで `Deny` になります。そのため deny-known-threats Tier は、無関係なトラフィックが後続のポリシーに到達できるよう、明示的に `defaultAction: Pass` を使用します。`Pass` は delegation であり、許可ではありません。アプリケーション Tier のポリシーを追加し、デプロイ前に最終 profile/default-tier の動作を確認してください。空の Tier を作成しても完全なアプリケーション隔離ポリシーにはなりません。 `global()` は `namespaceSelector` に指定し、別のラベルセレクターで GlobalNetworkSet を特定します。
+参照先の Calico Open Source リリースでは、Tier は Enterprise だけでなく利用可能です。選択対象の Tier では、いずれのルールも適用されない場合、デフォルトで `Deny` になります。そのため、deny-known-threats Tier では、無関係なトラフィックが後続のポリシーに進めるよう、`defaultAction: Pass` を明示的に指定しています。`Pass` は委譲であり、許可ではありません。`global()` は `namespaceSelector` に記述し、別のラベルセレクターで GlobalNetworkSet を指定します。アプリケーション Tier のポリシーを設定し、デプロイ前に最後の profile/デフォルト Tier の挙動を確認してください。空の Tier を作成するだけでは、アプリケーションの完全な隔離ポリシーにはなりません。
 
 ```yaml
 apiVersion: projectcalico.org/v3
@@ -970,11 +970,11 @@ spec:
 
 ## 設計パターン {#design-patterns}
 
-これらは**代替のポリシープロファイル**であり、同時に適用するバンドルではありません。`production` を再利用しても無関係な例が互換になるわけではありません。許可ルールが累積するからです。最初に namespace、workload ラベル、listen port、実際の DNS プロファイルを準備してください。例はローカルでスキーマ/意図を確認しており、クラスター上では実行していません。
+これらは**互いに代替となるポリシープロファイル**であり、すべてをまとめて適用するものではありません。namespace を `production` で統一しても、無関係な例同士の互換性が得られるわけではありません。それぞれの許可ルールが累積します。まず namespace、ワークロードのラベル、リスニングポート、実際の DNS プロファイルを準備してください。例はローカルでスキーマと意図を確認しましたが、クラスターでは実行していません。
 
 ### マイクロセグメンテーション
 
-このプロファイルは、frontend→API TCP8080 と API→database TCP5432 を両側で許可し、さらに DNS を許可します。Internet Egress や外部から frontend への Ingress は意図的に含みません。必要な場合は、承認済みの送信先 CIDR/port または認証済み Egress gateway プロファイルを追加してください。0.0.0.0/0 から RFC1918 を除外しても SaaS allowlist にはなりません。
+このプロファイルでは、frontend→API の TCP 8080 と API→database の TCP 5432 を両側で許可し、DNS も許可します。インターネットへの egress と、外部から frontend への ingress は意図的に含めていません。必要な場合は、承認済みの宛先 CIDR/ポート、または認証済み egress gateway のプロファイルを追加してください。0.0.0.0/0 から RFC1918 を除外しても、SaaS の許可リストにはなりません。
 
 ```yaml
 apiVersion: networking.k8s.io/v1
@@ -1094,9 +1094,9 @@ spec:
       port: 5432
 ```
 
-### Namespace 隔離
+### Namespace の隔離
 
-team profile には同じ team の Ingress **と Egress**、および DNS が含まれます。shared service には、加えて team-a を許可する送信先 Ingress と実際の TLS443 listener が必要です。namespace ラベルの管理を制限してください。team ラベルは独立した trust boundary ではありません。
+チームのプロファイルでは、同じチームからの ingress **および egress** に加えて、DNS も許可します。共有サービスではさらに、team-a を許可する宛先 ingress と、実際に待ち受ける TLS 443 リスナーが必要です。namespace ラベルの管理者を制限してください。チームラベルだけでは、独立した信頼境界になりません。
 
 ```yaml
 apiVersion: v1
@@ -1161,9 +1161,9 @@ spec:
       port: 443
 ```
 
-### Database 保護
+### データベースの保護
 
-`database` namespace が存在する必要があります。production caller と monitoring Pod には自身の Egress 許可が必要です。TCP5432 peer ルールは、想定する PostgreSQL replication transport だけを許可します。database 認証/TLS は別途構成してください。TCP9187 は別途インストールされた exporter を想定しています。
+`database` namespace が存在している必要があります。本番環境の呼び出し元と monitoring Pod には、それぞれ独自の egress 許可が必要です。TCP 5432 のピアルールが許可するのは、前提とした PostgreSQL レプリケーションの通信経路だけです。データベース認証/TLS は別途設定してください。TCP 9187 は、別途インストールした exporter を前提とします。
 
 ```yaml
 apiVersion: networking.k8s.io/v1
@@ -1228,9 +1228,9 @@ spec:
       port: 53
 ```
 
-### 3-Tier Architecture ポリシー
+### 3層アーキテクチャのポリシー
 
-client TLS を終端し、TCP80 で web Pod に到達できる、既存の `gateway-system/app=edge-proxy` workload を想定します。gateway の Egress ポリシーはこの namespace の範囲外です。data peer の Ingress と Egress では TCP5432/6379 を使用します。追加の replication/cluster-bus/backup port は選択する database に依存し、暗黙に含まれるものではありません。実際のデプロイでは PostgreSQL と Redis selector を分割してください。
+既存の `gateway-system/app=edge-proxy` ワークロードがクライアント TLS を終端し、TCP 80 で web Pod に接続できるものとします。gateway の egress ポリシーはこの namespace の範囲外です。data のピア ingress と egress では、TCP 5432/6379 を使用します。追加のレプリケーション/cluster-bus/バックアップ用ポートは、選択したデータベースによって異なり、ここでは指定されていません。実際のデプロイでは PostgreSQL と Redis のセレクターを分けてください。
 
 ```yaml
 apiVersion: networking.k8s.io/v1
@@ -1384,15 +1384,15 @@ spec:
 
 ---
 
-## Network Policies のテスト {#testing-network-policies}
+## ネットワークポリシーのテスト {#testing-network-policies}
 
-### netshoot によるテスト
+### netshoot を使ったテスト
 
-承認済みで、すでにプロビジョニングされた、固定 version の image とレビュー済み権限を持つ diagnostic Pod を使用してください。実際にポリシーを実行する source label/namespace/node placement を選択します。一般的なラベルなし Pod はアプリケーションを表しません。netshoot のプロビジョニングは workload を作成するため、Pod Security admission と競合することがあります。観測スクリプトの一部として固定の共有 `test-pod` 名を作成/削除しないでください。所有するテスト endpoint に対してのみ probe を実行してください。
+イメージを固定し、権限を確認したうえで、すでにプロビジョニング済みの承認済み診断 Pod を使用してください。ポリシーを実際に検証できるよう、送信元のラベル、namespace、ノード配置を選びます。一般的なラベルのない Pod は、アプリケーションを代表するものではありません。netshoot のプロビジョニングはワークロードを作成し、Pod Security admission と競合する可能性があります。観測用スクリプトで、固定名 `test-pod` の共有リソースを作成・削除しないでください。所有するテストエンドポイントに対してのみプローブを実行してください。
 
-### kubectl exec によるテスト
+### kubectl exec を使ったテスト
 
-context、namespace、既存 Pod、container を明示的に設定してください。DNS 成功は TCP 成功ではありません。connection refusal、unhealthy listener、TLS error、policy drop はそれぞれ異なる結果です。これらのコマンドは接続性だけをテストし、response body は出力しません。このレビュー中にクラスターで実行していません。
+コンテキスト、namespace、既存の Pod、コンテナを明示的に設定してください。DNS の成功は TCP 接続の成功を意味しません。接続拒否、リスナーの異常、TLS エラー、ポリシーによるドロップは、それぞれ異なる結果です。これらのコマンドは接続性のみをテストし、レスポンス本文を出力しません。このレビューではクラスターに対して実行していません。
 
 ```bash
 # Both Pods already exist in the approved test environment.
@@ -1406,13 +1406,13 @@ kubectl --context="$CONTEXT" -n "$NAMESPACE" exec "$ALLOW_POD" \
 
 ### Cilium Connectivity Test
 
-`cilium connectivity test` はテストリソースとトラフィックを作成します。read-only の status command ではありません。承認済みの隔離された cluster/namespace、互換性のある CLI と image、定義済みの外部送信先、および cleanup plan を使用してください。過去の test 名が存在すると想定するのではなく、インストール済み CLI のフィルターについて `cilium connectivity test --help` を参照してください。suite の成功は、すべてのアプリケーションポリシーまたは CNI chaining 機能を証明しません。
+`cilium connectivity test` はテスト用のリソースとトラフィックを生成します。読み取り専用のステータスコマンドではありません。承認済みの隔離クラスター/namespace、互換性のある CLI とイメージ、定義済みの外部宛先、クリーンアップ計画を用意してください。過去のテスト名が現在も存在すると想定せず、インストール済み CLI のフィルターは `cilium connectivity test --help` で確認してください。テストスイートに合格しても、すべてのアプリケーションポリシーや CNI chaining の機能が証明されるわけではありません。
 
 ### 自動テストスクリプト
 
-このスクリプトは、既存の 2 つの Pod で境界付き curl probe のみを実行します。cluster resource を作成または削除しません。`CONTEXT`、`NAMESPACE`、`ALLOW_POD`、`DENIED_POD`、`PROBE_CONTAINER`、および `/health` で終わる非 secret の `TARGET_URL` を設定してください。両 container に `sh` と `curl` が必要です。最初の Pod は、同じ送信先に対する既知の許可済み positive control です。このテストはアプリケーション health validation ではないため、HTTP error response もネットワーク到達可能性を確立します。
+このスクリプトは、既存の2つの Pod で範囲を限定した curl プローブを実行するだけです。クラスターリソースの作成や削除はしません。`CONTEXT`、`NAMESPACE`、`ALLOW_POD`、`DENIED_POD`、`PROBE_CONTAINER` と、末尾が `/health` のシークレットでない `TARGET_URL` を設定してください。両方のコンテナに `sh` と `curl` が必要です。最初の Pod は、同じ宛先への既知の許可済みポジティブコントロールです。このテストはアプリケーションのヘルスチェックではないため、HTTP エラーレスポンスでもネットワーク到達性が確認できます。
 
-Exit1 は、blocked subject が予期せず接続したことを意味します。exit2 は unknown/error、exit3 は裏付けが必要な timeout を意味します。timeout が自動的に PASS になることは**決してありません**。endpoint health、route、SG/NACL control を確認しつつ、正確な source/destination/port/time を CNI policy-drop verdict と関連付けてください。ローカル mock test によりライブ強制を主張するものではありません。
+終了コード 1 は、遮断対象への接続が予期せず成功したことを意味します。終了コード 2 は、不明またはエラー、終了コード 3 はタイムアウトであり、裏付けが必要です。タイムアウトが自動的に PASS になることは**ありません**。エンドポイントの状態、ルート、SG/NACL の制御を確認しつつ、正確な送信元/宛先/ポート/時刻と CNI のポリシードロップ判定を照合してください。ローカルのモックテストでは、実際の適用を確認したとは主張していません。
 
 ```bash
 #!/usr/bin/env bash
@@ -1460,13 +1460,13 @@ case "$denied" in
 esac
 ```
 
-## EKS の考慮事項 {#eks-considerations}
+## EKS に関する考慮事項 {#eks-considerations}
 
 ### Amazon VPC CNI と NetworkPolicy
 
-Amazon VPC CNI は有効化後に network policy をサポートします。現行 AWS guide では、標準および admin policy の両方に VPC CNI 1.21+、互換性のある EKS platform、Linux kernel 5.10+ が必要です。強制はサポート対象の EC2 Linux node に適用され、Fargate または Windows には適用されません。現在サポートされる EKS version を使用し、互換性のある add-on release を確認してください。upstream Kubernetes release から EKS サポートを推測しないでください。
+Amazon VPC CNI は有効化後にネットワークポリシーをサポートします。現在の AWS ガイドでは、標準ポリシーと管理者ポリシーの両方に VPC CNI 1.21 以降、互換性のある EKS プラットフォーム、Linux カーネル 5.10 以降が必要です。適用対象はサポート対象の EC2 Linux ノードであり、Fargate や Windows ではありません。現在サポートされている EKS バージョンを使用し、互換性のあるアドオンリリースを確認してください。上流の Kubernetes リリースから EKS のサポートを推測しないでください。
 
-**EKS-managed** VPC CNI add-on では、文書化された文字列 `"enableNetworkPolicy": "true"` を設定する際に既存の configuration を保持してください。以下はレビュー後に選択した cluster を変更しますが、add-on version はアップグレードしません。インストール済み version に互換性がない場合は停止し、最初に文書化された upgrade procedure に従ってください。
+**EKS 管理の** VPC CNI アドオンでは、既存の設定を保持しながら、ドキュメント記載の文字列 `"enableNetworkPolicy": "true"` を設定してください。以下は確認後に選択したクラスターを変更しますが、アドオンのバージョンはアップグレードしません。インストール済みのバージョンに互換性がない場合は中止し、まずドキュメント記載のアップグレード手順に従ってください。
 
 ```bash
 # Requires AWS CLI, kubectl and jq; use an approved test cluster.
@@ -1480,17 +1480,17 @@ jq -e '(.addon.configurationValues // "{}") | if . == "" then {} else fromjson e
 aws eks update-addon --cluster-name "$CLUSTER_NAME" --addon-name vpc-cni   --configuration-values file://vpc-cni-network-policy.json --resolve-conflicts PRESERVE
 ```
 
-rollout 前に update status と policy behavior を確認してください。`--resolve-conflicts PRESERVE` は replacement JSON document を自動でマージしません。この例では既存の value を明示的に引き継いでいます。recovery 用に snapshot を保持してください。Helm 所有のインストールでは、レビュー済み chart/values と `enableNetworkPolicy: true` を使用します。この managed-add-on command により所有権を取得しないでください。架空の `ENABLE_NETWORK_POLICY` environment variable を設定しても有効化手順ではありません。
+ロールアウトの前に、更新ステータスとポリシーの挙動を確認してください。`--resolve-conflicts PRESERVE` は置き換え用の JSON ドキュメントを自動でマージするものではありません。この例では既存の値を明示的に引き継いでいます。復旧に備えてスナップショットを保管してください。Helm 管理のインストールでは、確認済みの chart/values と `enableNetworkPolicy: true` を使用してください。このマネージドアドオンコマンドで所有権を取得しないでください。作り物の環境変数 `ENABLE_NETWORK_POLICY` を設定しても、有効化の手順にはなりません。
 
-標準 startup mode では、新しい Pod が policy をプログラムされるまで最初は許可されることがあります。`NETWORK_POLICY_ENFORCING_MODE=strict` は対象 Pod を拒否状態で開始し、DNS を含む完全な allow matrix を必要とします。これを変更すると workload が中断することがあります。controller-managed Pod は信頼できるテスト対象です。強制は primary Pod interface 上で行われるため、extra interface、IPv6-to-IPv4 Egress、host networking、NAT は個別に検査してください。同じ標準 policy を管理する 2 つの engine をインストールしたり、migration の近道として `aws-node` を削除したりしないでください。
+標準の起動モードでは、ポリシーが設定されるまで、新しい Pod が一時的に許可されることがあります。`NETWORK_POLICY_ENFORCING_MODE=strict` は対象 Pod を起動時から拒否状態にし、DNS を含む完全な許可マトリクスを必要とします。変更によってワークロードが中断する可能性があります。テスト対象にはコントローラー管理の Pod が適しています。適用対象は Pod のプライマリインターフェイスです。追加のインターフェイス、IPv6 から IPv4 への egress、host networking、NAT はそれぞれ別に確認してください。同じ標準ポリシーを管理するために2つのエンジンをインストールしたり、移行の近道として `aws-node` を削除したりしないでください。
 
-### EKS Enhanced Network Security Policies（2025 年 12 月）
+### EKS 拡張ネットワークセキュリティポリシー（2025年12月）
 
-> **発表**: December 15, 2025 · [出典](https://aws.amazon.com/about-aws/whats-new/2025/12/amazon-eks-enhanced-network-security-policies/)
+> **発表日**: 2025年12月15日 · [出典](https://aws.amazon.com/about-aws/whats-new/2025/12/amazon-eks-enhanced-network-security-policies/)
 
-この機能は実在しますが、resource は **`networking.k8s.aws/v1alpha1`** を使用します。`ClusterNetworkPolicy` は cluster scoped で、必須の `tier` があります。DNS ベース Egress は、以下の namespace 例では `ApplicationNetworkPolicy` を使用します。EC2 Linux 上の標準/admin VPC CNI policy サポートは、すべての compute mode がサポートされることを意味しません。DNS rule は、mixed cluster を含む **Auto Mode で起動された EC2 instance** でのみ強制されます。
+この機能は実在しますが、リソースには **`networking.k8s.aws/v1alpha1`** を使用します。`ClusterNetworkPolicy` はクラスターをスコープとし、必須の `tier` を持ちます。以下の namespace の例では、DNS ベースの egress に `ApplicationNetworkPolicy` を使用します。EC2 Linux で標準/管理者向け VPC CNI ポリシーがサポートされていても、すべてのコンピュートモードで使えるわけではありません。DNS ルールが適用されるのは、混在クラスターの場合も含め、**Auto Mode で起動した EC2 インスタンス**のみです。
 
-**Auto Mode の前提条件:** 以下の policy を適用する前に Network Policy Controller を有効化してください。EKS-managed `vpc-cni` add-on の更新は別のパスであり、pure Auto Mode cluster の policy enforcement は有効になりません。必要な設定は ConfigMap `kube-system/amazon-vpc-cni` の `data.enable-network-policy-controller: "true"` です。以下の workflow は merge patch で他の ConfigMap data を保持し、不在の場合だけ作成し、read または write に失敗すると停止します。実行前に cluster context と既存 configuration をレビューしてください。
+**Auto Mode の前提条件:** 以下のポリシーを適用する前に、Network Policy Controller を有効にしてください。EKS 管理の `vpc-cni` アドオンを更新する方法は別の経路であり、Auto Mode のみのクラスターでポリシー適用を有効にするものではありません。必要な設定は ConfigMap `kube-system/amazon-vpc-cni` の `data.enable-network-policy-controller: "true"` です。以下のワークフローは、merge patch で ConfigMap のほかのデータを保持し、存在しない場合にのみ作成し、読み取りまたは書き込みに失敗した場合は停止します。実行前にクラスターのコンテキストと既存の設定を確認してください。
 
 ```bash
 set -euo pipefail
@@ -1506,9 +1506,9 @@ kubectl get configmap amazon-vpc-cni -n kube-system -o json \
   | jq -e '.data["enable-network-policy-controller"] == "true"'
 ```
 
-有効化後、対応する `PolicyEndpoints` object を検査し、選択した Auto Mode node で許可/拒否両方のトラフィックをテストしてください。保存済み flag または受理された policy object は、強制の証明ではありません。[Auto Mode network policy setup](https://docs.aws.amazon.com/eks/latest/userguide/auto-net-pol.html) を参照してください。このドキュメント監査では cluster enforcement test を実行していません。
+有効化後、対応する `PolicyEndpoints` オブジェクトを調べ、選択した Auto Mode ノードで許可・拒否の両方のトラフィックをテストしてください。設定フラグが保存されたことや、ポリシーオブジェクトが受け付けられたことは、適用の証明ではありません。[Auto Mode のネットワークポリシー設定](https://docs.aws.amazon.com/eks/latest/userguide/auto-net-pol.html)を参照してください。このドキュメント監査では、クラスターでの適用テストを実施していません。
 
-この Admin-tier 例は、同じ namespace の Pod を含め、namespace selector で選択した Pod から `isolated-demo` への受信トラフィックを拒否します。完全な external/host-network firewall や DNS allow policy ではありません。Admin Deny は namespace NetworkPolicy で上書きできません。他の action を追加する前に、実際にインストールされた CRD をレビューしてください。現行 upstream AWS controller schema では許可 action を `Accept` と呼びますが、user-guide prose では “Allow” を使用しています。
+この Admin Tier の例では、namespace で選択した Pod から `isolated-demo` への着信トラフィックを拒否します。これには同じ namespace 内の Pod も含まれます。外部/host-network の完全なファイアウォールでも、DNS 許可ポリシーでもありません。Admin Deny は namespace NetworkPolicy では上書きできません。ほかのアクションを追加する前に、実際にインストールされている CRD を確認してください。現在の上流 AWS コントローラーのスキーマでは許可アクションを `Accept` と記載していますが、ユーザーガイドの説明文では「Allow」と表記されています。
 
 ```yaml
 apiVersion: networking.k8s.aws/v1alpha1
@@ -1530,7 +1530,7 @@ spec:
         matchLabels: {}
 ```
 
-FQDN 例は `production` 内の `app=backend` を選択します。**`10.100.0.10/32` を cluster の実際の Auto Mode CoreDNS IP に置き換えてください**。これは Service CIDR の network address に 10 を足した値です（IPv6 では `::a/128`）。pure Auto Mode CoreDNS は node 上で実行されます。通常の CoreDNS Pod selector と互換的に入れ替えることはできません。TCP と UDP の両方の DNS を許可してください。その namespace の NetworkPolicy と衝突しない一意な resource 名を使用してください。
+FQDN の例では `production` 内の `app=backend` を選択します。**`10.100.0.10/32` は、クラスターで実際に使用する Auto Mode CoreDNS IP に置き換えてください**。これは Service CIDR のネットワークアドレスに 10 を加えた値です（IPv6 では `::a/128`）。Auto Mode 単独の CoreDNS はノード上で実行されるため、従来型 CoreDNS Pod のセレクターとは置き換えられません。TCP と UDP の両方で DNS を許可してください。その namespace の NetworkPolicy と名前が重複しない、一意のリソース名を使用してください。
 
 ```yaml
 apiVersion: networking.k8s.aws/v1alpha1
@@ -1561,15 +1561,15 @@ spec:
       port: 443
 ```
 
-DNS proxy は許可された answer とその TTL を観測し、続いて data path が学習した destination IP/port を許可します。これは SaaS account を認証したり、peer の HTTP identity を証明したりするものではありません。shared IP と DNS behavior にはテストが必要です。TLS certificate verification、application authorization、route、Route 53 DNS Firewall rule は引き続き関連します。他の適用可能な policy と直接 backend path をまとめてレビューする必要があります。
+DNS プロキシは許可された応答と TTL を監視し、データパスは学習した宛先 IP/ポートを許可します。これによって SaaS アカウントが認証されるわけでも、HTTP のピア identity が証明されるわけでもありません。共有 IP と DNS の挙動はテストが必要です。TLS 証明書の検証、アプリケーション認可、ルート、Route 53 DNS Firewall のルールも引き続き関係します。適用されるほかのポリシーやバックエンドへの直接経路も併せて確認してください。
 
-[AWS NetworkPolicy](https://docs.aws.amazon.com/eks/latest/userguide/cni-network-policy.html) · [Configuration](https://docs.aws.amazon.com/eks/latest/userguide/cni-network-policy-configure.html) · [Auto Mode policies](https://docs.aws.amazon.com/eks/latest/userguide/auto-net-pol.html)
+[AWS NetworkPolicy](https://docs.aws.amazon.com/eks/latest/userguide/cni-network-policy.html) · [設定](https://docs.aws.amazon.com/eks/latest/userguide/cni-network-policy-configure.html) · [Auto Mode のポリシー](https://docs.aws.amazon.com/eks/latest/userguide/auto-net-pol.html)
 
-### Pod の Security Groups
+### Pod 用セキュリティグループ
 
-この binding 例は、EKS VPC Resource Controller、その **cluster-role** 権限、対応する trunking-compatible EC2 Linux node、およびレビュー済み VPC CNI configuration を想定しています。現行 AWS guide では Windows と EKS Auto Mode を対象外としています。Fargate は別の Pod-SG model を使用しており、security group を持つだけで VPC-CNI NetworkPolicy support を得るわけではありません。owner を通じ、新しい一致 workload Pod に binding を適用してください。既存 Pod は自動で retrofit されません。
+このバインディング例は、EKS VPC Resource Controller、その**クラスターのロール**に付与された権限、trunking 対応のサポート対象 EC2 Linux ノード、確認済みの VPC CNI 設定を前提とします。現在の AWS ガイドでは Windows と EKS Auto Mode は対象外です。Fargate には別の Pod-SG モデルがあり、セキュリティグループがあるだけで VPC-CNI NetworkPolicy のサポートが得られるわけではありません。所有者を通じて、新規に作成する対象ワークロードの Pod にバインディングを適用してください。既存の Pod に自動で適用し直されることはありません。
 
-Calico と Pod SG を併用する場合、AWS は `POD_SECURITY_GROUP_ENFORCING_MODE=standard` を持つ VPC CNI1.11.0+ を文書化しています。その最小値を推奨 version とみなすのではなく、現行 CNI requirement も使用してください。standard-mode の external SNAT では Pod SG ではなく node SG を使用することがあります。正確な path を確認してください。以前の bare PostgreSQL Pod には credentials/storage がなく、機能する database deployment ではありませんでした。
+Calico と Pod SG を併用する場合、AWS は VPC CNI 1.11.0 以降と `POD_SECURITY_GROUP_ENFORCING_MODE=standard` を文書化しています。この最小バージョンを推奨バージョンと見なさず、現在の CNI 要件にも従ってください。標準モードの外部 SNAT では、Pod SG の代わりにノード SG が使われることがあります。実際の経路を確認してください。以前の単純な PostgreSQL Pod には認証情報とストレージがなく、機能するデータベースデプロイではありませんでした。
 
 ```yaml
 # Binding example only: use an existing reviewed security group.
@@ -1587,7 +1587,7 @@ spec:
       - sg-0123456789abcdef0
 ```
 
-Terraform fragment は、レビュー済みの 1 つの app SG から DB Ingress を許可し、新規 Egress connection は開始しません。stateful return traffic は SG tracking により許可されます。必要な DNS、replication、backup、external Egress のみを個別に追加してください。variable は既存 operator input です。Terraform plan/apply は実行していません。
+Terraform の断片では、確認済みのアプリケーション SG 1つからの DB ingress を許可し、新たな egress 接続は開始しません。SG のステートフルな追跡によって、戻りトラフィックは許可されます。必要な DNS、レプリケーション、バックアップ、外部 egress は別途追加してください。変数は既存の運用入力であり、Terraform の plan/apply は実行していません。
 
 ```hcl
 # Fragment for an existing reviewed Terraform configuration.
@@ -1607,7 +1607,7 @@ resource "aws_security_group" "database_pods" {
 
 ### VPC レベルの制御と NetworkPolicy の組み合わせ
 
-NetworkPolicy、実際に適用された SG、NACL はすべて、該当パスを許可する必要があります。この Ingress 専用 NetworkPolicy は database Egress を制限しません。選択した Egress profile と source-Pod Egress を追加してください。複数の SG はその許可を結合します。NACL は**ステートレス**です。したがって、inbound5432 を許可する subnet rule には、client の ephemeral port への一致する return path と、client subnet 上の適切な rule が必要です。以下の fragment は完全にレビュー済みの ACL rule set を置き換えるものではありません。
+NetworkPolicy、実際に適用された SG、NACL のすべてが、該当する経路を許可する必要があります。この ingress のみの NetworkPolicy は、データベースの egress を制限しません。選択した egress プロファイルと送信元 Pod の egress を追加してください。複数の SG は、それぞれの許可ルールを組み合わせます。NACL は**ステートレス**です。そのため、受信 5432 を許可するサブネットルールには、クライアントのエフェメラルポートへの対応する戻り経路と、クライアント側サブネットの適切なルールが必要です。以下の断片は、レビュー済みの完全な ACL ルールセットの代わりにはなりません。
 
 ```yaml
 apiVersion: networking.k8s.io/v1
@@ -1657,14 +1657,14 @@ resource "aws_network_acl_rule" "database_return" {
 
 ### EKS での Cilium の使用
 
-**AWS VPC CNI chaining** を選択するか、別途設計した完全な CNI/IPAM migration を選択してください。chaining mode では AWS VPC CNI が ENI/IPAM responsibility を維持し、Cilium が datapath を接続します。`aws-node` を保持してください。削除は installation shortcut ではありません。既存 add-on/Helm owner をレビューし、重複する policy-enforcement engine を避けてください。chaining policy が適用される前に既存 Pod の制御された再作成が必要です。中断と rollback を計画してください。
+**AWS VPC CNI chaining** か、別途設計した完全な CNI/IPAM 移行のいずれかを選択してください。chaining モードでは AWS VPC CNI が ENI/IPAM の役割を維持し、Cilium がデータパスを追加します。`aws-node` は保持してください。削除はインストールの近道ではありません。既存のアドオン/Helm の管理者を確認し、ポリシー適用エンジンが重複しないようにしてください。chaining ポリシーを適用するには、既存 Pod を管理された形で再作成する必要があります。停止とロールバックを計画してください。
 
-公式の1.20.3 chaining guide はこれらの value を提供していますが、L7/IPsec の制限も文書化しています。古い例示 output を含みますが、それらは現在の EKS environment の validation ではありません。chart repository/package を準備し、provenance を確認してから render してください。
+公式の 1.20.6 chaining ガイドには以下の値が記載されていますが、L7/IPsec の制限についても説明されています。ガイドには古い参考出力が含まれますが、それは現在の EKS 環境の検証にはなりません。まず chart リポジトリ/パッケージを準備し、来歴を確認してからレンダリングしてください。
 
 ```bash
 # Render locally after verifying the official chart/package provenance.
 # Rendering alone does not change a cluster or validate a migration.
-helm template cilium cilium/cilium --version 1.20.3 \
+helm template cilium cilium/cilium --version 1.20.6 \
   --namespace kube-system \
   --set cni.chainingMode=aws-cni \
   --set cni.exclusive=false \
@@ -1672,21 +1672,21 @@ helm template cilium cilium/cilium --version 1.20.3 \
   --set routingMode=native > cilium-reviewed.yaml
 ```
 
-[AWS VPC CNI chaining — Cilium 1.20.3](https://docs.cilium.io/en/stable/installation/cni-chaining-aws-cni/)
+[AWS VPC CNI chaining（Cilium 1.20.6）](https://docs.cilium.io/en/stable/installation/cni-chaining-aws-cni/)
 
 ## 可視化ツール {#visualization-tools}
 
 ### Cilium Network Policy Editor
 
-policy editor は policy の作成に役立ちます。**Hubble UI は観測された service flow を可視化します**。これらは異なるツールです。Hubble/UI の有効化は cluster configuration を変更するため、installation owner が実施すべきです。既にインストールされ、認証済みの Hubble service がある場合は、既存 service を検査して local port-forward を使用してください。debugging shortcut として UI を公開しないでください。
+ポリシーエディターはポリシーの作成を支援し、**Hubble UI は観測されたサービスフローを可視化**します。これらは別のツールです。Hubble/UI の有効化はクラスター設定を変更するため、インストールの管理者が実施してください。認証済みの Hubble サービスがすでにインストールされている場合は、既存サービスを調べてローカルのポートフォワードを使用します。デバッグの近道として UI をインターネットに公開しないでください。
 
 ```bash
 kubectl --context="$CONTEXT" -n kube-system port-forward --address=127.0.0.1 svc/hubble-ui 12000:80
 ```
 
-### Cilium Policy Verdict Check
+### Cilium のポリシー判定の確認
 
-認証済み Hubble connection を使用してください。`DROPPED` には policy 以外の理由も含まれます。drop reason、endpoint identity、time、direction を検査してください。ある地点での `FORWARDED` 観測は end-to-end delivery の保証ではありません。
+認証済み Hubble 接続を使用してください。`DROPPED` には、ポリシー以外の理由も含まれます。ドロップ理由、エンドポイントの identity、時刻、方向を確認してください。ある地点で `FORWARDED` と観測されたことは、エンドツーエンドで配送された保証にはなりません。
 
 
 ```bash
@@ -1703,15 +1703,15 @@ hubble observe --output json | jq '.flow.verdict'
 
 ### Calico Enterprise UI
 
-Enterprise management UI には licensed product と実際の service/TLS/authentication configuration が必要です。Calico Open Source により自動でインストールされるものではありません。forwarding 前にインストール済み service name/port と access policy を検査してください。すべての installation に `cnx-manager` が存在すると想定しないでください。
+Enterprise 管理 UI には、ライセンス対象製品と、実際のサービス/TLS/認証設定が必要です。Calico Open Source をインストールしても自動でインストールされるものではありません。ポートフォワードの前に、インストール済みのサービス名/ポートとアクセス制御を確認してください。どのインストールにも `cnx-manager` が存在するとは限りません。
 
-### Network Policy 可視化ツール
+### ネットワークポリシーの可視化ツール
 
-Kubernetes policy selector/rule の検査には `kubectl get networkpolicy -n <namespace>` と `kubectl describe networkpolicy <name> -n <namespace>` を使用し、強制の検査にはインストール済み engine の認証済み flow tool を使用してください。third-party viewer/plugin の可用性と flag は、その project の current release に対して確認する必要があります。YAML だけの graph では dataplane enforcement を証明できません。
+`kubectl get networkpolicy -n <namespace>` と `kubectl describe networkpolicy <name> -n <namespace>` を使って Kubernetes ポリシーのセレクター/ルールを確認し、インストール済みエンジンの認証済みフローツールで適用状況を調べてください。サードパーティ製ビューアー/プラグインの提供状況とフラグは、そのプロジェクトの現行リリースで確認する必要があります。YAML だけから生成したグラフでは、データプレーンで適用されていることを証明できません。
 
-### Kube-hunter による Security Testing
+### Kube-hunter によるセキュリティテスト
 
-kube-hunter は cluster exposure/security scanner であり、NetworkPolicy の allow/deny verifier ではありません。その scan は intrusive traffic を生成する可能性があります。明示的に承認された target/scope と、レビュー済み release/image を使用してください。一般的な policy tutorial から、固定されていない scanner を live namespace にデプロイしないでください。このレビューでは scanner を実行していません。
+kube-hunter は、クラスターの露出/セキュリティを調べるスキャナーであり、NetworkPolicy の許可/拒否を検証するツールではありません。スキャンは侵襲的なトラフィックを生成する可能性があります。明示的に承認された対象/スコープと、確認済みのリリース/イメージを使用してください。一般的なポリシーチュートリアルに従って、イメージを固定していないスキャナーを稼働中の namespace にデプロイしないでください。このレビューではスキャナーを実行していません。
 
 ## ベストプラクティス
 
@@ -1785,7 +1785,7 @@ spec:
 
 ### 4. 定期的なポリシー監査
 
-この read-only inventory は、namespace 全体の空の許可ベースラインを Ingress と Egress で個別に一覧化します。空の `[]` と欠落した rule array を処理しますが、rule `{}` はトラフィックを許可するため、拒否ベースラインではありません。API/authorization error は、ポリシーゼロとして表示されるのではなく失敗します。リストされた baseline は**隔離の証明ではありません**。他の allow rule、extension policy、対象外 Pod、CNI state は引き続きレビューが必要です。
+この読み取り専用インベントリでは、namespace 全体を対象とする空の許可ベースラインを ingress と egress に分けて一覧表示します。空の `[]` とルール配列の欠落の両方を処理します。一方、ルール `{}` はトラフィックを許可するため、拒否ベースラインではありません。API/認可エラーが発生した場合、ポリシー数をゼロとして扱わず処理に失敗します。ベースラインが一覧に表示されても、**隔離の証明にはなりません**。ほかの許可ルール、拡張ポリシー、対象外の Pod、CNI の状態も確認する必要があります。
 
 ```bash
 #!/usr/bin/env bash
@@ -1831,25 +1831,25 @@ jq -n --slurpfile ns "$work/namespaces.json" --slurpfile np "$work/policies.json
 
 ## NetworkPolicy と境界検査の連携
 
-NetworkPolicy は、対応する CNI を通じて Pod 間の接続を制御しますが、WAF や中央ファイアウォールへの経路をすべて構成するものではありません。同一ノード内、VPC 内、PrivateLink、ピアリング、IPv6 のトラフィックが自動的に中央 TGW 検査を通ると想定しないでください。
+NetworkPolicy はサポート対象の CNI を通じて Pod 間の接続を制御しますが、あらゆる WAF や中央ファイアウォール経由の経路を作るわけではありません。同一ノード、VPC 内、PrivateLink、ピアリング、IPv6 のトラフィックが自動的に中央の TGW 検査を通過すると想定しないでください。
 
-公開アプリケーションは [WAF/オリジン保護](./14-waf-edge-api-security.md) に、アウトバウンドまたは VPC 間のトラフィックは [Palo Alto/Fortinet](./15-ngfw-paloalto-fortinet.md) と [GWLB/GENEVE](./16-gwlb-geneve-inspection.md) に接続します。Pod/ノードの SNAT とリクエスト/レスポンスのタプルを確認し、ポリシーの結果とアプライアンス経由の経路を分けてテストしてください。Webhook と Secret 権限の調査については、[Defense in Depth and Incident Response](./13-defense-in-depth-incident-response.md) を参照してください。
+パブリックアプリケーションは[WAF/オリジン保護](./14-waf-edge-api-security.md)に、アウトバウンド/VPC 間トラフィックは[Palo Alto/Fortinet](./15-ngfw-paloalto-fortinet.md)および[GWLB/GENEVE](./16-gwlb-geneve-inspection.md)に接続してください。Pod/ノードの SNAT とリクエスト/レスポンスのタプルを確認し、ポリシーの結果とアプライアンスの通過を別々にテストしてください。webhook と Secret 権限の調査については、[多層防御とインシデント対応](./13-defense-in-depth-incident-response.md)を参照してください。
 
 ## まとめ
 
-Kubernetes Network Policies は、cluster 内の Pod 通信を制御する中核的な security mechanism です。
+Kubernetes NetworkPolicy は、クラスター内の Pod 間通信を制御するための中核的なセキュリティ機構です。
 
-1. **基本 NetworkPolicy**: Namespace-scoped で、podSelector/namespaceSelector/ipBlock をサポート
-2. **Cilium 拡張**: L7 policy、DNS FQDN ベース policy、cluster-wide policy
-3. **Calico 拡張**: GlobalNetworkPolicy、NetworkSet、Tier-based policy
-4. **EKS の考慮事項**: VPC CNI NetworkPolicy activation、Pod の Security Groups、ClusterNetworkPolicy、DNS（FQDN）ベース Egress control
+1. **基本的な NetworkPolicy**: namespace スコープで、podSelector/namespaceSelector/ipBlock をサポート
+2. **Cilium の拡張機能**: L7 ポリシー、DNS FQDN ベースのポリシー、クラスター全体のポリシー
+3. **Calico の拡張機能**: GlobalNetworkPolicy、NetworkSet、Tier ベースのポリシー
+4. **EKS に関する考慮事項**: VPC CNI NetworkPolicy の有効化、Pod 用セキュリティグループ、ClusterNetworkPolicy、DNS（FQDN）ベースの egress 制御
 
 ### 推奨事項
 
-- すべての production namespace にデフォルト拒否ポリシーを適用する
+- すべての本番 namespace にデフォルト拒否ポリシーを適用する
 - 最小権限の原則に従い、必要なトラフィックだけを許可する
-- 定期的なポリシー監査とテストを行う
-- L7 policy が必要な場合は Cilium を検討する
+- ポリシーを定期的に監査し、テストする
+- L7 ポリシーが必要な場合は Cilium を検討する
 
 ---
 
@@ -1858,9 +1858,9 @@ Kubernetes Network Policies は、cluster 内の Pod 通信を制御する中核
 - [Kubernetes Network Policies 公式ドキュメント](https://kubernetes.io/docs/concepts/services-networking/network-policies/)
 - [Cilium Network Policy ドキュメント](https://docs.cilium.io/en/stable/security/policy/index.html)
 - [Calico Network Policy ドキュメント](https://docs.tigera.io/calico/latest/reference/resources/networkpolicy)
-- [EKS Security Best Practices - Network Security](https://docs.aws.amazon.com/eks/latest/best-practices/network-security.html)
-- [Amazon EKS Enhanced Network Security Policies (2025-12-15)](https://aws.amazon.com/about-aws/whats-new/2025/12/amazon-eks-enhanced-network-security-policies/)
+- [EKS セキュリティのベストプラクティス - ネットワークセキュリティ](https://docs.aws.amazon.com/eks/latest/best-practices/network-security.html)
+- [Amazon EKS 拡張ネットワークセキュリティポリシー（2025-12-15）](https://aws.amazon.com/about-aws/whats-new/2025/12/amazon-eks-enhanced-network-security-policies/)
 
-- [EKS Pod security groups](https://docs.aws.amazon.com/eks/latest/userguide/security-groups-for-pods.html)
+- [EKS Pod セキュリティグループ](https://docs.aws.amazon.com/eks/latest/userguide/security-groups-for-pods.html)
 - [Calico Tier](https://docs.tigera.io/calico/latest/reference/resources/tier)
 - [Calico NetworkSet](https://docs.tigera.io/calico/latest/reference/resources/networkset)

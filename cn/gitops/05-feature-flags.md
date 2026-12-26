@@ -1,30 +1,30 @@
 # 功能标志与 OpenFeature
 
-> **审查基线**：flagd 0.16.3、OpenFeature Operator 0.9.3；各 SDK 示例中固定了 SDK 版本
-> **最后更新**：2026年9月11日
+> **评审基线**：flagd 0.16.3、OpenFeature Operator 0.9.4、Flagger 1.45.0；SDK 版本在各自示例中固定
+> **最后更新**：2026年12月19日
 
-功能标志将代码部署与运行时功能曝光分开。本指南介绍 OpenFeature、flagd、Kubernetes Operator 配置、SDK 集成和 GitOps 工作流。变更效果取决于同步和消费者状态，不能保证即时回滚。
+功能标志将代码部署与运行时功能开放分离。本指南介绍 OpenFeature、flagd、Kubernetes Operator 配置、SDK 集成和 GitOps 工作流。变更取决于同步情况和使用者状态；它们不能保证立即回滚。
 
-验证范围：四个 SDK 示例均在本地文件模式下编译/运行。在隔离测试网络中检查了原生 flagd HTTP 求值和 Prometheus 指标。Helm、Kustomize、schema 和脚本也经过检查。这些验证不涵盖真实 EKS 部署、应用程序镜像、每一种 RPC/TLS 路径或生产负载。请根据实际环境调整部署 URL、镜像和策略。
+验证范围：四个 SDK 示例均在本地文件模式下编译/运行。在隔离的测试网络中检查了 flagd 原生 HTTP 评估和 Prometheus 指标。也检查了 Helm、Kustomize、数据模式和脚本。这些验证不涵盖真实 EKS 部署、应用镜像、所有 RPC/TLS 路径或生产负载。请根据实际环境调整部署 URL、镜像和策略。
 
 ---
 
 ## 目录
 
-- [概述和学习目标](#overview-and-learning-objectives)
+- [概述与学习目标](#overview-and-learning-objectives)
 - [OpenFeature 架构](#openfeature-architecture)
-- [Kubernetes 上的 flagd](#flagd-on-kubernetes)
+- [在 Kubernetes 上运行 flagd](#flagd-on-kubernetes)
 - [OpenFeature Operator](#openfeature-operator)
-- [应用程序集成](#application-integration)
-- [Canary 发布与功能标志组合](#canary-release-and-feature-flag-combination)
+- [应用集成](#application-integration)
+- [金丝雀发布与功能标志组合](#canary-release-and-feature-flag-combination)
 - [GitOps 集成](#gitops-integration)
 - [可观测性](#observability)
-- [生产最佳实践](#production-best-practices)
+- [生产环境最佳实践](#production-best-practices)
 - [参考资料](#references)
 
 ---
 
-## 概述和学习目标 {#overview-and-learning-objectives}
+## 概述与学习目标
 
 ### 学习目标
 
@@ -33,14 +33,14 @@
 - 说明功能标志在渐进式交付和持续部署中的作用
 - 比较功能标志平台，并为你的环境选择合适的工具
 - 使用 OpenFeature Operator 在 Kubernetes 上部署 flagd
-- 在 Go、Java、Python 和 Node.js 应用程序中集成 OpenFeature SDK
-- 将功能标志与 Canary 发布结合，制定更精细的推出策略
-- 通过 GitOps 工作流以代码方式管理功能标志配置
-- 使用 Prometheus 和 Grafana 监控标志求值
+- 在 Go、Java、Python 和 Node.js 应用中集成 OpenFeature SDK
+- 将功能标志与金丝雀发布结合，采用更精细的发布策略
+- 通过 GitOps 工作流将功能标志配置作为代码管理
+- 使用 Prometheus 和 Grafana 监控标志评估
 
 ### 什么是功能标志？
 
-功能标志（也称功能切换或功能开关）是一种无需部署新代码即可在运行时启用或禁用功能的机制。核心思路很简单：用检查标志值的条件语句包装一段代码路径，并从外部控制该值。
+功能标志（也称为功能开关或功能切换）是一种机制，可以让你在运行时启用或禁用功能，而无需部署新代码。其核心思想很简单：用检查标志值的条件语句包裹一段代码路径，并从外部控制该值。
 
 ```
 if featureEnabled("new-checkout"):
@@ -53,81 +53,81 @@ else:
 
 | 类别 | 用途 | 生命周期 | 示例 |
 |----------|---------|----------|---------|
-| **发布标志** | 将部署与发布解耦 | 数天至数周 | 开发期间将尚未完成的功能隐藏在标志后面 |
-| **实验标志** | A/B 测试和数据驱动决策 | 数周至数月 | 向 10% 的用户展示定价页的 B 变体 |
-| **运维标志** | 运维控制和熔断器 | 长期 | 关闭非关键下游依赖的开关 |
+| **发布标志** | 将部署与发布解耦 | 数天至数周 | 开发期间用标志隐藏尚未完成的功能 |
+| **实验标志** | A/B 测试和数据驱动决策 | 数周至数月 | 向 10% 的用户展示定价页面的 B 版本 |
+| **运维标志** | 运维控制和熔断 | 长期 | 用于非关键下游依赖的紧急关闭开关 |
 | **权限标志** | 权益和访问控制 | 长期 | 仅向付费客户启用高级功能 |
 
-功能曝光不能替代身份验证或授权。被禁用的代码仍可能存在于镜像中；功能标志不是密钥存储，也不是访问控制边界。
+功能开放不能替代身份验证或授权。禁用的代码仍可能存在于镜像中；标志不是机密存储，也不是访问控制边界。
 
 ### 渐进式交付中的功能标志
 
-渐进式交付通过精细控制哪些用户在何时看到新功能，扩展了持续交付。功能标志是这一模式的重要构件：
+渐进式交付通过增加对新功能向哪些用户开放、何时开放的精细控制，扩展了持续交付。功能标志是这一模式的重要构建模块：
 
-![工作负载推出与运行时功能曝光是两种独立控制。](../.gitbook/assets/en-gitops-05-feature-flags-0.png)
+![工作负载发布与运行时功能开放是彼此独立的控制。](../.gitbook/assets/en-gitops-05-feature-flags-0.png)
 
 [🔍 查看交互式图表](https://www.atomai.click/kubernetes-docs/archmaps/en-gitops-05-feature-flags-0.html)
 
-代码部署仍遵循工作负载部署策略，例如滚动更新。功能标志单独控制应用程序选择哪种行为。这与流量拆分方式（如 Canary 部署）有本质区别；流量拆分决定请求命中哪个 Pod 版本。两种技术可以互补，详见[Canary 发布与功能标志组合](#canary-release-and-feature-flag-combination)。
+代码仍遵循工作负载部署策略，例如滚动更新。功能标志则单独控制选择哪种应用行为。这与流量拆分方法（如金丝雀部署）有本质区别；后者控制请求命中哪个版本的 Pod。这两种技术相辅相成，详见[金丝雀发布与功能标志组合](#canary-release-and-feature-flag-combination)一节。
 
 ### 功能标志工具比较
 
-应结合评估管理功能、运行时求值和特定语言的 Provider 支持情况。Provider 可用并不代表不同语言拥有相同的 Hook、事件或定向语义。定价和合同功能请查阅厂商当前文档；此处侧重集成和运维责任。
+应综合评估管理功能、运行时评估和特定语言的 Provider 支持。某种语言有可用的 Provider，并不意味着不同语言中的钩子、事件或定向语义完全相同。有关定价和合同功能，请查阅供应商的最新文档；本比较侧重于集成和运维责任。
 
 | 工具 | 作用 | 集成和运维检查 |
 |------|------|------------------------------------|
-| flagd | 自行管理求值和规则同步 | 配置来源、RPC/进程内模式、Operator、可用性和可观测性 |
-| [LaunchDarkly](https://launchdarkly.com/docs/sdk/openfeature) | 托管功能标志服务 | 检查各语言 Provider、上下文/事件映射及底层 SDK 能力 |
-| [Flagsmith](https://docs.flagsmith.com/integrating-with-flagsmith/openfeature) | 托管或自托管标志平台 | 检查服务器端与 Web Provider 的差异及语言覆盖范围 |
-| [Harness FME](https://github.com/harness/developer-hub/tree/main/docs/feature-management-experimentation) | 功能管理和实验 | 检查现有 Split 设置的迁移、Provider 和实验数据集成 |
-| [Unleash](https://github.com/Unleash/unleash-openfeature-node-provider) | 由 Unleash SDK 支持的 Provider 生态 | 检查上下文转换、粘性和可选功能；Node Provider 未实现 tracking API |
+| flagd | 自行管理的评估与规则同步 | 配置数据源、RPC/进程内模式、Operator、可用性和可观测性 |
+| [LaunchDarkly](https://launchdarkly.com/docs/sdk/openfeature) | 托管功能标志服务 | 检查各语言的 Provider、上下文/事件映射以及底层 SDK 功能 |
+| [Flagsmith](https://docs.flagsmith.com/integrating-with-flagsmith/openfeature) | 托管或自托管标志平台 | 检查服务器端/网页端 Provider 的差异及语言覆盖范围 |
+| [Harness FME](https://github.com/harness/developer-hub/tree/main/docs/feature-management-experimentation) | 功能管理与实验 | 检查从现有 Split 配置迁移的方式、Provider 和实验数据集成 |
+| [Unleash](https://github.com/Unleash/unleash-openfeature-node-provider) | 基于 Unleash SDK 的 Provider 生态系统 | 检查上下文转换、粘性和可选功能；Node Provider 未实现跟踪 API |
 
-本指南直接验证了 flagd 路径，不测试商业账户连接，也不证明所有 Provider 的功能完全等效。
+本指南直接验证 flagd 路径，不测试商业账户连接，也不验证所有 Provider 之间的功能等价性。
 
 ### OpenFeature 标准
 
-OpenFeature 是 CNCF 孵化项目，提供厂商中立、由社区驱动的功能标志求值 API。它通过定义适用于任何后端 Provider 的标准接口，降低厂商锁定风险。
+OpenFeature 是 CNCF 孵化项目，提供供应商中立、由社区驱动的功能标志评估 API。它通过定义适用于任何后端 Provider 的标准接口，解决供应商锁定问题。
 
 OpenFeature 的主要优势：
 
-- **厂商中立的 API**：迁移 Provider 配置和规则时，减少对求值调用的修改
-- **一致的求值模型**：布尔、字符串、数字和对象标志类型使用统一的求值 API
-- **Hooks**：用于日志、指标、验证和跟踪的生命周期 Hook
-- **求值上下文**：传递给每次求值的结构化上下文（用户属性、环境信息）
+- **供应商中立的 API**：迁移 Provider 配置和规则时，减少对评估调用的改动
+- **一致的评估模型**：提供布尔值、字符串、数字和对象类型的标志，并使用统一的评估 API
+- **钩子**：用于日志、指标、验证和跟踪的生命周期钩子
+- **评估上下文**：传递给每次评估的结构化上下文（用户属性、环境信息）
 - **多语言支持**：提供 Go、Java、Python、Node.js、.NET、PHP 等语言的官方 SDK
 
 ---
 
-## OpenFeature 架构 {#openfeature-architecture}
+## OpenFeature 架构
 
 ### SDK 结构
 
-OpenFeature SDK 采用分层架构，将求值 API 与标志管理后端分离：
+OpenFeature SDK 采用分层架构，将评估 API 与标志管理后端分离：
 
-![RPC 求值连接应用程序、SDK、Provider 和后端；密钥与规则仍需单独迁移。](../.gitbook/assets/en-gitops-05-feature-flags-1.png)
+![RPC 评估连接应用、SDK、Provider 和后端；键和规则需要单独迁移。](../.gitbook/assets/en-gitops-05-feature-flags-1.png)
 
 [🔍 查看交互式图表](https://www.atomai.click/kubernetes-docs/archmaps/en-gitops-05-feature-flags-1.html)
 
 ### 核心组件
 
-**求值 API**：应用程序代码交互的主要接口。它提供类型化求值方法（`getBooleanValue`、`getStringValue`、`getNumberValue`、`getObjectValue`）以及用于限定求值范围的 `Client` 抽象。
+**评估 API**：应用代码交互的主要接口。它提供类型化评估方法（`getBooleanValue`、`getStringValue`、`getNumberValue`、`getObjectValue`）以及用于限定评估范围的 `Client` 抽象。
 
-**Provider**：将 OpenFeature SDK 连接到特定标志管理后端的具体实现。每个 domain 同一时间只有一个 Provider 处于活动状态，SDK 会将所有标志解析工作委托给它。
+**Provider**：Provider 是一种具体实现，用于将 OpenFeature SDK 连接到特定的标志管理后端。任意时刻（每个域内）只有一个 Provider 处于活动状态，SDK 会将所有标志解析工作委托给它。
 
-**求值上下文**：为标志求值提供信息的一组键值属性。常见属性包括 `targetingKey`（用户 ID）、`email`、`region`、`environment` 和自定义属性。上下文会贯穿整个求值流程。
+**评估上下文**：一组为标志评估提供上下文的键值属性。常见属性包括 `targetingKey`（用户 ID）、`email`、`region`、`environment` 和自定义属性。上下文会贯穿整个评估流程。
 
-**Hooks**：在标志求值生命周期的四个阶段进行拦截：
+**钩子**：钩子会在标志评估生命周期的四个阶段进行拦截：
 
 | 阶段 | 时机 | 常见用途 |
-|-------|--------|----------|
-| `before` | 求值前 | 丰富上下文、验证输入 |
-| `after` | 成功求值后 | 记录指标、记录决策 |
-| `error` | 求值失败时 | 错误报告、回退逻辑 |
-| `finally` | 始终执行（类似 try/finally） | 清理、结束 span |
+|-------|--------|-----------------|
+| `before` | 评估之前 | 丰富上下文、验证输入 |
+| `after` | 成功评估之后 | 记录指标、记录决策 |
+| `error` | 评估失败时 | 错误报告、回退逻辑 |
+| `finally` | 始终运行（类似 try/finally） | 清理、完成 span |
 
 ### Provider 模型
 
-Provider 抽象降低了应用程序与后端的耦合。下列示意接口不是任何特定语言的实现约定；初始化、事件和上下文变更支持情况因 SDK 而异：
+Provider 抽象可减少与后端的耦合。下面是示意接口，并非针对特定语言的实现契约；初始化、事件和上下文变更支持因 SDK 而异：
 
 ```
 Provider Interface:
@@ -139,48 +139,48 @@ Provider Interface:
   - shutdown() -> void
 ```
 
-在支持的范围内，切换 Provider 可以保留求值 API；但标志键、变体、定向、凭证、上下文语义和运维行为仍需迁移和测试。重新使用 Client 前，请检查每个 Provider 的构造方式并等待其就绪。完整示例见下文 [Go SDK](#go-sdk)。此图只是 Provider 选择示例，并未规定 flagd 只能用于开发环境。
+在支持的情况下，切换 Provider 可以保留评估 API，但标志键、变体、定向规则、凭据、上下文语义和运维行为仍需迁移和测试。重新使用客户端前，请检查各 Provider 的构造函数并等待其就绪。请参阅下文完整的 [Go SDK](#go-sdk) 示例。该图展示的是 Provider 选择示例，并不表示 flagd 只能用于开发环境。
 
-![Provider 选择与初始化示例；注册 Provider 不会迁移配置或运维行为。](../.gitbook/assets/en-gitops-05-feature-flags-2.png)
+![Provider 选择和初始化示例；注册 Provider 不会迁移配置或运维行为。](../.gitbook/assets/en-gitops-05-feature-flags-2.png)
 
 [🔍 查看交互式图表](https://www.atomai.click/kubernetes-docs/archmaps/en-gitops-05-feature-flags-2.html)
 
-### 求值流程
+### 评估流程
 
-成功路径按顺序执行 Before、Provider 解析、After 和 Finally。在 Before、Provider 解析或 After 阶段出错时，会先走 Error 路径再完成收尾。当前 Go 接口会将求值详情传给 Finally。
+成功路径依次执行 Before、Provider 解析、After 和 Finally。Before、Provider 解析或 After 中发生错误时，会先进入 Error 路径，再执行最终处理。当前 Go 接口中的 Finally 会接收评估详情。
 
-![求值成功和失败时经过 Before、Provider、After、Error 与 Finally Hook 的路径。](../.gitbook/assets/en-gitops-05-feature-flags-11.png)
+![成功和错误路径依次经过 Before、Provider、After、Error 和 Finally 钩子。](../.gitbook/assets/en-gitops-05-feature-flags-11.png)
 
 [🔍 查看交互式图表](https://www.atomai.click/kubernetes-docs/archmaps/en-gitops-05-feature-flags-11.html)
 
 ---
 
-## Kubernetes 上的 flagd {#flagd-on-kubernetes}
+## 在 Kubernetes 上运行 flagd
 
 ### 什么是 flagd？
 
-flagd 是轻量级开源功能标志守护进程，也是符合 OpenFeature 标准的标志求值引擎参考实现。它面向云原生环境设计，可原生运行于 Kubernetes。
+flagd 是一款轻量级开源功能标志守护进程，也是符合 OpenFeature 标准的标志评估引擎参考实现。它专为云原生环境设计，可原生运行在 Kubernetes 上。
 
-主要特性：
+主要特点：
 
-- **轻量**：Go 服务，其 CPU 和内存需求取决于标志数量、来源、流量和启用的遥测
+- **轻量级**：Go 服务，其 CPU 和内存需求取决于标志数量、数据源、流量和启用的遥测功能
 - **Kubernetes 原生**：从 FeatureFlag CRD、ConfigMap 或文件读取标志配置
-- **gRPC 和 HTTP**：求值服务使用端口 8013；独立的 OFREP HTTP 端点使用端口 8016。管理/指标默认使用 8014，定义同步默认使用 8015
-- **实时同步**：从已配置来源同步定义；更新是异步的，必须检查消费者拿到的是否足够新
-- **比例求值**：内置使用一致性哈希进行百分比推出
-- **定向规则**：基于 JSON Logic，可用于复杂受众分群
+- **gRPC 和 HTTP**：评估服务使用端口 8013；单独的 OFREP HTTP 端点使用端口 8016。管理/指标默认使用 8014，定义同步默认使用 8015
+- **实时同步**：从已配置的数据源同步定义；更新是异步的，必须检查使用者获取数据的新鲜度
+- **分数评估**：内置基于一致性哈希的百分比发布支持
+- **定向规则**：基于 JSON Logic 的定向规则，可用于复杂的受众细分
 
 ### flagd 架构
 
-![Sidecar 和共享部署中的来源同步与应用程序 RPC 调用是不同路径。](../.gitbook/assets/en-gitops-05-feature-flags-3.png)
+![Sidecar 和共享 flagd 部署中的数据源同步与应用 RPC 调用相互独立。](../.gitbook/assets/en-gitops-05-feature-flags-3.png)
 
 [🔍 查看交互式图表](https://www.atomai.click/kubernetes-docs/archmaps/en-gitops-05-feature-flags-3.html)
 
-### Helm 安装 {#helm-installation}
+### Helm 安装
 
-官方仓库发布 `open-feature-operator` chart。不要假设存在独立的 `openfeature/flagd` chart。安装 Operator 后，再配置 Pod 注入或 `Flagd` 资源来创建求值服务。请先为 Webhook 证书准备 [cert-manager](../security/10-cert-manager.md)。
+官方仓库发布的是 `open-feature-operator` Chart。不要假定存在单独的 `openfeature/flagd` Chart。安装 Operator 后，配置 Pod 注入或创建 `Flagd` 资源，以建立评估服务。请先准备好用于 Webhook 证书的 [cert-manager](../security/10-cert-manager.md)。
 
-将配置保存为 `openfeature-values.yaml`。Operator `v0.9.3` 默认使用 flagd `v0.16.2`；本示例将 sidecar 和共享部署镜像都固定为 `v0.16.3`。资源值仅适合作为实验起点，不是经测量的生产容量建议。
+保存为 `openfeature-values.yaml`。Operator `v0.9.4` 默认使用 flagd `v0.16.2`；本示例将 sidecar 和共享部署的镜像都固定为 `v0.16.3`。资源数值仅供实验环境起步使用，并非生产环境的实测规格。
 
 ```yaml
 sidecarConfiguration:
@@ -204,18 +204,18 @@ flagdConfiguration:
 helm repo add openfeature https://open-feature.github.io/open-feature-operator/
 helm repo update
 helm upgrade --install open-feature-operator openfeature/open-feature-operator \
-  --version v0.9.3 \
+  --version v0.9.4 \
   --namespace open-feature-operator-system --create-namespace \
   -f openfeature-values.yaml --wait --timeout 5m
 ```
 
-`sidecarConfiguration` 和 `flagdConfiguration` 分别配置不同的部署方式。旧示例中的 `sidecarConfig`、`flagdProxyConfig` 和 `controllerManager.manager.env` 不属于此 chart 的配置路径。Webhook 默认的 `failurePolicy: Ignore`，因此 Webhook 不可用时，Pod 可能没有 sidecar。请限定受影响的工作负载，并评估故障影响后再决定是否使用 `Fail`；同时定义应用程序 Provider 初始化和回退行为。
+`sidecarConfiguration` 和 `flagdConfiguration` 用于配置不同的部署方式。旧示例中的 `sidecarConfig`、`flagdProxyConfig` 和 `controllerManager.manager.env` 并非此 Chart 的配置路径。Webhook 的 `failurePolicy` 默认值为 `Ignore`，因此 Webhook 不可用时，Pod 可能不会注入 sidecar。选择 `Fail` 前，请明确受影响的工作负载范围并评估故障影响，同时定义应用的 Provider 初始化和回退行为。
 
 ### FeatureFlag CRD
 
-OpenFeature Operator 引入 `FeatureFlag` 自定义资源定义，使你能将功能标志声明为 Kubernetes 资源。这是以 Kubernetes 原生方式管理标志配置的主要机制。
+OpenFeature Operator 引入了 `FeatureFlag` 自定义资源定义，使你可以将功能标志声明为 Kubernetes 资源。这是在 Kubernetes 原生方式下管理标志配置的主要机制。
 
-以下是一个完整 `FeatureFlag` CR 示例，展示主要标志类型和定向规则：
+以下是完整的 `FeatureFlag` CR 示例，展示了所有主要标志类型和定向规则：
 
 ```yaml
 apiVersion: v1
@@ -301,30 +301,30 @@ spec:
 
 ### Sidecar 注入与独立部署
 
-flagd 在 Kubernetes 上可采用两种运行模式。选择哪一种取决于延迟要求、运维模式和资源预算。
+flagd 可以在 Kubernetes 上以两种模式运行。具体选择取决于延迟要求、运维模式和资源预算。
 
 **Sidecar 模式**（由 OpenFeature Operator 注入）：
 
-![应用程序调用其 flagd sidecar，由 sidecar 读取投射的 ConfigMap 文件来源。](../.gitbook/assets/en-gitops-05-feature-flags-4.png)
+![应用调用其 flagd sidecar，后者读取投射的 ConfigMap 文件数据源。](../.gitbook/assets/en-gitops-05-feature-flags-4.png)
 
 [🔍 查看交互式图表](https://www.atomai.click/kubernetes-docs/archmaps/en-gitops-05-feature-flags-4.html)
 
-**独立模式**（集中式部署）：
+**独立模式**（集中部署）：
 
-![应用程序通过共享 Service 调用 Operator 管理的 Flagd 部署，后者读取投射文件。](../.gitbook/assets/en-gitops-05-feature-flags-5.png)
+![应用使用共享 Service；由 Operator 管理的 Flagd Deployment 读取投射的文件。](../.gitbook/assets/en-gitops-05-feature-flags-5.png)
 
 [🔍 查看交互式图表](https://www.atomai.click/kubernetes-docs/archmaps/en-gitops-05-feature-flags-5.html)
 
 | 方面 | Sidecar | 独立部署 |
 |--------|---------|------------|
-| **RPC 路径** | 调用 localhost | 调用共享 Service；需测量实际延迟 |
-| **资源使用** | 每个 Pod 一个 flagd | 多个 Pod 共享一个实例 |
-| **故障范围** | 守护进程故障限于单个 Pod；共享配置可能影响多个 Pod | 共享服务故障可能影响多个消费者 |
+| **RPC 路径** | 调用 localhost | 调用共享 Service；请测量实际延迟 |
+| **资源使用** | 每个 Pod 运行一个 flagd | 多个 Pod 共享一个实例 |
+| **故障范围** | 本地守护进程故障仅影响单个 Pod；共享配置可能影响多个 Pod | 共享服务故障可能影响多个使用者 |
 | **扩缩容** | 随应用 Pod 扩缩容 | 独立扩缩容 |
-| **配置** | Operator Pod 准入和来源引用 | Operator 管理的 Flagd CR 或单独管理的部署 |
-| **权衡** | 每 Pod 的运行时与运维开销 | 共享容量并增加服务依赖 |
+| **配置** | Operator 的 Pod 准入和数据源引用 | Operator 管理的 Flagd CR 或单独管理的 Deployment |
+| **权衡** | 每个 Pod 都有运行时和运维开销 | 共享容量并依赖服务 |
 
-应用此共享 `Flagd` 之前，请先创建下文所述的 FeatureFlag 和 FeatureFlagSource。Operator 管理其 Deployment 和 ClusterIP Service。文件来源不需要在 flagd Pod 中挂载 API token。Service 地址为 `flagd.flag-demo.svc.cluster.local`，RPC 端口为 8013。
+应用共享的此 `Flagd` 前，请先创建下文所述的 FeatureFlag 和 FeatureFlagSource。Operator 管理其 Deployment 和 ClusterIP Service。文件数据源不需要在 flagd Pod 中挂载 API Token。其 Service 为 `flagd.flag-demo.svc.cluster.local`，RPC 使用端口 8013。
 
 ```yaml
 apiVersion: v1
@@ -350,24 +350,24 @@ spec:
 
 ## OpenFeature Operator
 
-OpenFeature Operator 是 Kubernetes Operator，负责管理 flagd 实例的生命周期并同步功能标志配置。它是 Kubernetes 生产环境中运行 flagd 的推荐方式。
+OpenFeature Operator 是一个 Kubernetes Operator，负责管理 flagd 实例的生命周期并同步功能标志配置。对于生产环境中的 Kubernetes，推荐使用它来运行 flagd。
 
 ### 安装
 
-使用 [Helm 安装](#helm-installation)中固定的 Operator 安装方式和镜像覆盖值。安装 Operator 并不会自动为每个应用程序部署共享 flagd 服务。
+请使用 [Helm 安装](#helm-installation)中固定版本的 Operator 安装配置和镜像覆盖设置。安装 Operator 并不会自动为每个应用部署共享 flagd 服务。
 
 ### Operator 引入的 CRD
 
-Operator 引入多个用于管理功能标志的 CRD：
+Operator 引入了多个用于管理功能标志的 CRD：
 
 | CRD | 用途 |
-|-----|------|
-| `FeatureFlag` | 内联声明标志定义（标志键、变体、定向规则） |
-| `FeatureFlagSource` | 为工作负载指定标志配置来源（CRD、文件、HTTP） |
+|-----|---------|
+| `FeatureFlag` | 内联声明功能标志定义（标志键、变体、定向规则） |
+| `FeatureFlagSource` | 指定工作负载的标志配置数据源（CRD、文件、HTTP） |
 
 ### FeatureFlagSource CRD
 
-`FeatureFlagSource` 为注入式或共享 flagd 实例配置来源和设置。本基线使用 `file` 来源引用 `flag-demo/product-flags`。Operator 会提供 ConfigMap 卷，因此 flagd 容器无需直接监听 Kubernetes API。请先创建对应的 FeatureFlag。
+`FeatureFlagSource` 为注入式或共享 flagd 实例配置数据源和设置。本基线使用 `file` 数据源引用 `flag-demo/product-flags`。Operator 会提供 ConfigMap 卷，因此 flagd 容器无需直接监视 Kubernetes。请先创建该 FeatureFlag。
 
 ```yaml
 apiVersion: core.openfeature.dev/v1beta1
@@ -386,21 +386,21 @@ spec:
   probesEnabled: true
 ```
 
-| 来源 | `source` 格式 | 前置条件 |
-|--------|---------------|----------|
-| `file` | `namespace/FeatureFlag-name` | Operator 提供 ConfigMap 卷 |
-| `kubernetes` | `namespace/FeatureFlag-name` | flagd 需要 Kubernetes API 权限和凭证 |
-| `flagd-proxy` | Operator 文档中的代理来源配置 | 代理服务和访问边界 |
-| `http` | 真实 HTTPS JSON 端点 | 网络连通、身份验证和服务器信任 |
-| `grpc` | 真实的 `host:port` | 同步服务器、TLS 和所需身份验证 |
+| 数据源 | `source` 格式 | 前置条件 |
+|--------|---------------|--------------|
+| `file` | `namespace/FeatureFlag-name` | 由 Operator 提供 ConfigMap 卷 |
+| `kubernetes` | `namespace/FeatureFlag-name` | flagd 所需的 Kubernetes API 权限和凭据 |
+| `flagd-proxy` | Operator 文档中所述的代理数据源配置 | 代理服务和访问边界 |
+| `http` | 实际的 HTTPS JSON 端点 | 网络连通性、身份验证和服务器信任 |
+| `grpc` | 实际的 `host:port` | 同步服务器、TLS 和所需的身份验证 |
 
-每个已配置来源都必须真实存在。这些是 FeatureFlagSource 值，并不是 flagd CLI 的自动检测 URI。CLI 的 Kubernetes 自动检测 URI 为 `core.openfeature.dev/flag-demo/product-flags`。不要将身份验证 token 提交到 CR。`evaluator: json` 选择求值引擎，但不会启用缓存，也不会记录每次标志求值。
+每个已配置的数据源都必须实际存在。这些是 FeatureFlagSource 的取值，并非 flagd CLI 的自动检测 URI。CLI 接受 `core.openfeature.dev/flag-demo/product-flags` 用于 Kubernetes 自动检测。不要将身份验证 Token 提交在 CR 中。`evaluator: json` 用于选择评估引擎；它不会启用缓存或记录每次标志评估的日志。
 
-添加另一个 FeatureFlag CR 时，应在 FeatureFlagSource 中引用它，或将其定义合并到现有 `product-flags` 映射中。仅创建 CR 并不会使每个 flagd 实例或 SDK 自动使用它。
+添加另一个 FeatureFlag CR 时，请在 FeatureFlagSource 中引用它，或将其定义合并到现有的 `product-flags` 映射中。仅创建 CR 并不会让每个 flagd 实例或 SDK 都使用它。
 
 ### Pod 自动注入
 
-在 Deployment 的 Pod 模板上设置两个注解；仅设置命名空间标签不会启用注入。以下集成模板要求使用真正集成了 SDK、并在端口 8080 提供 HTTP 服务的应用程序镜像。使用文件来源时，sidecar 不需要 Kubernetes API token。
+在 Deployment 的 Pod 模板上设置两个注解；仅设置命名空间标签不会启用注入。以下集成模板需要使用 SDK 并在端口 8080 提供 HTTP 服务的真实应用镜像。使用文件数据源时，sidecar 不需要 Kubernetes API Token。
 
 ```yaml
 apiVersion: v1
@@ -447,27 +447,27 @@ spec:
               value: "8013"
 ```
 
-检查准入后的 Pod，确认注入成功，并且镜像、参数和卷符合预期的 FeatureFlagSource。Webhook 的失败策略为 Ignore 时，Pod 正在运行并不能证明注入成功。
+检查准入后的 Pod，确认注入成功，并确认其镜像、参数和卷符合预期的 FeatureFlagSource。当 Webhook 故障策略为 Ignore 时，仅凭 Pod 正在运行，不能证明注入成功。
 
 ### ConfigMap 与 CRD 同步
 
-此处使用文件来源时，Operator 通过 ConfigMap 卷提供 FeatureFlag 定义。直接连接 Kubernetes 和代理来源遵循不同路径。下图描述文件来源路径：
+对于此处使用的文件数据源，Operator 通过 ConfigMap 卷提供 FeatureFlag 定义。直接 Kubernetes 数据源和代理数据源遵循不同路径。下图说明文件数据源路径：
 
-![文件来源的 ConfigMap 管理和 Pod 准入路径；仅有命名空间标签并不会启用注入。](../.gitbook/assets/en-gitops-05-feature-flags-6.png)
+![文件数据源的 ConfigMap 管理和 Pod 准入路径；仅设置命名空间标签不会启用注入。](../.gitbook/assets/en-gitops-05-feature-flags-6.png)
 
 [🔍 查看交互式图表](https://www.atomai.click/kubernetes-docs/archmaps/en-gitops-05-feature-flags-6.html)
 
-文件来源的定义变更无需重启 Pod 即可被读取，但 ConfigMap 投射和文件读取是异步的。更换镜像或来源配置时，请分别检查已部署 Pod 的配置，并在需要时执行滚动更新。初始就绪不代表每个消费者都拿到了最新定义。
+文件数据源定义发生变更后，Pod 无需重启即可使用更新，但 ConfigMap 投射和文件读取是异步的。更改镜像或数据源配置时，请分别检查已部署的 Pod 配置，并判断是否需要滚动更新。初始就绪并不能证明每个使用者都已获取最新定义。
 
 ---
 
-## 应用程序集成 {#application-integration}
+## 应用集成
 
 ### Go SDK
 
-本示例使用 Go 1.25+、OpenFeature Go SDK `v1.18.0` 和 flagd Provider `v0.6.0`。`NewProvider` 同时返回 Provider 和错误。使用 `WithFileResolver` 与 `WithOfflineFilePath` 选择本地文件解析；旧示例中的 `WithResolverType` 或 `flagd.GRPC` 与此 Provider API 不匹配。
+本示例使用 Go 1.25+、OpenFeature Go SDK `v1.18.0` 和 flagd Provider `v0.6.0`。`NewProvider` 会同时返回 Provider 和错误。通过 `WithFileResolver` 和 `WithOfflineFilePath` 选择本地文件解析；使用 `WithResolverType` 或 `flagd.GRPC` 的旧示例与此 Provider API 不匹配。
 
-将 `spec.flagSpec` 中的 JSON 对象保存为 `flags.json`，不要保存整个 Kubernetes 资源。该对象必须包含下方读取的四个标志键。导出现有资源时，应选择实际的命名空间。
+将 `spec.flagSpec` 中的 JSON 对象保存为 `flags.json`，而不是保存整个 Kubernetes 资源。该文件必须包含下文读取的四个标志键。导出现有资源时，请指定其实际命名空间。
 
 ```bash
 kubectl get featureflag product-flags -n flag-demo -o json | jq '.spec.flagSpec' > flags.json
@@ -481,7 +481,7 @@ go get github.com/open-feature/go-sdk-contrib/providers/flagd@v0.6.0
 go run . flags.json
 ```
 
-文件模式仅用于本地验证，不会调用 Kubernetes 或 flagd 服务。生产环境中，应从已验证的服务器状态获取 `tier` 等属性。不得使用不可信请求标头决定权益或授权。
+文件模式是本地验证路径；它不会调用 Kubernetes 或 flagd 服务器。在生产环境中，应从经过身份验证的服务器状态中获取 `tier` 等属性。不得让不可信的请求头决定权益或授权。
 
 ```go
 package main
@@ -545,7 +545,7 @@ func main() {
 }
 ```
 
-若要通过 RPC 连接 flagd sidecar，只需将构造函数替换为下列代码。保留 Provider 就绪等待、求值错误处理和关闭逻辑。若使用共享 `Flagd` 部署，应使用其 Service DNS 名称而不是 loopback，并使网络和 TLS 设置与该部署相符。
+要通过 RPC 使用 flagd sidecar，只需将构造函数替换为以下代码。保留 Provider 就绪等待、评估错误处理和关闭逻辑。对于共享 `Flagd` 部署，请使用其 Service DNS 名称而不是回环地址，并使网络和 TLS 设置与该部署匹配。
 
 ```go
 provider, err := flagd.NewProvider(
@@ -556,9 +556,9 @@ provider, err := flagd.NewProvider(
 
 ### Java SDK
 
-本示例使用 JDK 21、Maven 3.9、OpenFeature Java SDK `1.22.1` 和 flagd Provider `0.14.1`。使用 `Config.Resolver` 选择 resolver，而不是 `FlagdOptions.ResolverType`。`MutableContext.add` 提供字符串、整数、布尔值及其他受支持上下文值的重载。
+本示例使用 JDK 21、Maven 3.9、OpenFeature Java SDK `1.22.1` 和 flagd Provider `0.14.1`。通过 `Config.Resolver` 选择解析器，而不是使用 `FlagdOptions.ResolverType`。`MutableContext.add` 提供适用于字符串、整数、布尔值及其他受支持上下文值的重载方法。
 
-将以下内容保存为新项目中的 `pom.xml`。
+在新项目中保存此 `pom.xml`。
 
 ```xml
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
@@ -573,7 +573,7 @@ provider, err := flagd.NewProvider(
 </project>
 ```
 
-将下列代码保存为 `src/main/java/FlagDemo.java`，并将相同的 `flags.json` 放在项目根目录。文件模式求值标志时不会连接服务器。
+将以下内容保存为 `src/main/java/FlagDemo.java`，并将同一个 `flags.json` 放在项目根目录中。文件模式评估标志时不会连接服务器。
 
 ```java
 import dev.openfeature.contrib.providers.flagd.Config;
@@ -623,11 +623,11 @@ mvn compile org.apache.maven.plugins:maven-dependency-plugin:3.8.1:build-classpa
 java -cp "target/classes:$(cat classpath.txt)" FlagDemo flags.json
 ```
 
-如需使用 RPC，选择 `Config.Resolver.RPC`，配置 `host`、`port` 和 `deadline`，并移除 `offlineFlagSourcePath`。针对已就绪的服务器调用 `setProviderAndWait`，并在应用程序退出时调用 `shutdown`。这个独立示例没有添加日志实现，因此 SLF4J 可能报告 NOP logger 警告。实际服务应使用现有的 SLF4J 日志配置。
+对于 RPC，请选择 `Config.Resolver.RPC`，配置 `host`、`port` 和 `deadline`，并移除 `offlineFlagSourcePath`。针对已就绪的服务器调用 `setProviderAndWait`，并在应用退出时调用 `shutdown`。此独立示例未添加日志实现，因此 SLF4J 可能会报告 NOP logger 警告。实际服务中应使用应用现有的 SLF4J 日志配置。
 
 ### Python SDK
 
-此完整的本地文件示例使用 Python 3.10+、`openfeature-sdk==0.10.0` 和 `openfeature-provider-flagd==0.5.2`。继续使用相同的 `flags.json`。公开构造函数参数为 `resolver_type`，枚举值可为 `ResolverType.FILE`；`ResolverType.GRPC` 和普通字符串 `"rpc"` 不符合此配置 API。
+此完整的本地文件示例使用 Python 3.10+、`openfeature-sdk==0.10.0` 和 `openfeature-provider-flagd==0.5.2`。重复使用同一个 `flags.json`。公开的构造函数参数为 `resolver_type`，其值可使用 `ResolverType.FILE` 等枚举；`ResolverType.GRPC` 和普通字符串 `"rpc"` 均与此配置 API 不匹配。
 
 ```bash
 python -m venv python-flag-demo/.venv
@@ -672,13 +672,11 @@ finally:
     api.shutdown()
 ```
 
-如需 RPC，可改用 `FlagdProvider(host="127.0.0.1", port=8013,
-resolver_type=ResolverType.RPC, deadline_ms=500)`。
-移除离线文件选项，并针对已就绪的 flagd 服务初始化。保留 `set_provider_and_wait` 和 `shutdown`。需要区分回退值与成功求值时，请像上面一样检查详细结果的 `error_code`。
+对于 RPC，请改用 `FlagdProvider(host="127.0.0.1", port=8013, resolver_type=ResolverType.RPC, deadline_ms=500)`。移除离线文件选项，并针对已就绪的 flagd 服务器进行初始化。保留 `set_provider_and_wait` 和 `shutdown`。需要区分回退值和成功评估时，请像上文一样检查详细结果中的 `error_code`。
 
 ### Node.js SDK
 
-此 TypeScript 示例使用 Node.js 22、`@openfeature/server-sdk@1.23.0` 和 `@openfeature/flagd-provider@0.16.1`。`resolverType` 接受 `rpc` 或 `in-process`，不接受 `grpc`。在这个 SDK 中，将 `offlineFlagSourcePath` 添加到 in-process resolver 会选择本地文件，而不是网络同步。
+此 TypeScript 示例使用 Node.js 22、`@openfeature/server-sdk@1.23.0` 和 `@openfeature/flagd-provider@0.16.1`。`resolverType` 接受 `rpc` 或 `in-process`，不接受 `grpc`。在此 SDK 中，将 `offlineFlagSourcePath` 添加到进程内解析器会选择本地文件，而不是网络同步。
 
 ```bash
 mkdir node-flag-demo
@@ -723,13 +721,13 @@ try {
 }
 ```
 
-如需 RPC，请配置 `resolverType: 'rpc'`、服务器 `host` 和 `port: 8013`，并移除 `offlineFlagSourcePath`。在接受请求前等待 `setProviderAndWait` 完成，并在应用程序关闭时等待 `clearProviders` 完成。不要为每个请求构造 Provider。此本地文件测试不会验证实际 RPC 连接。
+对于 RPC，请配置 `resolverType: 'rpc'`、服务器 `host` 和 `port: 8013`，并移除 `offlineFlagSourcePath`。接收请求前等待 `setProviderAndWait` 完成，并在应用关闭时等待 `clearProviders` 完成。不要为每个请求构造 Provider。此本地文件测试不能验证实际的 RPC 连接。
 
-### 定向规则深入解析
+### 深入了解定向规则
 
-`targeting` 最终必须返回 `variants` 中存在的**变体名称**。`fractional` 返回变体名称，不是用户列表，因此不要检查某个用户键是否 `in` 其结果。基线示例将内部用户规则与推出规则组合为：`if: [internal condition, on, fractional rule]`。
+`targeting` 最终必须返回 `variants` 中存在的**变体名称**。`fractional` 返回的是变体名称，而不是用户列表，因此不要测试用户键是否 `in` 该结果。像基线一样，将内部用户规则与逐步发布组合：`if: [internal condition, on, fractional rule]`。
 
-在来源中引用此额外 CR，或将它的定义合并到基线 `flags` 映射中。请使用可信属性，并将 `app_version` 规范化为 SemVer。
+将此附加 CR 引用到数据源中，或将其定义合并到基线 `flags` 映射中。使用可信属性，并将 `app_version` 规范化为 SemVer。
 
 ```yaml
 apiVersion: core.openfeature.dev/v1beta1
@@ -785,39 +783,39 @@ spec:
           - 'off'
 ```
 
-fractional 中的整数权重是相对权重。示例将哈希空间按 20/80 划分，不保证实际用户或请求恰好占 20%。默认分桶键由标志键和 `targetingKey` 组合而成。请使用稳定且非空的键，不要给所有匿名访客分配相同键。相同规则和键的重复求值结果稳定；改变权重、键或求值器实现都可能改变分配结果。
+分数权重整数表示相对比例。示例将哈希空间按 20/80 划分；这不保证实际用户或请求中恰好有 20% 被选中。默认存储桶键由标志键和 `targetingKey` 组合而成。应使用稳定且非空的键，不要为所有匿名访问者分配相同的键。在规则和键相同的情况下，重复评估结果稳定；更改权重、键或评估器实现可能会改变分配结果。
 
-定向未匹配时使用的标志 `defaultVariant`，不同于 SDK 调用方提供的默认值。在经过测试的 Go flagd Provider 中，`DISABLED` 会返回调用方默认值且不报错，原因值为 `DISABLED`。禁用标志不一定会得到 false。Kill switch 应在保持 `ENABLED` 的同时显式选择 off 变体，并验证值、错误、原因以及向消费者的传播。
+当定向规则未产生结果时，标志的 `defaultVariant` 与 SDK 调用方的默认值不同。在经过测试的 Go flagd Provider 中，`DISABLED` 会在不产生错误的情况下返回调用方的默认值，并报告 `DISABLED` 原因。禁用标志不一定会返回 false。设计紧急关闭开关时，应在 `ENABLED` 状态下选择明确的 off 变体，并验证值、错误、原因以及向使用者传播的情况。
 
 ---
 
-## Canary 发布与功能标志组合 {#canary-release-and-feature-flag-combination}
+## 金丝雀发布与功能标志组合
 
-此流程假设 v1 主版本已健康并初始化。应区分首次 Canary 初始化与后续工作负载版本的分析。请通过实际求值（包括定向规则）确认初始状态为 OFF；仅检查默认 off 值并不足够。
+此流程假设健康且已初始化的 v1 主版本。首次初始化 Canary 与分析后续工作负载修订版本是两回事。请通过实际评估（包括定向规则）确认初始状态为 OFF；仅设置 off 默认值并不足够。
 
-功能标志和 Canary 发布是互补策略。Canary 在基础设施层控制流量（由哪个 Pod 版本处理请求），功能标志在应用程序层控制行为（执行哪个代码路径）。组合使用能提供更细致的发布控制。
+功能标志和金丝雀发布是互补策略。金丝雀发布在基础设施层面控制流量（由哪个版本的 Pod 处理请求），功能标志则在应用层面控制行为（执行哪条代码路径）。两者结合可最大程度保障发布安全。
 
-### 架构：Flagger 与功能标志
+### 架构：Flagger + 功能标志
 
-![工作负载晋级/恢复与功能标志曝光/恢复决策相互独立。](../.gitbook/assets/en-gitops-05-feature-flags-7.png)
+![工作负载晋级和恢复，与功能标志开放及恢复决策相互独立。](../.gitbook/assets/en-gitops-05-feature-flags-7.png)
 
 [🔍 查看交互式图表](https://www.atomai.click/kubernetes-docs/archmaps/en-gitops-05-feature-flags-7.html)
 
-这是面向 [Flagger](./04-flagger.md) 1.45 的 Istio 集成模板。控制器必须监视 `flag-demo`，Deployment、Istio 和 Prometheus 指标都必须已存在。应用镜像必须实际集成 SDK。`threshold: 5` 是一次分析期间累计失败检查的上限，不是要求成功的次数。所有数字都是示例策略，应根据实际 SLO 调整。
+这是适用于 [Flagger](./04-flagger.md) 1.45 的 Istio 集成模板。控制器必须监视 `flag-demo`，并且 Deployment、Istio 和 Prometheus 指标必须已经存在。应用镜像必须确实集成 SDK。`threshold: 5` 是一次分析允许的累计失败检查次数上限，不是要求的成功次数。这些数字仅为示例策略，请根据实际 SLO 调整。
 
-应用程序提供且可信的 `release_id` 可用于限定新行为的启用范围。不要把 Pod 的 Canary 角色与应用程序 release ID 混淆。工作负载晋级不会自动将功能标志开放到 100%；扩大标志曝光和恢复行为都需要单独审批、Git 变更或已实现的自动化。
+应用提供的可信 `release_id` 可用于限定新行为的适用范围。不要将 Pod 的金丝雀角色与应用发布 ID 混为一谈。工作负载晋级不会自动将功能标志开放到 100%；扩大标志覆盖范围和恢复标志都需要单独的审批、Git 变更或已实现的自动化。
 
-### Flagger 与功能标志工作流
+### Flagger + 功能标志工作流
 
-以下工作流使用 Flagger 管理流量，并使用功能标志在 Canary Pod 内进行精细控制：
+以下工作流使用 Flagger 管理流量，并使用功能标志在金丝雀 Pod 内进行精细控制：
 
-**阶段 1——标志关闭时部署**：发布启用了新标志但默认关闭的 v2。Flagger 开始将少量流量路由到 v2。
+**阶段 1 -- 以关闭标志的状态部署**：发布 v2，将新功能置于标志之后（默认关闭）。Flagger 开始将少量流量路由到 v2。
 
-**阶段 2——启用有限用户群**：使用 `tier: internal` 等可信属性和预期 release ID。扩大范围前，确认实际消费者版本和功能曝光情况。
+**阶段 2 -- 启用有限版本组合**：使用 `tier: internal` 等可信属性和预期的发布 ID。扩大范围前，确认实际的使用者版本和功能开放情况。
 
-**阶段 3——扩大用户群**：单独更改获批的标志权重，同时监控应用程序结果和工作负载分析。
+**阶段 3 -- 扩大版本组合范围**：单独更改已批准的标志权重，并在监控工作负载分析的同时监控应用结果。
 
-**阶段 4——分别作出晋级决策**：Flagger 可在分析通过后晋级工作负载。将功能向 100% 用户开放是单独的配置变更，也需要单独验证。
+**阶段 4 -- 分别作出晋级决策**：Flagger 可在分析完成后晋级工作负载。将功能开放给 100% 用户是另一项配置变更，需要单独验证。
 
 Flagger Canary 资源示例：
 
@@ -852,11 +850,11 @@ spec:
       interval: 1m
 ```
 
-Webhook 集成需要真实接收方、身份验证、重试处理和版本检查。成功调用 `rollback` Hook 表示请求回滚，不是回滚完成后的通知。`post-rollout` 可在成功或失败时运行，因此必须检查实际结果。元数据字符串是字面值，不是 Go template 表达式。本示例不会安装外部 flag-controller 服务。
+Webhook 集成需要真实接收端、身份验证、重试处理和修订版本检查。成功的 `rollback` 钩子会发起回滚，而不是发送回滚后的通知。`post-rollout` 可能在成功或失败时运行，因此应检查结果。元数据字符串是字面值，不是 Go 模板表达式。此示例不会安装外部标志控制器服务。
 
 ### 使用功能标志进行 A/B 测试
 
-稳定的定向键和不变的规则会产生稳定的变体分配。将此 CR 添加到来源中，或合并到现有标志映射。34/33/33 权重不保证精确的用户数量。
+稳定的定向键和不变的规则会产生稳定的变体分配。将此 CR 添加到数据源中，或合并到现有标志映射中。34/33/33 权重不是保证精确用户数的配额。
 
 ```yaml
 apiVersion: core.openfeature.dev/v1beta1
@@ -884,11 +882,11 @@ spec:
             - 33
 ```
 
-使用字符串求值详情检查值、变体和错误。只有在实际交付所选体验时才记录曝光；完成求值并不能证明用户看到了体验或完成了转化。应另行定义转化事件、样本量、实验时长和结果指标。稳定分桶也不能保证旧/新应用程序版本或过期规则集提供完全相同的体验。
+使用字符串评估详情检查值、变体和错误。只有在所选体验实际交付时才记录曝光；仅有一次评估并不能证明发生了曝光或转化。应单独定义转化事件、样本量、实验时长和结果指标。稳定的分桶并不能保证新旧应用版本或过期规则集提供完全相同的体验。
 
 ### 暗发布模式
 
-暗发布是在生产环境中部署新功能，但只向内部用户或影子流水线开放。功能标志可简化此模式：
+暗发布会将新功能部署到生产环境，但只向内部用户或影子流水线开放。功能标志可以轻松实现这一点：
 
 ```yaml
 apiVersion: core.openfeature.dev/v1beta1
@@ -917,9 +915,9 @@ spec:
             - "off"
 ```
 
-影子执行不得将业务操作执行两次。尤其不要对同一订单调用两个支付处理器。应比较只读计算结果，或在无法收费、写入业务记录或发送通知的隔离环境中重放已清理的输入。调用方仍应收到现有实现的结果。
+影子执行不得重复执行业务操作。尤其不要针对同一订单调用两个支付处理器。应比较只读计算结果，或在隔离环境中重放经过脱敏的输入，确保不会扣款、写入业务记录或发送通知。调用方仍会收到现有实现的结果。
 
-下方是集成片段：`calculateLegacyQuote`、`calculateCandidateQuote` 和 `compareQuotes` 是应用程序函数。两个计算函数都必须没有副作用，并遵循上下文取消。此同步示例可能为请求增加最多一个候选计算超时的延迟；异步实现需要有界队列和独立超时。
+以下是集成代码片段：`calculateLegacyQuote`、`calculateCandidateQuote` 和 `compareQuotes` 是应用函数。两个计算函数都必须无副作用，并遵循上下文取消。此同步示例可能会给请求增加最多等于候选实现超时的延迟；异步实现需要有界队列和独立的超时。
 
 ```go
 func quoteOrder(ctx context.Context, order Order,
@@ -944,9 +942,9 @@ func quoteOrder(ctx context.Context, order Order,
 }
 ```
 
-### 基于指标的自动推出
+### 基于指标的自动发布
 
-以下模板要求使用[可观测性](#observability)一节中的应用程序检测和 PodMonitor。`app` 标签必须标识目标 Deployment，并排除 primary。请将 Prometheus URL 替换为实际 Service 地址。共享 flagd 服务指标无法可靠识别某个 Canary 的求值失败。
+以下模板需要使用[可观测性](#observability)中所示的应用监测配置和 PodMonitor。`app` 标签必须标识目标 Deployment，并排除 primary。请将 Prometheus URL 替换为真实服务地址。共享 flagd 服务器指标无法可靠地识别某个金丝雀的评估失败。
 
 ```yaml
 apiVersion: flagger.app/v1beta1
@@ -977,7 +975,7 @@ spec:
     target }}",flag_key="new-checkout"}[{{ interval }}]))
 ```
 
-确认指标系列确实存在后，将以下条目追加到 Canary 已有的 `spec.analysis.metrics` 列表。示例策略要求每分钟至少有 100 次 SDK 求值，且错误率不超过 1%；它们不统计不同用户，也不能证明业务正确。应单独监控 DISABLED/默认值结果。
+确认指标序列存在后，将以下项目追加到 Canary 现有的 `spec.analysis.metrics` 列表中。这些示例策略要求每分钟至少有 100 次 SDK 评估，错误率不超过 1%；它们不统计不同用户数，也不能证明业务正确性。必须单独监控 DISABLED/默认结果。
 
 ```yaml
 - name: app-flag-error-rate
@@ -994,13 +992,13 @@ spec:
   interval: 1m
 ```
 
-Flagger 分析成功只允许工作负载晋级。功能标志变更仍须单独决策。缺失观测值和 NaN 不得视为成功。
+Flagger 分析成功只表示允许晋级工作负载。功能标志变更仍是单独的决策。不得将缺失的观测数据和 NaN 视为成功。
 
 ---
 
-## GitOps 集成 {#gitops-integration}
+## GitOps 集成
 
-### 将功能标志作为代码
+### 将功能标志作为代码管理
 
 使用上文已验证的资源：`product-flags.yaml` 包含 Namespace 和 FeatureFlag；`feature-source.yaml` 包含文件模式 FeatureFlagSource；`flagd.yaml` 包含共享服务的 ServiceAccount 和 Flagd。请先安装 Operator 和 cert-manager。替换仓库 URL，并在需要时配置仓库身份验证。
 
@@ -1028,9 +1026,9 @@ resources:
 - flagd.yaml
 ```
 
-### 使用 Kustomize 进行环境特定覆盖
+### 使用 Kustomize 按环境覆盖
 
-以下是 Kustomization 内的**补丁**，不是可直接 apply 的不完整 FeatureFlag。若要对所有开发用户启用标志，除将默认变体设为 on 以外，还要移除现有定向规则。定向规则的优先级可能高于已更改的默认值。其他三个标志保持不变。
+这些是 **Kustomization 中的补丁**，不是可直接应用的不完整 FeatureFlag。要为所有开发环境用户启用功能，除了将默认变体设为 on，还必须移除现有的定向规则。定向规则可能优先于已变更的默认值。其他三个标志保持不变。
 
 `overlays/dev/feature-flags/kustomization.yaml`：
 
@@ -1082,16 +1080,16 @@ patches:
             - 95
 ```
 
-使用 Kustomize 5.8.1 渲染两套配置，并在部署前审核完整输出。
+使用 Kustomize 5.8.3 渲染两种配置，并在部署前检查完整输出。
 
 ```bash
 kustomize build overlays/dev/feature-flags
 kustomize build overlays/production/feature-flags
 ```
 
-### 部署 ArgoCD FeatureFlag CR
+### 使用 ArgoCD 部署 FeatureFlag CR
 
-现有 `platform` AppProject 必须允许此路径中的真实仓库、`flag-demo` 目标，以及 Namespace、ServiceAccount 和 OpenFeature 资源类型。同步成功并不能证明 Operator 创建的 Deployment 或每个 SDK 都使用了最新的标志定义。
+现有的 `platform` AppProject 必须允许实际使用的仓库、`flag-demo` 目标，以及此路径中的 Namespace、ServiceAccount 和 OpenFeature 资源类型。同步成功并不能证明 Operator 创建的 Deployment 或每个 SDK 都已使用最新标志定义。
 
 ```yaml
 apiVersion: argoproj.io/v1alpha1
@@ -1120,9 +1118,9 @@ spec:
         maxDuration: 1m
 ```
 
-### 部署 Flux FeatureFlag CR
+### 使用 Flux 部署 FeatureFlag CR
 
-此处假设 Operator 已安装，因此不会通过 `dependsOn` 引用一个不存在的 Kustomization。如果 Flux 也管理 Operator，请使用真实的依赖名称。健康检查只观察 Operator 创建的 `flagd` Deployment 初始是否就绪，并不能持续证明标志足够新。
+此处假设 Operator 已经安装，因此不会通过 `dependsOn` 引用不存在的 Kustomization。如果 Flux 也管理 Operator，请使用其实际依赖项名称。健康检查观察的是 Operator 创建的 `flagd` Deployment 初始就绪状态；这不能持续证明标志数据是最新的。
 
 ```yaml
 apiVersion: source.toolkit.fluxcd.io/v1
@@ -1158,11 +1156,11 @@ spec:
 
 ### 基于 PR 的标志变更工作流
 
-![PR、渲染/schema/策略检查、审核、协调和消费者验证；通知需单独配置。](../.gitbook/assets/en-gitops-05-feature-flags-8.png)
+![PR、渲染/数据模式/策略检查、评审、协调和使用者验证；通知需单独配置。](../.gitbook/assets/en-gitops-05-feature-flags-8.png)
 
 [🔍 查看交互式图表](https://www.atomai.click/kubernetes-docs/archmaps/en-gitops-05-feature-flags-8.html)
 
-以下 `.github/workflows/feature-flags.yml` 用于验证渲染后的定义。它固定工具和 schema，并验证校验和。它不访问集群、不使用密钥，也没有写 PR 评论的权限。请通过仓库保护机制单独配置 CODEOWNERS 和必需的审核。
+以下 `.github/workflows/feature-flags.yml` 用于验证渲染后的定义。它固定工具和数据模式版本，并验证校验和。它不使用集群访问权限或机密，也没有写入 PR 评论的权限。请另外通过仓库保护规则配置 CODEOWNERS 和必需的评审。
 
 ```yaml
 name: Validate Feature Flags
@@ -1185,8 +1183,8 @@ jobs:
         python-version: '3.12'
     - name: Install pinned tools and schemas
       run: |
-        curl -fsSL https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2Fv5.8.1/kustomize_v5.8.1_linux_amd64.tar.gz -o kustomize.tgz
-        echo '029a7f0f4e1932c52a0476cf02a0fd855c0bb85694b82c338fc648dcb53a819d  kustomize.tgz' | sha256sum --check
+        curl -fsSL https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2Fv5.8.3/kustomize_v5.8.3_linux_amd64.tar.gz -o kustomize.tgz
+        echo 'cb9e31198d3f63b44848bd0afc4c8efc56e6cfef9c93a4a39a211940e6decd61  kustomize.tgz' | sha256sum --check
         tar -xzf kustomize.tgz kustomize
         mkdir -p .flag-schemas rendered
         curl -fsSL https://raw.githubusercontent.com/open-feature/flagd-schemas/58d732724359b272001ee6a5b8b7a96c549397e4/json/flags.json -o .flag-schemas/flags.json
@@ -1202,7 +1200,7 @@ jobs:
         python validate-flags.py rendered .flag-schemas
 ```
 
-将完整的 `validate-flags.py` 保存到仓库根目录。它会拒绝重复 YAML 键、缺失默认变体、格式错误的定义以及空的待检查资源集合。Kebab-case 是本示例团队策略，并非 OpenFeature 全局要求。它不能替代 Kubernetes admission/CEL、引用检查或业务意图测试。请为有代表性的上下文添加 SDK 求值，并在部署后验证消费者。
+将完整的 `validate-flags.py` 保存到仓库根目录。它会拒绝重复的 YAML 键、缺失的默认变体、格式错误的定义以及检查资源集为空的情况。Kebab-case 是本示例团队的策略，不是 OpenFeature 的全局要求。它不能替代 Kubernetes 准入/CEL、引用检查或业务意图测试。请添加针对代表性上下文的 SDK 评估，并在部署后验证使用者。
 
 ```python
 import json
@@ -1271,24 +1269,23 @@ if checked == 0:
     raise ValueError("no rendered FeatureFlag resources were checked")
 print(f"validated {checked} rendered FeatureFlag resources")
 ```
-
 ---
 
-## 可观测性 {#observability}
+## 可观测性
 
-### 标志求值指标（Prometheus）
+### 标志评估指标（Prometheus）
 
-以下名称通过向 flagd 0.16.3 默认 Prometheus exporter（端口 8014 的 `/metrics`）发送合成请求进行验证。不要混淆 OTLP 和 Prometheus 的命名。
+以下名称通过对 flagd 0.16.3 默认 Prometheus 导出器的合成请求验证，导出器位于端口 8014 的 `/metrics`。不要混用 OTLP 和 Prometheus 的命名方式。
 
-| 指标 | 含义和限制 |
-|--------|----------------|
-| `feature_flag_flagd_impression_total` | 成功的标志/变体求值；不是所有错误的分母 |
-| `feature_flag_flagd_result_reason_total` | 包括错误在内的求值原因；错误样本可能没有 `feature_flag_key` |
-| `http_server_request_duration_seconds` | HTTP 处理时长直方图，不是每种 SDK/传输方式的端到端延迟 |
+| 指标 | 含义与限制 |
+|--------|-------------------|
+| `feature_flag_flagd_impression_total` | 成功的标志/变体评估；不能作为所有错误的分母 |
+| `feature_flag_flagd_result_reason_total` | 包括错误在内的评估原因；错误样本可能不含 `feature_flag_key` |
+| `http_server_request_duration_seconds` | HTTP 处理耗时直方图，不代表每种 SDK/传输方式的端到端延迟 |
 
-在探测中，缺少标志时 HTTP 返回 404，但 HTTP 时长指标的状态标签记录为 200。对于此版本，不要用该标签判断标志求值是否成功。成功的变体信息和错误原因可能出现在不同计数器中。
+在探测中，缺失标志返回了 HTTP 404，但 HTTP 耗时状态标签记录为 200。在此版本中，不要用该标签判断标志评估是否成功。成功的变体信息和错误原因可能出现在不同的计数器中。
 
-共享 Flagd Service 使用 `app: flagd` 标签和名为 `metrics` 的 Service 端口。部署 Prometheus Operator 是前置条件，且其 release 标签/命名空间选择器必须包含此 ServiceMonitor。
+共享 Flagd Service 使用 `app: flagd` 标签和名为 `metrics` 的 Service 端口。Prometheus Operator 必须已安装，其发布标签/命名空间选择器必须包含此 ServiceMonitor。
 
 ```yaml
 apiVersion: monitoring.coreos.com/v1
@@ -1311,11 +1308,11 @@ spec:
     interval: 15s
 ```
 
-对于 sidecar PodMonitor，请检查准入后的 Pod，并引用名为 `management` 的端口。字符串 `"8014"` 可能被解析为端口名称，而不是数字端口。进程内 SDK 求值不会自动增加远端 flagd 服务的求值计数。
+对于 sidecar PodMonitor，请检查准入后的 Pod，并引用其名为 `management` 的端口。字符串 `"8014"` 可能会被解释为端口名称，而不是数字端口。进程内 SDK 评估不会自动增加远程 flagd 服务器的评估计数器。
 
-### 应用程序求值指标
+### 应用评估指标
 
-本代码已使用 Go SDK 1.18.0 和 `github.com/prometheus/client_golang@v1.24.1` 验证。通过此封装调用，并通过应用程序 HTTP 服务公开其 registry。仅安装 SDK 或声明计数器不会自动检测求值过程。不要用用户 ID 或标志值作为指标标签；控制应用程序使用的标志键集合。
+此代码通过 Go SDK 1.18.0 和 `github.com/prometheus/client_golang@v1.24.1` 验证。请通过此封装器调用，并通过应用的 HTTP 服务器公开其注册表。安装 SDK 或声明计数器不会自动监测评估。不要使用用户 ID 或标志值作为指标标签；应控制应用使用的标志键集合。
 
 ```go
 package main
@@ -1361,7 +1358,7 @@ func (m *FlagMetrics) Boolean(ctx context.Context, client *openfeature.Client,
 }
 ```
 
-将下列片段接入应用程序初始化和求值流程。`promhttp` 属于同一 Prometheus client 模块。HTTP 服务由应用程序现有生命周期管理。
+将以下片段接入应用初始化和评估流程。`promhttp` 属于同一 Prometheus 客户端模块。应用现有的生命周期负责管理 HTTP 服务器。
 
 ```go
 registry := prometheus.NewRegistry()
@@ -1370,9 +1367,9 @@ http.Handle("/metrics", promhttp.HandlerFor(registry, promhttp.HandlerOpts{}))
 value, err := flagMetrics.Boolean(ctx, client, "new-checkout", false, evaluation)
 ```
 
-分别跟踪成功、ERROR 和 DISABLED。DISABLED 可以在不报错的情况下使用 SDK 调用方的默认值。直方图测量的是 SDK 调用耗时，不是完整用户请求耗时。
+分别跟踪成功、ERROR 和 DISABLED。DISABLED 可能会在不产生错误的情况下使用 SDK 调用方的默认值。直方图测量的是 SDK 调用耗时，而不是完整的用户请求耗时。
 
-此 PodMonitor 假设应用程序在名为 `http` 的端口公开指标。它会复制 Pod 的 `app` 标签，以区分 Flagger 目标版本和 primary。使用查询前，请确认 Prometheus 实际指标系列中存在 `namespace` 和 `app` 标签。
+此 PodMonitor 假设应用在名为 `http` 的端口上公开指标。它会复制 Pod 的 `app` 标签，以区分 Flagger 目标和 primary。使用查询前，请确认实际 Prometheus 指标序列中存在 `namespace` 和 `app` 标签。
 
 ```yaml
 apiVersion: monitoring.coreos.com/v1
@@ -1403,9 +1400,9 @@ spec:
 
 ### Grafana 仪表板
 
-根据以下查询创建面板，并配置时间范围、单位和数据源。共享 flagd 服务的错误率不是某个 Canary 应用程序的错误率。请从 Grafana 导出并验证用于预配的仪表板。不要将 API 请求中的 `{"dashboard": ...}` 封套当作仪表板文件本身。
+根据以下查询构建面板，并配置时间范围、单位和数据源。共享 flagd 服务器的错误率不等于某个金丝雀应用的错误率。请在 Grafana 中验证并导出仪表板以供预配置使用。不要将 API 请求中的 `{"dashboard": ...}` 信封直接用作仪表板文件。
 
-服务器级求值错误率（%）：
+全服务器评估错误率（%）：
 
 ```promql
 100 * (
@@ -1414,7 +1411,7 @@ spec:
 ) / sum(rate(feature_flag_flagd_result_reason_total{namespace="flag-demo"}[5m]))
 ```
 
-成功求值中的变体占比（%），与曝光/转化不同：
+成功评估中的变体占比（%），与曝光/转化不同：
 
 ```promql
 100 * sum by (feature_flag_result_variant) (
@@ -1422,7 +1419,7 @@ spec:
 ) / scalar(sum(rate(feature_flag_flagd_impression_total{namespace="flag-demo",feature_flag_key="new-checkout"}[5m])))
 ```
 
-面向应用程序的标志错误率（%）：
+应用目标标志错误率（%）：
 
 ```promql
 100 * (
@@ -1431,7 +1428,7 @@ spec:
 ) / sum(rate(app_feature_flag_evaluations_total{namespace="flag-demo",app="order-service",flag_key="new-checkout"}[5m]))
 ```
 
-应用程序 SDK 求值 P99（秒）：
+应用 SDK 评估 P99（秒）：
 
 ```promql
 histogram_quantile(0.99, sum by (le) (
@@ -1439,39 +1436,39 @@ histogram_quantile(0.99, sum by (le) (
 ))
 ```
 
-观测缺失或求值次数为零时，可能没有结果或得到 NaN。不要将其转换为健康的 0% 错误率。部署决策还需要足够样本、实际曝光和业务结果。
+观测数据缺失或评估次数为零时，可能不会产生结果或会得到 NaN。不要将其转换成健康的 0% 错误率。部署决策还需要足够的样本、实际曝光情况和业务结果。
 
 ### 变更历史跟踪
 
-Git 作者、Kubernetes API 操作者和 ArgoCD/Flux 协调者可能是不同身份。应关联 Git 历史、已部署修订和 API 审计日志。不要假设系统一定会发出未记录的 `FlagConfigurationUpdated` 事件。
+Git 作者、Kubernetes API 操作者和 ArgoCD/Flux 协调器可能是不同身份。请关联 Git 历史、已部署修订版本和 API 审计日志。不要假设系统总会发出未记录的 `FlagConfigurationUpdated` 事件。
 
 ```bash
 kubectl get events -n flag-demo --sort-by='.metadata.creationTimestamp'
 ```
 
-Kubernetes Event 是短期运维信号，不是持久审计记录。所有来源至少同步一次后，`/readyz` 仍会返回 200；它不能证明后续数据足够新。请分别验证元数据修订、SDK 实际响应以及来源/Provider 状态。
+Kubernetes Events 是短期运维信号，不是持久审计记录。所有数据源至少同步过一次后，`/readyz` 仍会返回 200；这不能证明之后的数据仍是最新的。应分别验证元数据修订版本、实际 SDK 响应以及数据源/Provider 状态。
 
 ### 审计日志
 
-自行管理的 Kubernetes audit-policy 文件用于配置 API server，并不是可直接 apply 的普通资源。在 EKS 上，请使用受支持的控制平面审计日志。根据团队策略选择保留期和访问权限。`evaluator: json` 或 `logFormat: json` 不保证每次求值都会留下审计记录。
+自管 Kubernetes 审计策略文件用于配置 API 服务器，不是可直接应用的常规资源。在 EKS 上，请使用受支持的控制平面审计日志功能。应通过团队策略选择保留期限和访问权限。`evaluator: json` 或 `logFormat: json` 并不能保证记录每次评估的审计日志。
 
-请使用[ArgoCD 通知](./argocd/08-notifications.md)中经过验证的服务、触发器和模板。不要用单独的简略示例覆盖已有 notifications ConfigMap。
+请使用[ArgoCD 通知](./argocd/08-notifications.md)中经过验证的服务、触发器和模板。不要用单独的精简示例覆盖现有的通知 ConfigMap。
 
 ---
 
-## 生产最佳实践 {#production-best-practices}
+## 生产环境最佳实践
 
 ### 标志生命周期管理
 
-为发布/实验标志指定负责人和审核日期，并区分长期运维开关。删除分支和定义前，请检查所有应用程序版本、其他消费者和回滚窗口。只要代码仍依赖某个键，就不要删除其定义。
+为发布/实验标志指定负责人和评审日期，并与长期存在的运维开关区分开。删除代码分支和定义前，请检查所有应用版本、其他使用者和回滚窗口。只要代码仍依赖某个键，就不要删除其定义。
 
-![确认消费者和回滚窗口后清理临时发布标志，同时保留选定的最终行为。](../.gitbook/assets/en-gitops-05-feature-flags-9.png)
+![临时发布标志在检查使用者和回滚窗口后退役，同时保留选定的最终行为。](../.gitbook/assets/en-gitops-05-feature-flags-9.png)
 
 [🔍 查看交互式图表](https://www.atomai.click/kubernetes-docs/archmaps/en-gitops-05-feature-flags-9.html)
 
-### 防止技术债务
+### 防止技术债
 
-以下是应添加到现有 FeatureFlag 的**元数据片段**。一个 CR 保存多个标志时，这些注解会应用于整个资源。审核日期由团队策略决定；Operator 不会在该日期自动删除或禁用标志。
+这是要添加到现有 FeatureFlag 的**元数据片段**。一个 CR 包含多个标志时，这些注解适用于整个资源。评审日期属于团队策略；Operator 不会在该日期自动删除或禁用标志。
 
 ```yaml
 metadata:
@@ -1480,7 +1477,7 @@ metadata:
     example.com/review-on: "2026-12-31"
 ```
 
-以下只读 CronJob 会报告审核日期截至今天（UTC）或日期无效的资源。它只能列出所在命名空间中的 FeatureFlag，并支持分页。其 ServiceAccount token 用于 API 请求身份验证。它不会更改或删除标志；Job 成功也不代表审核已完成。日志审核/告警需要另行配置。
+此只读 CronJob 会报告截至今天（UTC）需要评审的资源以及无效日期。它只能列出其命名空间中的 FeatureFlag，并会遵循分页机制。它使用 ServiceAccount Token 对 API 请求进行身份验证。它不会更改或删除标志，Job 执行成功也不能证明评审已经完成。日志评审/告警需单独配置。
 
 ```yaml
 apiVersion: v1
@@ -1625,9 +1622,9 @@ spec:
             sidecar.istio.io/inject: 'false'
 ```
 
-### 紧急 Kill Switch
+### 紧急关闭开关
 
-设计开关时应显式选择布尔值。此示例保持 `ENABLED`，仅在 on/off 间切换 `defaultVariant`，且不配置定向规则。`DISABLED` 可能返回 SDK 调用方的默认值，因此不能保证结果为 false。
+设计开关时，应选择明确的布尔值。本示例保持 `ENABLED`，并在没有定向规则的情况下将 `defaultVariant` 改为 on/off。`DISABLED` 可能返回 SDK 调用方的默认值，因此无法保证返回 false。
 
 ```yaml
 apiVersion: core.openfeature.dev/v1beta1
@@ -1658,9 +1655,9 @@ spec:
         defaultVariant: 'on'
 ```
 
-在 FeatureFlagSource 中引用此额外 CR，或将其标志合并到现有映射中。手动变更前，应协调 GitOps 对该资源的所有权/自愈行为，并准备相应 Git 更新。不要全局暂停无关应用程序。
+请在 FeatureFlagSource 中引用此附加 CR，或将其标志合并到现有映射中。手动更改前，请协调该资源的 GitOps 所有权/自愈行为，并准备好相应的 Git 更新。不要全局暂停无关应用。
 
-此 Bash/jq 脚本会拒绝无效操作、带定向规则的标志和布尔变体不正确的情况。同一个 JSON Patch 中的 resourceVersion 检查可防止覆盖并发变更。发生冲突时，重新读取状态并确认预期变更。
+此 Bash/jq 脚本会拒绝无效操作、带定向规则的标志以及不正确的布尔变体。在同一个 JSON Patch 中执行 `resourceVersion` 测试，可避免覆盖并发变更。发生冲突时，请重新读取状态并确认预期变更。
 
 ```bash
 #!/usr/bin/env bash
@@ -1685,39 +1682,39 @@ kubectl patch featureflag kill-switches -n flag-demo --type=json -p "$FLAG_PATCH
 echo 'Configuration updated; verify GitOps reconciliation and actual consumer behavior.'
 ```
 
-Kubernetes 响应成功只能证明配置已更新。还要验证消费者行为和修订版本：同步/缓存可能滞后，有些 Provider 仍会保留旧规则。标志变更与工作负载回滚不会自动组成同一个事务。
+Kubernetes 响应成功只能证明配置已更新。还需验证使用者行为和修订版本：同步/缓存可能存在延迟，某些 Provider 也会保留旧规则。标志变更与工作负载回滚不会自动构成单一事务。
 
-### 渐进式推出策略
+### 渐进式发布策略
 
-根据 SLO 和样本量选择受众、观测窗口和晋级标准。下表仅为示例流程，不是普遍适用的时间或百分比要求。
+根据 SLO 和样本量选择受众、观测窗口和晋级标准。以下是示例流程，不是通用的时间或百分比要求。
 
 | 阶段 | 主要检查 |
 |-------|-------------|
-| 内部用户 | 行为、兼容性、SDK 就绪状态/默认策略 |
-| 有限用户群 | 错误、延迟、实际曝光和转化 |
-| 扩大范围 | 足够的样本、容量和业务结果 |
-| 全量开放 | 实际标志/工作负载传播和回滚计划 |
-| 清理 | 删除代码/定义前检查剩余消费者和回滚窗口 |
+| 内部受众 | 行为、兼容性、SDK 就绪情况/默认策略 |
+| 有限版本组合 | 错误、延迟、实际曝光和转化 |
+| 扩大范围 | 样本是否充足、容量和业务结果 |
+| 全部受众 | 标志/工作负载是否实际传播，以及回滚计划 |
+| 清理 | 删除代码/定义前检查剩余使用者和回滚窗口 |
 
-通过已验证的 Kustomize/Git 路径更改权重。哈希分配不是精确流量百分比，求值次数也不是独立用户数。
+通过经过验证的 Kustomize/Git 路径更改权重。哈希分配不是精确的流量百分比，评估次数也不等于独立用户数。
 
 ### 尽量降低性能影响
 
-- 在实际环境中测量 RPC/进程内延迟、CPU、内存和同步延迟。不存在普遍适用的 20 MB 内存或 5 ms 延迟保证。
-- 使用文档说明的 Provider 缓存/失效行为。上下文未变时，可在一次请求内复用结果。仅按标志和用户 ID 建立的长期缓存可能忽略其他属性、规则更新、Provider 变化和回退值。
-- 进程内求值使用本地规则。断连时是否保留旧规则、返回错误或默认值取决于 Provider 状态/配置；应验证开关状态的新鲜度。
-- 设置截止时间和应用程序默认策略。除错误外，也要观测 DISABLED/DEFAULT 等原因。初始就绪不证明规则足够新。
-- 批量求值和网络优化是具体产品/Provider 的能力，不是每种 OpenFeature SDK 都统一支持的 API。
-
+- 在实际环境中测量 RPC/进程内延迟、CPU、内存和同步延迟。不存在通用的 20MB 内存或 5ms 延迟保证。
+- 使用文档说明的 Provider 缓存/失效行为。上下文不变时，可在同一个请求内重复使用结果。仅以标志和用户 ID 为键的长期缓存可能无法反映其他属性、规则更新、Provider 变更和回退值。
+- 进程内评估使用本地规则。断连后是否保留旧规则，还是返回错误/默认值，取决于 Provider 状态/配置；请验证开关数据的新鲜度。
+- 设置截止时间和应用默认策略。除错误外，还应观测 DISABLED/DEFAULT 等原因。初始就绪并不能证明规则是最新的。
+- 批量评估和网络优化属于产品/Provider 功能，并非所有 OpenFeature SDK 都普遍支持的统一 API。
 ---
 
-## 参考资料 {#references}
+## 参考资料
 
 ### 官方文档
 
-- [flagd 定义和定向](https://flagd.dev/reference/flag-definitions/)
-- [flagd 监控和初始就绪](https://flagd.dev/reference/monitoring/)
-- [Operator 0.9.3 配置和 CRD](https://github.com/open-feature/open-feature-operator/tree/v0.9.3/docs)
+- [flagd 定义和定向规则](https://flagd.dev/reference/flag-definitions/)
+- [flagd 监控和初始就绪状态](https://flagd.dev/reference/monitoring/)
+- [Operator 0.9.4 配置和 CRD](https://github.com/open-feature/open-feature-operator/tree/v0.9.4/docs)
+
 - [OpenFeature 规范](https://openfeature.dev/specification/)
 - [OpenFeature SDK 文档](https://openfeature.dev/docs/reference/intro/)
 - [flagd 文档](https://flagd.dev/)
@@ -1730,21 +1727,21 @@ Kubernetes 响应成功只能证明配置已更新。还要验证消费者行为
 - [flagd Provider（Java）](https://github.com/open-feature/java-sdk-contrib/tree/main/providers/flagd)
 - [flagd Provider（Python）](https://github.com/open-feature/python-sdk-contrib/tree/main/providers/openfeature-provider-flagd)
 - [flagd Provider（Node.js）](https://github.com/open-feature/js-sdk-contrib/tree/main/libs/providers/flagd)
-- [LaunchDarkly OpenFeature Providers](https://launchdarkly.com/docs/sdk/openfeature)
-- [Flagsmith OpenFeature Providers](https://docs.flagsmith.com/integrating-with-flagsmith/openfeature)
+- [LaunchDarkly OpenFeature Provider](https://launchdarkly.com/docs/sdk/openfeature)
+- [Flagsmith OpenFeature Provider](https://docs.flagsmith.com/integrating-with-flagsmith/openfeature)
 
 ### 相关内部文档
 
-- [GitOps 概述](./README.md)——GitOps 原则和工具选择
-- [ArgoCD](./argocd/README.md)——ArgoCD 安装、应用和同步策略
-- [FluxCD](./02-fluxcd.md)——FluxCD 控制器和镜像自动化
-- [ArgoCD 流量管理](./argocd/05-traffic-management.md)——Argo Rollouts 和渐进式交付
-- [Istio 流量拆分](../service-mesh/istio/traffic-management/04-traffic-splitting.md)——服务网格流量管理
-- [Prometheus](../observability/metrics/01-prometheus.md)——指标收集和告警
-- [Grafana](../observability/grafana/README.md)——仪表板创建和可视化
+- [GitOps 概述](./README.md) -- GitOps 原则和工具选择
+- [ArgoCD](./argocd/README.md) -- ArgoCD 安装、应用和同步策略
+- [FluxCD](./02-fluxcd.md) -- FluxCD 控制器和镜像自动化
+- [ArgoCD 流量管理](./argocd/05-traffic-management.md) -- Argo Rollouts 和渐进式交付
+- [Istio 流量拆分](../service-mesh/istio/traffic-management/04-traffic-splitting.md) -- 服务网格流量管理
+- [Prometheus](../observability/metrics/01-prometheus.md) -- 指标采集和告警
+- [Grafana](../observability/grafana/README.md) -- 仪表板创建和可视化
 
 ### 社区资源
 
 - [OpenFeature GitHub 组织](https://github.com/open-feature)
-- [OpenFeature 生态](https://openfeature.dev/ecosystem/)——Provider、Hook 和集成的完整列表
+- [OpenFeature 生态系统](https://openfeature.dev/ecosystem/) -- Provider、钩子和集成的完整列表
 - [功能标志最佳实践（Martin Fowler）](https://martinfowler.com/articles/feature-toggles.html)

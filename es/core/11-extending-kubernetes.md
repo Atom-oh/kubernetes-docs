@@ -1,17 +1,17 @@
-# Extender Kubernetes
+# Ampliar Kubernetes
 
-> **Versiones de Kubernetes revisadas (proyecto original)**: Kubernetes 1.35, 1.36, 1.37
-> **Última actualización**: 12 de octubre de 2026
+> **Versiones upstream de Kubernetes revisadas**: Kubernetes 1.35, 1.36, 1.37
+> **Última actualización**: 19 de diciembre de 2026
 
-Kubernetes es una plataforma diseñada teniendo en cuenta la extensibilidad, lo que permite ampliar su funcionalidad de varias maneras. En este capítulo, exploraremos los distintos métodos para extender Kubernetes y cómo aprovechar las funciones de extensión en Amazon EKS.
+Kubernetes es una plataforma diseñada para ser extensible, que permite ampliar su funcionalidad de diversas maneras. En este capítulo, exploraremos los distintos métodos para ampliar Kubernetes y cómo aprovechar las funciones de extensión en Amazon EKS.
 
-## Tabla de contenido
+## Tabla de contenidos
 1. [Descripción general de las extensiones de Kubernetes](#kubernetes-extension-overview)
 2. [Recursos personalizados](#custom-resources)
-3. [Patrón de operador](#operator-pattern)
+3. [Patrón Operator](#operator-pattern)
 4. [Controladores de admisión](#admission-controllers)
 5. [Extensiones del servidor de API](#api-server-extensions)
-6. [Extensiones del Scheduler](#scheduler-extensions)
+6. [Extensiones del scheduler](#scheduler-extensions)
 7. [Cloud Controller Manager](#cloud-controller-manager)
 8. [CSI (Container Storage Interface)](#csi-container-storage-interface)
 9. [CNI (Container Network Interface)](#cni-container-network-interface)
@@ -20,45 +20,45 @@ Kubernetes es una plataforma diseñada teniendo en cuenta la extensibilidad, lo 
 12. [Prácticas recomendadas](#best-practices)
 13. [Conclusión](#conclusion)
 
-## Descripción general de las extensiones de Kubernetes {#kubernetes-extension-overview}
+## Descripción general de las extensiones de Kubernetes
 
-Kubernetes proporciona varios puntos de extensión para ampliar y personalizar su funcionalidad básica. Los principales puntos de extensión son:
+Kubernetes ofrece varios puntos de extensión para ampliar y personalizar su funcionalidad básica. Los principales puntos de extensión son:
 
 1. **Recursos personalizados**: Definir nuevos tipos de objetos de API
-2. **Operadores**: Combinar recursos personalizados y controladores para administrar aplicaciones complejas
+2. **Operators**: Combinar recursos personalizados y controladores para administrar aplicaciones complejas
 3. **Controladores de admisión**: Interceptar, modificar o validar solicitudes de API
-4. **Extensiones del servidor de API**: Agregar nuevos endpoints al servidor de API
-5. **Extensiones del Scheduler**: Personalizar la lógica de planificación de los Pod
-6. **Cloud Controller Manager**: Integrar funciones específicas de los proveedores de nube
+4. **Extensiones del servidor de API**: Añadir nuevos endpoints al servidor de API
+5. **Extensiones del scheduler**: Personalizar la lógica de planificación de Pods
+6. **Cloud Controller Manager**: Integrar funciones específicas de proveedores de nube
 7. **CSI (Container Storage Interface)**: Integrar sistemas de almacenamiento
 8. **CNI (Container Network Interface)**: Integrar soluciones de redes
 9. **Complementos de dispositivos**: Integrar hardware especializado
 
 El siguiente diagrama muestra los principales puntos de extensión de Kubernetes:
 
-![Diagrama de arquitectura que muestra el servidor de API como centro de recursos personalizados, controladores de admisión, extensiones del servidor de API, operadores, Cloud Controller Manager y extensiones del Scheduler, con el nodo extendido por controladores CSI, complementos CNI y complementos de dispositivos.](../.gitbook/assets/en-core-11-extending-kubernetes-0.png)
+![Diagrama de arquitectura que muestra el servidor de API como centro de los recursos personalizados, los controladores de admisión, las extensiones del servidor de API, los Operators, el Cloud Controller Manager y las extensiones del scheduler; el nodo se amplía mediante controladores CSI, complementos CNI y complementos de dispositivos.](../.gitbook/assets/en-core-11-extending-kubernetes-0.png)
 
-[🔍 Ver diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-core-11-extending-kubernetes-0.html)
+[🔍 Ver el diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-core-11-extending-kubernetes-0.html)
 
-### Cómo elegir un método de extensión
+### Elegir un método de extensión
 
-Aspectos que debes tener en cuenta al elegir un método de extensión adecuado:
+Al elegir un método de extensión adecuado, ten en cuenta lo siguiente:
 
 1. **Caso de uso**: El tipo de funcionalidad que quieres ampliar
 2. **Complejidad**: Complejidad de la implementación y el mantenimiento
 3. **Impacto en el rendimiento**: Impacto de la extensión en el rendimiento del clúster
 4. **Compatibilidad con las actualizaciones**: Compatibilidad con las actualizaciones de versión de Kubernetes
-5. **Apoyo de la comunidad**: Nivel de apoyo de la comunidad para el método de extensión
+5. **Asistencia de la comunidad**: Nivel de asistencia de la comunidad para el método de extensión
 
-## Recursos personalizados {#custom-resources}
+## Recursos personalizados
 
 Los recursos personalizados permiten ampliar la API de Kubernetes para definir nuevos tipos de objetos.
 
 El siguiente diagrama muestra cómo funcionan los recursos personalizados:
 
-![Diagrama de arquitectura que muestra a un usuario creando una CustomResourceDefinition y una instancia de recurso personalizado; la CRD define y registra el esquema, y el servidor de API valida y almacena la instancia resultante en etcd.](../.gitbook/assets/en-core-11-extending-kubernetes-1.png)
+![Diagrama de arquitectura que muestra a un usuario creando una CustomResourceDefinition y una instancia de recurso personalizado; la CRD define y registra el esquema, y el servidor de API valida y almacena en etcd la instancia resultante.](../.gitbook/assets/en-core-11-extending-kubernetes-1.png)
 
-[🔍 Ver diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-core-11-extending-kubernetes-1.html)
+[🔍 Ver el diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-core-11-extending-kubernetes-1.html)
 
 ### Definiciones de recursos personalizados (CRD)
 
@@ -118,11 +118,11 @@ spec:
       jsonPath: .metadata.creationTimestamp
 ```
 
-En el ejemplo anterior, definimos un nuevo tipo de recurso llamado `Backup` y especificamos el esquema del recurso y columnas adicionales para mostrar.
+En el ejemplo anterior, definimos un nuevo tipo de recurso llamado `Backup` y especificamos el esquema del recurso y las columnas adicionales que se muestran.
 
 ### Crear instancias de recursos personalizados
 
-Cuando la condición Established de la CRD sea verdadera, crea una instancia. Una CRD almacena y valida los datos; no ejecuta copias de seguridad sin un controlador.
+Cuando la condición Established de la CRD sea verdadera, crea una instancia. Una CRD almacena y valida datos; no ejecuta copias de seguridad sin un controlador.
 
 ```yaml
 apiVersion: example.com/v1
@@ -137,7 +137,7 @@ spec:
 
 ### Validación de recursos personalizados
 
-Puedes validar recursos personalizados mediante esquemas OpenAPI v3 en las CRD:
+Puedes validar recursos personalizados usando esquemas OpenAPI v3 en las CRD:
 
 ```yaml
 openAPIV3Schema:
@@ -177,11 +177,11 @@ versions:
   storage: true
 ```
 
-En el ejemplo anterior, se ofrecen tres versiones: `v1alpha1`, `v1beta1` y `v1`, pero las nuevas escrituras usan `v1`. Este es un fragmento de versiones: incluye un esquema estructural para cada versión. Los objetos existentes no se reescriben automáticamente; migra el almacenamiento antes de quitar una entrada antigua de storedVersions.
+En el ejemplo anterior, se sirven tres versiones: `v1alpha1`, `v1beta1` y `v1`, pero las nuevas escrituras usan `v1`. Este fragmento muestra las versiones: incluye un esquema estructural para cada versión. Los objetos existentes no se reescriben automáticamente; migra el almacenamiento antes de eliminar una entrada antigua de storedVersions.
 
 ### Webhooks de conversión
 
-Puedes usar webhooks de conversión para gestionar conversiones entre distintas versiones:
+Puedes usar webhooks de conversión para gestionar las conversiones entre distintas versiones:
 
 ```yaml
 # Merge this spec fragment into the complete CRD above.
@@ -199,27 +199,27 @@ spec:
       - v1
 ```
 
-## Patrón de operador {#operator-pattern}
+## Patrón Operator
 
-El patrón de operador combina recursos personalizados y controladores para automatizar las operaciones de aplicaciones complejas a partir del conocimiento necesario para administrarlas.
+El patrón Operator permite automatizar el conocimiento operativo de aplicaciones complejas mediante la combinación de recursos personalizados y controladores.
 
-El siguiente diagrama muestra cómo funciona el patrón de operador:
+El siguiente diagrama muestra cómo funciona el patrón Operator:
 
-![Diagrama de arquitectura del patrón de operador: un usuario crea un recurso personalizado que se almacena en etcd a través del servidor de API de Kubernetes; el controlador del operador lo observa y comprueba su estado, determina una acción, la ejecuta sobre los recursos de Kubernetes y actualiza el estado del recurso personalizado.](../.gitbook/assets/en-core-11-extending-kubernetes-2.png)
+![Diagrama de arquitectura del patrón Operator: un usuario crea un recurso personalizado que se almacena en etcd a través del servidor de API de Kubernetes; el controlador del Operator lo observa y comprueba su estado, determina una acción, la ejecuta sobre los recursos de Kubernetes y actualiza el estado del recurso personalizado.](../.gitbook/assets/en-core-11-extending-kubernetes-2.png)
 
-[🔍 Ver diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-core-11-extending-kubernetes-2.html)
+[🔍 Ver el diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-core-11-extending-kubernetes-2.html)
 
-### Conceptos de operadores
+### Conceptos de Operator
 
-Un operador consta de los siguientes componentes:
+Un Operator consta de los siguientes componentes:
 
-1. **Definición de recursos personalizados (CRD)**: Define el esquema de los recursos que se administrarán
+1. **Definición de recursos personalizados (CRD)**: Define el esquema de los recursos que se van a administrar
 2. **Controlador**: Lógica que supervisa los recursos personalizados y los reconcilia con el estado deseado
 3. **Cliente de la API de Kubernetes**: Cliente para interactuar con la API de Kubernetes
 
-### Ejemplo de operador
+### Ejemplo de Operator
 
-Ejemplo de operador de bases de datos:
+Ejemplo de un Operator de bases de datos:
 
 ```yaml
 # Custom Resource Definition
@@ -288,18 +288,18 @@ spec:
   replicas: 3
 ```
 
-### Herramientas de desarrollo de operadores
+### Herramientas para desarrollar Operators
 
-Herramientas para desarrollar operadores:
+Herramientas para desarrollar Operators:
 
-1. **Operator SDK**: Desarrolla operadores con Go, Ansible o Helm
-2. **KUDO (Kubernetes Universal Declarative Operator)**: Desarrolla operadores de forma declarativa
-3. **Kubebuilder**: Framework de desarrollo de operadores basado en Go
-4. **Metacontroller**: Desarrollo de operadores basado en webhooks
+1. **Operator SDK**: Desarrolla Operators con Go, Ansible o Helm
+2. **KUDO (Kubernetes Universal Declarative Operator)**: Desarrolla Operators de forma declarativa
+3. **Kubebuilder**: Framework de desarrollo de Operators basado en Go
+4. **Metacontroller**: Desarrollo de Operators basado en webhooks
 
 #### Ejemplo de Operator SDK
 
-Crear un operador con Operator SDK:
+Crear un Operator con Operator SDK:
 
 ```bash
 : "${OPERATOR_IMAGE:?Set a registry image tag or digest you control}"
@@ -318,26 +318,27 @@ make docker-build docker-push IMG="$OPERATOR_IMAGE"
 make deploy IMG="$OPERATOR_IMAGE"
 ```
 
-### Operadores populares
+### Operators populares
 
-Operadores populares de código abierto:
+Operators populares de código abierto:
 
-1. **Prometheus Operator**: Administra la pila de supervisión de Prometheus
+1. **Prometheus Operator**: Administra la pila de monitorización de Prometheus
 2. **Elasticsearch Operator**: Administra clústeres de Elasticsearch
-3. **CoreOS etcd Operator (archivado)**: Ejemplo histórico de automatización de etcd; no es una recomendación de instalación actual.
+3. **CoreOS etcd Operator (archivado)**: Ejemplo histórico de automatización de etcd; no es una recomendación de instalación vigente.
 4. **PostgreSQL Operator**: Administra bases de datos PostgreSQL
 5. **OpenTelemetry Operator**: Implementa Jaeger v2; el antiguo Jaeger Operator solo admite Jaeger v1, que ya está retirado.
 6. **Strimzi Kafka Operator**: Administra clústeres de Apache Kafka
-7. **Istio in-cluster Operator (eliminado en 1.24)**: Ejemplo histórico; usa los flujos de instalación compatibles con Helm/istioctl.
-## Controladores de admisión {#admission-controllers}
+7. **Istio in-cluster Operator (eliminado en 1.24)**: Ejemplo histórico; utiliza los flujos de instalación compatibles de Helm/istioctl.
+
+## Controladores de admisión
 
 Los controladores de admisión son complementos que interceptan las solicitudes al servidor de API de Kubernetes y las modifican o validan.
 
 El siguiente diagrama muestra cómo funcionan los controladores de admisión:
 
-![Diagrama de secuencia que muestra una solicitud de API pasando por la autenticación y autorización, un webhook de mutación y un webhook de validación antes de que el servidor de API persista la solicitud validada en etcd.](../.gitbook/assets/en-core-11-extending-kubernetes-3.png)
+![Diagrama de secuencia que muestra una solicitud de API que pasa por la autenticación y la autorización, un webhook de mutación y un webhook de validación antes de que el servidor de API persista en etcd la solicitud validada.](../.gitbook/assets/en-core-11-extending-kubernetes-3.png)
 
-[🔍 Ver diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-core-11-extending-kubernetes-3.html)
+[🔍 Ver el diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-core-11-extending-kubernetes-3.html)
 
 ### Tipos de controladores de admisión
 
@@ -348,19 +349,19 @@ Kubernetes tiene dos tipos de controladores de admisión:
 
 ### Controladores de admisión integrados
 
-Kubernetes incluye varios controladores de admisión:
+Kubernetes tiene varios controladores de admisión integrados:
 
 1. **NamespaceLifecycle**: Impide crear recursos en espacios de nombres que se están eliminando
-2. **LimitRanger**: Establece límites predeterminados de recursos para los Pod y contenedores
-3. **ServiceAccount**: Asigna una cuenta de servicio predeterminada al Pod o valida la especificada e inyecta un volumen con un token proyectado, salvo que el montaje automático esté deshabilitado; otros controladores crean las cuentas predeterminadas.
-4. **DefaultStorageClass**: Asigna la clase de almacenamiento predeterminada a los PVC
+2. **LimitRanger**: Establece límites de recursos predeterminados para Pods y contenedores
+3. **ServiceAccount**: Establece valores predeterminados y valida la cuenta de servicio del Pod, e inyecta un volumen de token proyectado salvo que se desactive el montaje automático; otros controladores crean las cuentas predeterminadas.
+4. **DefaultStorageClass**: Asigna una clase de almacenamiento predeterminada a los PVC
 5. **ResourceQuota**: Limita el uso de recursos por espacio de nombres
-6. **PodSecurity**: Aplica los estándares de seguridad de los Pod del espacio de nombres; PodSecurityPolicy se eliminó en 1.25.
-7. **NodeRestriction**: Limita los recursos que los nodos pueden modificar
+6. **PodSecurity**: Aplica los estándares de seguridad de Pods del espacio de nombres; PodSecurityPolicy se eliminó en 1.25.
+7. **NodeRestriction**: Limita los recursos que pueden modificar los nodos
 
-### Controladores de admisión de webhook
+### Controladores de admisión mediante webhook
 
-Puedes usar controladores de admisión de webhook para implementar lógica personalizada:
+Puedes usar controladores de admisión mediante webhook para implementar lógica personalizada:
 
 ```yaml
 # Mutating Webhook Configuration
@@ -414,7 +415,7 @@ webhooks:
 
 ### Implementación del servidor de webhook
 
-Estos fragmentos de Go pertenecen a un mismo archivo e implementan los manejadores de AdmissionReview v1. Configura /mutate y /validate mediante HTTPS, con un certificado que corresponda al Service y el paquete de certificados de CA necesario para verificarlo. Los manejadores no producen efectos secundarios externos y admiten la ejecución en seco; limita la configuración del webhook a los espacios de nombres previstos. La comprobación de etiquetas es un ejemplo de política, no una validación completa de referencias de imágenes ni de firmas.
+Estos fragmentos de Go pertenecen a un mismo archivo e implementan controladores AdmissionReview v1. Conecta /mutate y /validate mediante HTTPS, con un certificado que coincida con el Service y el paquete de CA. No producen efectos secundarios externos y son seguros para las ejecuciones de prueba; limita la configuración del webhook a los espacios de nombres previstos. La comprobación de etiquetas es un ejemplo de política, no una validación completa de referencias o firmas de imágenes.
 
 ```go
 package main
@@ -528,16 +529,16 @@ func validateHandler(w http.ResponseWriter, r *http.Request) {
 
 1. **OPA Gatekeeper**: Aplicación de políticas con Open Policy Agent
 2. **Kyverno**: Motor de políticas basado en YAML
-3. **Istio**: Inyección de sidecar de Service mesh
+3. **Istio**: Inyección de sidecars de service mesh
 4. **cert-manager**: Administración de certificados TLS
 
-## Extensiones del servidor de API {#api-server-extensions}
+## Extensiones del servidor de API
 
-Las extensiones del servidor de API permiten agregar nuevos endpoints al servidor de API de Kubernetes.
+Las extensiones del servidor de API permiten añadir nuevos endpoints al servidor de API de Kubernetes.
 
 ### Servidores de API de extensión
 
-Los servidores de API de extensión son servidores que se ejecutan por separado del servidor de API de Kubernetes y proporcionan API personalizadas:
+Los servidores de API de extensión se ejecutan por separado del servidor de API de Kubernetes y proporcionan API personalizadas:
 
 ```yaml
 # APIService Definition
@@ -564,7 +565,7 @@ Un servidor de API de extensión consta de los siguientes componentes:
 2. **Controladores de recursos**: Gestionan las solicitudes de tipos de recursos específicos
 3. **Backend de almacenamiento**: Almacena los datos de los recursos
 
-Este es un esquema de implementación, no un programa independiente. Parte de la versión oficial de sample-apiserver que coincida con tus dependencias de k8s.io; configura el servicio HTTPS, la autenticación y autorización delegadas, los tipos reales de example.com/v1, el almacenamiento y el contexto para el cierre del servidor. El grupo y la versión de APIService deben coincidir con los del servidor.
+Este es un esquema de implementación, no un programa independiente. Empieza con la versión oficial de sample-apiserver que coincida con tus dependencias de k8s.io; configura el servicio seguro, la autenticación y autorización delegadas, los tipos reales de example.com/v1, el almacenamiento y el contexto de apagado. El grupo y la versión de APIService deben coincidir con los del servidor.
 
 ```go
 // Extension API Server Example
@@ -611,7 +612,7 @@ func main() {
 
 ### Capa de agregación
 
-La capa de agregación hace que varios servidores de API parezcan un solo servidor de API:
+La capa de agregación hace que varios servidores de API se comporten como un único servidor de API:
 
 ```
                                    +-----------------+
@@ -631,30 +632,30 @@ La capa de agregación hace que varios servidores de API parezcan un solo servid
           +-----------------------+               +-------------------------+
 ```
 
-## Extensiones del Scheduler {#scheduler-extensions}
+## Extensiones del scheduler
 
-Las extensiones del Scheduler permiten personalizar el comportamiento del Scheduler de Kubernetes.
+Las extensiones del scheduler permiten personalizar el comportamiento del scheduler de Kubernetes.
 
-### Framework del Scheduler
+### Framework del scheduler
 
-El framework del Scheduler, introducido en Kubernetes 1.15, permite ampliar varias etapas del proceso de planificación mediante complementos:
+El framework del scheduler, introducido en Kubernetes 1.15, permite ampliar varias etapas del proceso de planificación mediante complementos:
 
-1. **Ordenación de la cola**: Ordena los Pod de la cola de planificación
-2. **Pre-filter**: Comprueba el estado del Pod y del clúster antes del filtrado
-3. **Filter**: Filtra los nodos que no pueden ejecutar el Pod
-4. **Post-filter**: Realiza acciones después del filtrado
-5. **Pre-score**: Realiza acciones antes de calcular la puntuación
-6. **Score**: Asigna puntuaciones a los nodos
-7. **Normalización de la puntuación**: Normaliza las puntuaciones
-8. **Reserve**: Reserva recursos para el Pod
-9. **Permit**: Permite, deniega o retrasa la planificación del Pod
-10. **Pre-bind**: Realiza acciones antes de la vinculación
-11. **Bind**: Vincula el Pod a un nodo
-12. **Post-bind**: Realiza acciones después de la vinculación
+1. **Ordenación de la cola**: Ordenar los Pods en la cola de planificación
+2. **Prefiltrado**: Comprobar el estado del Pod y del clúster antes del filtrado
+3. **Filtrado**: Excluir los nodos que no pueden ejecutar el Pod
+4. **Posfiltrado**: Realizar acciones después del filtrado
+5. **Antes de puntuar**: Realizar acciones antes de calcular las puntuaciones
+6. **Puntuación**: Asignar puntuaciones a los nodos
+7. **Normalización de puntuaciones**: Normalizar las puntuaciones
+8. **Reserva**: Reservar recursos para el Pod
+9. **Permiso**: Permitir, denegar o retrasar la planificación del Pod
+10. **Antes de enlazar**: Realizar acciones antes del enlace
+11. **Enlace**: Enlazar el Pod a un nodo
+12. **Después del enlace**: Realizar acciones después del enlace
 
-### Configuración del Scheduler
+### Configuración del scheduler
 
-Ejemplo de configuración del Scheduler:
+Ejemplo de configuración del scheduler:
 
 ```yaml
 apiVersion: kubescheduler.config.k8s.io/v1
@@ -677,7 +678,7 @@ profiles:
 
 ### Scheduler personalizado
 
-El siguiente Deployment requiere una imagen compilada de custom-scheduler, un ConfigMap llamado custom-scheduler-config que contenga el config.yaml anterior y un ServiceAccount con permisos RBAC revisados para la planificación y los recursos Lease. Usa la autenticación dentro del clúster; un nodo de trabajo no puede montar el scheduler.conf de un plano de control administrado. El schedulerName debe coincidir con el del Pod.
+El siguiente Deployment requiere una imagen compilada de custom-scheduler, un ConfigMap llamado custom-scheduler-config que contenga el config.yaml anterior y una ServiceAccount con RBAC revisado para la planificación y Lease. Usa autenticación dentro del clúster; un worker no puede montar el scheduler.conf de un plano de control administrado. schedulerName debe coincidir con el del Pod.
 
 ```yaml
 apiVersion: apps/v1
@@ -712,7 +713,7 @@ spec:
           name: custom-scheduler-config
 ```
 
-Especificar un Scheduler personalizado para un Pod:
+Especificar un scheduler personalizado para un Pod:
 
 ```yaml
 apiVersion: v1
@@ -735,12 +736,12 @@ Cloud Controller Manager proporciona una interfaz entre Kubernetes y los proveed
 Cloud Controller Manager consta de los siguientes controladores:
 
 1. **Controlador de nodos**: Actualiza la información de los nodos mediante las API del proveedor de nube
-2. **Controlador de rutas**: Configura rutas en redes de nube
+2. **Controlador de rutas**: Configura rutas en las redes de nube
 3. **Controlador de Service**: Crea, actualiza y elimina balanceadores de carga de nube
 
 ### AWS Cloud Controller Manager
 
-El CCM externo de AWS está pensado para **Kubernetes autoadministrado en AWS**. Elige una versión de cloud-provider-aws compatible con Kubernetes y sigue su procedimiento para clústeres existentes en cuanto a ServiceAccount/RBAC, IAM, etiquetas del clúster, nombres de nodos y requisitos previos de migración de `--cloud-provider=external`. Su repositorio de imágenes es `registry.k8s.io/provider-aws/cloud-controller-manager`. Las entradas arbitrarias de cloud.conf no pueden sustituir el etiquetado de VPC/subredes.
+El CCM externo de AWS está destinado a **Kubernetes autoadministrado en AWS**. Elige una versión de cloud-provider-aws compatible con Kubernetes y sigue el procedimiento para clústeres existentes, que incluye los requisitos previos para ServiceAccount/RBAC, IAM, etiquetas del clúster, nombres de nodo y la migración de `--cloud-provider=external`. El repositorio de su imagen es `registry.k8s.io/provider-aws/cloud-controller-manager`. Las entradas arbitrarias de cloud.conf no pueden sustituir las etiquetas de VPC/subredes.
 
 No puedes instalar este DaemonSet en el plano de control administrado por AWS de EKS ni montar su scheduler.conf. En EKS, usa la integración de nube administrada por el servicio y las capacidades compatibles de AWS Load Balancer Controller o Auto Mode, con un único controlador responsable de cada recurso.
 
@@ -750,16 +751,16 @@ CSI proporciona una interfaz estándar entre Kubernetes y los sistemas de almace
 
 El siguiente diagrama muestra la arquitectura y el funcionamiento de CSI:
 
-![Una PersistentVolumeClaim creada por el usuario hace referencia a una StorageClass. El aprovisionador externo CSI solicita un volumen al controlador CSI, cuyos servicios de controlador y nodo crean y montan el volumen del sistema de almacenamiento. El volumen se representa mediante un PersistentVolume vinculado a la solicitud y se monta en el Pod.](../.gitbook/assets/en-core-11-extending-kubernetes-4.png)
+![Diagrama de arquitectura que muestra una PersistentVolumeClaim creada por un usuario y que hace referencia a una StorageClass y a un aprovisionador externo CSI que solicita un volumen al controlador CSI; los servicios de controlador y de nodo crean y montan el volumen en el sistema de almacenamiento, lo enlazan como PersistentVolume y lo montan en el Pod.](../.gitbook/assets/en-core-11-extending-kubernetes-4.png)
 
-[🔍 Ver diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-core-11-extending-kubernetes-4.html)
+[🔍 Ver el diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-core-11-extending-kubernetes-4.html)
 
-### Arquitectura de CSI
+### Arquitectura CSI
 
 CSI consta de los siguientes componentes:
 
-1. **Complemento de controlador CSI**: Gestiona la creación, eliminación y las instantáneas de volúmenes, entre otras operaciones.
-2. **Complemento de nodo CSI**: Gestiona el montaje y desmontaje de volúmenes, entre otras operaciones.
+1. **Complemento de controlador CSI**: Gestiona la creación y eliminación de volúmenes, las instantáneas, etc.
+2. **Complemento de nodo CSI**: Gestiona el montaje y desmontaje de volúmenes, etc.
 3. **Controlador CSI**: Implementación que se integra con sistemas de almacenamiento específicos
 
 ```
@@ -788,9 +789,9 @@ CSI consta de los siguientes componentes:
 +-------------------+
 ```
 
-### Despliegue del controlador CSI
+### Implementación de un controlador CSI
 
-Lo siguiente es una plantilla para autores de controladores, no una instalación completa. Proporciona la imagen y los argumentos del controlador, versiones compatibles de sidecar, ServiceAccounts/RBAC y el registro CSIDriver del proveedor. NodePlugin se ejecuta en Linux y requiere las rutas del host y los privilegios documentados.
+Lo siguiente es una plantilla para autores de controladores, no una instalación completa. Proporciona la imagen y los argumentos del controlador, versiones compatibles de los sidecars, ServiceAccounts/RBAC y el registro CSIDriver del proveedor. NodePlugin se ejecuta en Linux y requiere las rutas del host y los privilegios documentados.
 
 ```yaml
 # CSI Controller Service
@@ -926,7 +927,7 @@ spec:
 
 ### StorageClass y PVC
 
-Ejemplo de StorageClass y PVC que usan un controlador CSI:
+Ejemplo de StorageClass y PVC usando un controlador CSI:
 
 ```yaml
 # Storage Class
@@ -972,17 +973,17 @@ CNI proporciona una interfaz estándar entre Kubernetes y las soluciones de rede
 
 El siguiente diagrama muestra la arquitectura y el funcionamiento de CNI:
 
-![Kubelet solicita al entorno de ejecución de contenedores que cree un contenedor. Este solicita la configuración de red al complemento CNI, que asigna una IP del conjunto gestionado por el complemento IPAM y configura la red del Pod.](../.gitbook/assets/en-core-11-extending-kubernetes-5.png)
+![Diagrama de arquitectura que muestra a kubelet solicitando al runtime de contenedores que cree un contenedor; este solicita la configuración de red al complemento CNI, que a su vez asigna una IP del conjunto del complemento IPAM y aplica la configuración de red a la red del Pod.](../.gitbook/assets/en-core-11-extending-kubernetes-5.png)
 
-[🔍 Ver diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-core-11-extending-kubernetes-5.html)
+[🔍 Ver el diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-core-11-extending-kubernetes-5.html)
 
-### Arquitectura de CNI
+### Arquitectura CNI
 
 CNI consta de los siguientes componentes:
 
 1. **Complemento CNI**: Configura las interfaces de red de los contenedores
 2. **Complemento IPAM**: Asignación y administración de direcciones IP
-3. **Meta-complemento**: Combina varios complementos
+3. **Metacomplemento**: Combina varios complementos
 
 ```
 +-------------------+
@@ -1011,7 +1012,7 @@ CNI consta de los siguientes componentes:
 
 ### Configuración del complemento CNI
 
-Este ejemplo de bridge/host-local para un solo nodo ilustra el contrato de CNI; un clúster necesita subredes únicas por nodo y enrutamiento entre nodos. El entorno de ejecución que implementa CRI llama a CNI; las versiones modernas de kubelet no lo hacen directamente.
+Este ejemplo de puente de un solo nodo con host-local ilustra el contrato de CNI; un clúster necesita subredes únicas por nodo y enrutamiento entre nodos. El runtime de CRI llama a CNI; kubelet moderno no lo hace directamente.
 
 ```json
 {
@@ -1034,9 +1035,9 @@ Este ejemplo de bridge/host-local para un solo nodo ilustra el contrato de CNI; 
 ### Complementos CNI populares
 
 1. **Calico**: CNI con funciones mejoradas de políticas de red y seguridad
-2. **Flannel**: Proporciona redes overlay sencillas
+2. **Flannel**: Proporciona redes superpuestas sencillas
 3. **Cilium**: Solución de redes y seguridad basada en eBPF
-4. **Weave Net (archivado)**: Proyecto histórico de redes entre varios hosts; evalúa alternativas mantenidas.
+4. **Weave Net (archivado)**: Proyecto histórico de redes multiservidor; evalúa alternativas con mantenimiento activo.
 5. **AWS VPC CNI**: CNI integrado con AWS VPC
 6. **Azure CNI**: CNI integrado con redes virtuales de Azure
 7. **Antrea**: Solución de redes basada en Open vSwitch
@@ -1053,7 +1054,7 @@ kubectl get nodes -o wide
 kubectl -n kube-system get daemonsets
 ```
 
-## Complementos de dispositivos {#device-plugins}
+## Complementos de dispositivos
 
 Los complementos de dispositivos proporcionan una interfaz entre Kubernetes y el hardware especializado.
 
@@ -1061,8 +1062,8 @@ Los complementos de dispositivos proporcionan una interfaz entre Kubernetes y el
 
 Los complementos de dispositivos constan de los siguientes componentes:
 
-1. **Servidor del complemento de dispositivos**: Gestiona la detección, asignación e inicialización de dispositivos, entre otras operaciones.
-2. **kubelet**: Se comunica con los complementos de dispositivos para asignar dispositivos a los Pod
+1. **Servidor del complemento de dispositivos**: Gestiona la detección, asignación e inicialización de dispositivos, etc.
+2. **kubelet**: Se comunica con los complementos de dispositivos para asignar dispositivos a los Pods
 
 ```
 +-------------------+
@@ -1091,9 +1092,9 @@ Los complementos de dispositivos constan de los siguientes componentes:
 
 ### Complemento de dispositivos GPU de NVIDIA
 
-Ejemplo de despliegue del complemento de dispositivos GPU de NVIDIA:
+Ejemplo de implementación del complemento de dispositivos GPU de NVIDIA:
 
-Primero, configura controladores NVIDIA, Container Toolkit y un entorno de ejecución de contenedores compatibles entre sí. Fija una versión probada del chart oficial de Helm del complemento de dispositivos de NVIDIA y selecciona nodos Linux con GPU. Evita una instalación duplicada si GPU Operator o Auto Mode ya administra el complemento.
+Primero, configura controladores NVIDIA compatibles, Container Toolkit y un runtime de contenedores. Fija una versión probada del Helm Chart oficial del complemento de dispositivos de NVIDIA y selecciona nodos Linux con GPU. Evita una instalación duplicada si GPU Operator o Auto Mode ya administra el complemento.
 
 ### Pod que solicita una GPU
 
@@ -1125,17 +1126,17 @@ spec:
 4. **Complemento de dispositivos InfiniBand**: Administración de dispositivos InfiniBand
 5. **Complemento de dispositivos de red SR-IOV**: Administración de dispositivos de red SR-IOV
 
-## Funciones de extensión en Amazon EKS {#extension-features-in-amazon-eks}
+## Funciones de extensión en Amazon EKS
 
-El soporte de versiones de EKS difiere del que ofrece el proyecto original de Kubernetes. A fecha de 2026-10-12, el soporte estándar de EKS cubre las versiones 1.34 a 1.37; comprueba también la matriz de compatibilidad de cada complemento y controlador.
+La compatibilidad con versiones de EKS es distinta de la de upstream. A fecha de 19-12-2026, la compatibilidad estándar de EKS abarca las versiones 1.35–1.37 (la versión 1.34 pasó a soporte extendido el 02-12-2026); comprueba también la matriz de compatibilidad de cada complemento/controlador.
 
-Amazon EKS admite varias funciones de extensión para ampliar las capacidades de los clústeres de Kubernetes.
+Amazon EKS admite diversas funciones de extensión para ampliar la funcionalidad de los clústeres de Kubernetes.
 
 El siguiente diagrama muestra la arquitectura de las funciones de extensión en Amazon EKS:
 
-![EKS administra el plano de control; las cargas de trabajo de los complementos se ejecutan en recursos de cómputo compatibles de los nodos de trabajo. IRSA concede permisos a los Pod mediante ServiceAccounts; los roles IAM de los nodos son independientes. ACK reconcilia los recursos de AWS mediante las API de AWS.](../.gitbook/assets/en-core-11-extending-kubernetes-6.png)
+![EKS administra el plano de control; las cargas de trabajo de los complementos se ejecutan en capacidad de worker compatible. IRSA concede permisos a los Pods mediante ServiceAccounts, mientras que los roles IAM de los nodos son independientes. ACK reconcilia recursos de AWS mediante las API de AWS.](../.gitbook/assets/en-core-11-extending-kubernetes-6.png)
 
-[🔍 Ver diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-core-11-extending-kubernetes-6.html)
+[🔍 Ver el diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-core-11-extending-kubernetes-6.html)
 
 ### Complementos de EKS
 
@@ -1145,7 +1146,7 @@ Amazon EKS proporciona los siguientes complementos:
 2. **CoreDNS**: Servicio DNS dentro del clúster
 3. **kube-proxy**: Proxy de red
 4. **Amazon EBS CSI Driver**: Administración de volúmenes EBS
-5. **AWS Load Balancer Controller**: Se instala por separado con Helm/manifiestos compatibles; no des por hecho que todas las extensiones son complementos administrados por EKS.
+5. **AWS Load Balancer Controller**: Se instala por separado mediante Helm/manifiestos compatibles; no des por sentado que todas las extensiones son complementos administrados por EKS.
 
 ```bash
 set -euo pipefail
@@ -1165,7 +1166,7 @@ aws eks create-addon --cluster-name "$CLUSTER_NAME" --addon-name amazon-ebs-csi-
 
 ### AWS Controllers for Kubernetes (ACK)
 
-ACK es un conjunto de operadores que permite administrar recursos de AWS desde Kubernetes:
+ACK es una colección de Operators que permite administrar recursos de AWS desde Kubernetes:
 
 ```bash
 set -euo pipefail
@@ -1179,7 +1180,7 @@ helm upgrade --install ack-s3-controller oci://public.ecr.aws/aws-controllers-k8
 # Creating a Bucket CR provisions a real AWS resource: review IAM, naming and retention first.
 ```
 
-El siguiente ejemplo de Bucket crea un recurso real de AWS cuando están configurados el controlador y los permisos IAM. Sustituye el nombre por uno único en todo el mundo y revisa la configuración del ciclo de vida y de retención. Eliminar el objeto de Kubernetes puede eliminar también el bucket; configura la política de eliminación del controlador según tus requisitos de retención de datos.
+El siguiente ejemplo de Bucket aprovisiona un recurso real de AWS cuando el controlador y los permisos IAM están configurados. Sustituye el nombre por un valor único a nivel mundial y revisa la configuración del ciclo de vida y la retención. Eliminar el objeto de Kubernetes puede eliminar el bucket; configura la política de eliminación del controlador según los requisitos de retención de tus datos.
 
 ```yaml
 apiVersion: s3.services.k8s.aws/v1alpha1
@@ -1192,7 +1193,7 @@ spec:
 
 ### AWS Load Balancer Controller
 
-AWS Load Balancer Controller integra los recursos Service e Ingress de Kubernetes con los balanceadores de carga de AWS:
+AWS Load Balancer Controller integra los Services y los Ingress de Kubernetes con los balanceadores de carga de AWS:
 
 ```yaml
 # ALB Ingress example
@@ -1218,9 +1219,9 @@ spec:
               number: 80
 ```
 
-### Roles de IAM para cuentas de servicio (IRSA)
+### Roles IAM para ServiceAccounts (IRSA)
 
-IRSA permite que los Pod accedan de forma segura a los servicios de AWS al asociar roles IAM de AWS con cuentas de servicio de Kubernetes:
+IRSA permite que los Pods accedan de forma segura a los servicios de AWS al asociar roles IAM de AWS con ServiceAccounts de Kubernetes:
 
 ```bash
 # Create OIDC provider
@@ -1254,61 +1255,61 @@ spec:
 EOF
 ```
 
-## Prácticas recomendadas {#best-practices}
+## Prácticas recomendadas
 
-Veamos las prácticas recomendadas que debes tener en cuenta al implementar funciones de extensión de Kubernetes.
+Veamos las prácticas recomendadas que conviene tener en cuenta al implementar funciones de extensión de Kubernetes.
 
 ### Prácticas recomendadas de diseño
 
-1. **Usar interfaces estándar**: Usa interfaces estándar como CSI y CNI siempre que sea posible
+1. **Usa interfaces estándar**: Usa interfaces estándar como CSI y CNI siempre que sea posible
 2. **Diseño declarativo de API**: Diseña API declarativas en lugar de imperativas
-3. **Seguir los principios de diseño de Kubernetes**: Sigue principios como el patrón de controlador y la reconciliación basada en el estado actual
+3. **Sigue los principios de diseño de Kubernetes**: Sigue principios como el patrón de controlador y la activación por nivel
 4. **Administración de versiones**: Administra las versiones de API y mantén la compatibilidad
 5. **Principio de privilegio mínimo**: Concede solo los permisos mínimos necesarios
 
 ### Prácticas recomendadas de implementación
 
-1. **Aprovechar bibliotecas reutilizables**: Aprovecha bibliotecas como client-go y controller-runtime
+1. **Aprovecha las bibliotecas reutilizables**: Aprovecha bibliotecas como client-go y controller-runtime
 2. **Gestión adecuada de errores**: Gestiona y registra adecuadamente las situaciones de error
-3. **Espera exponencial entre reintentos**: Aumenta exponencialmente el tiempo de espera entre reintentos
-4. **Establecer límites de recursos**: Establece límites de memoria y CPU
-5. **Informes de estado**: Informa correctamente del estado de los recursos
+3. **Retroceso exponencial**: Usa retroceso exponencial para los reintentos
+4. **Establece límites de recursos**: Establece límites de memoria y CPU
+5. **Informes de estado**: Informa con precisión del estado de los recursos
 
-### Prácticas recomendadas de despliegue
+### Prácticas recomendadas de implementación operativa
 
 1. **Despliegue gradual**: Despliega gradualmente en lugar de cambiar todo de una vez
 2. **Administración de versiones**: Evita usar la etiqueta latest para las imágenes
-3. **Comprobaciones de estado**: Configura sondas adecuadas de actividad (liveness) y disponibilidad (readiness)
-4. **Registro y supervisión**: Configura un registro y una supervisión completos
+3. **Comprobaciones de estado**: Configura sondas de actividad y disponibilidad adecuadas
+4. **Registro y monitorización**: Configura un registro y una monitorización exhaustivos
 5. **Documentación**: Documenta las API y su uso
 
 ### Prácticas recomendadas de seguridad
 
 1. **Principio de privilegio mínimo**: Concede solo los permisos mínimos necesarios
-2. **Usar RBAC**: Configura políticas RBAC adecuadas
+2. **Usa RBAC**: Configura políticas RBAC adecuadas
 3. **Políticas de red**: Configura políticas de red adecuadas
-4. **Análisis de imágenes**: Analiza las imágenes de contenedor para detectar vulnerabilidades
+4. **Análisis de imágenes**: Analiza las imágenes de contenedores en busca de vulnerabilidades
 5. **Administración de secretos**: Administra los secretos de forma segura
 
-### Prácticas recomendadas específicas de EKS
+### Prácticas recomendadas específicas para EKS
 
-1. **Usar complementos administrados**: Usa complementos administrados por EKS siempre que sea posible
-2. **Usar IRSA**: Usa IRSA para administrar los permisos de IAM por Pod
+1. **Usa complementos administrados**: Usa complementos administrados por EKS siempre que sea posible
+2. **Usa IRSA**: Usa IRSA para administrar los permisos IAM de cada Pod
 3. **Configuración de VPC CNI**: Configura VPC CNI según los requisitos de red
 4. **Grupos de seguridad**: Configura grupos de seguridad adecuados
 5. **Optimización de costos**: Selecciona tipos y tamaños de instancias adecuados
 
 ## Conclusión
 
-Kubernetes proporciona varios puntos de extensión para ampliar y personalizar su funcionalidad básica. Los recursos personalizados, los operadores, los controladores de admisión, las extensiones del servidor de API, las extensiones del Scheduler, CSI, CNI y los complementos de dispositivos permiten adaptar Kubernetes a distintos entornos y requisitos.
+Kubernetes ofrece diversos puntos de extensión para ampliar y personalizar su funcionalidad básica. Los recursos personalizados, los Operators, los controladores de admisión, las extensiones del servidor de API, las extensiones del scheduler, CSI, CNI y los complementos de dispositivos permiten adaptar Kubernetes a distintos entornos y requisitos.
 
-Amazon EKS admite estas funciones de extensión y también proporciona funciones específicas de AWS, como los complementos de EKS, ACK, AWS Load Balancer Controller e IRSA, para simplificar la integración entre Kubernetes y los servicios de AWS.
+Amazon EKS admite estas funciones de extensión y, además, ofrece funciones específicas de AWS como los complementos de EKS, ACK, AWS Load Balancer Controller e IRSA para simplificar la integración entre Kubernetes y los servicios de AWS.
 
-Al implementar funciones de extensión de Kubernetes, es importante seguir las prácticas recomendadas, como usar interfaces estándar, diseñar API declarativas y aplicar el principio de privilegio mínimo. Esto permite crear entornos de Kubernetes estables y escalables.
+Al implementar funciones de extensión de Kubernetes, es importante seguir prácticas recomendadas como usar interfaces estándar, diseñar API declarativas y aplicar el principio de privilegio mínimo. Esto permite crear entornos de Kubernetes estables y escalables.
 
 ## Cuestionario
 
-Para comprobar lo que has aprendido en este capítulo, prueba el [Cuestionario sobre cómo extender Kubernetes](../quizzes/core/11-extending-kubernetes-quiz.md).
+Para poner a prueba lo aprendido en este capítulo, prueba el [cuestionario sobre cómo ampliar Kubernetes](../quizzes/core/11-extending-kubernetes-quiz.md).
 
 ## Referencias de verificación
 

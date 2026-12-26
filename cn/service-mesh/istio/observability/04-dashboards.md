@@ -1,9 +1,9 @@
 # Istio 仪表板
 
-> **审查基线**：Istio 1.31；下文限定说明 Kiali 兼容性。
-> **最后更新**：2026 年 9 月 11 日
+> **评审基线**：Istio 1.31；下文说明 Kiali 的兼容性。
+> **最后更新**：2026年12月19日
 
-使用 Grafana、Kiali 和 Prometheus 检查已配置遥测。示例是依据官方参考及离线验证检查的实验配置模式；未部署或进行生产负载测试。后端可用性、身份验证、命名空间权限、存储和版本兼容性是明确前提条件。
+使用 Grafana、Kiali 和 Prometheus 检查已配置的遥测数据。示例是根据官方参考资料并通过离线验证的实验室配置模式；这些配置未经部署，也未经过生产负载测试。后端可用性、身份验证、命名空间权限、存储和版本兼容性都是明确的前置条件。
 
 ## 目录
 
@@ -15,40 +15,40 @@
 6. [仪表板集成](#dashboard-integration)
 7. [最佳实践](#best-practices)
 
-## 仪表板概述 {#dashboard-overview}
+## 仪表板概述
 
 ### 可观测性技术栈架构
 
-Kiali 从 Kubernetes API 读取 Istio 资源并查询 Prometheus；istiod 配置代理，不向 Kiali 推送配置。Grafana 查询已配置指标/日志/追踪后端。Prometheus 抓取代理指标，Collector 交付访问日志/span，追踪应用必须传播上下文。
+Kiali 从 Kubernetes API 读取 Istio 资源并查询 Prometheus；istiod 负责配置代理，而不是向 Kiali 推送配置。Grafana 查询已配置的指标、日志和追踪后端。Prometheus 抓取代理指标，采集器传送访问日志和 span，而追踪应用必须传播上下文。
 
-### 各工具用途
+### 各工具的用途
 
 | 工具 | 主要用途 | 数据源 |
 |------|-------------|-------------|
 | **Kiali** | 服务拓扑、流量分析、配置验证 | Prometheus、Istio 配置 |
-| **Grafana** | 指标可视化、警报、日志分析 | Prometheus、Loki、Tempo |
-| **Prometheus** | 指标采集和查询 | Envoy、istiod |
+| **Grafana** | 指标可视化、告警、日志分析 | Prometheus、Loki、Tempo |
+| **Prometheus** | 指标采集与查询 | Envoy、istiod |
 | **Jaeger** | 分布式追踪分析 | Envoy span |
 
-## Kiali {#kiali}
+## Kiali
 
 <p align="center">
-  <img src="https://istio.io/latest/docs/tasks/observability/kiali/kiali-graph.png" alt="Kiali 服务图" width="900">
+  <img src="https://istio.io/latest/docs/tasks/observability/kiali/kiali-graph.png" alt="Kiali Service Graph" width="900">
 </p>
 
-Kiali 是 Istio 服务网格的**可观测性控制台**。它实时可视化服务拓扑、分析流量并验证 Istio 配置。
+Kiali 是 Istio 服务网格的**可观测性控制台**。它实时呈现服务拓扑、分析流量流向，并验证 Istio 配置。
 
 ### Kiali 的核心价值
 
-1. **服务图可视化**：直观表示微服务间关系和流量
+1. **服务图可视化**：直观呈现微服务之间的关系和流量流向
 2. **实时监控**：实时查看请求速率、错误率和响应时间
-3. **配置验证**：检测 VirtualService、DestinationRule 等 Istio CRD 错误
-4. **mTLS 状态验证**：直观确认服务间 mTLS 应用情况
-5. **分布式追踪集成**：集成 Jaeger，直接从服务图查看追踪
+3. **配置验证**：检测 VirtualService、DestinationRule 等 Istio CRD 中的错误
+4. **mTLS 状态验证**：直观确认服务之间是否应用了 mTLS
+5. **分布式追踪集成**：集成 Jaeger 后，可直接从服务图查看追踪
 
-### 安装示例和兼容性
+### 安装示例与兼容性
 
-Kiali 2.31.0 及其 Operator 于 2026 年 8 月 23 日发布。公布的兼容表目前列出 Istio 1.30 配 Kiali 2.26+、Istio 1.29 配 Kiali 2.21+；**尚未明确列出 Istio 1.31**。将下文视为文档所述兼容 Istio 部署的 Kiali 2.31 配置示例。使用该组合前，根据当前维护者指导和代表性实验确认 1.31 兼容性；版本号相同或“最新”都不能证明兼容。不要仅为遵循此示例而降级现有网格。
+Kiali 2.36.1 于2026年12月14日发布。[Kiali 前置条件页面](https://kiali.io/docs/installation/installation-guide/prerequisites/)（访问于2026年12月19日）列出了 Istio 1.31 对应 Kiali 2.31 及更高版本，以及 Istio 1.32 对应 Kiali 2.34 及更高版本。因此，本章采用的 Istio 1.31 基线处于所列范围内。版本号相同或使用“最新”版本，都不能证明彼此兼容。不要仅为遵循此示例而降级现有网格。
 
 #### 1. 安装 Kiali Operator
 
@@ -56,13 +56,13 @@ Kiali 2.31.0 及其 Operator 于 2026 年 8 月 23 日发布。公布的兼容�
 helm repo add kiali https://kiali.org/helm-charts
 helm repo update kiali
 helm install kiali-operator kiali/kiali-operator \
-  --namespace kiali-operator --create-namespace --version 2.31.0
+  --namespace kiali-operator --create-namespace --version 2.36.1
 kubectl get pods -n kiali-operator
 ```
 
-#### 2. 创建范围受限的只读 Kiali CR
+#### 2. 创建权限范围受限、仅供查看的 Kiali CR
 
-必须已有可达且包含 Istio 指标的 Prometheus；其 Service 名不同则调整 URL。后文 Prometheus Operator 示例在 `istio-system` 定义 `prometheus`。Operator 授予 Kiali 访问自身命名空间及发现选择器匹配的命名空间。`cluster_wide_access: false` 时，创建命名空间范围访问，而非授予服务器集群范围访问。终端用户 RBAC 可进一步缩小可见命名空间。
+必须预先存在一个可访问且包含 Istio 指标的 Prometheus；如果其 Service 名称不同，请相应调整 URL。后文的 Prometheus Operator 示例会在 `istio-system` 中定义 `prometheus`。Operator 会让 Kiali 访问其自身命名空间，以及与发现选择器匹配的命名空间。设置 `cluster_wide_access: false` 后，它会创建命名空间级访问权限，而不是授予服务器集群范围的访问权限。终端用户 RBAC 还可以进一步缩小可见命名空间的范围。
 
 ```yaml
 apiVersion: kiali.io/v1alpha1
@@ -102,7 +102,7 @@ spec:
       enabled: false
 ```
 
-保存为 `kiali-cr.yaml` 后应用。协调前创建目标应用命名空间。Kiali 不自动继承 Istio 发现选择器。旧 `accessible_namespaces` 字段在 Kiali 2.0 移除。后端 Grafana/追踪集成在端点、凭证和兼容性配置前禁用。
+将其保存为 `kiali-cr.yaml`，然后应用配置。在调和之前，先创建预期的应用命名空间。Kiali 不会自动继承 Istio 的发现选择器。旧的 `accessible_namespaces` 字段已在 Kiali 2.0 中移除。在配置好端点、凭据和兼容性之前，Grafana 和追踪后端集成都处于禁用状态。
 
 ```bash
 kubectl apply -f kiali-cr.yaml
@@ -110,40 +110,40 @@ kubectl get kiali,pods -n istio-system
 kubectl port-forward -n istio-system svc/kiali 20001:20001
 ```
 
-外部访问需单独配置持续维护的 Ingress/网关、TLS 证书、身份验证和浏览器可达 URL。示例不安装入口控制器、cert-manager 签发者或公共端点。代理状态功能可能依赖 istiod 调试 API；若有意禁用，设置 `external_services.istio.istio_api_enabled: false` 并接受功能限制，不要假定所有视图可用。
+如需外部访问，请另行配置受维护的 Ingress/Gateway、TLS 证书、身份验证，以及浏览器可访问的 URL。本示例不会安装 Ingress Controller、cert-manager 签发者或公共端点。代理状态功能可能依赖 istiod 的调试 API；如果有意禁用该 API，请设置 `external_services.istio.istio_api_enabled: false` 并接受相应的功能限制，不要假定所有视图都可用。
 
 ### 访问 Kiali
 
-端口转发后打开 `http://localhost:20001`。Token 身份验证使用 Kubernetes ServiceAccount 令牌，遵循账户命名空间权限。使用具有预期 RBAC 的专用查看者身份；不要为方便管理员登录而使用 Kiali 服务器/Operator ServiceAccount。对于已创建且正确绑定的账户：
+端口转发后，打开 `http://localhost:20001`。Token 身份验证使用 Kubernetes ServiceAccount token，并遵守该账户的命名空间权限。请使用权限符合预期的专用查看者身份；不要为了方便登录而使用 Kiali server/Operator 的 ServiceAccount 充当管理员账户。对于已创建并正确绑定的账户：
 
 ```bash
 kubectl create token kiali-viewer -n default --duration=1h
 ```
 
-API 服务器决定实际令牌寿命。Token 策略支持单集群。多集群/OIDC 部署需要文档规定的身份验证设置、注册重定向 URI 和命名空间授权；仅客户端 ID 与签发者 URL 不是完整生产配置。参阅 [Kiali 前提条件](https://kiali.io/docs/installation/installation-guide/prerequisites/)和[命名空间管理](https://kiali.io/docs/configuration/namespace-management/)。
+实际 token 有效期由 API server 决定。Token 策略支持单个集群。多集群/OIDC 部署需要按文档配置身份验证、注册重定向 URI 并设置命名空间授权；只有客户端 ID 和签发者 URL 并不足以构成完整的生产配置。请参阅 [Kiali 前置条件](https://kiali.io/docs/installation/installation-guide/prerequisites/)和[命名空间管理](https://kiali.io/docs/configuration/namespace-management/)。
 
-### Kiali 主要功能
+### Kiali 的主要功能
 
 #### 1. 服务图（Graph）
 
 **概述**：
-- 按命名空间可视化服务拓扑
-- 展示流量和请求速率（RPS）
-- 可视化错误率和响应时间
-- 验证各版本流量分布
+- 按命名空间呈现服务拓扑
+- 显示流量流向和请求速率（RPS）
+- 呈现错误率和响应时间
+- 验证按版本划分的流量分布
 
-流量动画表示选定时间窗口和刷新间隔内的聚合流量。它不是抓包，也不是每个点代表一次请求。定量分析使用连线指标。
+流量动画展示所选时间窗口和刷新间隔内汇总的流量。它既不是数据包捕获，也不是每个请求对应一个点。进行定量分析时，请使用边指标。
 
 **图视图类型**：
 
-| 视图类型 | 描述 | 使用场景 |
+| 视图类型 | 说明 | 使用场景 |
 |-----------|-------------|--------------|
-| **应用图** | 应用级 | 理解服务依赖 |
-| **版本化应用图** | 按版本展示应用 | 金丝雀部署监控 |
-| **工作负载图** | 工作负载级 | Deployment/StatefulSet 级分析 |
-| **服务图** | 服务级 | 以 Kubernetes Service 为中心的视图 |
+| **App Graph** | 应用级视图 | 了解服务依赖关系 |
+| **Versioned App Graph** | 按版本划分的应用视图 | 金丝雀发布监控 |
+| **Workload Graph** | 工作负载级视图 | Deployment/StatefulSet 级分析 |
+| **Service Graph** | Service 级视图 | 以 Kubernetes Service 为中心的视图 |
 
-**图过滤选项**：
+**图筛选选项**：
 
 ```yaml
 # Edge label display
@@ -175,54 +175,54 @@ Expression: ! healthy
 Hide: kube-system namespace
 ```
 
-#### 2. 应用视图
+#### 2. Applications 视图
 
-各应用的详细信息：
+每个应用的详细信息：
 
-- **概述**：总体状态摘要
+- **概览**：总体状态摘要
 - **流量**：入站/出站流量指标
   - 请求量（RPS）
   - 请求持续时间（P50、P95、P99）
-  - 请求大小 / 响应大小
+  - 请求大小/响应大小
 - **入站指标**：入站流量分析
-  - 源工作负载
+  - 来源工作负载
   - 请求协议（HTTP/gRPC/TCP）
-  - 响应码
+  - 响应代码
 - **出站指标**：出站流量分析
   - 目标服务
   - 响应时间
   - 错误率
 
-#### 3. 工作负载视图
+#### 3. Workloads 视图
 
-各工作负载（Deployment、StatefulSet 等）的详细信息：
+每个工作负载（Deployment、StatefulSet 等）的详细信息：
 
-- **Pod**：Pod 列表和状态
-- **Service**：关联 Service 列表
-- **日志**：实时 Pod 日志（Envoy + 应用）
+- **Pods**：Pod 列表和状态
+- **Services**：已连接的 Service 列表
+- **日志**：Pod 实时日志（Envoy + 应用）
 - **指标**：工作负载指标
   - 请求量
   - 持续时间（P50/P95/P99）
   - 错误率
-- **追踪**：集成 Jaeger 的分布式追踪
+- **追踪**：与 Jaeger 集成的分布式追踪
 - **Envoy**：Envoy 配置验证
   - 集群
   - 监听器
   - 路由
   - 引导配置
 
-#### 4. 服务视图
+#### 4. Services 视图
 
-各 Kubernetes Service 的详细信息：
+每个 Kubernetes Service 的详细信息：
 
-- **概述**：Service 元数据
+- **概览**：Service 元数据
 - **流量**：流量指标
 - **入站指标**：按客户端分析请求
-- **追踪**：服务调用追踪
+- **追踪**：Service 调用追踪
 
 #### 5. Istio 配置验证（Istio Config）
 
-Kiali 使用可用集群状态验证受支持 Istio 资源。只读示例可检查配置；编辑需要单独授权。绿色勾选表示已实现检查通过，不证明运行时正确。
+Kiali 使用可用的集群状态验证受支持的 Istio 资源。仅供查看的示例可以检查配置；编辑配置需要另行授予相应权限。绿色勾号表示已通过已实现的检查，但不能证明运行时行为正确。
 
 **验证目标**：
 - VirtualService
@@ -237,15 +237,15 @@ Kiali 使用可用集群状态验证受支持 Istio 资源。只读示例可检�
 
 **验证级别**：
 
-| 图标 | 级别 | 描述 |
-|------|-------|-------------|
-| ✅ | 有效 | 可用检查通过 |
-| ⚠️ | 警告 | 潜在问题（违反最佳实践） |
+| 图标 | 级别 | 说明 |
+|------|-------------|-------------|
+| ✅ | 有效 | 已通过可用检查 |
+| ⚠️ | 警告 | 可能存在问题（违反最佳实践） |
 | ❌ | 错误 | 检测到配置错误；API 准入仍可能成功 |
 
 **验证示例：KIA1107，未找到子集**
 
-在 `default` 命名空间，短主机名 `reviews` 解析为 `reviews.default.svc.cluster.local`；仅使用这两种形式不构成主机不匹配。KIA0101 表示 AuthorizationPolicy 引用的命名空间未找到。下方有意错误示例路由到 `v2`，但仅定义 `v1`：
+在命名空间 `default` 中，短主机名 `reviews` 会解析为 `reviews.default.svc.cluster.local`；仅使用这两种形式之一并不会造成主机名不匹配。KIA0101 表示 AuthorizationPolicy 中引用的命名空间未找到。以下示例特意配置为错误：路由指向 `v2`，但只定义了 `v1`：
 
 ```yaml
 apiVersion: networking.istio.io/v1
@@ -275,7 +275,7 @@ spec:
       version: v1
 ```
 
-定义所引用子集并部署匹配服务端点，或路由到目标现有子集。假定两个 Bookinfo 版本都存在，此 DestinationRule 提供两个标签：
+请定义引用的子集并部署匹配的 Service 端点，或改为路由到预期的现有子集。假设两个 Bookinfo 版本都存在，以下 DestinationRule 会提供这两个标签：
 
 ```yaml
 apiVersion: networking.istio.io/v1
@@ -294,37 +294,37 @@ spec:
       version: v2
 ```
 
-Kubernetes 可接受存在语义路由错误的清单，因此配置警告/错误不等同于 API 准入失败。
+Kubernetes 可以接受存在语义路由错误的清单，因此配置警告/错误与 API 准入失败并不相同。
 
-#### 6. 安全
+#### 6. 安全性
 
 **mTLS 状态验证**
 
-结合图的安全指示、所选流量窗口及生效 PeerAuthentication 使用。观察到 mTLS 流量不证明明文被禁止：PERMISSIVE 在观测窗口内也可承载全部加密流量。缺失流量/遥测不证明服务安全，仅策略标签也不能确立授权有效性。通过配置及允许/拒绝流量测试确认。
+结合图中的安全指示器、所选流量时间窗口和实际生效的 PeerAuthentication 进行检查。观察到 mTLS 流量并不能证明明文流量已被禁止：在 PERMISSIVE 模式下，整个观测窗口内的流量都可能是加密的。没有流量或遥测数据并不能证明服务安全，单凭策略标签也无法确定授权是否有效。请结合配置以及允许/拒绝流量测试进行确认。
 
 **安全仪表板**：
-- 按命名空间展示 mTLS 状态
+- 按命名空间查看 mTLS 状态
 - PeerAuthentication 策略应用状态
-- AuthorizationPolicy 效果
+- AuthorizationPolicy 的效果
 
 #### 7. 分布式追踪集成
 
-Kiali 集成 Jaeger，可直接从服务图查看追踪。
+Kiali 与 Jaeger 集成，可直接从服务图查看追踪。
 
 **使用方法**：
-1. 点击图中的服务节点
-2. 点击“查看追踪”链接
-3. 自动跳转到 Jaeger UI，查看该服务追踪
+1. 在图中单击服务节点
+2. 单击“查看追踪”链接
+3. 自动跳转到 Jaeger UI，查看该服务的追踪
 
 **追踪详情**：
-- Span 持续时间（各服务处理时间）
-- 已插桩 span 属性/事件（不会自动捕获标头）
+- Span 持续时间（每个服务的处理时间）
+- 已插桩 span 的属性/事件（不会自动捕获请求头）
 - 错误详情
-- 服务依赖图
+- 服务依赖关系图
 
 ### Kiali 高级功能
 
-#### 流量切换可视化
+#### 流量转移可视化
 
 ```yaml
 apiVersion: networking.istio.io/v1
@@ -362,17 +362,17 @@ spec:
       version: v2
 ```
 
-配置权重为 90/10；Kiali 展示选定窗口观测请求速率。采样波动、错误和路由条件可使观测份额不同。示例假定两个子集均有匹配端点。
+配置的权重为 90/10；Kiali 显示所选时间窗口内观测到的请求速率。采样差异、错误和路由条件都可能使观测到的占比有所不同。本示例假设两个子集都有匹配的端点。
 
-**金丝雀部署监控**：
-- 各版本观测请求速率与配置 90/10 权重比较
-- 各版本错误率比较
-- 各版本响应时间（P50、P95、P99）
-- 用实时流量动画验证分布
+**金丝雀发布监控**：
+- 按版本查看观测到的请求速率，并与配置的 90/10 权重对比
+- 按版本比较错误率
+- 按版本查看响应时间（P50、P95、P99）
+- 使用实时流量动画验证流量分布
 
-#### 命名空间隔离和访问控制
+#### 命名空间隔离与访问控制
 
-这是相同 Kiali 实例的替代选择器配置，不是额外重叠部署。禁用集群范围访问后，服务器访问限制为 `team-a` 加自身控制平面命名空间；用户 RBAC 仍适用。OpenID 设置是独立身份验证任务，现代 Keycloak 默认使用 `/realms/...`，除非配置自定义 `/auth` 前缀。
+这是同一 Kiali 实例的另一种选择器配置，不是额外部署一个会造成重叠的实例。禁用集群范围访问后，服务器的访问范围仅限于 `team-a` 和其自身的控制平面命名空间；用户 RBAC 仍然适用。OpenID 设置是单独的身份验证任务；除非配置了自定义 `/auth` 前缀，否则现代 Keycloak 默认使用 `/realms/...`。
 
 ```yaml
 apiVersion: kiali.io/v1alpha1
@@ -400,40 +400,40 @@ spec:
     strategy: token
 ```
 
-## Grafana 仪表板 {#grafana-dashboards}
+## Grafana 仪表板
 
-### 官方 Istio 仪表板
+### Istio 官方仪表板
 
-下方目录已对照下载的 **Istio 1.31.0 修订版**检查，不只是按仪表板标题判断。选择匹配安装 Istio 版本的修订，导入时映射 Prometheus 数据源。仪表板最新修订不自动兼容旧网格。
+下表目录根据下载的 **Istio 1.31.0 各修订版本**核对过，而不只是核对仪表板标题。请选择与已安装 Istio 版本对应的修订版本，并在导入时映射其 Prometheus 数据源。仪表板的最新修订版并不自动兼容旧版网格。
 
-| 仪表板 | ID | 已验证修订 | 范围 |
+| 仪表板 | ID | 已验证的修订版 | 范围 |
 |---|---:|---:|---|
-| Istio Mesh | 7639 | 330 | 全局流量、成功/4xx/5xx、工作负载概述和组件版本 |
-| Istio Service | 7636 | 329 | 客户端/服务器流量、持续时间、大小、TCP 流量及源/目标工作负载 |
+| Istio Mesh | 7639 | 330 | 全局流量、成功请求/4xx/5xx、工作负载概览和组件版本 |
+| Istio Service | 7636 | 329 | 客户端/服务器请求量、持续时间、大小、TCP 流量及源/目标工作负载 |
 | Istio Workload | 7630 | 330 | 工作负载入站/出站 HTTP 和 TCP 指标 |
 | Istio Performance | 11829 | 329 | 代理/istiod vCPU、内存、磁盘、数据速率和 goroutine |
-| Istio Control Plane | 7645 | 329 | 资源、xDS 推送/错误/时序、验证和注入 webhook |
+| Istio Control Plane | 7645 | 329 | 资源、xDS 推送/错误/耗时、验证和注入 webhook |
 | Istio Wasm Extension | 13277 | 287 | Wasm VM/运行时/缓存/远程加载状态 |
-| Istio Ztunnel | 21306 | 97 | Ambient L4 连接、字节、DNS、xDS 和进程资源 |
+| Istio Ztunnel | 21306 | 97 | Ambient L4 连接、字节数、DNS、xDS 和进程资源 |
 
-Service 仪表板的 `service` 变量是服务主机，其 1.31 修订具有 `srcns`/`dstns` 过滤器，不是通用 `namespace` 变量。Workload 仪表板有 `namespace` 和 `workload`。配置深层链接前检查下载修订的变量。编号 7636、11829 和 13277 分别对应 **Service、Performance 和 Wasm**，不是 Workload、通用 Mesh 和 Gateway。
+Service 仪表板的 `service` 变量表示服务主机名，其 1.31 修订版使用 `srcns`/`dstns` 筛选器，而不是通用的 `namespace` 变量。Workload 仪表板使用 `namespace` 和 `workload`。配置深层链接前，请检查已下载修订版中的变量。ID 7636、11829 和 13277 分别对应 **Service、Performance 和 Wasm**，而不是 Workload、通用 Mesh 和 Gateway。
 
-通过 Grafana 仪表板 UI 导入并选择数据源。全新测试环境可使用 Istio 固定的 `samples/addons/grafana.yaml`，其中捆绑仪表板；该示例未针对生产加固。现有部署使用其文档规定的预置机制，不要安装第二个 Grafana。
+通过 Grafana 的仪表板 UI 导入并选择数据源。对于全新的测试环境，Istio 固定版本的 `samples/addons/grafana.yaml` 会捆绑其仪表板；该示例未针对生产环境进行加固。对于现有部署，请使用其文档说明的配置机制，而不是再安装一个 Grafana。
 
 ### 社区 Loki 仪表板 14876
 
-已验证目录条目为 **Grafana Loki Dashboard for Istio Service Mesh**，修订 3。它对特定 Envoy 文本格式使用 `pattern` 解析器，包含 `status_code`、`req_id` 及 datasource/label/job/instance 变量。面板包括请求/状态计数、字节、近期请求、持续时间及访客/路径/user-agent 摘要。它不确立 mTLS 安全，也不提供此前声称的每个面板。
+已验证的目录条目为 **Grafana Loki Dashboard for Istio Service Mesh**，修订版为 3。它针对特定 Envoy 文本格式使用 `pattern` 解析器，包含 `status_code` 和 `req_id`，并提供数据源/标签/job/instance 变量。其面板包含请求/状态计数、字节数、近期请求、持续时间，以及访客/路径/user-agent 汇总。它不能证明 mTLS 安全，也不包含此前在此处声称的所有面板。
 
 ```bash
 curl -fL -o istio-loki-dashboard.json \
   https://grafana.com/api/dashboards/14876/revisions/3/download
 ```
 
-审核文件后，通过 UI 导入并绑定 Loki 数据源。创建带标签 ConfigMap 不会解析数据源输入或安装仪表板加载器。此社区修订不直接兼容本指南 JSON 提供程序/Alloy 标签。该格式应使用[日志章节已检查仪表板和查询](03-logging.md)，或显式调整解析器、字段和标签。日志派生统计描述保留日志，可因过滤/采样而有偏。
+先检查文件，再通过 UI 导入并绑定其 Loki 数据源。创建带标签的 ConfigMap 并不能解决数据源输入配置，也不会安装仪表板加载器。此社区修订版不能直接兼容本指南中的 JSON provider/Alloy 标签。该格式请使用[日志章节中已核实的仪表板和查询](03-logging.md)，或明确调整解析器、字段和标签。根据日志推导的统计数据仅反映保留的日志，可能会受筛选/采样影响而产生偏差。
 
-### 指标警报规则
+### 指标告警规则
 
-以下是 **Prometheus Operator PrometheusRule**，不是 Grafana 管理的警报预置。Grafana 管理规则使用 query-data/condition/UID 字段；选择该路径时在 Grafana 配置并导出受支持格式。下方 Operator 选择 `istio-system` 中规则。阈值是需按 SLO 和流量调整的示例；HTTP 5xx 不是 gRPC/应用失败的完整定义。
+以下示例是 **Prometheus Operator 的 PrometheusRule**，不是由 Grafana 管理的告警配置。Grafana 管理的规则使用 query-data/condition/UID 字段；若选择这种方式，请在 Grafana 中配置并导出受支持的格式。下面的 Operator 会选择 `istio-system` 中的规则。阈值仅供示例，应根据 SLO 和流量规模进行调整；HTTP 5xx 并不能完整定义 gRPC/应用故障。
 
 ```yaml
 apiVersion: monitoring.coreos.com/v1
@@ -481,15 +481,15 @@ spec:
         summary: Observed plaintext traffic; inspect intended PeerAuthentication
 ```
 
-错误表达式保持比例，因此 `humanizePercentage` 可正确展示。对于可能从未到达目标的上游溢出，使用源报告。缺失明文指标不证明 STRICT 执行。
+错误表达式仍然是一个比例，因此 `humanizePercentage` 会正确显示它。上游溢出可能无法到达目标，因此此处使用源端报告。缺少明文流量指标并不能证明已强制执行 STRICT。
 
-## Prometheus {#prometheus}
+## Prometheus
 
-### Prometheus Operator 实验配置
+### Prometheus Operator 实验室配置
 
-此处假定单独安装兼容 Prometheus Operator/CRD，且 EKS EC2 节点上有正常 `gp3` StorageClass（或其他平台适当类）。它不安装 Operator、不预置 EBS，也不配置生产存储/高可用设计。内存/CPU/存储值是示意。使用此部署或现有 Prometheus，不要重复抓取技术栈。
+本配置假设已单独安装兼容的 Prometheus Operator/CRD，并且 EKS EC2 节点上有可用的 `gp3` StorageClass（其他平台则使用适当的存储类）。它不会安装 Operator、配置 EBS，也不会配置生产环境存储/高可用方案。内存/CPU/存储数值仅供示例。请使用此部署或现有的 Prometheus 部署，不要重复搭建抓取技术栈。
 
-下方 ServiceMonitor、PodMonitor 和 PrometheusRule 选择器默认匹配此 CR 命名空间中全部对应资源。因此包含[指标章节](01-metrics.md)的监控器，后者未带旧示例中不匹配的标签。监控资源选择与各监控器发现的工作负载命名空间是独立设置。下方 RBAC 用于 Kubernetes 目标发现；其他抓取类型可能需要不同权限。
+默认情况下，以下 ServiceMonitor、PodMonitor 和 PrometheusRule 选择器会匹配此 CR 所在命名空间中的所有相应资源。因此，它们也会包含[指标章节](01-metrics.md)中的监视器，那些监视器没有设置旧示例中不匹配的标签。监视器资源的选择，与各监视器发现的工作负载命名空间，是两项不同的设置。以下 RBAC 用于 Kubernetes 目标发现；其他抓取类型可能需要不同权限。
 
 ```yaml
 apiVersion: v1
@@ -583,7 +583,7 @@ spec:
   type: ClusterIP
 ```
 
-长期存储仅在部署并保护目的地后合并远程写入块。下方 URL 假定 `observability` 中有 VictoriaMetrics Service；按实际后端调整。两个 Prometheus 副本抓取相同目标，因此远程存储需要明确高可用/去重设计和副本标签。仅将 `replicas` 改为 2 不会让远程指标求和正确。在目标环境验证持久化、故障行为和容量。
+如需长期存储，只有在部署并保护目标后，才应合并 remote-write 配置块。以下 URL 假设 `observability` 中有一个 VictoriaMetrics Service；请按实际后端调整。两个 Prometheus 副本会抓取相同的目标，因此远程存储需要有意设计高可用/去重方案并设置副本标签。仅将 `replicas` 改为 2，并不能使汇总后的远程指标保持正确。请在目标环境中验证持久性、故障行为和容量。
 
 ```yaml
 spec:
@@ -600,7 +600,7 @@ spec:
 
 #### 黄金信号
 
-延迟以毫秒计。饱和度示例展示活动连接和断路器状态 gauge；没有标准 `cx_max` 指标可自动作为利用率分母。
+延迟单位为毫秒。饱和度示例展示活跃连接数和断路器状态 gauge；没有可用于自动计算利用率分母的标准 `cx_max` 指标。
 
 ```promql
 # 1. Latency
@@ -624,11 +624,11 @@ envoy_cluster_upstream_cx_active
 envoy_cluster_circuit_breakers_default_cx_open
 ```
 
-## 创建自定义仪表板 {#creating-custom-dashboards}
+## 创建自定义仪表板
 
 ### Grafana 仪表板 JSON 模板
 
-这是用于导入/文件预置的经典仪表板对象。提供现有 `prometheus` 数据源 UID。每个面板过滤命名空间和服务；按来源的表还保留源命名空间。
+这是一个可用于导入/文件配置的经典仪表板对象。请提供现有的 `prometheus` 数据源 UID。每个面板都会筛选命名空间和服务；按来源划分的表格还会保留来源命名空间。
 
 ```json
 {
@@ -900,9 +900,9 @@ envoy_cluster_circuit_breakers_default_cx_open
 }
 ```
 
-### 仪表板文件预置
+### 仪表板文件配置
 
-将上方完整 JSON 对象保存为 `custom-istio-service.json`。不要在预置仪表板文件中放省略号或 HTTP API `{ "dashboard": ... }` 包装层。
+将上面的完整 JSON 对象保存为 `custom-istio-service.json`。不要在配置的仪表板文件中放入省略号或 HTTP API 的 `{ "dashboard": ... }` 包装对象。
 
 ```bash
 kubectl create configmap grafana-dashboard-custom-istio \
@@ -930,7 +930,7 @@ data:
         path: /var/lib/grafana/istio-dashboards
 ```
 
-将这些挂载合并到现有 Grafana Deployment/Helm values，保留镜像、凭证、存储、探针和其他容器。容器名必须匹配实际 Deployment。通过 `subPath` 挂载的提供程序文件变化时，需要受控 Pod 滚动更新。若使用已配置仪表板 Sidecar，应遵循其 chart 设置；仅 `grafana_dashboard` 标签不安装或配置加载器。
+将这些挂载合并到现有的 Grafana Deployment/Helm values 中，并保留其镜像、凭据、存储、探针和其他容器。容器名称必须与实际 Deployment 中的名称一致。通过 `subPath` 挂载的 provider 文件发生变化时，需要按计划滚动 Pod。如果已配置仪表板 sidecar，请遵循其 Chart 设置；仅添加 `grafana_dashboard` 标签不会安装或配置加载器。
 
 ```yaml
 spec:
@@ -955,11 +955,11 @@ spec:
           name: grafana-istio-provider
 ```
 
-## 仪表板集成 {#dashboard-integration}
+## 仪表板集成
 
 ### Kiali → Grafana 和追踪链接
 
-这些是可合并到前述示例的可选 Kiali CR 片段。Kiali 服务器必须可访问 `internal_url`；用户浏览器必须可访问 `external_url`。Kiali 必须通过 Grafana API 身份验证并找到确切仪表板名称。使用 Kiali 支持的 Secret 引用配置凭证，适用时信任私有 CA；此片段不创建凭证或公共端点。
+这些是可选的 Kiali CR 片段，可合并到前面的示例中。Kiali server 必须能够访问 `internal_url`；用户的浏览器必须能够访问 `external_url`。Kiali 必须通过身份验证访问 Grafana API，并找到完全匹配的仪表板名称。请使用 Kiali 支持的 Secret 引用配置凭据，并在适用时信任私有 CA；此片段不会创建凭据或公共端点。
 
 ```yaml
 spec:
@@ -981,7 +981,7 @@ spec:
           workload: var-workload
 ```
 
-追踪章节 Jaeger HTTP 查询端点的当前配置位于 `external_services.tracing` 下，端口 16686 使用 `use_grpc: false`。启用前验证后端/API 兼容性和身份验证；OAuth2 注入仅支持 HTTP 传输。Jaeger 和 Tempo 集成是可选且独立配置。Kiali 自定义仪表板有自己的模式；不能将 Grafana JSON 插入为 `external_services.custom_dashboards` 列表。
+对于追踪章节中的 Jaeger HTTP 查询端点，当前配置应放在 `external_services.tracing` 下；端口 16686 使用 `use_grpc: false`。启用之前，请验证后端/API 兼容性和身份验证；仅 HTTP 传输支持 OAuth2 注入。Jaeger 和 Tempo 集成是可选项，且需要分别配置。Kiali 自定义仪表板使用自己的数据模式；不能将 Grafana JSON 直接放入 `external_services.custom_dashboards` 列表中。
 
 ```yaml
 spec:
@@ -996,7 +996,7 @@ spec:
 
 ### Grafana → Jaeger 链接
 
-将样例映射合并到现有 Prometheus 数据源。名称必须匹配实际样例标签（通常 `trace_id`），`jaeger` 必须是现有数据源 UID；此操作不生成样例。
+将 exemplar 映射合并到现有的 Prometheus 数据源配置中。名称必须与实际的 exemplar 标签匹配（通常为 `trace_id`），而 `jaeger` 必须是现有数据源 UID；这不会生成 exemplars。
 
 ```yaml
 # Prometheus datasource configuration
@@ -1018,7 +1018,7 @@ data:
 
 ### Loki → Tempo 集成
 
-将以下字段合并到现有 Loki 数据源。需要真实 `trace_id` 日志字段、启用追踪，并在 Tempo 保留相同追踪；`request_id` 不是 trace ID。
+将以下字段合并到现有 Loki 数据源中。它们要求日志中存在实际的 `trace_id` 字段、已启用追踪，并且相同的追踪保留在 Tempo 中；`request_id` 不是 trace ID。
 
 ```yaml
 # Loki datasource configuration
@@ -1035,7 +1035,7 @@ datasources:
       urlDisplayLabel: 'View Trace'
 ```
 
-## 最佳实践 {#best-practices}
+## 最佳实践
 
 ### 1. 仪表板组织
 
@@ -1059,7 +1059,7 @@ Grafana Folder Structure:
 
 ### 2. 变量使用
 
-所有仪表板使用一致变量：
+在所有仪表板中使用一致的变量：
 
 ```json
 {
@@ -1075,11 +1075,11 @@ Grafana Folder Structure:
 }
 ```
 
-### 3. 警报管理
+### 3. 告警管理
 
-- **分层警报**：严重（PagerDuty）→ 警告（Slack）→ 信息（电子邮件）
-- **警报分组**：按服务、命名空间分组
-- **静默规则**：维护期间静默警报
+- **分级告警**：严重（PagerDuty）→ 警告（Slack）→ 信息（电子邮件）
+- **告警分组**：按服务、命名空间分组
+- **静默规则**：在维护期间静默告警
 
 ### 4. 性能优化
 
@@ -1096,13 +1096,13 @@ timeout = 30
 ```
 
 **查询优化**：
-- 使用记录规则预计算常用查询
-- Prometheus rate 窗口使用 `$__rate_interval`；`$__interval` 控制查询步长/分桶
-- 每秒速率使用 `rate()`，区间总量使用 `increase()`；两者均处理计数器重置
+- 使用 Recording Rules 预先计算频繁使用的查询
+- 使用 `$__rate_interval` 设置 Prometheus rate 窗口；`$__interval` 控制查询步长/分桶
+- 使用 `rate()` 计算每秒速率，使用 `increase()` 计算区间总量；两者都会处理计数器重置
 
 ### 5. 访问控制
 
-这些设置禁用匿名访问/注册，并分配默认 Viewer 组织角色；不是完整逐资源 RBAC 策略。暴露前，通过 Kubernetes Secret 和 Grafana 文档规定的密钥机制配置现有部署管理员凭证。仅此 ConfigMap 不设置密码。
+这些设置会禁用匿名访问/注册，并将默认 Viewer 组织角色分配给用户；它们并不是完整的逐资源 RBAC 策略。在对外开放之前，请通过 Kubernetes Secret 和 Grafana 文档说明的 Secret 机制配置现有部署的管理员凭据。此 ConfigMap 本身不会设置密码。
 
 ```yaml
 # Grafana authentication and default organization role
@@ -1130,33 +1130,34 @@ data:
     admin_user = admin
 ```
 
-### 6. 备份和恢复
+### 6. 备份与恢复
 
-备份预置仪表板/数据源文件，并用 Grafana 支持的 UI/API 导出 UI 管理仪表板。完整恢复还需要通过应用一致备份流程备份 Grafana 数据库、配置和插件。不存在 `grafana-cli admin export-dashboard` 命令。
+备份已配置的仪表板/数据源文件，并使用 Grafana 支持的 UI/API 导出由 UI 管理的仪表板。要实现完整恢复，还需要 Grafana 数据库、配置和插件，并采用与应用状态一致的备份流程。不存在 `grafana-cli admin export-dashboard` 命令。
 
-Prometheus 快照使用管理 HTTP API，不是 `promtool tsdb snapshot`。必须有意在受保护维护端点启用 API。将选定 Prometheus Pod 转发到 localhost 后，维护示例如下：
+Prometheus 快照使用其 admin HTTP API，而不是 `promtool tsdb snapshot`。必须有意在受保护的维护端点上启用该 API。将选定的 Prometheus Pod 端口转发到 localhost 后，可使用以下维护示例：
 
 ```bash
 curl -fsS -X POST http://localhost:9090/api/v1/admin/tsdb/snapshot
 ```
 
-响应提供服务器数据目录下的快照目录。将已完成快照复制到备份目的地；同一磁盘上的快照不是独立备份。分别验证还原、保留和远程写入恢复。本次文档审计未执行备份/部署操作。
+响应会给出服务器数据目录下的快照目录。请将已完成的快照复制到备份目标位置；存放在同一磁盘上的快照不构成独立备份。请分别验证恢复、保留策略和 remote-write 恢复。本文件审计期间未执行任何备份/部署操作。
 
 ## 参考资料
 
 ### 官方文档
 - [Kiali 文档](https://kiali.io/docs/)
+- [Kiali 前置条件与 Istio 兼容性](https://kiali.io/docs/installation/installation-guide/prerequisites/)（访问于2026年12月19日）
 - [Istio 可观测性](https://istio.io/latest/docs/tasks/observability/)
 - [Grafana 仪表板](https://grafana.com/grafana/dashboards/)
 - [Prometheus Operator](https://prometheus-operator.dev/)
 
 ### 社区仪表板
-- [用于 Istio 的 Grafana Loki 仪表板（#14876）](https://grafana.com/grafana/dashboards/14876)
-- [Istio 工作负载仪表板（#7630）](https://grafana.com/grafana/dashboards/7630)
-- [Istio 性能仪表板（#11829）](https://grafana.com/grafana/dashboards/11829)
-- [Istio Wasm 扩展仪表板（#13277）](https://grafana.com/grafana/dashboards/13277)
+- [Grafana Loki Dashboard for Istio（#14876）](https://grafana.com/grafana/dashboards/14876)
+- [Istio Workload Dashboard（#7630）](https://grafana.com/grafana/dashboards/7630)
+- [Istio Performance Dashboard（#11829）](https://grafana.com/grafana/dashboards/11829)
+- [Istio Wasm Extension Dashboard（#13277）](https://grafana.com/grafana/dashboards/13277)
 
-### 参考材料
+### 参考资料
 - [Kiali 架构](https://kiali.io/docs/architecture/architecture/)
 - [Grafana 最佳实践](https://grafana.com/docs/grafana/latest/best-practices/)
 - [Prometheus 查询示例](https://prometheus.io/docs/prometheus/latest/querying/examples/)

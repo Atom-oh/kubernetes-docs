@@ -1,60 +1,60 @@
-# パート 1: 前提条件
+# パート 1：前提条件
 
-> **最終更新日**: 2026 年 10 月 16 日
+> **最終更新日**：2026年12月19日
 
-Amazon EKS クラスターを作成する方法はいくつかあります。この章では、さまざまなツールと方法を使用して EKS クラスターを作成する方法を学びます。
+Amazon EKS クラスターを作成する方法はいくつかあります。この章では、さまざまなツールや方法を使って EKS クラスターを作成する方法を学びます。
 
-**現在のリリース:** EKS 1.37 は 2026 年 10 月 1 日に利用可能になりました。
+**現在のリリース：** EKS 1.37 は2026年10月1日に利用可能になりました。
 
-**例のベースライン:** クラスター作成の章では、レビュー済みの EKS 1.36 ベースラインを使用します。別のサポート対象バージョンを選択する前に、そのツール、ノードイメージ、アドオンとの互換性を確認してください。
+**例で使用する基準：** クラスター作成の各章では、検証済みの EKS 1.36 を基準として使用します。別のサポート対象バージョンを選ぶ前に、使用するツール、ノードイメージ、アドオンとの互換性を確認してください。
 
 ## 目次
 
 1. [前提条件](#prerequisites)
 2. [eksctl](02-eks-cluster-creation-part2.md)
-3. [AWS マネジメントコンソールと CLI](02-eks-cluster-creation-part3.md)
+3. [AWS Management Console と CLI](02-eks-cluster-creation-part3.md)
 4. [Terraform](02-eks-cluster-creation-part4.md)
 5. [アクセス、検証、アップグレード、削除](02-eks-cluster-creation-part5.md)
 6. [完全ガイドと CDK](02-eks-cluster-creation.md)
 
-## 前提条件 {#prerequisites}
+## 前提条件
 
-EKS クラスターを作成する前に、次の前提条件を満たす必要があります。
+EKS クラスターを作成する前に、以下の前提条件を満たす必要があります。
 
 ### 1. AWS アカウント
 
-有効な AWS アカウントが必要です。AWS アカウントをお持ちでない場合は、[AWS ウェブサイト](https://aws.amazon.com/) で登録できます。
+有効な AWS アカウントが必要です。AWS アカウントをお持ちでない場合は、[AWS のウェブサイト](https://aws.amazon.com/)から登録できます。
 
 ### 2. IAM 権限
 
-必要な権限は、ツールとそのツールが管理するリソースによって異なります。すべてのリソースに対して `eks:*`、`ec2:*`、`iam:*`、`cloudformation:*` を許可するポリシーは、必須の最小権限ポリシーではありません。
+必要な権限は、使用するツールと、そのツールが管理するリソースによって異なります。すべてのリソースに対して `eks:*`、`ec2:*`、`iam:*`、`cloudformation:*` を許可するポリシーは、必須の最小権限ポリシーではありません。
 
-| タスク | 確認すべき権限スコープ |
+| タスク | 確認する権限の範囲 |
 | --- | --- |
 | EKS クラスター／ノードグループの管理 | 必要な EKS アクションと対象リソース |
-| 既存 IAM ロールの引き渡し | 承認済みロール ARN およびサービス条件に対する `iam:PassRole` |
-| IAM ロール／ポリシー／OIDC プロバイダーの作成 | ツール管理 IAM リソースと名前／タグのスコープ |
+| 既存の IAM ロールの受け渡し | 承認済みのロール ARN およびサービス条件に対する `iam:PassRole` |
+| IAM ロール／ポリシー／OIDC プロバイダーの作成 | ツールが管理する IAM リソースと名前／タグの範囲 |
 | ネットワークの作成 | 新しい VPC、サブネット、セキュリティグループに対する EC2 アクション |
-| eksctl/CDK の使用 | 関連する CloudFormation スタック、実行ロール、ブートストラップリソース |
+| eksctl／CDK の使用 | 関連する CloudFormation スタック、実行ロール、ブートストラップリソース |
 
-プロビジョニングアイデンティティ、クラスターサービスロール、ノードロールはそれぞれ別です。SCP、permissions boundary、セッションポリシーは引き続き適用されます。組織のプロビジョニング権限を、生成されたテンプレート／プランに照らして確認してください。Auto Mode のロール要件は、従来のノードグループとは異なります。
+プロビジョニング用の認証情報、クラスターのサービスロール、ノードロールはそれぞれ別のものです。SCP、アクセス許可の境界、セッションポリシーも引き続き適用されます。組織のプロビジョニング権限を、生成されたテンプレート／プランと照らし合わせて確認してください。Auto Mode のロール要件は、従来型のノードグループとは異なります。
 
-参照: [EKS IAM アクションとリソース](https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonelastickubernetesservice.html)、[Auto Mode のロール](https://docs.aws.amazon.com/eks/latest/userguide/auto-cluster-iam-role.html)。
+参考資料：[EKS の IAM アクションとリソース](https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonelastickubernetesservice.html)、[Auto Mode のロール](https://docs.aws.amazon.com/eks/latest/userguide/auto-cluster-iam-role.html)。
 
 ### 3. ツールのインストール
 
 #### AWS CLI
 
-OS/CPU 用のパッケージを選択し、[AWS CLI v2 公式インストールガイド](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) に従って署名を検証してください。既存の v1/v2 インストールがある場合は、先にその更新／移行手順を確認してください。
+お使いの OS／CPU に適したパッケージを選び、[AWS CLI v2 の公式インストールガイド](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html)に従って署名を検証してください。既存の v1／v2 インストールを使用している場合は、まず更新／移行手順を確認してください。
 
 | 環境 | 公式パッケージ／インストール方法 |
 | --- | --- |
-| macOS | 署名済み `AWSCLIV2.pkg` |
-| Linux x86_64 | PGP 署名検証付きの `awscli-exe-linux-x86_64.zip` |
-| Linux ARM64 | PGP 署名検証付きの `awscli-exe-linux-aarch64.zip` |
-| Windows | サポート対象 Windows バージョン用の MSI インストーラー |
+| macOS | 署名済みの `AWSCLIV2.pkg` |
+| Linux x86_64 | PGP 署名を検証する `awscli-exe-linux-x86_64.zip` |
+| Linux ARM64 | PGP 署名を検証する `awscli-exe-linux-aarch64.zip` |
+| Windows | サポート対象の Windows バージョン用 MSI インストーラー |
 
-ARM で Linux x86_64 パッケージを変更せずに使用しないでください。`aws --version` でアクティブな CLI を確認してください。組織で IAM Identity Center を使用している場合は、以下のように承認済みプロファイルを設定してください。それ以外の場合は、長期アクセスキーを想定せず、そのフェデレーション手順に従ってください。
+Linux x86_64 用パッケージを ARM でそのまま使用しないでください。`aws --version` で現在有効な CLI を確認します。組織で IAM Identity Center を使用している場合は、承認済みのプロファイルを次のように設定してください。使用していない場合は、長期アクセスキーを前提とせず、組織のフェデレーション手順に従ってください。
 
 ```bash
 aws configure sso --profile eks-docs
@@ -63,13 +63,13 @@ aws sts get-caller-identity --profile eks-docs
 export AWS_PROFILE=eks-docs
 ```
 
-[IAM Identity Center 認証](https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-sso.html) を参照してください。以降のコマンドでは、引き続き承認済みのアカウント、ロール、リージョンを使用してください。
+[IAM Identity Center 認証](https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-sso.html)を参照してください。以降のコマンドでも、承認済みのアカウント、ロール、リージョンを使用してください。
 
-#### kubectl と eksctl — Linux/macOS
+#### kubectl と eksctl（Linux/macOS）
 
-この章の EKS 1.36 の例では、kubectl **1.36.5** と eksctl **0.231.0** をベースラインとして使用します。サーバーと同じ kubectl マイナーバージョンを優先してください。サポートされるバージョンの差は ±1 マイナーです。古い EKS クラスターに対して、上流の `stable.txt` から最新のマイナーバージョンを無条件にインストールしないでください。
+この章の EKS 1.36 の例では、kubectl **1.36.8** と eksctl **0.231.0** を基準として使用します。サーバーと同じマイナーバージョンの kubectl を使用することを推奨します。サポートされるバージョン差はマイナーバージョンで ±1 です。古い EKS クラスターに対して、上流の `stable.txt` から最新のマイナーバージョンを無条件にインストールしないでください。
 
-この Bash の例では、AMD64/ARM64 を選択し、インストール前に公式チェックサムを検証します。`curl`、`tar`、`awk`、および `sha256sum` または `shasum` が必要です。`/usr/local/bin` へのインストールには管理者権限が必要です。ダウンロードまたはチェックサムの検証に失敗すると、インストールは停止します。
+この Bash の例では AMD64／ARM64 を選択し、インストール前に公式チェックサムを検証します。`curl`、`tar`、`awk`、および `sha256sum` または `shasum` が必要です。`/usr/local/bin` へのインストールには管理者権限が必要です。ダウンロードまたはチェックサムの検証に失敗すると、インストールは停止します。
 
 ```bash
 (
@@ -96,7 +96,7 @@ export AWS_PROFILE=eks-docs
       shasum -a 256 --check "$1"
     fi
   }
-  EKS_KUBECTL_VERSION=v1.36.5
+  EKS_KUBECTL_VERSION=v1.36.8
   curl -fL "https://dl.k8s.io/release/$EKS_KUBECTL_VERSION/bin/$EKS_TOOL_OS/$EKS_TOOL_ARCH/kubectl" -o kubectl || exit 1
   curl -fL "https://dl.k8s.io/release/$EKS_KUBECTL_VERSION/bin/$EKS_TOOL_OS/$EKS_TOOL_ARCH/kubectl.sha256" -o kubectl.sha256 || exit 1
   printf '%s  kubectl\n' "$(tr -d '[:space:]' < kubectl.sha256)" > selected.sha256
@@ -116,37 +116,37 @@ export AWS_PROFILE=eks-docs
 )
 ```
 
-公式の手順: [Linux 版 kubectl](https://kubernetes.io/docs/tasks/tools/install-kubectl-linux/)、[macOS 版 kubectl](https://kubernetes.io/docs/tasks/tools/install-kubectl-macos/)、[eksctl のインストール](https://eksctl.io/installation/)。
+公式の手順：[Linux 用 kubectl](https://kubernetes.io/docs/tasks/tools/install-kubectl-linux/)、[macOS 用 kubectl](https://kubernetes.io/docs/tasks/tools/install-kubectl-macos/)、[eksctl のインストール](https://eksctl.io/installation/)。
 
 #### Windows
 
-PowerShell では、[kubectl の公式インストール手順](https://kubernetes.io/docs/tasks/tools/install-kubectl-windows/) に従ってください。この章の AMD64 の例では、[kubectl 1.36.5](https://dl.k8s.io/release/v1.36.5/bin/windows/amd64/kubectl.exe) と同じパスにある `.sha256` ファイルを使用してください。CPU に一致する Windows ZIP と、[eksctl 0.231.0 リリース](https://github.com/eksctl-io/eksctl/releases/tag/v0.231.0) の `eksctl_checksums.txt` を選択してください。
+PowerShell で[公式の kubectl インストール手順](https://kubernetes.io/docs/tasks/tools/install-kubectl-windows/)に従ってください。この章の AMD64 の例では、[kubectl 1.36.8](https://dl.k8s.io/release/v1.36.8/bin/windows/amd64/kubectl.exe)と、同じパスにある `.sha256` ファイルを使用します。お使いの CPU に一致する Windows ZIP と、[eksctl 0.231.0 リリース](https://github.com/eksctl-io/eksctl/releases/tag/v0.231.0)の `eksctl_checksums.txt` を選択してください。
 
-`Get-FileHash -Algorithm SHA256` を公式ハッシュと比較し、不一致の場合は停止してください。検証後、ZIP を展開し、実行可能ファイルのディレクトリを PATH に追加して、`kubectl version --client` と `eksctl version` を確認してください。Bash で PowerShell 構文を実行しないでください。
+`Get-FileHash -Algorithm SHA256` の結果を公式ハッシュと比較し、一致しない場合は中止してください。検証後、ZIP を展開し、実行ファイルのディレクトリを PATH に追加してから、`kubectl version --client` と `eksctl version` で確認します。Bash で PowerShell の構文を実行しないでください。
 
-また、AWS CLI の例で JSON を生成するために `jq` を準備してください。この監査中に、実際のクライアントのダウンロード／インストールまたはログインは実行していません。
+また、AWS CLI の例で JSON を生成するために `jq` を用意してください。この監査では、クライアントの実際のダウンロード／インストールやログインは行っていません。
 
 ### 4. VPC とサブネット
 
-![2 つの Availability Zone にまたがるパブリックサブネット内のロードバランサー、NAT Gateway、プライベートサブネット内のワーカーノードを配置した EKS VPC アーキテクチャ図。](../.gitbook/assets/en-eks-02-eks-cluster-creation-part1-0.png)
+![2 つのアベイラビリティーゾーンにまたがり、パブリックサブネットにロードバランサー、NAT Gateway、プライベートサブネットにワーカーノードを配置した EKS VPC アーキテクチャ図。](../.gitbook/assets/en-eks-02-eks-cluster-creation-part1-0.png)
 
-[🔍 インタラクティブ図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-eks-02-eks-cluster-creation-part1-0.html)
+[🔍 インタラクティブな図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-eks-02-eks-cluster-creation-part1-0.html)
 
-この図は NAT ベースのレイアウトの一例であり、すべてのクラスターにインターネットアクセスが必要であることを示す要件ではありません。
+この図は NAT を使用する構成の一例であり、すべてのクラスターにインターネットアクセスが必要という意味ではありません。
 
-リージョン EKS クラスターには、同じ VPC 内で異なる AZ にある少なくとも 2 つのサブネットが必要です。各クラスターサブネットには EKS 用に少なくとも 6 個の使用可能な IP が必要です。AWS では少なくとも 16 個を推奨しています。ノード、Pod、ロードバランサー、アップグレード用に追加のアドレスを計画してください。VPC DNS ホスト名と DNS 解決を有効にしてください。
+リージョン EKS クラスターには、同じ VPC 内の異なる AZ に、少なくとも2つのサブネットが必要です。各クラスターサブネットには、EKS 用に少なくとも6個の使用可能な IP アドレスが必要です。AWS は少なくとも16個を推奨しています。ノード、Pod、ロードバランサー、アップグレード用に、追加のアドレスを計画してください。VPC DNS ホスト名と DNS 解決を有効にしてください。
 
-すべての EKS クラスターでインターネットアクセスが必須というわけではありません。ノードとワークロードは、NAT／インターネット経路、または必要な VPC エンドポイントとミラーリングされたイメージを通じて、Kubernetes API、イメージ、必要な AWS サービスにアクセスする必要があります。プライベート Kubernetes エンドポイントには、適切な DNS とルーティングを備えた VPC または接続済みネットワークから到達できます。
+すべての EKS クラスターにインターネットアクセスが必須というわけではありません。ノードとワークロードは、NAT／インターネット経由の経路、または必要な VPC エンドポイントとミラーイメージを通じて、Kubernetes API、イメージ、必要な AWS サービスにアクセスする必要があります。プライベート Kubernetes エンドポイントには、適切な DNS とルーティングが設定された VPC 内または接続済みネットワークからアクセスできます。
 
-#### EKS クラスター用 VPC タグ
+#### EKS クラスターの VPC タグ
 
-`kubernetes.io/cluster/<cluster-name>` VPC タグはレガシーのメカニズムであり、現在のすべての EKS 作成に共通して必要なものではありません。ロードバランシングについては、選択したコントローラーのサブネット検出ルールに従ってください。
+`kubernetes.io/cluster/<cluster-name>` VPC タグはレガシーな仕組みであり、現在の EKS クラスター作成で一律に必要なものではありません。ロードバランシングでは、選択したコントローラーのサブネット検出ルールに従ってください。
 
-- パブリックロードバランサー用のサブネット: `kubernetes.io/role/elb=1`
-- 内部ロードバランサー用のサブネット: `kubernetes.io/role/internal-elb=1`
+- パブリックロードバランサー用のサブネット：`kubernetes.io/role/elb=1`
+- 内部ロードバランサー用のサブネット：`kubernetes.io/role/internal-elb=1`
 
-タグによってルーティング、セキュリティグループ、または空き IP 容量が構成されることはありません。[VPC／サブネット要件](https://docs.aws.amazon.com/eks/latest/userguide/network-reqs.html) および [インターネットアクセスのないクラスター](https://docs.aws.amazon.com/eks/latest/userguide/private-clusters.html) を参照してください。
+タグではルーティング、セキュリティグループ、空き IP 容量は設定されません。[VPC／サブネットの要件](https://docs.aws.amazon.com/eks/latest/userguide/network-reqs.html)および[インターネットアクセスのないクラスター](https://docs.aws.amazon.com/eks/latest/userguide/private-clusters.html)を参照してください。
 
 ## クイズ
 
-この章で学んだ内容をテストするには、[EKS クラスター作成パート 1 のクイズ](../quizzes/eks/02-eks-cluster-creation-part1-quiz.md) を試してください。
+この章で学んだ内容を確認するには、[EKS クラスター作成 - パート 1 クイズ](../quizzes/eks/02-eks-cluster-creation-part1-quiz.md)に挑戦してください。

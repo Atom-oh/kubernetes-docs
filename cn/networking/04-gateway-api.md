@@ -1,48 +1,48 @@
 # Kubernetes Gateway API
 
-> **API 基线**：Gateway API v1.6 Standard；请选择控制器支持的准确 bundle。
-> **最后更新**：2026 年 10 月 16 日
+> **API 基线**：Gateway API v1.7 Standard（最新补丁版本 v1.7.1）；请选择控制器支持的确切 bundle。
+> **最后更新**：2026年12月19日
 
 ## 概述
 
-Gateway API 是 Kubernetes 的下一代 Ingress API，旨在克服现有 Ingress API 的局限，并提供表达能力更强、可扩展性更高的网络路由功能。它由 SIG-Network 开发，Istio、Cilium、Envoy Gateway 等多种实现均支持它。
+Gateway API 是面向 Kubernetes 的新一代入口 API，旨在克服现有 Ingress API 的局限，并提供表达能力更强、可扩展性更高的网络路由功能。它由 SIG-Network 开发，受到 Istio、Cilium、Envoy Gateway 等多种实现的支持。
 
 ### Ingress API 的局限
 
-| 问题 | 说明 |
+| 问题 | 描述 |
 |---------|-------------|
 | **表达能力有限** | 除 HTTP 路由外，对 TCP/UDP/gRPC 的支持较弱 |
-| **职责合并** | RBAC/IngressClass 可以限制访问，但监听器和路由职责的分离不够明确 |
-| **滥用注解** | 通过注解处理实现特定功能，降低了可移植性 |
+| **职责合并** | RBAC/IngressClass 可以限制访问，但侦听器和路由相关职责的分离不够明确 |
+| **注解滥用** | 通过注解处理实现特定功能，降低了可移植性 |
 | **可扩展性有限** | 难以添加新协议或功能 |
 | **跨命名空间** | 跨命名空间路由较复杂 |
 
 ### Gateway API 的优势
 
-![Gateway API 的四个设计目标：表达能力、职责分离、可移植性和可扩展性。](../.gitbook/assets/en-networking-04-gateway-api-0.png)
+![Gateway API 的四项设计目标：表达能力、职责分离、可移植性和可扩展性。](../.gitbook/assets/en-networking-04-gateway-api-0.png)
 
 [🔍 查看交互式图表](https://www.atomai.click/kubernetes-docs/archmaps/en-networking-04-gateway-api-0.html)
 
-表达能力、职责分离、可移植性和可扩展性是彼此独立的设计目标。实际功能支持取决于控制器和一致性配置文件；Kubernetes RBAC 和准入策略负责强制执行谁可以更改各项资源。
+表达能力、职责分离、可移植性和可扩展性是彼此独立的设计目标。实际功能支持取决于控制器和一致性配置文件；Kubernetes RBAC 和准入策略负责实施哪些主体可以更改各项资源。
 
 ## 资源模型
 
 Gateway API 使用分层资源模型。
 
-![典型实现中 GatewayClass、Gateway 和 Route 之间的关系，以及后端 Services；具体的 Gateway 基础设施取决于控制器。](../.gitbook/assets/en-networking-04-gateway-api-1.png)
+![典型实现中 GatewayClass、Gateway 和 Route 与后端 Service 之间的关系；具体的 Gateway 基础设施取决于控制器。](../.gitbook/assets/en-networking-04-gateway-api-1.png)
 
 [🔍 查看交互式图表](https://www.atomai.click/kubernetes-docs/archmaps/en-networking-04-gateway-api-1.html)
 
-该图展示了资源之间的关系以及一种常见的 Gateway 部署模型。Gateway 并不总是对应一个云负载均衡器：Istio 可以预配代理 Deployment/Service，而 VPC Lattice 则将其映射到服务网络。**被引用命名空间**的所有者通过 ReferenceGrant 授予跨命名空间访问后端/Secret 的权限。
+该图展示了资源之间的关系以及常见的网关部署模型。Gateway 并不一定对应一个云负载均衡器：Istio 可以配置代理 Deployment/Service，而 VPC Lattice 会将其映射到服务网络。**被引用命名空间**的所有者通过 ReferenceGrant 授予跨命名空间访问后端/Secret 的权限。
 
-### 角色分离
+### 职责划分
 
 | 角色 | 管理的资源 | 职责 |
 |------|------------------|----------------|
 | **基础设施提供方** | GatewayClass | 定义基础设施的基本配置 |
-| **集群运维人员** | Gateway | Gateway 基础设施和 Route 附加策略 |
-| **被引用命名空间的所有者** | ReferenceGrant | 授权引用其拥有的后端/Secret |
-| **应用开发人员** | HTTPRoute、GRPCRoute 等 | 定义应用路由规则 |
+| **集群运维人员** | Gateway | 管理 Gateway 基础设施和 Route 附加策略 |
+| **被引用命名空间的所有者** | ReferenceGrant | 授权对其拥有的后端/Secret 的引用 |
+| **应用开发者** | HTTPRoute、GRPCRoute 等 | 定义应用路由规则 |
 
 ## GatewayClass
 
@@ -58,11 +58,11 @@ spec:
   description: Istio Gateway Controller for production workloads
 ```
 
-GatewayClass 选择的是已安装的控制器；创建该类并不会安装控制器。以下定义互为替代方案。请使用 `Accepted` 条件为 true 的类，并将示例类名替换为集群中已接受的名称。
+GatewayClass 选择一个已安装的控制器；创建该 class 并不会安装控制器。以下定义是备选方案。请使用 `Accepted` 条件为 true 的 class，并将示例 class 名称替换为集群中已接受的名称。
 
-`parametersRef` 的支持情况及其 group/kind 取决于具体实现。对于 Istio 1.31，单个 Gateway 的 ConfigMap 应放在 Gateway 所在命名空间中的 `Gateway.spec.infrastructure.parametersRef` 下。类级默认值使用 Istio 根命名空间中带有 `gateway.istio.io/defaults-for-class` 标签的 ConfigMap。下方的 ALB→Istio 示例展示了单个 Gateway 的配置方式。
+对 `parametersRef` 的支持及其 group/kind 取决于具体实现。对于 Istio 1.32（已根据其 release-1.32 Gateway API 文档重新核对），每个 Gateway 的 ConfigMap 应放在 Gateway 所在命名空间的 `Gateway.spec.infrastructure.parametersRef` 中。全 class 默认值则使用位于 Istio 根命名空间、带有 `gateway.istio.io/defaults-for-class` 标签的 ConfigMap。下方 ALB→Istio 示例展示了每个 Gateway 的配置方式。
 
-### 各实现中的 GatewayClass
+### 各实现对应的 GatewayClass
 
 ```yaml
 # Istio
@@ -116,15 +116,15 @@ spec:
 
 ## Gateway
 
-Gateway 描述流量处理基础设施和监听器。它映射到代理工作负载、托管负载均衡器还是服务网络，取决于具体控制器。
+Gateway 描述处理流量的基础设施和侦听器。它映射到代理工作负载、托管负载均衡器还是服务网络，取决于控制器。
 
 ### 基本 Gateway 配置
 
-以下是彼此独立的配置场景，并不是一组可以同时应用的 Routes。在同一主机/监听器上重叠的 Routes 可能会改变优先级。请先安装选定的控制器及其兼容的 CRD，创建 `gateway-system`，并提供名称匹配的 Services、就绪端点和 TLS Secrets。证书必须涵盖所配置的 DNS 名称。请为平台配置数据平面 Service 暴露方式、DNS 和网络控制；GatewayClass 或请求的 IP 地址本身并不会预留外部地址。
+以下是彼此独立的配置场景，并不是一组需要一起应用的 Routes。同一 host/listener 上存在重叠的 Routes 时，可能会改变优先级。请先安装所选控制器及其兼容的 CRD，创建 `gateway-system`，并提供指定的 Services、就绪端点和 TLS Secrets。证书必须涵盖所配置的 DNS 名称。请为平台配置数据平面 Service 的暴露方式、DNS 和网络控制；GatewayClass 或请求的 IP 地址本身不会预留外部地址。
 
-HTTP/gRPC/TCP/TLS 示例使用 Istio 1.31。UDP 示例使用单独的 Envoy Gateway 实例，因为 Istio 1.31 会明确拒绝 UDP 监听器。Envoy Gateway 1.9 要求使用 Gateway API 1.6.1 及其发布说明中规定的 Kubernetes 版本组合。更改共享 CRD 的版本/通道之前，请检查相关 CRD。
+HTTP/gRPC/TCP/TLS 示例使用 Istio 1.32。UDP 示例使用单独的 Envoy Gateway 1.10 实例，因为 Istio 会拒绝 `UDP` 侦听器协议（已在 1.32.2 源码中重新核对）。Envoy Gateway 1.10 使用 Gateway API 1.6.1 编译，列出的 Kubernetes 版本范围为 1.34–1.37。Istio 1.32 基于 Gateway API 1.7.0 构建，其文档会安装 v1.7.0 CRD，而 v1.7.1 的 `safe-upgrades` 准入策略会拒绝较旧的 CRD bundle。Gateway API CRD 的作用范围是整个集群，因此同时运行这两个控制器的集群需要一个双方文档都支持的 bundle。这里核对的版本并未记录共同支持的 bundle，因此请在单独的集群中运行 UDP 示例。更改共享 CRD 的版本/渠道前，请先检查它们。
 
-基本示例中的 Namespace 带有 `gateway-access: "true"`。这是一个 **Namespace 标签**，应由控制 Gateway 访问权限的管理员负责修改。`allowedRoutes` 不会对应用客户端进行身份验证。
+基本示例中的 Namespace 带有 `gateway-access: "true"`。这是一个 **Namespace 标签**，更改此标签的权限应由负责控制 Gateway 访问权限的管理员掌握。`allowedRoutes` 不会对应用客户端进行身份验证。
 
 ```yaml
 apiVersion: v1
@@ -170,7 +170,7 @@ spec:
 
 ### 高级 Gateway 配置
 
-以下是一个名为 `multi-protocol-gateway` 的独立 Gateway。下方的 gRPC、TLS 和 TCP Routes 会附加到名称相匹配的监听器。数据库和其他 TCP 示例各自使用不同的监听器，因此可以同时使用，而不会争用同一个 L4 监听器。
+以下是名为 `multi-protocol-gateway` 的独立 Gateway。下方的 gRPC、TLS 和 TCP Routes 会附加到名称对应的侦听器。数据库和其他 TCP 示例使用不同的侦听器，因此可以同时使用，不会争用同一个 L4 侦听器。
 
 ```yaml
 apiVersion: gateway.networking.k8s.io/v1
@@ -263,12 +263,12 @@ spec:
 
 ### TLS 模式
 
-Terminate 模式会在 Gateway 处终止下游 TLS 连接。后端连接需单独配置，可以使用 HTTP 或 TLS，例如通过受支持的 BackendTLSPolicy 配置。Passthrough 模式使用带有 `mode: Passthrough` 的 `TLS` 监听器，由后端终止 TLS。仅更改 `mode` 并不能将 `HTTPS` 监听器切换为 passthrough。
+终止模式会在 Gateway 处结束下游 TLS 连接。后端连接需要单独配置，可以使用 HTTP 或 TLS，例如通过受支持的 BackendTLSPolicy。直通模式使用 `mode: Passthrough` 的 `TLS` 侦听器，由后端终止 TLS。仅更改 `mode`，无法将 `HTTPS` 侦听器切换为直通模式。
 
-| 模式 | 说明 | 使用场景 |
+| 模式 | 描述 | 用例 |
 |------|-------------|----------|
 | **Terminate** | 在 Gateway 处终止 TLS | 标准 HTTPS |
-| **Passthrough** | 将 TLS 传递给后端 | 端到端加密 |
+| **Passthrough** | 将 TLS 传递到后端 | 端到端加密 |
 
 ```yaml
 # TLS Terminate example
@@ -341,7 +341,7 @@ spec:
 
 ### 高级匹配规则
 
-同一个 `matches` 条目中的字段按 AND 关系组合；多个条目按 OR 关系组合。PathPrefix 匹配的是路径元素，而不是任意字符串前缀。RegularExpression 的支持情况和语法取决于具体实现。下方的演示租户标头只是一个路由选择器，任何客户端都可以提供它；它不能为管理应用提供身份验证。
+同一个 `matches` 项中的字段按 AND 关系组合；多个项之间按 OR 关系组合。PathPrefix 匹配的是路径元素，而不是任意字符串前缀。RegularExpression 的支持情况和语法取决于具体实现。下方的演示租户标头只是路由选择条件，任何客户端都可以提供它，并不能用于对管理应用进行身份验证。
 
 ```yaml
 apiVersion: gateway.networking.k8s.io/v1
@@ -426,9 +426,9 @@ spec:
 
 ### 过滤器
 
-标头修改器会设置字面值。`X-Example-Source: gateway-demo` 是一个静态标记，不是生成的唯一请求 ID；如需生成 ID，请使用代理/应用的跟踪功能。镜像示例使用自己的 `/mirror` 路径，因此前面的 `/api` 规则不会遮蔽它。该示例会将 GET 请求复制到影子后端，并忽略该后端的响应。请隔离副作用，并检查复制到影子 Service 的数据/凭据。只有实际适合公开缓存的内容才应使用公共缓存标头。
+标头修改器会设置字面值。`X-Example-Source: gateway-demo` 是静态标记，并非生成的唯一请求 ID；如需 ID，请使用代理/应用的跟踪功能。镜像示例使用自己的 `/mirror` 路径，因此不会被前面的 `/api` 规则遮蔽。它会将 GET 请求复制到影子后端，并忽略该后端的响应。请隔离副作用，并检查复制到影子 Service 的数据/凭据。只有确实适合公开缓存的内容，才适合使用公开缓存标头。
 
-过滤器允许修改请求/响应。
+过滤器可以修改请求/响应。
 
 ```yaml
 apiVersion: gateway.networking.k8s.io/v1
@@ -551,9 +551,9 @@ spec:
 
 ### 超时和重试
 
-v1.6 Standard 架构包含 `timeouts`，但不包含 `HTTPRoute.rules.retry`。Experimental 架构会添加重试字段，并有单独的准入/实现要求。下方示例仅为 GET 请求设置预算：`backendRequest` 不得超过非零的总 `request` 预算。
+从 Gateway API v1.7.0 开始，Standard Schema 同时包含 `timeouts` 和 `HTTPRoute.rules.retry`；v1.6 Standard Schema 仅包含 `timeouts`。Retry 的支持级别为 Extended：`attempts` 默认值为 `1`，最小值为 `0`，显式设置为 `0` 会禁用该规则的重试。`codes` 接受 400–599，且实现必须支持 500、502、503 和 504。`backoff` 是实现特定的基础间隔。设置 `timeouts.request` 后，初始请求和所有重试都必须在该时限内完成。依赖此字段之前，请检查控制器的一致性报告是否将 `HTTPRouteRetryCodes` 或 `HTTPRouteRetryConnectionError` 列为受支持功能，并确认相关测试没有列在 `skippedTests` 下。下面的示例只为 GET 请求设置预算：`backendRequest` 不得超过非零的总 `request` 预算。
 
-省略重试字段并不能证明客户端、Gateway、网格代理或 SDK 绝不会重试。请配置并验证每个适用层，尤其是非幂等写入操作。重试次数设为零并不能有效禁用 Experimental v1.6 的 `retry.attempts` 字段，该字段的最小值为一。请使用实现文档中规定的控制项，并考虑应用的幂等性行为。
+不填写重试字段并不能证明客户端、网关、网格代理或 SDK 永远不会重试。请配置并验证所有适用层，尤其要注意非幂等写入。v1.7 规范规定，只有在连接错误重试是安全的情况下，实现才应进行此类重试。请使用实现文档中说明的控制项，并考虑应用的幂等行为。
 
 ```yaml
 apiVersion: gateway.networking.k8s.io/v1
@@ -582,7 +582,7 @@ spec:
 
 ## GRPCRoute
 
-后端必须提供所需的 gRPC/HTTP2 传输和适当的 TLS 配置。仅设置端口号并不会配置这些行为。
+后端必须提供预期的 gRPC/HTTP2 传输方式和适当的 TLS 配置。仅指定端口号并不能配置这些行为。
 
 定义 gRPC 流量的路由规则。
 
@@ -667,7 +667,7 @@ spec:
 
 ## TLSRoute
 
-定义 TLS passthrough 流量路由。
+定义 TLS 直通流量的路由。
 
 ```yaml
 apiVersion: gateway.networking.k8s.io/v1
@@ -690,7 +690,7 @@ spec:
 
 ## UDPRoute
 
-此场景要求安装 Envoy Gateway 控制器，且有一个已接受的 `envoy-gateway` 类、兼容的 Gateway API bundle，以及 `dns-service` UDP 后端。它会暴露 UDP 端口 5300，并将流量路由到后端端口 53。Envoy 的 UDP 代理不是透明代理：后端看到的是 Gateway 的源 IP/端口。请确保平台负载均衡器/Service 支持这种 UDP 暴露方式。
+此场景需要安装 Envoy Gateway 控制器，且其 `envoy-gateway` class 已被接受，同时还需要兼容的 Gateway API bundle 和 `dns-service` UDP 后端。它会暴露 UDP 端口 5300，并将流量路由到后端端口 53。Envoy 的 UDP 代理不是透明代理：后端看到的源 IP/端口是 Gateway 的。请确保平台负载均衡器/Service 支持此 UDP 暴露方式。
 
 定义 UDP 流量路由。
 
@@ -733,9 +733,9 @@ spec:
 
 ## ReferenceGrant
 
-ReferenceGrant 由**包含被引用 Service 或 Secret 的命名空间**的所有者在该命名空间中创建。`from` 选择来源 group/kind/namespace；`to.name` 可以限制目标名称。多个 Grant 的授权效果会累加；它们授权的是引用，而不是应用调用方。
+ReferenceGrant 由命名空间 **中包含被引用 Service 或 Secret 的所有者**在该命名空间中创建。`from` 选择来源 group/kind/namespace；`to.name` 可以限制目标名称。Grant 可以叠加，授权的是引用行为，而不是应用调用方。
 
-跨命名空间的 Route→Gateway 附加使用 `parentRefs` 和 Gateway 监听器的 `allowedRoutes` 握手机制，而不是 ReferenceGrant。如下所示，后端和证书引用使用 ReferenceGrant。名为 `shared-api` 的 Service 和名为 `shared-tls` 的 Secret 必须已经存在；Grant 本身不会创建它们。
+跨命名空间将 Route 附加到 Gateway 时，使用 `parentRefs` 和 Gateway 侦听器的 `allowedRoutes` 握手，而不是 ReferenceGrant。如下所示，后端和证书引用使用 ReferenceGrant。名为 `shared-api` 的 Service 和 `shared-tls` 的 Secret 必须已经存在；仅创建 grant 不会创建它们。
 
 ReferenceGrant 允许跨命名空间引用。
 
@@ -778,65 +778,73 @@ spec:
 
 ### 主要实现
 
-| 实现 | 控制器 | 特性 |
+| 实现 | 控制器 | 功能 |
 |----------------|------------|----------|
-| **Istio** | istio.io/gateway-controller | Service Mesh 集成、高级流量管理 |
-| **Cilium** | io.cilium/gateway-controller | Cilium 网络与 Envoy L7 处理 |
+| **Istio** | istio.io/gateway-controller | 集成 Service Mesh、高级流量管理 |
+| **Cilium** | io.cilium/gateway-controller | 使用 Envoy 进行 L7 处理的 Cilium 网络 |
 | **Envoy Gateway** | gateway.envoyproxy.io/gatewayclass-controller | 基于 Envoy，符合标准 |
-| **AWS Gateway API Controller** | application-networking.k8s.aws/gateway-api-controller | VPC Lattice 集成 |
+| **AWS Gateway API Controller** | application-networking.k8s.aws/gateway-api-controller | 集成 VPC Lattice |
 | **Contour** | projectcontour.io/gateway-controller | 基于 Envoy，配置简单 |
 | **NGINX Gateway Fabric** | gateway.nginx.org/nginx-gateway-controller | 基于 NGINX |
 | **Traefik** | traefik.io/gateway-controller | 动态配置 |
 
 ### 按版本划分的实现说明
 
-API 的发布通道、某项功能的 Core/Extended/实现特定支持级别，以及控制器的一致性配置文件是不同的概念。CRD 接受某个字段，并不能证明控制器实现了该字段。请检查已发布的一致性结果，以及适用资源的状态条件，包括 `Accepted`、`ResolvedRefs` 和 `Programmed`。
+API 的发布渠道、某项功能的 Core/Extended/实现特定支持级别，以及控制器的一致性配置文件是不同的概念。CRD 接受某个字段，并不能证明控制器实现了该字段。请查看已发布的一致性测试结果和资源条件，包括适用时的 `Accepted`、`ResolvedRefs` 和 `Programmed`。
 
-| 已检查的实现 | 已验证的范围和重要限制 |
+| 已核对的实现 | 已验证范围及重要限制 |
 |---|---|
-| Istio **1.31.2** | HTTP/gRPC 和 v1 TCP/TLS Routes；明确不支持 UDP 监听器。可配置 Envoy 数据平面，但不保证支持所有 Gateway API 扩展 |
-| Cilium **1.20.3** | Gateway API **1.6.3**，包括 TCPRoute/UDPRoute；结合 Cilium 网络和 Envoy 进行 L7 处理 |
-| Envoy Gateway **1.9.2** | Gateway API **1.6.1**；已发布的 Kubernetes 版本矩阵为 **1.33–1.36**。支持 UDP 路由和 TLS passthrough，传输行为以其文档说明为准 |
-| AWS Load Balancer Controller **3.6.0** | Gateway API **1.6.0**；ALB 处理 HTTP/gRPC，NLB 处理 L4 Routes。每个 NLB 监听器仅符合条件的 Route 中最早附加的 L4 Route 会生效；每个监听器使用一个 Route |
-| AWS Gateway API Controller **2.1.3** | 集成 VPC Lattice；v2.1 要求 Gateway API **1.5+**。支持 HTTPRoute、GRPCRoute 和 TLSRoute。TCP 资源访问采用独立的 Lattice 资源配置模型，并非通用 TCPRoute/UDPRoute 支持 |
-| Contour **1.33.7** | 基于 Gateway API **1.3.0** 构建，并在 Kubernetes **1.32–1.34** 上通过发布测试。文档列出 HTTP/gRPC/TCP/TLS Routes；请使用与其匹配的通道/预配配置，不要直接套用较新的 bundle |
-| NGINX Gateway Fabric **2.8.0** | Gateway API **1.6.3**，已发布的 Kubernetes 最低版本为 **1.32**；支持 v1 TCPRoute/UDPRoute（在 2.7.0 中添加）。这是独立于已退役社区版 ingress-nginx 的产品 |
+| Istio **1.32.2** | 基于 Gateway API **1.7.0** 构建；1.32 支持 Kubernetes **1.33–1.37**。支持 HTTP/gRPC 和 v1 TCP/TLS Routes；Istio 源码指出它不支持 UDPRoute，也会跳过 v1.7 的侦听器过滤器、地址可路由性和 ClusterTrustBundle 功能。v1.7 一致性报告（1.32.1，Experimental 渠道）列出了 `HTTPRouteRetryCodes` 和 `ListenerSet`。1.32.0 增加了实验性的 `XBackend` 支持。提供可配置的 Envoy 数据平面，但不保证支持每项 Gateway API 扩展 |
+| Cilium **1.20.6** | Gateway API **1.6.3**，包括 TCPRoute/UDPRoute；结合 Cilium 网络和 Envoy 进行 L7 处理 |
+| Envoy Gateway **1.10.1** | Gateway API **1.6.1**；v1.10 发布的 Kubernetes 版本矩阵为 **1.34–1.37**。支持 UDP 路由和 TLS 直通，具体传输行为以其文档为准 |
+| AWS Load Balancer Controller **3.8.0** | 基于 Gateway API CRD **1.6.0** 构建（自 v3.6.0 起未变）；ALB 处理 HTTP/gRPC，NLB 处理 L4 Routes。每个 NLB 侦听器仅允许最早附加的 L4 Route；控制器对 TLSRoutes 也应用相同规则；每个侦听器使用一个 Route |
+| AWS Gateway API Controller **2.4.0** | 集成 VPC Lattice；支持 Gateway API **1.5** CRD bundle。支持 HTTPRoute、GRPCRoute 和 TLSRoute；自 v2.3.0 起，跨命名空间的 `backendRefs` 需要 ReferenceGrant。TCP 资源访问使用独立的 Lattice 资源配置模型，并不代表支持通用 TCPRoute/UDPRoute |
+| Contour **1.33.8** | 使用 Gateway API **1.3.0** 构建，并在 Kubernetes **1.35–1.37** 上通过发布测试。文档说明支持 HTTP/gRPC/TCP/TLS Routes；请使用与之匹配的渠道/配置方式，不要盲目应用更新的 bundle |
+| NGINX Gateway Fabric **2.9.2** | Gateway API **1.7.0**（自 2.9.0 起），发布的 Kubernetes 最低版本为 **1.32**；支持 v1 TCPRoute/UDPRoute（在 2.7.0 中添加）。其 v1.7 一致性报告（2.9.0，Experimental 渠道）包含 UDP 配置文件。它与已退役的社区 ingress-nginx 是不同的产品 |
 
-这些说明取代了不区分版本的“支持/不支持”功能表。各项过滤器、TLS 策略、扩展、支持的版本和运行要求，请参阅各实现的文档。Contour 的捆绑兼容性页面没有针对 1.33.7 的特定条目；上文的 API 依赖关系和 Kubernetes 版本范围取自该确切版本的模块文件和发布说明。
+这些说明取代了不区分版本、仅以是/否表示功能支持情况的表格。各项过滤器、TLS 策略、扩展、支持版本和运行要求，请查阅各实现的文档。对于 Contour 1.33.8，API 依赖项来自该版本的 `go.mod`，Kubernetes 版本范围来自其发布说明。一致性报告仅覆盖其中指定的实现版本和渠道；它不会自动认证后续补丁版本。
 
 ## AWS Load Balancer Controller 对 Gateway API 的支持
 
-Gateway API 在 **2026-01-23 发布的 LBC v3.0.0 中达到 GA**。现有 Ingress 和 Service API 仍受支持，因此可以独立规划 Gateway 迁移和控制器升级。当前 v3.6.0 要求使用 [LBC 安装指南](./03-aws-lb-controller.md)中所述的兼容 Gateway API 和 LBC Gateway CRD。EKS Auto Mode 使用独立的托管实现；自主管理的 LBC 功能并不自动适用于 Auto Mode。
+Gateway API 在 **LBC v3.0.0（2026-01-23）** 中正式 GA。现有 Ingress 和 Service API 仍受支持，因此 Gateway 迁移可以独立于控制器升级进行规划。当前 v3.8.0 仍基于 Gateway API CRD v1.6.0 构建，其 Gateway 指南会安装 v1.6.0 Standard bundle。此外，还需要 [LBC 安装指南](./03-aws-lb-controller.md)中说明的兼容 LBC Gateway CRD。EKS Auto Mode 使用单独的托管实现；自主管理的 LBC 功能不一定适用于 Auto Mode。
 
-已退役的控制器是 Kubernetes 社区项目 **ingress-nginx**，该项目于 2026 年 3 月结束维护。这并不意味着 Kubernetes Ingress API 或 F5 的其他 NGINX 产品也已退役。
+退役的控制器是 Kubernetes 社区项目 **ingress-nginx**，该项目于 2026 年 3 月停止维护；其 GitHub 仓库现已归档（只读）。这并不意味着 Kubernetes Ingress API 或 F5 的其他 NGINX 产品也已退役。
 
-v3.0 发布说明中的 `keepTLSSecret=false` 变通方案，适用于**继续使用旧版本**且受 cert-manager 所有权缺陷影响的用户。升级到 v3.0 的用户无需额外操作即可获得该修复。请遵循当前 chart 的证书管理选项，不要在每次升级时都应用历史上的缓解措施。
+v3.0 发布说明中的 `keepTLSSecret=false` 解决方法适用于**继续使用较旧版本**且受到 cert-manager 所有权 bug 影响的用户。升级到 v3.0 的用户无需额外操作即可获得修复。请遵循当前 Helm Chart 的证书管理选项，不要在每次升级时都套用历史上的缓解措施。
+
+### 2026年12月更新：LBC v3.7 和 v3.8
+
+- **CRD 和 IAM**：v3.7.0 和 v3.8.0 都会更新 LBC CRD，因此升级时应应用 AWS 提供的 CRD 定义。v3.7.0 增加了 `ec2:ValidateSecurityGroupQuotasForInterface` 权限；v3.8.0 则新增了对作用范围为 `elasticloadbalancing-nlb*` Secret 的 `secretsmanager:CreateSecret` 权限，用于 NLB QUIC connection ID 加密。
+- **v3.7.0 已知问题**：启用 `EnhancedDefaultBehavior` 时，v3.7.0 无法创建和更新 ALB mTLS 侦听器，而 Gateway 控制器默认会启用该设置。请使用 v3.7.1 或更高版本。
+- **v3.7.0 NLB 功能**：NLB 双向 TLS 支持客户端证书身份过滤器；新增注解，可通过源 IP 侦听器规则实现双栈 NLB 路由。发布说明并未将这些功能描述为 Gateway API 功能。
+- **v3.8.0 托管安全组变更**：在 v3.8.0 之前，`LoadBalancerConfiguration` 如果设置了 `securityGroupPrefixes` 但没有设置 `sourceRanges`，每个侦听器端口也会开放 `0.0.0.0/0` 和 `::/0`；从 v3.8.0 起，这些规则会在 reconcile 时撤销。根据 v3.8.0 的 `LoadBalancerConfiguration` 文档，除非设置了 `sourceRanges` 或 `securityGroupPrefixes` 非空，否则托管安全组会允许所有入站流量（`0.0.0.0/0`；双栈负载均衡器还包括 `::/0`）。空的 `sourceRanges` 列表也算已设置，因此不允许任何 CIDR。在较早版本中，请在 `securityGroupPrefixes` 旁设置 `sourceRanges: []`，以实现相同的限制。对于每个 Gateway，请将 `sourceRanges` 设置为私有 CIDR，或将 `securityGroupPrefixes` 设置为非空值，例如 CloudFront 面向源站的托管前缀列表 `com.amazonaws.global.cloudfront.origin-facing`，绝不要设置为 `0.0.0.0/0`。该前缀列表占用 VPC 安全组配额的方式不同于单条规则，因此请先检查配额。
+- **v3.8.0 QUIC CID 加密**：`TargetGroupConfiguration` 上的 `quicCidEncryption` 和 `quicCidEncryptionKeyDelivery`。加密设置在创建目标组时固定，因此更改它会替换目标组。
 
 ### LBC v3.4.0 迁移工具
 
-**2026-06-03** 发布的版本引入了真正的 `lbc-migrate` CLI 和 Migration Console。它们面向正在运行的 **LBC Ingress** 资源，并不是适用于所有 Ingress 实现的通用转换器。
+**2026-06-03** 发布的版本引入了真正的 `lbc-migrate` CLI 和 Migration Console。它们针对正在使用的 **LBC Ingress** 资源；并不是适用于所有 Ingress 实现的通用转换器。
 
-- `lbc-migrate` 可读取文件，也可使用 `--from-cluster` 列出/获取集群资源。它会转换受支持的注解并生成 Gateway API 资源。默认输出带有 LBC Gateway 演练注解。
-- Migration Console 会比较控制器生成的资源计划。它需要相应的计划注解、功能配置和读取权限。应将计划视为可能需要限制访问和对敏感数据进行脱敏的配置数据。
-- 应用经过审核的现有 Gateway 清单会在**现有 ALB 旁边创建新的 ALB**。请先验证新 ALB，再单独切换前端流量。单个 HTTPRoute 中的后端权重不能执行这种前端迁移。
+- `lbc-migrate` 可读取文件，或使用 `--from-cluster` 列出/获取集群资源。它会转换受支持的注解并生成 Gateway API 资源。默认输出包含 LBC Gateway 的 dry-run 注解。
+- Migration Console 会比较控制器生成的资源计划。它需要相应的计划注解、功能配置和读取权限。请将这些计划视为可能需要限制访问并隐藏敏感信息的配置数据。
+- 应用经过审核的线上 Gateway 清单时，会在现有 ALB **旁边创建新的 ALB**。请先验证新 ALB，再单独切换前端流量。单个 HTTPRoute 中的后端权重无法完成这种前端迁移。
 
-对于从所选 LBC 版本构建的二进制文件，可通过以下命令开始基于文件的转换：
+对于使用选定 LBC 版本构建的二进制文件，可从基于文件的转换开始：
 
 ```bash
 lbc-migrate -f ingress.yaml --output-dir ./gateway-output/
 ```
 
-转换器不会生成现有的 Deployments/Services，也不会重新验证所有 Ingress 注解。请检查不受支持的注解、Service/IngressClassParams 覆盖项、跨命名空间 IngressGroup 成员关系、规则优先级和 TLS 设置。已关联到旧 ALB 的外部目标组无法直接同时关联到新 ALB；请规划兼容的重复部署/切换策略。
+转换器不会生成现有的 Deployments/Services，也不会重新验证所有 Ingress 注解。请检查不受支持的注解、Service/IngressClassParams 覆盖项、跨命名空间的 IngressGroup 成员关系、规则优先级和 TLS 设置。已关联旧 ALB 的外部目标组不能直接同时附加到新 ALB；请规划兼容的重复部署/切换策略。
 
-这些工具提供的是迁移工作流，而不是零停机保证。请参阅[版本化迁移指南](https://github.com/kubernetes-sigs/aws-load-balancer-controller/blob/v3.6.0/docs/guide/ingress2gateway/migrate_from_ingress.md)和 [CLI 参考](https://github.com/kubernetes-sigs/aws-load-balancer-controller/blob/v3.6.0/docs/guide/ingress2gateway/lbc_migrate_reference.md)。
+这些工具提供的是迁移工作流，并不保证零停机。请参阅[版本化迁移指南](https://github.com/kubernetes-sigs/aws-load-balancer-controller/blob/v3.8.0/docs/guide/ingress2gateway/migrate_from_ingress.md)和[CLI 参考](https://github.com/kubernetes-sigs/aws-load-balancer-controller/blob/v3.8.0/docs/guide/ingress2gateway/lbc_migrate_reference.md)。
 
 ## 从 Ingress 迁移到 Gateway API
 
 ### 分步迁移指南
 
-#### 步骤 1：分析现有 Ingress
+#### 第 1 步：分析现有 Ingress
 
-以下是一个**历史社区版 ingress-nginx 输入示例**，用于说明如何手动将配置转换为 Istio Gateway API。它不是新的 ingress-nginx 安装建议，也不是上文 LBC 专用转换器的输入。请保留实际的请求行为，而不只是设置名称。
+以下是一个**历史上的社区 ingress-nginx 输入示例**，用于说明如何手动将配置转换为 Istio Gateway API。它不是新的 ingress-nginx 安装建议，也不是上面 LBC 专用转换器的输入。请保留实际请求行为，而不只是保留设置名称。
 
 ```yaml
 apiVersion: networking.k8s.io/v1
@@ -873,9 +881,9 @@ spec:
               number: 80
 ```
 
-#### 步骤 2：创建 Gateway 和 GatewayClass
+#### 第 2 步：创建 Gateway 和 GatewayClass
 
-新 Gateway 名为 `migration-gateway`。现有的 `api-tls` Secret 仍位于 `default` 中；该命名空间中的 ReferenceGrant 会明确允许 Gateway 所在命名空间引用它。请提供对 `api.example.com` 有效的证书。`default` Namespace 内置的名称标签可用于 Route 附加选择器。
+新的 Gateway 名为 `migration-gateway`。现有的 `api-tls` Secret 保留在 `default` 中；在该命名空间创建 ReferenceGrant，明确允许此 Gateway 所在的命名空间引用它。请提供对 `api.example.com` 有效的证书。`default` Namespace 的内置名称标签可用作路由附加选择器。
 
 ```yaml
 apiVersion: gateway.networking.k8s.io/v1
@@ -936,11 +944,11 @@ spec:
     hostname: api.example.com
 ```
 
-#### 步骤 3：创建 HTTPRoute
+#### 第 3 步：创建 HTTPRoute
 
-重定向 Route 只附加到 HTTP 监听器。HTTPS Route 会转发应用请求。旧示例中的 `rewrite-target: /` 会将整个匹配的请求路径替换为 `/`，因此转换后的示例使用 **ReplaceFullPath**。使用 ReplacePrefixMatch 会保留后缀（`/api/v1/users` → `/users`），从而改变行为。切换前，请针对旧应用测试根路径、子路径、查询字符串和重定向。
+重定向 Route 只附加到 HTTP 侦听器。HTTPS Route 会转发应用请求。旧示例中的 `rewrite-target: /` 会将整个匹配的请求路径替换为 `/`，因此转换后的示例使用 **ReplaceFullPath**。ReplacePrefixMatch 会保留后缀（`/api/v1/users` → `/users`），从而改变行为。切换之前，请使用旧应用测试根路径、子路径、查询字符串和重定向。
 
-以下重定向假设 ingress-nginx 的默认状态码为 **308**，会保留请求方法/请求体；请检查是否设置了 `http-redirect-code` 覆盖值。它的 rewrite 注解还会为该主机启用不区分大小写的 regex location，而 Gateway API PathPrefix 区分大小写，并按路径元素匹配。因此，`/API/V1` 或 `/api/v10` 的处理结果可能不同。该示例展示的是更严格的 PathPrefix 策略，并未实现完全相同的匹配行为。如果客户端依赖旧行为，请在切换前设计并测试受支持的 regex 匹配规则或其他明确的兼容规则。
+下面的重定向假定 ingress-nginx 默认使用 **308**，并保留请求方法/请求体；请检查是否有 `http-redirect-code` 覆盖项。它的重写注解还会为该 host 启用不区分大小写的正则位置匹配，而 Gateway API PathPrefix 区分大小写，并按路径元素匹配。因此 `/API/V1` 或 `/api/v10` 的行为可能不同。此示例展示的是更严格的 PathPrefix 策略，并非完全等效的匹配行为。如果客户端依赖旧行为，请在切换前设计并测试受支持的正则匹配或其他明确的兼容规则。
 
 ```yaml
 apiVersion: gateway.networking.k8s.io/v1
@@ -1007,29 +1015,29 @@ spec:
       port: 80
 ```
 
-#### 步骤 4：切换前端流量
+#### 第 4 步：切换前端流量
 
-在迁移客户端之前，请验证新 Gateway 的地址、证书、HTTP 重定向、路由匹配、后端行为和可观测性。然后使用适合前端的机制切换流量，例如经过审核的 DNS/负载均衡器路由，并监控故障和延迟。请考虑 DNS 缓存、持久连接和会话，并保留经过测试的流量回退方式，使其能够重新发送到旧前端。
+在迁移客户端之前，请验证新 Gateway 的地址、证书、HTTP 重定向、路由匹配、后端行为和可观测性。使用适合前端的机制切换流量，例如经过审核的 DNS/负载均衡器路由，然后监控故障和延迟。请考虑 DNS 缓存、持久连接和会话。保留经过测试的路径，以便将流量切回旧前端。
 
-HTTPRoute 后端权重控制的是**所选 Gateway 内部**的流量；专门的流量拆分章节介绍了这种操作。对于前端迁移，请保留旧 Ingress/控制器，直到客户端全部切换，并完成所需的连接排空/回滚检查。
+HTTPRoute 后端权重控制的是**所选 Gateway 内部**的流量；专门的流量拆分章节说明了这一功能。对于前端迁移，请保留旧 Ingress/控制器，直到客户端完成迁移且所需的排空/回滚检查通过。
 
 ### 迁移检查清单
 
 - [ ] 分析现有 Ingress 注解
 - [ ] 选择实现并创建 GatewayClass
-- [ ] 创建 Gateway 资源并配置监听器
+- [ ] 创建 Gateway 资源并配置侦听器
 - [ ] 将路由规则转换为 HTTPRoute
 - [ ] 配置用于附加的 allowedRoutes，以及用于后端/Secret 引用的 ReferenceGrant
 - [ ] 迁移 TLS 证书
-- [ ] 通过经过测试的回滚路径验证并切换前端流量
+- [ ] 验证并切换前端流量，确保回滚路径已测试
 - [ ] 设置监控和日志记录
-- [ ] 仅在切换完成并完成连接排空/回滚检查后移除旧 Ingress 资源
+- [ ] 仅在切换完成且排空/回滚检查通过后，才移除旧 Ingress 资源
 
 ## EKS 模式
 
 ### AWS Gateway API Controller（VPC Lattice）
 
-请使用已安装的控制器、带有经审核的 `AWS_IAM` 策略的 `my-network` 服务网络、调用方权限，以及 [VPC Lattice 指南](./02-vpc-lattice.md)中的 `service-stable:8080` 后端。Gateway 名称用于选择网络，不会创建网络。此独立 Route 有自己的 Lattice Service 和域名。下方的 IAMAuthPolicy 用于保护该 Service；协调过程中请保留网络级策略。获取分配给 Route 的域名，并使用指南中带签名的 HTTPS 客户端。`unused` 证书引用遵循此控制器文档中说明的 AWS 托管证书行为，并不代表通用的 Kubernetes Secret 加载方式。
+请使用已安装的控制器、具有经过审核的 `AWS_IAM` 策略的 `my-network` 服务网络、调用方权限，以及 [VPC Lattice 指南](./02-vpc-lattice.md)中的 `service-stable:8080` 后端。Gateway 名称用于选择网络，不会创建网络。此独立 Route 有自己的 Lattice 服务和域名。下面的 IAMAuthPolicy 会保护该服务；协调期间请保留网络级策略。获取分配给 Route 的域名，并使用指南中的签名 HTTPS 客户端。`unused` 证书引用遵循此控制器文档中说明的 AWS 托管证书行为，并不代表会加载通用 Kubernetes Secret。此处的后端与 Route 位于同一命名空间。自控制器 v2.3.0 起，HTTPRoute、GRPCRoute 或 TLSRoute 中跨命名空间的 `backendRef` 需要 ReferenceGrant；如果缺少该 grant，Route 会报告 `ResolvedRefs=False`（`RefNotPermitted`），且该后端不会收到任何流量。
 
 ```yaml
 apiVersion: gateway.networking.k8s.io/v1
@@ -1088,9 +1096,9 @@ spec:
 
 ### 与 ALB Controller 配合使用
 
-当应用需要 Istio Gateway 的行为时，此拓扑会在 Istio Gateway 前放置一个 ALB。ConfigMap 通过 Istio 文档中说明的基础设施参数，将生成的 Service 设置为 ClusterIP。ALB Ingress 与该 Service 位于**同一命名空间**，并引用其生成的名称 `internal-gateway-istio`。
+当应用需要 Istio Gateway 行为时，此拓扑会在 Istio Gateway 前放置一个 ALB。ConfigMap 通过 Istio 文档说明的基础设施参数，将生成的 Service 设置为 ClusterIP。ALB Ingress 与该 Service 位于**同一命名空间**，并引用其生成名称 `internal-gateway-istio`。
 
-应用 HTTPRoute 位于带有标签的 `production` 命名空间中，并指向该命名空间内已存在的 `api-service:80`。请替换 ACM ARN 并配置 LBC/网络前置条件。此示例在 ALB 处终止 TLS；ALB 到 Istio 的连接使用 HTTP。请通过安全控制允许实际的 Gateway 流量和健康检查端口。15021 上的 `/healthz/ready` 检查的是 Gateway 就绪状态，而不是每个应用的健康状态。请分别验证 Route 条件和应用响应。
+应用 HTTPRoute 位于带标签的 `production` 命名空间中，并指向该命名空间内现有的 `api-service:80`。请替换 ACM ARN，并配置 LBC/网络前置条件。此示例在 ALB 处终止 TLS；ALB 到 Istio 的连接使用 HTTP。请通过安全控制允许实际的网关流量和健康检查端口。`/healthz/ready`（端口 15021）检查的是 Gateway 是否就绪，而不是每个应用的健康状态。请分别验证 Route 条件和应用响应。
 
 ```yaml
 apiVersion: v1
@@ -1171,36 +1179,47 @@ spec:
               number: 80
 ```
 
-## API 通道和成熟度
+## API 渠道和成熟度
 
-### 通道与 API 版本相互独立
+### 渠道与 API 版本彼此独立
 
-| Gateway API v1.6.0 bundle | 包含的资源/字段 |
+| Gateway API v1.7.1 bundle | 包含的资源/字段 |
 |---|---|
-| Standard | GatewayClass、Gateway、HTTPRoute、GRPCRoute、TLSRoute、TCPRoute、UDPRoute、ReferenceGrant、BackendTLSPolicy 和 ListenerSet |
-| Experimental | Standard 内容，加上 HTTPRoute 重试/会话持久性等实验性字段，以及 XBackend、XBackendTrafficPolicy 和 XMesh |
+| Standard | GatewayClass、Gateway、HTTPRoute（包括自 v1.7.0 起提供的 `retry`）、GRPCRoute、TLSRoute、TCPRoute、UDPRoute、ReferenceGrant、BackendTLSPolicy 和 ListenerSet |
+| Experimental | Standard 内容，以及 HTTPRoute 会话持久性、Gateway 侦听器 `filters` 和地址 `routability` 等实验字段，以及 XBackend、XBackendTrafficPolicy、XMesh 和 XTelemetryPolicy |
 
-当前的 Standard 示例对 Route 类型使用 `v1`。v1.6.0 Standard bundle 不再**提供**较旧的 TLSRoute/TCPRoute/UDPRoute alpha 版本。Experimental bundle 仍提供某些已弃用版本，因此某个清单能在 Experimental 中运行，并不能证明它在 Standard 中也能运行。
+当前 Standard 示例对 Route 类型使用 `v1`。v1.6.0 和 v1.7.1 Standard bundle 不会**提供**较旧的 TLSRoute/TCPRoute/UDPRoute alpha 版本。Experimental bundle 仍会提供某些已弃用版本，因此清单在该 bundle 下可用，并不能证明它在 Standard 下也可用。
 
-ReferenceGrant 是“Standard 总是只表示 v1”的一个有用反例：v1.6.0 bundle 同时提供 `v1` 和 `v1beta1`，其存储版本为 `v1beta1`。此处的 ReferenceGrant 示例保留了仍在提供的 beta 版本。
+ReferenceGrant 是一个有用的反例，说明“Standard 始终只表示 v1”并不成立：与 v1.6.0 一样，v1.7.1 bundle 会同时提供 `v1` 和 `v1beta1`，其中 `v1beta1` 是其存储版本。此处的 ReferenceGrant 示例保留了已提供的 beta 版本。
 
-新的实验性 X 资源使用 `gateway.networking.x-k8s.io`。现有资源上的实验性字段仍可能位于 `gateway.networking.k8s.io` 中；整个 Experimental 通道并未迁移到其他 group。它与 Standard 的兼容性保证不同，准入策略负责保护通道/字段边界。请查阅已发布的升级流程，不要通过删除共享 CRD 或准入策略来强行更改。
+新的实验性 X 资源使用 `gateway.networking.x-k8s.io`。已建立资源上的实验字段仍可能位于 `gateway.networking.k8s.io`；并不是整个 Experimental 渠道都迁移到了另一个 group。其兼容性保证与 Standard 不同，准入策略会保护渠道/字段边界。请查阅已发布的升级流程，不要通过删除共享 CRD 或准入策略来强制更改。
 
 ### v1.6 发布背景
 
-Gateway API v1.6.0 于 **2026-06-29 UTC / 2026-06-30 KST** 发布。TCPRoute 和 UDPRoute 晋升到 Standard `v1`。GRPCRoute 和 TLSRoute 也属于当前的 Standard bundle。请选择所选实现支持的 bundle/通道，不要将目录中最新的版本等同于兼容版本。
+Gateway API v1.6.0 于 **2026-06-29 UTC / 2026-06-30 KST** 发布。TCPRoute 和 UDPRoute 升级为 Standard `v1`。GRPCRoute 和 TLSRoute 也包含在当前 Standard bundle 中。请选择所选实现支持的 bundle/渠道，不要将目录中的最新版本等同于兼容版本。
+
+### 2026年12月更新：Gateway API v1.7
+
+Gateway API v1.7.0 于 **2026-10-29 UTC** 发布，v1.7.1 于 **2026-12-18 UTC** 发布。v1.7.1 修复了 BackendTLSPolicy 一致性测试中的一处拼写错误，并将 ExternalAuth 安全修复反向移植到发布分支；其发布说明没有进一步描述这些修复。
+
+- **在 v1.7.0 中升级为 Standard 的功能**：HTTPRoute 重试配置（`codes`、`attempts` 和实现特定的 `backoff`），以及 `HTTPRouteRetryCodes` 和 `HTTPRouteRetryConnectionError` 功能；HTTPRoute 和 GRPCRoute 的规则 `name` 唯一性验证；BackendTLSPolicy SAN 和 TLS 选项；以及 `TLSRouteMixedMode` 功能。
+- **新的实验字段和 API**：按地址配置 Gateway `routability`；在 Gateway 和 ListenerSet 侦听器上配置路由前 `filters`；通过 BackendTLSPolicy 中的 `caCertificateRefs` 和前端 TLS 验证引用 ClusterTrustBundle；以及用于分布式跟踪的 `XTelemetryPolicy`。现在在 `XBackend` 上配置会话持久性，路由内联和 BackendTrafficPolicy 附加点已弃用。
+- **实验功能的破坏性变更**：SessionPersistence 的 `sessionName` 移至 `cookie.name` 或 `header.name`，且 cookie 路径现在默认值为 `/`。`XBackend` 的 `spec.port.port` 更名为 `spec.port.number`。Standard 渠道不受影响。
+- **一致性功能**：移除了 `HTTPRouteRetry` 和 `HTTPRouteRetryBackendTimeout`，新增了 `HTTPRouteRetryCodes`。
+- **降级保护**：v1.7.1 bundle 的 `safe-upgrades.gateway.networking.k8s.io` ValidatingAdmissionPolicy 会拒绝 bundle 版本早于 v1.7.0 的 CRD。不要在集群中的控制器之前升级共享 CRD。例如，LBC v3.8.0 仍记录使用 v1.6.0 bundle。
+- **截至 2026-12-19 的实现采用情况**：Istio 1.32 和 NGINX Gateway Fabric 2.9 基于 v1.7.0 构建。Envoy Gateway 1.10（v1.6.1）、Cilium 1.20.6（v1.6.3）、LBC v3.8.0（v1.6.0）、AWS Gateway API Controller 2.4.0（v1.5 bundle）和 Contour 1.33.8（v1.3.0）尚未升级。
 
 ## 与 Ingress API 的比较
 
 | 方面 | Ingress | Gateway API |
 |---|---|---|
-| 资源模型 | Ingress 和 IngressClass；监听器/路由职责大多合并 | GatewayClass、Gateway 和独立的 Route 类型 |
-| 授权 | Kubernetes RBAC/准入可以限制所有权 | RBAC/准入，以及明确的附加和引用握手机制 |
-| HTTP 路由 | 标准 HTTP 路由 | 标准 HTTPRoute 字段，各项功能有不同支持级别 |
-| TCP/UDP/gRPC | 超出 Ingress API 范围的控制器特定扩展 | 专用 API 类型；实际支持取决于控制器/版本 |
-| TLS passthrough / 流量拆分 / 重写 | 控制器特定配置 | 相关 Route/过滤器字段，以及对实现支持的要求 |
-| 跨命名空间引用 | 实现特定行为 | 后端/Secret 使用 ReferenceGrant；Gateway 附加使用 allowedRoutes |
-| 可移植性 | 注解语义不同导致可移植性降低 | 标准字段和一致性提升了可移植性，但扩展仍各不相同 |
+| 资源模型 | Ingress 和 IngressClass；侦听器/路由职责大体合并 | GatewayClass、Gateway 和单独的 Route 类型 |
+| 授权 | Kubernetes RBAC/准入可以限制资源所有权 | RBAC/准入，加上明确的附加和引用握手 |
+| HTTP 路由 | 标准 HTTP 路由 | 标准 HTTPRoute 字段，各项功能分别设有支持级别 |
+| TCP/UDP/gRPC | Ingress API 之外由控制器特定扩展提供 | 专用 API 类型；实际支持取决于控制器/版本 |
+| TLS 直通/流量拆分/重写 | 控制器特定配置 | 相关 Route/过滤器字段及实现支持要求 |
+| 跨命名空间引用 | 由实现决定行为 | 后端/Secret 使用 ReferenceGrant；Gateway 附加使用 allowedRoutes |
+| 可移植性 | 因注解语义不同而降低 | 通过标准字段和一致性提高，但扩展仍各有差异 |
 
 ## 最佳实践
 
@@ -1258,16 +1277,29 @@ spec:
 - [Gateway API 官方文档](https://gateway-api.sigs.k8s.io/)
 - [Gateway API GitHub](https://github.com/kubernetes-sigs/gateway-api)
 - [Istio Gateway API 支持](https://istio.io/latest/docs/tasks/traffic-management/ingress/gateway-api/)
-- [Cilium Gateway API](https://github.com/cilium/cilium/blob/v1.20.3/Documentation/network/servicemesh/gateway-api/gateway-api.rst)
-- [AWS Gateway API Controller](https://github.com/aws/aws-application-networking-k8s/tree/v2.1.3/docs)
+- [Cilium Gateway API](https://github.com/cilium/cilium/blob/v1.20.6/Documentation/network/servicemesh/gateway-api/gateway-api.rst)（访问于 2026-12-19）
+- [AWS Gateway API Controller](https://github.com/aws/aws-application-networking-k8s/tree/v2.4.0/docs)（访问于 2026-12-19）
 - [Envoy Gateway](https://gateway.envoyproxy.io/)
 
-- [Gateway API 1.6 版本控制](https://github.com/kubernetes-sigs/gateway-api/blob/v1.6.0/site/content/en/docs/concepts/versioning.md)
-- [ReferenceGrant 和附加例外](https://github.com/kubernetes-sigs/gateway-api/blob/v1.6.0/site/content/en/reference/api-types/referencegrant.md)
-- [Envoy Gateway 兼容性](https://github.com/envoyproxy/gateway/blob/v1.9.2/site/content/en/news/releases/matrix.md)
-- [NGINX Gateway Fabric 2.8 发布说明](https://github.com/nginx/nginx-gateway-fabric/blob/v2.8.0/CHANGELOG.md)
-- [Contour 1.33.7 发布说明](https://github.com/projectcontour/contour/releases/tag/v1.33.7)
-- [社区版 ingress-nginx 退役](https://kubernetes.io/blog/2025/11/11/ingress-nginx-retirement/)
+- [Gateway API 1.7 版本管理](https://github.com/kubernetes-sigs/gateway-api/blob/v1.7.1/site/content/en/docs/concepts/versioning.md)（访问于 2026-12-19）
+- [ReferenceGrant 和附加例外](https://github.com/kubernetes-sigs/gateway-api/blob/v1.7.1/site/content/en/reference/api-types/referencegrant.md)（访问于 2026-12-19）
+- [Gateway API v1.7.0 发布说明](https://github.com/kubernetes-sigs/gateway-api/releases/tag/v1.7.0)（访问于 2026-12-19）
+- [Gateway API v1.7.1 发布说明](https://github.com/kubernetes-sigs/gateway-api/releases/tag/v1.7.1)（访问于 2026-12-19）
+- [Gateway API v1.7 一致性报告](https://github.com/kubernetes-sigs/gateway-api/tree/main/conformance/reports/v1.7)（访问于 2026-12-19）
+- [Istio 1.32 公告](https://istio.io/latest/news/releases/1.32.x/announcing-1.32/)（访问于 2026-12-19）
+- [Istio 1.32.0 变更说明](https://istio.io/latest/news/releases/1.32.x/announcing-1.32/change-notes/)（访问于 2026-12-19）
+- [Istio 1.32.2 跳过的 Gateway API 功能](https://github.com/istio/istio/blob/1.32.2/pilot/pkg/config/kube/gateway/supported_features.go)（访问于 2026-12-19）
+- [Envoy Gateway 兼容性](https://github.com/envoyproxy/gateway/blob/v1.10.1/site/content/en/news/releases/matrix.md)（访问于 2026-12-19）
+- [NGINX Gateway Fabric 2.9 发布说明](https://github.com/nginx/nginx-gateway-fabric/blob/v2.9.2/CHANGELOG.md)（访问于 2026-12-19）
+- [Contour 1.33.8 发布说明](https://github.com/projectcontour/contour/releases/tag/v1.33.8)（访问于 2026-12-19）
+- [AWS Load Balancer Controller v3.8.0 发布说明](https://github.com/kubernetes-sigs/aws-load-balancer-controller/releases/tag/v3.8.0)（访问于 2026-12-19）
+- [AWS Load Balancer Controller v3.7.0 发布说明](https://github.com/kubernetes-sigs/aws-load-balancer-controller/releases/tag/v3.7.0)（访问于 2026-12-19）
+- [AWS Load Balancer Controller v3.7.1 发布说明](https://github.com/kubernetes-sigs/aws-load-balancer-controller/releases/tag/v3.7.1)（访问于 2026-12-19）
+- [LBC Gateway LoadBalancerConfiguration（v3.8.0）](https://github.com/kubernetes-sigs/aws-load-balancer-controller/blob/v3.8.0/docs/guide/gateway/loadbalancerconfig.md)（访问于 2026-12-19）
+- [AWS Gateway API Controller v2.3.0 发布说明](https://github.com/aws/aws-application-networking-k8s/releases/tag/v2.3.0)（访问于 2026-12-19）
+- [CloudFront 托管前缀列表](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/LocationsOfEdgeServers.html)（访问于 2026-12-19）
+- [已归档的 kubernetes/ingress-nginx 仓库](https://github.com/kubernetes/ingress-nginx)（访问于 2026-12-19）
+- [社区 ingress-nginx 退役说明](https://kubernetes.io/blog/2025/11/11/ingress-nginx-retirement/)
 
 - [旧版 ingress-nginx 重定向和重写行为](https://github.com/kubernetes/ingress-nginx/blob/main/docs/user-guide/nginx-configuration/annotations.md)
-- [旧版 ingress-nginx 重定向状态码配置](https://github.com/kubernetes/ingress-nginx/blob/main/docs/user-guide/nginx-configuration/configmap.md)
+- [旧版 ingress-nginx 重定向代码配置](https://github.com/kubernetes/ingress-nginx/blob/main/docs/user-guide/nginx-configuration/configmap.md)

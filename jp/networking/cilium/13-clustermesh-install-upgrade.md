@@ -1,119 +1,121 @@
 # Part 13: バージョン、インストール／アップグレード、Cluster Mesh
 
-> **レビュー基準**: Cilium 1.20.2（安定版、2026-09-16）、Cilium CLI 0.20.1、Hubble CLI 1.20.2。**[1.21 プレリリース]** と記した項目は v1.21.0-pre.3 に基づいており、GA までに変更される可能性があります。
-> **最終更新日**: 2026年10月15日
+> **レビュー基準**: Cilium 1.20.2（安定版、2026-09-16）；Cilium CLI 0.20.1；Hubble CLI 1.20.2。**[1.21 pre-release]** と記された項目は v1.21.0-pre.3 に基づいており、GA 前に変更される可能性があります。
+> **最終更新日**: 2026年12月19日
 
-この章では、前のパートで概要だけ触れた3つの運用上の疑問に答えます。各機能がどのCiliumバージョンで、どの成熟度で使えるか、安全にインストールおよびアップグレードする方法（EKS固有の詳細を含む）、そしてCluster Meshの仕組みをコントロールプレーンから解説します。以前のリポジトリでは、[IPAMとネットワークポリシー](04-ipam-policy.md)の中に短いCluster Meshの節があるだけでした。この章では詳しく説明します。
+この章では、前のパートで触れるにとどまっていた運用上の3つの疑問に答えます。各機能がどのCiliumバージョンで、どの成熟度で利用できるのか、安全にインストールおよびアップグレードする方法（EKS固有の詳細を含む）、そしてCluster Meshがコントロールプレーンからどのように機能するのかを説明します。リポジトリには以前、[IPAM and Network Policies](04-ipam-policy.md) 内にCluster Meshの短いセクションがあるだけでした。この章では詳しく解説します。
 
-関連パート: [はじめに](01-introduction.md)、[ネットワーキング](03-networking.md)、[IPAM](10-ipam-deep-dive.md)、[BGP、ロードバランサー、Egress](11-bgp-lb-egress-edge.md)、[mTLS、暗号化、ID](12-mtls-encryption-identity.md)。
+関連パート: [Introduction](01-introduction.md)、[Networking](03-networking.md)、[IPAM](10-ipam-deep-dive.md)、[BGP, LB and Egress](11-bgp-lb-egress-edge.md)、[mTLS, encryption and identity](12-mtls-encryption-identity.md)。
 
 ## 目次
 
 1. リリース系列とツールのバージョン
-2. バージョン別機能マトリクス（1.17～1.21プレリリース）
+2. バージョン別機能マトリクス（1.17～1.21 pre-release）
 3. 1.20.1から1.20.2への変更点
 4. 互換性と要件
-5. Helmによるインストール（OCIチャート、検証）
-6. EKSへのインストール固有の事項
+5. Helmによるインストール（OCI chart、検証）
+6. EKSへのインストール固有の詳細
 7. アップグレードとロールバックの手順
-8. Day 2の設定: ドリフト検出、CiliumNodeConfig、ID移行
+8. Day-2設定: ドリフト検出、CiliumNodeConfig、identityの移行
 9. Cluster Meshのアーキテクチャ
 10. Cluster Meshの設定
-11. Global Service、アフィニティ、EndpointSlice同期
-12. MCS-API（マルチクラスターサービス）
+11. Global Service、affinity、EndpointSlice同期
+12. MCS-API（Multi-Cluster Services）
 13. クラスター間ポリシー
 14. EKS上のCluster Mesh
 15. ラボ
-16. バージョン差分、トラブルシューティング、検証範囲、参照資料
+16. バージョン差分、トラブルシューティング、検証上の制約、参照先
 
 ---
 
 ## 1. リリース系列とツールのバージョン
 
-Ciliumには、混同しやすい独立したバージョン体系の成果物が3つあります。
+Ciliumには、混同しやすい、バージョンが個別に付与された3種類の成果物があります。
 
-| 成果物 | 今回のレビュー時点 | 備考 |
+| 成果物 | 今回のレビュー時点での最新 | 備考 |
 |---|---|---|
-| Cilium（agent、operator、Helm chart） | 1.20.2（2026-09-16） | v1.20.2ツリーの`install/kubernetes/cilium/Chart.yaml`では、チャートの`version`と`appVersion`はいずれも1.20.2です |
-| Cilium CLI（`cilium`） | 0.20.1（2026-09-24） | 0.20.1の変更は依存関係とCIのみで、Cilium依存関係をv1.20.2に更新しています |
-| Hubble CLI（`hubble`） | 1.20.2（2026-10-07） | 直前のタグは1.19.4で、Hubble CLIの1.20.0／1.20.1タグはありません。1.20.2では、デフォルトのフィールドマスクを使ったポリシー判定イベントに対する`compact`出力が修正されています |
-| バックポートブランチ | 1.19.8、1.18.14（いずれも2026-09-16） | 1.20.2と同じ日にリリースされました |
-| プレリリース | 1.21.0-pre.3（2026-10-02） | `v1.21.0-pre.1`は公開されていません。pre.2の変更履歴はpre.0からpre.2までを扱います |
+| Cilium（agent、operator、Helm chart） | 1.20.2（2026-09-16） | v1.20.2ツリーの `install/kubernetes/cilium/Chart.yaml` では、Chartの `version` と `appVersion` はどちらも1.20.2 |
+| Cilium CLI（`cilium`） | 0.20.1（2026-09-24） | 0.20.1の変更は依存関係／CIのみで、Ciliumの依存バージョンをv1.20.2に更新 |
+| Hubble CLI（`hubble`） | 1.20.2（2026-10-07） | 直前のタグは1.19.4。Hubble CLIには1.20.0／1.20.1のタグはありません。1.20.2では、デフォルトのフィールドマスクを使ったポリシー判定イベントの `compact` 出力を修正 |
+| バックポートブランチ | 1.19.8および1.18.14（どちらも2026-09-16） | 1.20.2と同じ日にリリース |
+| プレリリース | 1.21.0-pre.3（2026-10-02） | `v1.21.0-pre.1` は公開されませんでした。pre.2の変更履歴ではpre.0からpre.2までを扱っています |
 
-Cilium CLIはagentとは別のリリース系列です。特定のagentバージョンを指定する場合は、`--version`を明示してください。
+Cilium CLIはagentとは別のリリース系列です。特定のagentバージョンを指定する場合は、`--version` を明示してください。
 
 今回のレビュー前後のリリース履歴:
 
 | リリース | 日付 | 備考 |
 |---|---|---|
 | v1.20.0 | 2026-07-29 | 2660コミット（リリース本文による） |
-| v1.20.1 | 2026-08-18 | Cluster Meshドキュメントを大幅改訂。agent再起動後のCIDRポリシー処理に関するendpointの不具合を修正 |
-| v1.20.2 | 2026-09-16 | 最新の安定版。3節を参照 |
+| v1.20.1 | 2026-08-18 | Cluster Meshドキュメントを全面改訂し、agent再起動後のCIDRポリシー処理に関するendpointの不具合を修正 |
+| v1.20.2 | 2026-09-16 | 安定版パッチ。セクション3を参照 |
 | v1.21.0-pre.0 | 2026-08-03 | |
 | v1.21.0-pre.2 | 2026-09-09 | |
-| v1.21.0-pre.3 | 2026-10-02 | 最新のプレリリース |
+| v1.21.0-pre.3 | 2026-10-02 | |
+| v1.21.0-pre.5 | 2026-12-03 | 最新のプレリリース |
+| v1.20.6 | 2026-12-17 | 最新の安定版 |
 
-1.21.0-pre.xはプレビューとして扱ってください。オプション名、デフォルト値、アップグレードに関する注意点は今後変わる可能性があります。
+1.21.0-pre.xはプレビュー版として扱ってください。オプション名、デフォルト値、アップグレード時の注意事項はまだ変更される可能性があります。
 
-## 2. バージョン別機能マトリクス（1.17～1.21プレリリース）
+## 2. バージョン別機能マトリクス（1.17～1.21 pre-release）
 
-成熟度を示す語句は、該当バージョンのリリースノートまたはソースツリー内のドキュメント（`.. include:: /beta.rst`のバナー）から引用しています。ダッシュは、その機能がまだ存在しないことを示します。
+成熟度を示す語句は、引用したバージョンのリリースノートまたはソースツリー内のドキュメント（`.. include:: /beta.rst` のバナー）から引用しています。ダッシュは、その機能がまだ存在しないことを示します。
 
 ### 2.1 主な機能
 
 | 機能 | 1.17 | 1.18 | 1.19 | 1.20 | 1.21 pre.3 |
 |---|---|---|---|---|---|
-| 最小カーネル | 5.4 | 5.10（RHEL 8.10では4.18） | 5.10 | 5.10 | 5.10（ネイティブビルドではLLVM >= 21.1） |
-| テスト済みKubernetes | 1.17のドキュメントを参照 | 1.33まで（Goライブラリ1.33） | ライブラリ1.35 | 1.33～1.36 | 1.34～1.37 |
+| 最小カーネル | 5.4 | 5.10（RHEL 8.10では4.18） | 5.10 | 5.10 | 5.10（ネイティブビルドにはLLVM >= 21.1） |
+| テスト済みKubernetes | 1.17のドキュメントを参照 | 1.33まで（Goライブラリは1.33） | 1.35のライブラリ | 1.33～1.36 | 1.34～1.37 |
 | Gateway API CRD | v1.2.1 | v1.3.0 | v1.4 | v1.6.1 | v1.6.1 |
-| Helm OCIチャート `quay.io/cilium/charts/cilium` | なし | なし | あり | あり（推奨） | あり |
-| MCS-API | ベータ（導入） | ベータ、EndpointSliceミラーリング | ベータ、CRDは`v1alpha1`、CRD自動インストール | 安定版、`v1beta1`（`v1alpha1`も引き続きサポート） | `v1beta1`、ミラーされたEndpointSlice名を修正 |
-| Cluster Meshポリシーのデフォルトスコープ | 全クラスター | 全クラスター。`policy-default-local-cluster`フラグを導入（デフォルトはfalse） | ローカルクラスターのみ（デフォルトtrue） | ローカルクラスターのみ、`cluster-mesh`エンティティ | ローカルクラスターのみ |
-| `clustermesh.apiserver.tls.authMode` | `legacy`（デフォルト） | `legacy`（デフォルト） | `migration`（デフォルト） | `migration`（デフォルト） | `cluster`（新しい`cluster-strict`もあり） |
-| KVStoreMesh | 1.16以降デフォルトで有効 | `kvstoremesh.enabled`は非推奨 | デフォルトで有効 | デフォルトで有効、値は非推奨 | 常に有効、値は削除 |
-| Double Write ID割り当て | 導入（ベータ） | ベータ | ベータ | ベータ | ベータ。`cilium-dbg preflight migrate-identity`は非推奨 |
-| マルチプールIPAM | ベータ | ベータ（KVStore、IPsec、トンネルにも対応） | 安定版 | 安定版。cluster-poolからmulti-poolへのインプレース移行 | Azure IPAMがmulti-poolへ移行。`CiliumPodIPPool` APIは`cilium.io/v2`と`reservedRanges` |
-| ENI IPv6 IPAM | - | - | - | ベータ | ENIモードではIPv6 masqueradeがデフォルトで無効 |
-| 相互認証（SPIFFE/SPIRE） | あり | あり | デフォルトで無効 | 非推奨 | 削除（ファイアウォール一覧からポート4250も削除） |
-| ztunnel | - | - | ベータ | ベータ（内部CAまたはSPIRE） | ベータ（1.21ツリーの`encryption-ztunnel.rst`には、引き続き`beta.rst`のバナーあり） |
+| Helm OCI chart `quay.io/cilium/charts/cilium` | なし | なし | あり | あり（推奨） | あり |
+| MCS-API | beta（導入） | beta、EndpointSliceミラーリング | beta、CRDは `v1alpha1`、CRDを自動インストール | stable、`v1beta1`（`v1alpha1`も引き続きサポート） | `v1beta1`。ミラーリングされたEndpointSlice名を修正 |
+| Cluster Meshポリシーのデフォルトスコープ | 全クラスター | 全クラスター。`policy-default-local-cluster` フラグを導入（デフォルトはfalse） | ローカルクラスターのみ（デフォルトはtrue） | ローカルクラスターのみ。`cluster-mesh` entity | ローカルクラスターのみ |
+| `clustermesh.apiserver.tls.authMode` | `legacy`（デフォルト） | `legacy`（デフォルト） | `migration`（デフォルト） | `migration`（デフォルト） | `cluster`（新しい `cluster-strict`） |
+| KVStoreMesh | 1.16以降デフォルトで有効 | `kvstoremesh.enabled` は非推奨 | デフォルトで有効 | デフォルトで有効。valueは非推奨 | 常時有効。valueは削除 |
+| Double Write identity割り当て | 導入（beta） | beta | beta | beta | beta。`cilium-dbg preflight migrate-identity` は非推奨 |
+| Multi-pool IPAM | beta | beta（+KVStore、IPsec、トンネル） | stable | stable。cluster-poolからmulti-poolへのインプレース移行 | Azure IPAMがmulti-poolへ移行。`CiliumPodIPPool` APIは `cilium.io/v2` + `reservedRanges` |
+| ENI IPv6 IPAM | - | - | - | beta | ENIモードではIPv6 masqueradeがデフォルトで無効 |
+| 相互認証（SPIFFE/SPIRE） | あり | あり | デフォルトで無効 | 非推奨 | 削除（ファイアウォール一覧からポート4250を削除） |
+| ztunnel | - | - | beta | beta（内部CAまたはSPIRE） | beta（1.21ツリーの `encryption-ztunnel.rst` には引き続き `beta.rst` バナーあり） |
 | Kafka対応L7ポリシー | サポート | 非推奨 | 非推奨 | 削除 | 削除 |
 | Envoy Go拡張（proxylib） | サポート | 非推奨 | 非推奨 | 削除 | 削除 |
 | BGPv1 `CiliumBGPPeeringPolicy` | サポート | 非推奨 | 削除 | - | - |
-| ConfigMapドリフト検出（`configDriftDetection`） | - | 1.18.xのパッチリリースにバックポート | 1.19.xのパッチリリースにバックポート | 1.20.0で標準搭載 | 同じ |
-| データパスモード | `veth`（デフォルト）、`netkit`（ベータ）、`netkit-l2`、`lb-only` | veth、netkit | トンネル内のBIG TCP、PLPMTUD | `bpf.datapathMode=auto`（対応時はnetkit、非対応時はveth。デフォルトはvethのまま） | 変更なし |
+| ConfigMapドリフト検出（`configDriftDetection`） | - | 1.18.xのパッチリリースにバックポート | 1.19.xのパッチリリースにバックポート | 1.20.0にネイティブ実装 | 同じ |
+| データパスモード | `veth`（デフォルト）、`netkit`（beta）、`netkit-l2`、`lb-only` | veth、netkit | トンネル内のBIG TCP、PLPMTUD | `bpf.datapathMode=auto`（サポート時はnetkit、それ以外はveth。デフォルトは引き続きveth） | 変更なし |
 
-### 2.2 リリースごとの主な変更
+### 2.2 リリースごとの主な機能
 
-**1.17**（2025-02、2761コミット）: QoS用Podアノテーション（Guaranteed／Burstable／BestEffortのegress優先度）、MCS-API導入、プロトコル別（TCP／UDP）サービスロードバランシング、ServiceごとのLBアルゴリズム（maglev／random）、`loadBalancerSourceRanges`のdeny-listモード、タグによるAWS静的IPと単一IPのマルチプール、動的MTU、`CiliumCIDRGroup`によるラベル選択、ポート範囲を対象とするHTTPポリシー、静的Gatewayアドレスに対応したGateway API 1.2.1、動的HubbleメトリクスConfigMap、KVStoreとCRD間の移行に使うDouble Write ID割り当てモード。
+**1.17**（2025-02、2761コミット）: QoS Pod annotation（Guaranteed／Burstable／BestEffortのegress優先度）；MCS-API導入；プロトコル別（TCP／UDP）のServiceロードバランシング；Service単位のLBアルゴリズム（maglev／random）；`loadBalancerSourceRanges` のdeny-listモード；タグによるAWS static IPおよび単一IPのmulti-poolプール；動的MTU；`CiliumCIDRGroup` によるラベル選択；ポート範囲に対するHTTPポリシー；静的Gatewayアドレスに対応したGateway API 1.2.1；動的なHubble metrics ConfigMap；Double Write identity割り当てモード（KVStoreとCRD間の移行）。
 
-**1.18**（3298コミット）: LBコントロールプレーンの再設計、IPsec over VXLAN、複数のegress gateway（IPv6範囲にも対応）、ingress帯域幅のレート制限、トンネルのIPv6 underlay、Hubbleのポリシー名と`policy log`フィールド、`cluster`エンティティをローカルクラスターに限定する機能、`k8s.apiServerURLs`によるAPIサーバーフェイルオーバー、BGP CRD、`CiliumCIDRGroup`と`CiliumLoadBalancerIPPool`を安定版`cilium.io/v2`に昇格、ENIモードのAWS prefix delegation、`CiliumGatewayClassConfig`を含むGateway API 1.3.0、カーネル最小要件を5.10に引き上げ。動作変更: ENIモードで`enableIPv4Masquerade`のデフォルトがtrueからfalseに変更（1.18未満の`upgradeCompatibility`を使うか、明示的に設定）、ENIモードのoperatorに`ec2:DescribeRouteTables`権限が必要、`io.cilium.k8s.policy.serviceaccount`がデフォルトのIDラベルに加わり、アップグレード時に一時的なIDの入れ替わりが発生。
+**1.18**（3298コミット）: LBコントロールプレーンを再設計；IPsec VXLAN-in-IPsec；複数のegress gateway（IPv6範囲にも対応）；ingress帯域幅のレート制限；トンネル向けIPv6アンダーレイ；Hubbleのポリシー名と `policy log` フィールド；`cluster` entityをローカルクラスターに制限可能；`k8s.apiServerURLs` によるapiserverフェイルオーバー；BGP CRD、`CiliumCIDRGroup`、`CiliumLoadBalancerIPPool` を安定版の `cilium.io/v2` に昇格；ENIモードでのAWS prefix delegation；Gateway API 1.3.0および `CiliumGatewayClassConfig`；カーネル最小バージョンを5.10に引き上げ。動作変更: ENIモードでは `enableIPv4Masquerade` のデフォルトがtrueからfalseに変更（1.18未満では後述の `upgradeCompatibility` を使うか、明示的に設定）；ENIモードではoperatorに `ec2:DescribeRouteTables` が必要；`io.cilium.k8s.policy.serviceaccount` がデフォルトのidentityラベルに加わり、アップグレード時に一時的なidentityの入れ替わりが発生。
 
-**1.19**（2934コミット）: ポリシーのデフォルトをローカルクラスターに限定、相互認証をデフォルトで無効化、マルチプールIPAMを安定版に昇格、OCI Helmチャート、ztunnelをベータ化、IPsecとWireGuardの厳格な暗号化モード、Kafkaポリシーフィールドを非推奨化して`FromRequires`／`ToRequires`を削除、BGPv1削除、MCS-API CRDの自動インストール（`clustermesh.mcsapi.installCRDs`）、証明書生成を再設計してCronJobをHelm hookではなくしたためArgo CDや`--wait`に適合、Gateway API 1.4、GAMMA GRPCRoute。
+**1.19**（2934コミット）: ポリシーのデフォルトをローカルクラスターに設定；相互認証をデフォルトで無効化；multi-pool IPAMをstableに昇格；OCI Helm chart；ztunnelをbetaに昇格；IPsecおよびWireGuardのstrict encryptionモード；Kafkaポリシーフィールドを非推奨化し、`FromRequires/ToRequires` を削除；BGPv1を削除；MCS-API CRDを自動インストール（`clustermesh.mcsapi.installCRDs`）；証明書生成を再設計し、CronJobをHelm hookではなくした（Argo CDおよび `--wait` に対応）；Gateway API 1.4；GAMMA GRPCRoute。
 
-**1.20**（2026-07-29）: Gateway API 1.6.1（ListenerSet、BackendTLSPolicy、TCPRoute／UDPRoute、ExternalAuth、CORS）、データパスプラグイン、`bpf.datapathMode=auto`、egress gatewayのIPv6 egress IP、`cilium-dbg shell -- bgp/*`経由のBGPとGoBGP 4.6.1、ENI IPv6（ベータ）、cluster-poolからmulti-poolへのインプレース移行、`PreferSameZone`／`PreferSameNode`トラフィック分散、`service.cilium.io/weight`によるMaglevウェイト（0でdrain）、MCS-API安定版、`cluster-mesh`ポリシーエンティティ、Kubernetes ClusterNetworkPolicyのadmin／baseline階層、ConfigMapドリフト検出、`cilium-cni`バイナリを77 MBから16 MBに縮小、Kubernetes 1.36、Envoy 1.37.x。**1.20で削除**: Envoy Go拡張（proxylib）、Kafka対応L7ポリシー、`CiliumNodeConfig`の`v2alpha1`、`clustermesh.enableMCSAPISupport`（`clustermesh.mcsapi.enabled`を使用）、Cluster Meshの証明書を値として直接指定する方式、`cilium-docker-plugin`、旧`encryption.strictMode.*`フラグ（新しい`encryption.strictMode.egress.*`を使用）、`--node-port-algorithm`／`--node-port-mode`、`--ces-slice-mode`、`encryption.ipsec.interface`。**動作変更**: `bpf.tproxy=true`はnetkitと併用不可。SocketLBを使わないPod（または`socketLB.hostNamespaceOnly=true`のPod）からクラスター内NodePortへアクセスすると、クライアントPod側でロードバランスされるため、クライアントのegressポリシーとバックエンドのingressポリシーの両方で許可が必要。空の`CiliumNetworkPolicy`／`CiliumClusterwideNetworkPolicy`（`spec`／`specs`なし）はadmissionで拒否。Cluster Meshの自動生成証明書は有効期間がデフォルト1年で、4か月ごとにCronJobで再生成。certgenはCAの有効期間がleaf以上であることを検証（`certgen.enforceCAValidityThroughoutLeavesDuration=false`で無効化）。
+**1.20**（2026-07-29）: Gateway API 1.6.1（ListenerSet、BackendTLSPolicy、TCPRoute／UDPRoute、ExternalAuth、CORS）；データパスプラグイン；`bpf.datapathMode=auto`；egress gatewayのIPv6 egress IP；`cilium-dbg shell -- bgp/*` およびGoBGP 4.6.1によるBGP；ENI IPv6（beta）；cluster-poolからmulti-poolへのインプレース移行；`PreferSameZone`／`PreferSameNode` によるトラフィック分散；`service.cilium.io/weight` によるMaglevの重み付け（0はdrain）；MCS-APIをstableに昇格；`cluster-mesh` ポリシーentity；Kubernetes ClusterNetworkPolicyのadmin／baseline tier；ConfigMapドリフト検出；`cilium-cni` バイナリを77 MBから16 MBに縮小；K8s 1.36、Envoy 1.37.x。**1.20で削除**: Envoy Go拡張（proxylib）、Kafka対応L7ポリシー、`CiliumNodeConfig` `v2alpha1`、`clustermesh.enableMCSAPISupport`（`clustermesh.mcsapi.enabled` を使用）、Cluster Mesh向けのcertificate-as-values、`cilium-docker-plugin`、古い `encryption.strictMode.*` フラグ（現在は `encryption.strictMode.egress.*`）、`--node-port-algorithm`／`--node-port-mode`、`--ces-slice-mode`、`encryption.ipsec.interface`。**動作変更**: `bpf.tproxy=true` はnetkitと互換性がない；SocketLBが無効なPod（または `socketLB.hostNamespaceOnly=true` のPod）からクラスター内のNodePortへアクセスすると、クライアントPod側でロードバランシングされるようになったため、クライアントのegressポリシーとバックエンドのingressポリシーの両方で許可が必要；空の `CiliumNetworkPolicy`／`CiliumClusterwideNetworkPolicy`（`spec`／`specs` なし）はadmissionで拒否；Cluster Meshの自動生成証明書は有効期間がデフォルトで1年となり、CronJobが4か月ごとに再生成；certgenはCAの有効期間がleafの有効期間以上であることを強制（`certgen.enforceCAValidityThroughoutLeavesDuration=false` でこのチェックを無効化）。
 
-**1.21プレリリース**（v1.21.0-pre.3）: delta xDS（`envoy.xdsMode=delta-split`）、Cilium Network Driver（DRA、SR-IOV）、Gateway API session persistence、ポリシー内のAWS managed prefix list、KVStoreMeshを常時有効化、Cluster Meshの`authMode`デフォルトを`cluster`に変更、相互認証を削除、`encryption.nodeEncryption`（WireGuard）を非推奨化し1.22で削除予定、operatorの`--aws-use-primary-address`フラグを削除（`eni.nodeSpec.usePrimaryAddress`を使用）、Gateway／GAMMAインフラメタデータの`cec.cilium.io/*`アノテーションを生成先の`CiliumEnvoyConfig`へ伝播しないよう変更、operatorが旧オブジェクトのストレージバージョンを自動移行、Kubernetesライブラリ1.37。pre.2のリリースノートにある「BPF masqueradingをデフォルトで有効化」はpre.3ツリーには反映されていません（「検証範囲」を参照）。
+**1.21 pre-release**（v1.21.0-pre.3）: delta xDS（`envoy.xdsMode=delta-split`）；Cilium Network Driver（DRA、SR-IOV）；Gateway APIのセッション永続化；ポリシーでのAWS managed prefix list；KVStoreMeshを常時有効化；Cluster Meshの `authMode` のデフォルトを `cluster` に変更；相互認証を削除；`encryption.nodeEncryption`（WireGuard）を非推奨化し、1.22での削除を予定；operatorフラグ `--aws-use-primary-address` を削除（`eni.nodeSpec.usePrimaryAddress` を使用）；Gateway／GAMMAインフラストラクチャメタデータの `cec.cilium.io/*` annotationが、生成される `CiliumEnvoyConfig` に伝播されなくなった；operatorが古いオブジェクトのstorage versionを自動移行；Kubernetesライブラリ1.37。pre.2のリリースノートにある「BPF masqueradingをデフォルトで有効化」はpre.3ツリーに反映されていません（「検証上の制約」を参照）。
 
 ## 3. 1.20.1から1.20.2への変更点
 
-`gh api repos/cilium/cilium/compare/v1.20.1...v1.20.2`では204コミットと報告されます（APIはファイル一覧を300件で打ち切るため、変更ファイル数は信頼できません）。機能に影響するコミットを一覧全体で監査したわけではありません。アップグレードのリスクが低いと決めつけず、リリースノートを確認してください。特定の構成に関係する修正が複数あります。
+`gh api repos/cilium/cilium/compare/v1.20.1...v1.20.2` は204コミットを報告します（APIはファイル一覧を300件で切り詰めるため、変更ファイル数は信頼できません）。機能に関わる項目が含まれるかどうか、コミット一覧は監査していません。アップグレードのリスクが低いと決めつける前に、リリースノートを確認してください。特定の構成では重要な修正が複数あります。
 
-| 領域 | 修正内容 |
+| 分野 | 修正 |
 |---|---|
-| AWS ENI IPAM | 使用中のprefix-delegated IPをoperatorが個別IPとして解放していた問題、サブネットのprefix枯渇時に割り当てが失敗する問題、`ipv4NativeRoutingCIDR`がセカンダリVPC CIDRの場合にENIモードでagentが起動時にクラッシュする問題を修正。IPv6 ENIルーティング（health endpoint、ingress、IPsec）を修正。masquerade設定変更後のENI endpointルーティング規則を復元し、EC2 IMDSの負荷を軽減 |
-| Cluster Mesh | 削除済みのリモートクラスターが接続状態のままになるまれな競合、Cluster Meshから取り込むService backendの検証、設定変更時にclustermesh-apiserverのetcdユーザー管理が古いロールを失効しない問題を修正（Helmチャートのユーザーには影響なし） |
-| アップグレード | Cilium 1.15以前で作成したクラスターは、`CiliumNodeConfig`の`v2alpha1` CRDバージョン削除によりアップグレードに失敗。1.20へ上げる際は1.20.2以降を使用 |
-| 無視されていたオプション | 受け付けられていたものの黙って無視されていた5つのオプションが動作するように修正: `vtep-sync-interval`、`enable-xt-socket-fallback`、カスタムCNI設定での`eni-delete-on-termination`、chaining mode以外でのHelm `enableIdentityMark`、`lb-retry-backoff-max`。sinkへ届かなかったHubble設定4つも修正 |
-| データパス | 分割されたUDPをWireGuardと誤判定する問題、SNAT LB通信のICMPエラーチェックサム、DSR復旧とPMTU ICMP送信元、`externalTrafficPolicy: Local`でのL2 announcement、LocalRedirectPolicyの回帰、egress denyメトリクスの`policy-deny-response: icmp`を修正 |
-| ポリシー | NetworkPolicy変更直後に作られたPodで最大2分間古いrevisionが表示される問題、named port利用時の並行policy-mapクラッシュ、想定の2倍の時間identityが残存する問題を修正 |
-| Gateway API | 無効な`backendRef`を指定した`HTTPRoute` ExternalAuthをfail-closedに変更。`bpf.tproxy`がfalse（デフォルト）の場合、Gateway APIにはiptablesとnetfilter TPROXYモジュールが必要だとドキュメントに明記 |
-| BGP | `defaultGateway` peerの自動検出が誤ったルーティングテーブルを選ぶ問題を修正 |
+| AWS ENI IPAM | 使用中にもかかわらず、operatorがprefix delegationで割り当てたIPを個別IPとして解放していた問題；サブネットのprefixが不足すると割り当てに失敗する問題；`ipv4NativeRoutingCIDR` がセカンダリVPC CIDRの場合にENIモードのagentが起動時にクラッシュする問題；IPv6 ENIルーティングの修正（health endpoint、ingress、IPsec）；masquerade設定の変更後にENI endpointのルーティングルールを復元；EC2 IMDSの負荷を軽減 |
+| Cluster Mesh | 削除済みのリモートクラスターが接続状態のまま残るまれな競合；Cluster Meshから取り込むServiceバックエンドの検証を強化；設定変更時にclustermesh-apiserverのetcdユーザー管理で古い権限が取り消されない問題（Helm chartのユーザーには影響なし） |
+| アップグレード | Cilium 1.15以前で作成されたクラスターは、`CiliumNodeConfig` `v2alpha1` CRDバージョンが削除されたためアップグレードに失敗。そうしたクラスターを1.20にアップグレードする場合は1.20.2以降を使用 |
+| 無視されていたオプション | 受け付けられていたものの、何もせず無視されていた5つのオプションが動作するようになった: `vtep-sync-interval`、`enable-xt-socket-fallback`、カスタムCNI設定での `eni-delete-on-termination`、chainingモード以外でのHelm `enableIdentityMark`、`lb-retry-backoff-max`；sinkに届いていなかったHubble設定4つも修正 |
+| データパス | フラグメント化UDPがWireGuardとして誤分類される問題、SNAT LBトラフィックに対するICMPエラーチェックサム、DSR復旧とPMTU ICMP送信元、`externalTrafficPolicy: Local` のL2 announcement、LocalRedirectPolicyのリグレッション、`policy-deny-response: icmp` のegress拒否メトリクスを修正 |
+| ポリシー | NetworkPolicy変更直後に作成したPodで最大2分間古いリビジョンが表示されることがある問題；名前付きポートを使う並行処理でpolicy-mapがクラッシュする問題；identityが想定の2倍の期間残る問題 |
+| Gateway API | 無効な `backendRef` を指定した場合、`HTTPRoute` ExternalAuthがfail closedするように修正；`bpf.tproxy` がfalse（デフォルト）の場合、Gateway APIにはiptablesおよびnetfilter TPROXYモジュールが必要であることをドキュメントに明記 |
+| BGP | `defaultGateway` のpeer自動検出が誤ったルーティングテーブルを選択する問題 |
 
-1.20.2でのイメージおよびチャートの更新: certgen v0.4.9からv0.4.11、Envoy v1.37.5からv1.37.6、hubble-ui v0.13.5からv0.13.6、SPIRE 1.15.2から1.15.3。`values.yaml`の差分はイメージタグとスキーマアノテーション1つだけです。また、`enableIdentityMark`が設定された場合にのみ`enable-identity-mark` ConfigMapキーが出力されるようになりました。
+1.20.2でのイメージおよびchartの更新: certgen v0.4.9からv0.4.11；Envoy v1.37.5からv1.37.6；hubble-ui v0.13.5からv0.13.6；SPIRE 1.15.2から1.15.3。`values.yaml` の差分はイメージタグと1つのschema annotationのみで、`enable-identity-mark` ConfigMap keyは `enableIdentityMark` が設定された場合にのみ出力されるようになりました。
 
-1.20.2のドキュメント変更: `system_requirements.rst`の必須カーネル設定から2項目（`CONFIG_CRYPTO_USER_API_HASH`、`CONFIG_INET_XFRM_MODE_TUNNEL`）を削除。Cluster Meshの導入に「セキュリティ」節を追加し、mesh内のクラスターは単一の信頼ドメインを形成するため、相互に信頼し、同等のセキュリティ態勢を持つクラスターのみ接続するよう説明しています。
+1.20.2のドキュメント変更: `system_requirements.rst` の必須カーネル設定一覧から2項目（`CONFIG_CRYPTO_USER_API_HASH` と `CONFIG_INET_XFRM_MODE_TUNNEL`）を削除；Cluster Meshの導入部に「Security」セクションを追加。mesh内の全クラスターは単一の信頼ドメインを形成するため、セキュリティ態勢が同等で相互に信頼できるクラスターのみを接続してください。
 
-推奨: ENI利用者、Cluster Meshのデプロイ、Cilium 1.15以前で作成したクラスターでは、`--version 1.20.2`を使用してください。
+推奨事項: ENIユーザー、Cluster Meshをデプロイする環境、Cilium 1.15以前で作成されたクラスターでは、`--version 1.20.2` を使用してください。
 
 ## 4. 互換性と要件
 
@@ -123,48 +125,48 @@ Cilium CLIはagentとは別のリリース系列です。特定のagentバージ
 |---|---|---|
 | Kubernetes（テスト済み） | 1.33、1.34、1.35、1.36 | 1.34、1.35、1.36、1.37 |
 | Linuxカーネル | >= 5.10（RHEL 8.10: 4.18） | >= 5.10 |
-| clang／LLVM（agentのネイティブビルドのみ） | >= 18.1 | >= 21.1 |
+| clang／LLVM（ネイティブagentビルドのみ） | >= 18.1 | >= 21.1 |
 | Gateway API CRD | v1.6.1が必須 | v1.6.1 |
-| Helm chart `kubeVersion` | `>= 1.21.0-0`（テスト範囲ではなくチャート制約） | 同じ |
+| Helm chart `kubeVersion` | `>= 1.21.0-0`（chartの制約であり、テスト済み範囲ではない） | 同じ |
 | Cilium CLI | 0.20.1 | 該当なし |
 | Hubble CLI | 1.20.2 | 該当なし |
 
-1.20.2のシステム要件にある機能別カーネル最小要件: AMD64でのmulticastは>= 5.10、AArch64では>= 6.0、IPv6 BIG TCPは>= 5.19、IPv4 BIG TCPは>= 6.3、netkitは`CONFIG_NETKIT=y`を有効にした>= 6.8。1.19の注意点として、IPsecとkube-proxy replacementとBPF masqueradeを併用するとBPF host routingが自動的に有効になります。これにはCVE-2025-37959に対するカーネル修正が必要です。
+1.20.2のシステム要件に記載された、機能ごとのカーネル最小バージョン: AMD64でのmulticastは>= 5.10、AArch64では>= 6.0；IPv6 BIG TCPは>= 5.19；IPv4 BIG TCPは>= 6.3；netkitは `CONFIG_NETKIT=y` を設定した上で>= 6.8。1.19の注意事項: IPsecとkube-proxy replacement、BPF masqueradeを併用するとBPF host routingが自動的に有効になります。これにはCVE-2025-37959のカーネル修正が必要です。
 
-Cluster Meshには別の制約があります。接続するすべてのクラスター間で、Ciliumのマイナーバージョン差を1以内にしてください（例: 1.19.xは1.18.xと1.20.xには接続できますが、1.17.xには接続できません）。
+Cluster Meshにはさらに制約があります。接続するすべてのクラスター間で、Ciliumのバージョン差はminor releaseで1つ以内でなければなりません（たとえば1.19.xは1.18.xおよび1.20.xと接続できますが、1.17.xとは接続できません）。
 
 ### 4.2 ポート
 
-ノード間の通信は、セキュリティグループ参照またはプライベートCIDRに限定して許可してください（`0.0.0.0/0`は絶対に使わないでください）。
+ノード間で、セキュリティグループの参照またはプライベートCIDRによってのみ、以下のポートを開放してください（`0.0.0.0/0` は絶対に使用しないでください）。
 
 | ポート | 用途 |
 |---|---|
 | UDP 8472 | VXLANトンネル |
 | UDP 6081 | Geneveトンネル |
-| TCP 4240およびICMP type 8/0 | ヘルスチェック |
+| TCP 4240およびICMP type 8/0 | health check |
 | TCP 4244 | Hubble server |
 | TCP 4245 | Hubble Relay |
 | UDP 51871 | WireGuard |
-| ESP（IP protocol 50） | IPsec（AWSセキュリティグループはルールで許可しない限りESPをブロック） |
-| TCP 4250 | 相互認証（1.20のドキュメントには記載、1.21のドキュメントでは削除） |
+| ESP（IP protocol 50） | IPsec（ルールで許可しない限り、AWSのセキュリティグループはESPをブロック） |
+| TCP 4250 | 相互認証（1.20のドキュメントには記載されているが、1.21のドキュメントからは削除） |
 | TCP 2379 | クラスター間のclustermesh-apiserver |
 
 ### 4.3 Gateway API CRD
 
-Cilium 1.20にはGateway API CRD v1.6.1が必要です（`Documentation/conf.py`の`gateway_api_version = 'v1.6.1'`、`go.mod`の`sigs.k8s.io/gateway-api v1.6.1`）。Helm chartはCRDをインストールしません。必須CRD: GatewayClass、Gateway、HTTPRoute、GRPCRoute、ReferenceGrant、BackendTLSPolicy、TLSRoute。任意CRD（なければ該当機能は無効）: TCPRoute、UDPRoute、ListenerSet。前提条件は`kubeProxyReplacement=true`、`l7Proxy=true`、およびiptablesとTPROXYモジュールです。ただし`bpf.tproxy=true`（ベータ）の場合は不要です。`kubectl apply --server-side`で適用します。
+Cilium 1.20にはGateway API CRD v1.6.1が必要です（`Documentation/conf.py` の `gateway_api_version = 'v1.6.1'`、`go.mod` の `sigs.k8s.io/gateway-api v1.6.1`）。Helm chartはこれらをインストールしません。必須CRD: GatewayClass、Gateway、HTTPRoute、GRPCRoute、ReferenceGrant、BackendTLSPolicy、TLSRoute。任意CRD（存在しない場合、その機能は無効のままです）: TCPRoute、UDPRoute、ListenerSet。前提条件: `kubeProxyReplacement=true`、`l7Proxy=true`、および `bpf.tproxy=true`（beta）を使わない場合はiptablesとTPROXYモジュール。`kubectl apply --server-side` で適用してください。
 
-TLSRouteの注意点: すでにTLSRouteを使っている場合は、`v1alpha2`を引き続き含むexperimental channelのTLSRoute v1.6.1をインストールしてください。standard channelのTLSRoute v1.6をインストールすると、既存のTLSRouteオブジェクトを読み取れなくなり、実質的に消失します。先にオブジェクトをバックアップしてください（`kubectl get tlsroutes -A -o yaml`）。
+TLSRouteの注意点: すでにTLSRouteを使用している場合は、`v1alpha2` を引き続き含むexperimental-channelのTLSRoute v1.6.1をインストールしてください。standard-channelのv1.6 TLSRouteをインストールすると、既存のTLSRouteオブジェクトが読み取れなくなります（実質的に消えたように見えます）。先にオブジェクトをバックアップしてください（`kubectl get tlsroutes -A -o yaml`）。
 
 ## 5. Helmによるインストール
 
-Helm chartは次の2か所から取得できます。
+Helm chartは次の2か所から利用できます。
 
-| 配布元 | 状態 |
+| 場所 | 状況 |
 |---|---|
-| `oci://quay.io/cilium/charts/cilium` | 1.19以降の推奨として記載。チャートはcosign署名付きで、digestを指定して固定可能 |
-| `https://helm.cilium.io/`（`helm repo add cilium`） | 従来のリポジトリ。引き続き完全にサポート |
+| `oci://quay.io/cilium/charts/cilium` | 1.19以降、推奨としてドキュメントに記載。chartはcosign署名済みで、digestを指定して固定可能 |
+| `https://helm.cilium.io/`（`helm repo add cilium`） | 従来のリポジトリ。全面的にサポート |
 
-チャートバージョンには`v`を付けません（`--version 1.20.2`）。イメージタグには付きます。OCIレジストリでは`helm search`を使えません。バージョン一覧には`crane ls quay.io/cilium/charts/cilium`を使用してください。チャート署名を検証します。
+Chartのバージョンに `v` 接頭辞はありません（`--version 1.20.2`）。イメージタグにはあります。OCIレジストリは `helm search` をサポートしません。バージョン一覧は `crane ls quay.io/cilium/charts/cilium` で取得してください。chart署名を検証するには、次を実行します。
 
 ```bash
 cosign verify \
@@ -173,30 +175,30 @@ cosign verify \
   quay.io/cilium/charts/cilium:1.20.2
 ```
 
-値はバージョン管理下のファイルに保存し、`-f values.yaml`でインストールしてください。大量の`--set`フラグに頼らないでください。7節のとおり、マイナーバージョンを上げるたびに値を再指定する必要があります。
+valuesはバージョン管理下のファイルに保存し、`-f values.yaml` を指定してインストールしてください。minorアップグレードのたびにvaluesの再指定が必要になるため、`--set` フラグを大量に並べる方法に依存しないでください。
 
-## 6. EKSへのインストール固有の事項
+## 6. EKSへのインストール固有の詳細
 
 ### 6.1 モードの選択
 
-| モード | Helm設定 | データパス／IPAM | 備考 |
+| モード | Helm | データパス／IPAM | 備考 |
 |---|---|---|---|
-| ENI（EKSでのupstreamデフォルト） | `eni.enabled=true` | ネイティブルーティング（`eni.enabled`時のchartデフォルト）、AWS ENI IPAM、Kubernetes CRD datastore | PodにはVPCでルーティング可能なIPを割り当てます。operatorにEC2 API権限が必要です。Ciliumノードでは`aws-node`を実行しないでください |
-| Overlay | `eni.enabled`を省略（chartデフォルトはトンネル／VXLAN） | VXLAN、cluster-pool IPAM | ENIの上限を超えるPodを各ノードで実行可能。PodからVPCへの通信はnode IPにSNATされます。EKS API serverはoverlayのPod IPへルーティングできないため、webhookはhost networkを使うか、Service／Ingress経由で到達できる必要があります。VPC CNIが残した`AWS-SNAT-CHAIN-0/1`と`AWS-CONNMARK-CHAIN-0/1`のiptables chainをflushしてください |
-| VPC CNIとのchaining | `cni.chainingMode=aws-cni`、`cni.exclusive=false`、`enableIPv4Masquerade=false`、`routingMode=native` | ネットワーキングはVPC CNI、Ciliumはポリシーと可視性を追加 | VPC CNI >= 1.11.2が必要です。有効化後、既存Podを再起動してください。chainingの制約はupstreamの`cni-chaining-limitations.rst`に記載されています。選択前に確認してください |
+| ENI（EKSにおけるupstreamのデフォルト） | `eni.enabled=true` | ネイティブルーティング（`eni.enabled` の場合、chartは `routingMode` をnativeに設定）、AWS ENI IPAM、Kubernetes CRD datastore | PodにはVPCでルーティング可能なIPが割り当てられる。operatorにEC2 API権限が必要。Ciliumのノードでは `aws-node` を実行しないこと |
+| Overlay | `eni.enabled` を省略（chartのデフォルトはトンネル／VXLAN） | VXLAN、cluster-pool IPAM | ENIの上限より多くのPodをノードに配置できる。PodからVPCへのトラフィックはノードIPにSNATされる。EKS API serverはoverlay Pod IPにルーティングできないため、webhookはhost-networkを使うか、Service／ingress経由で到達可能にすること。VPC CNIが残した `AWS-SNAT-CHAIN-0/1` および `AWS-CONNMARK-CHAIN-0/1` iptables chainをフラッシュすること |
+| VPC CNIでのchaining | `cni.chainingMode=aws-cni`、`cni.exclusive=false`、`enableIPv4Masquerade=false`、`routingMode=native` | ネットワーク処理はVPC CNIが行い、Ciliumがポリシーと可視性を追加 | VPC CNI >= 1.11.2が必要。有効化後に既存Podを再起動すること。chainingの制限はupstreamに記載されています（`cni-chaining-limitations.rst`）。このモードを選ぶ前に確認してください |
 | EKS Hybrid Nodes | AWSビルドのchart `oci://public.ecr.aws/eks/cilium/cilium` | VXLAN overlay、cluster-pool | 6.4を参照 |
 | EKS Auto Mode | 非対応 | 該当なし | 6.5を参照 |
 
 ### 6.2 ENIモードのインストール
 
-CiliumがENIを管理するため、Cilium管理下のノードでVPC CNIが動作しないようにします。upstreamのコマンドをそのまま使い、どのノードにも存在しないnode selectorで`aws-node` DaemonSetをpatchしてください。
+CiliumがENIを管理するため、Ciliumが管理するノードではVPC CNIを実行しないようにしてください。どのノードにも存在しないnode selectorを使い、`aws-node` DaemonSetにpatchを適用します（upstreamのコマンドをそのまま掲載）。
 
 ```bash
 kubectl -n kube-system patch daemonset aws-node --type='strategic' \
   -p='{"spec":{"template":{"spec":{"nodeSelector":{"io.cilium/aws-node-enabled":"true"}}}}}'
 ```
 
-アプリケーションPodがCiliumの準備前に起動しないよう、managed node groupにtaintを設定します（upstreamの推奨）。
+Ciliumの準備ができるまでアプリケーションPodを待機させるため、managed node groupにtaintを設定します（upstreamの推奨）。
 
 ```yaml
 # eksctl ClusterConfig fragment
@@ -208,7 +210,7 @@ managedNodeGroups:
     effect: "NoExecute"
 ```
 
-valuesファイル（すべてのキーは1.20.2 chartに存在します。`eni.enabled=true`を設定するとoperatorイメージ、endpoint route、CiliumNode管理、IPv4 masqueradeのデフォルトが設定されます。また、`eni.enabled=true`なしで`ipam.mode=eni`を指定するとchart検証が失敗します）。
+valuesファイル（すべてのkeyは1.20.2のchartに存在します。`eni.enabled=true` によってoperator image、endpoint route、CiliumNode管理、IPv4 masqueradeのデフォルトが設定されます。また、`eni.enabled=true` なしで `ipam.mode=eni` を設定するとchartの検証に失敗します）。
 
 ```yaml
 # values-eks-eni.yaml  (Cilium 1.20.2)
@@ -227,42 +229,42 @@ helm install cilium oci://quay.io/cilium/charts/cilium --version 1.20.2 \
   -n kube-system -f values-eks-eni.yaml
 ```
 
-注意点:
+注意事項:
 
-- kube-proxy replacementを使う場合、kube-proxyを削除する前に`k8sServiceHost`と`k8sServicePort`を設定してください。そうしないとagentがAPI serverに接続できません。
-- operatorにはEC2権限（upstreamの`ec2privileges`節を参照）が必要です。1.18以降は`ec2:DescribeRouteTables`も必要です。
-- 1.18でENIモードの`enableIPv4Masquerade`デフォルトがfalseに変わりました。1.18より前のENIクラスターをアップグレードし、masqueradeに依存している場合は、明示的に設定するか`upgradeCompatibility`を使ってください。
-- ENI IPv6は1.20ではベータです（`eni.rst`）。upstreamの`requirements-eks.rst`にはENIはIPv4のみとする記述がまだありますが、リリースノートと`eni.rst`に従ってください。
-- ENIでは1.20.2を使用してください。prefix delegationの解放、サブネットのprefix不足時の割り当て、セカンダリVPC CIDRを使うネイティブルーティングのクラッシュが修正されています。
-- Pod IPは`default` poolから割り当てられます。ENIモードでは`CiliumPodIPPool`と`ipam.cilium.io/ip-pool`アノテーションは使われません（`eni.rst`）。[IPAM](10-ipam-deep-dive.md)も参照してください。
+- kube-proxy replacementを使う場合、kube-proxyを削除する前に `k8sServiceHost` と `k8sServicePort` を設定する必要があります。設定しないとagentがAPI serverに到達できません。
+- operatorにはEC2権限が必要です（upstreamの `ec2privileges` セクションを参照）。また、1.18以降は `ec2:DescribeRouteTables` も必要です。
+- 1.18では、ENIモードの `enableIPv4Masquerade` のデフォルトがfalseに変更されました。masqueradeに依存する1.18より前のENIクラスターをアップグレードする場合は、明示的に設定するか `upgradeCompatibility` を使用してください。
+- ENI IPv6は1.20でbetaです（`eni.rst`）。upstreamのページの1つ（`requirements-eks.rst`）には、ENIはIPv4のみと記載されています。リリースノートおよび `eni.rst` に従ってください。
+- ENIでは1.20.2を使用してください。prefix delegationからの解放、サブネットのprefix不足時の割り当て、セカンダリVPC CIDRでネイティブルーティングを行う際のクラッシュが修正されています。
+- Pod IPは `default` poolから割り当てられます。ENIモードでは `CiliumPodIPPool` と `ipam.cilium.io/ip-pool` annotationは使用されません（`eni.rst`）。[IPAM](10-ipam-deep-dive.md) を参照してください。
 
 ### 6.3 AMI
 
-1.20.2のシステム要件では、Amazon Linux 2とBottlerocket（全バージョン）、Ubuntu >= 20.04、RHEL >= 8.6、Talos >= 1.5.0、Flatcar（ENIではDHCPに注意）をサポート対象としています。Amazon Linux 2023は名前が明記されていません。カーネルは5.10の最小要件より新しいものの、これは推論でありupstreamによる明示ではありません。AWSのHybrid Nodesドキュメントでは、Ubuntu 20.04とRHEL 8はCilium 1.18.3のカーネル要件を満たさないとしています。
+1.20.2のシステム要件では、Amazon Linux 2とBottlerocket（「すべて」のバージョン）、Ubuntu >= 20.04、RHEL >= 8.6、Talos >= 1.5.0、Flatcar（ENIではDHCPに関する注意点あり）がサポート対象として記載されています。Amazon Linux 2023は名前を挙げて記載されていません。カーネルは最小要件の5.10より新しいものの、これは推論であり、upstreamの明示的な記述ではありません。AWSのHybrid Nodesドキュメントには、Ubuntu 20.04とRHEL 8はCilium 1.18.3のカーネル要件を満たさないと記載されています。
 
 ### 6.4 EKS Hybrid Nodes
 
-AWSがHybrid NodesでCiliumをサポートするのは、公開ECRリポジトリ`oci://public.ecr.aws/eks/cilium/cilium`にあるAWS保守ビルドのみです（AWSのドキュメントには`1.17.9-0`や`1.18.3-0`などのバージョンが掲載されています。これより新しいAWSビルドの一覧は今回のレビューでは確認していません）。Hybrid NodesではVPC CNIを使えません。AWSのデフォルト構成はVXLAN overlayとcluster-pool IPAMです。pool CIDRはEKSのremote Pod networkと一致させ、node、VPC、Service CIDRと重複させず、デプロイ後に変更しないでください。`eks.amazonaws.com/compute-type In hybrid` affinityでagentとoperatorをHybrid Nodesに固定し、BGP Control Planeを使ってPod CIDRをルーティング可能にします。AWSのサポート表ではCilium IngressとCilium GatewayをHybrid Nodesでサポートしています（デフォルト構成。[CNI](https://docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-cni.html)と[Ingress](https://docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-ingress.html)のページを参照）。`envoy.enabled: false`はAWSのベースライン例のvaluesにのみ記載されています。Cilium Ingress／GatewayとL7 network policyにはEnvoyが必要なので、利用する場合はAWSのIngressページに従い有効にしてください。この構成ではAWSクラウド側ノード上のCiliumはサポートされません。
+AWSは、公開ECRリポジトリ `oci://public.ecr.aws/eks/cilium/cilium` にあるAWS管理ビルドを通じてのみ、hybrid node上でのCiliumをサポートしています（AWSのドキュメントには `1.17.9-0` や `1.18.3-0` などのバージョンが掲載されています。これより新しいAWSビルドの一覧は今回のレビューでは検証していません）。VPC CNIはhybrid nodeと互換性がありません。AWSのデフォルト構成はcluster-pool IPAMを使うVXLAN overlayです。pool CIDRはEKSのremote Pod networkと一致し、node、VPC、Service CIDRと重複してはならず、デプロイ後に変更してはなりません。`eks.amazonaws.com/compute-type In hybrid` affinityを使ってagentとoperatorをhybrid nodeに固定し、BGP Control Planeを使ってPod CIDRをルーティング可能にしてください。AWSのサポート表では、Cilium IngressとCilium Gatewayはhybrid nodeでサポートされています（デフォルト構成。[CNI](https://docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-cni.html) および[Ingress](https://docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-ingress.html) のAWSページを参照）。`envoy.enabled: false` はAWSのベースライン設定例のvaluesにのみ記載されています。Cilium Ingress／GatewayとL7 network policyにはEnvoyが必要なので、それらを使用する場合はAWSのingressページに従って有効にしてください。この構成ではAWSクラウド上のノードでCiliumはサポートされません。
 
 ### 6.5 EKS Auto Mode
 
-EKS Auto ModeはCiliumと連携しません。AWSのドキュメントでは、Auto Modeは代替CNIプラグインやネットワークポリシープラグインをサポートしないとしています（EKS User Guideの「alternate CNI plugins」と「auto networking」ページ）。upstream CiliumドキュメントにもAuto Modeのページはありません。Ciliumには通常のmanaged node groupまたはself-managed nodeを使ってください。
+EKS Auto ModeはCiliumでは動作しません。AWSのドキュメントでは、Auto Modeは代替CNIプラグインやnetwork policyプラグインをサポートしないと説明されています（EKSユーザーガイドの「alternate CNI plugins」および「auto networking」ページ）。upstreamのCiliumドキュメントにもAuto Modeのページはありません。Ciliumを使用するには、標準のmanaged node groupまたはself-managed nodeを使用してください。
 
-### 6.6 このリポジトリの公開範囲のルール
+### 6.6 このリポジトリでの公開ルール
 
-この章の構成にpublic listenerは必要ありません。VPC外のクライアントからアプリケーションへ到達させる場合は、CloudFrontのVPC originからinternal ALB／NLBへ接続してください。clustermesh-apiserver Serviceもinternalにします（14節）。
+この章でパブリックなlistenerが必要になることはありません。VPC外部のクライアントがアプリケーションにアクセスする必要がある場合は、VPC origin経由で内部ALB／NLBに接続するCloudFrontを使用してください。clustermesh-apiserver Serviceも内部向けでなければなりません（セクション14）。
 
 ## 7. アップグレードとロールバックの手順
 
 ### 7.1 ルール
 
-1. テスト対象は連続したマイナーバージョン間のアップグレードとロールバックのみです（1.19から1.20への移行とその逆）。マイナーを飛ばさないでください。
-2. まず、現在のマイナー系列の最新パッチへ上げ、すべての修正を含むロールバック先を確保してください。
-3. agent、operator、Hubble Relay、clustermesh-apiserverをすべて同じバージョンにアップグレードしてください。agentだけを更新してはいけません。
-4. L3／L4トラフィックへの影響はほぼないか、わずかです。ユーザー空間proxy（L7 policy、Ingress、Gateway API、Envoy）を経由する接続は中断され、クライアント側で再接続が必要です。各ノードではagentが戻るまで新しいポリシールールの適用が遅れます。
-5. マイナーバージョンをまたいで`helm upgrade --reuse-values`を使わないでください。新しいchartのデフォルト値が反映されず、壊れたmanifestが生成される場合があります。chartバージョンが変わらない場合（この章後半のCluster Mesh設定更新など）に限り、`--reuse-values`を使えます。
-6. `upgradeCompatibility`にはアップグレード元ではなく、最初にインストールしたマイナーを設定します。出力されるConfigMapのデフォルト値を古いものに固定します。例えば1.18より前のENI masqueradeデフォルトを復元します。
-7. Cilium 1.15以前で作成したクラスターは1.20.0／1.20.1ではなく、1.20.2以降へアップグレードしてください。
+1. 検証されているのは、連続するminor間でのアップグレードとロールバックのみです（1.19から1.20、および逆方向）。minorを飛ばさないでください。
+2. まず現在のminorの最新patchに移行してください。これにより、すべての修正を含むロールバック先が確保されます。
+3. すべてのコンポーネント（agent、operator、Hubble Relay、clustermesh-apiserver）を同じバージョンにアップグレードしてください。agentだけをアップグレードしてはいけません。
+4. L3／L4トラフィックへの影響はほとんどないか、まったくありません。ユーザー空間プロキシ（L7ポリシー、Ingress、Gateway API、Envoy）経由の接続は中断され、クライアントは再接続が必要です。新しいポリシールールは、そのノードのagentが復帰するまで適用されません。
+5. minorバージョン間のアップグレードで `helm upgrade --reuse-values` を使用してはいけません。新しいchartのデフォルト値が無視され、壊れたmanifestが生成される可能性があります。chartバージョンが変わらない場合（この章の後半にあるCluster Mesh設定のアップグレードなど）に限り、`--reuse-values` を使用できます。
+6. 最初にインストールしたminorを `upgradeCompatibility` に設定してください（アップグレード元のminorではありません）。これにより、render後のConfigMapで古いデフォルト値が固定されます。たとえば、1.18より前のENI masqueradeのデフォルト値が復元されます。
+7. 1.15以前で作成されたクラスターは、1.20.0／1.20.1ではなく1.20.2以降にアップグレードしてください。
 
 ### 7.2 手順
 
@@ -290,7 +292,7 @@ kubectl -n kube-system rollout status deploy/cilium-operator
 cilium status --wait
 ```
 
-事前チェック用Deploymentが`READY 0/1`のままの場合、新バージョンで検証に失敗する既存のCiliumNetworkPolicyが少なくとも1つあります。アップグレード前にポリシーを修正してください。
+事前確認用Deploymentが `READY 0/1` のままの場合、既存のCiliumNetworkPolicyの少なくとも1つが新バージョンでの検証に失敗しています。アップグレード前にポリシーを修正してください。
 
 ### 7.3 ロールバック
 
@@ -301,26 +303,26 @@ helm rollback cilium <REVISION> -n kube-system
 kubectl -n kube-system rollout undo daemonset/cilium
 ```
 
-新しいマイナーの機能（新しいCRやConfigMapのopt-in設定など）をすでに使った場合は、ロールバック前にそのバージョンのアップグレードノートを確認してください。ロールバックで古いmanifestは復元されますが、新バージョンが作成したオブジェクトは戻りません。
+新しいminorの機能（新しいCRやConfigMapのオプトイン）をすでに使用している場合は、ロールバックする前にそのバージョンのアップグレード時の注意事項を確認してください。ロールバックでは古いmanifestは復元されますが、新バージョンが作成したオブジェクトは復元されません。
 
 ### 7.4 CRDの扱い
 
-| CRDファミリー | インストール／更新担当 | 対応 |
+| CRDファミリー | インストール／更新するもの | 対応 |
 |---|---|---|
-| Cilium CRD（`cilium.io`） | operator／agentが起動時に登録・更新 | 特になし。ただしアップグレード後に`kubectl get crd \| grep cilium.io`で確認。1.20では`CiliumNodeConfig`の`v2alpha1`を削除したため、`cilium.io/v2`を使用 |
-| Gateway API | 手動で実施（`kubectl apply --server-side`） | 4.3節にあるバージョンを使用。先にTLSRouteをバックアップ |
-| MCS-API（`multicluster.x-k8s.io`） | `clustermesh.mcsapi.enabled=true`ならchartが担当。ただし1.19以降、`clustermesh.mcsapi.installCRDs=false`ならインストールしない | 別のcontrollerが管理する場合は`installCRDs=false`を設定 |
-| 廃止されたストレージバージョン | **[1.21 プレリリース]** operatorが自動移行 | `CiliumPodIPPool`の`v2`がストレージバージョンになります |
+| Cilium CRD（`cilium.io`） | operator／agentが起動時に登録および更新 | 特に作業は不要。ただし、アップグレード後に `kubectl get crd \| grep cilium.io` で確認してください。1.20では `CiliumNodeConfig` `v2alpha1` が削除されています。`cilium.io/v2` を使用してください |
+| Gateway API | ユーザー（手動で `kubectl apply --server-side`） | セクション4.3のバージョンに合わせてください。先にTLSRouteをバックアップしてください |
+| MCS-API（`multicluster.x-k8s.io`） | `clustermesh.mcsapi.enabled=true` の場合はchart（1.19以降は `clustermesh.mcsapi.installCRDs=false` でない場合） | 別のcontrollerが所有している場合は `installCRDs=false` を設定 |
+| 古い保存バージョン | **[1.21 pre-release]** operatorがstorage versionを自動移行 | `CiliumPodIPPool` `v2` がstorage versionになる |
 
-### 7.5 マイナーごとに確認するアップグレード作業
+### 7.5 minorごとに確認するアップグレード作業
 
-移行先マイナーの「Upgrade Notes」を必ず確認してください。前述のうち問題になりやすい項目: ENI masqueradeのデフォルトと`ec2:DescribeRouteTables`（1.18）、service-accountラベル追加によるidentityラベルの入れ替わり（1.18）、`policy-default-local-cluster`がtrueに変更（1.19、13節参照）、相互認証がデフォルトで無効（1.19）、オプションおよびKafka／proxylibの削除（1.20）、`bpf.tproxy`とnetkitの併用、NodePortのクライアント側ロードバランシング（1.20）、`authMode=cluster`のデフォルト化と`kvstoremesh.enabled`値の削除（1.21プレリリース）。
+アップグレード先minorの「Upgrade Notes」を必ず確認してください。上記のうち、特に問題になりやすい項目: ENI masqueradeのデフォルト値と `ec2:DescribeRouteTables`（1.18）；service-accountラベル追加によるidentityラベルの入れ替わり（1.18）；`policy-default-local-cluster` がtrueに変更（1.19、セクション13を参照）；相互認証がデフォルトで無効（1.19）；オプションの削除、およびKafka／proxylibの削除（1.20）；`bpf.tproxy` とnetkitの組み合わせ、およびNodePortでのクライアント側ロードバランシング（1.20）；`authMode=cluster` がデフォルトになり、`kvstoremesh.enabled` valueが削除（1.21 pre-release）。
 
-## 8. Day 2の設定
+## 8. Day-2設定
 
 ### 8.1 ConfigMapドリフト検出
 
-多くのオプションはagentの再起動後にのみ有効になります。`helm upgrade`または`cilium config set`で`cilium-config` ConfigMapを編集すると、実行中のagentとConfigMapの設定が異なる場合があります。ドリフト検出を使うと、その状態を確認できます。1.20.0で標準搭載され、1.18.xと1.19.xのパッチリリースにもバックポートされました（v1.18.14とv1.19.8のchartにはありますが、v1.18.0とv1.19.0のchartにはありません）。
+多くのオプションはagentの再起動後にのみ有効になります。`cilium-config` ConfigMapを編集した後（`helm upgrade` または `cilium config set` 経由）、実行中のagentとConfigMapの内容が異なる場合があります。ドリフト検出を使うと、その差異を確認できます。1.20.0でネイティブ実装され、1.18.xおよび1.19.xのパッチリリースにもバックポートされました（v1.18.14とv1.19.8のchartには含まれていますが、v1.18.0やv1.19.0には含まれていません）。
 
 ```yaml
 configDriftDetection:
@@ -329,13 +331,13 @@ configDriftDetection:
   ignoredKeys: []      # for example ["devices"] for keys that are intentionally different
 ```
 
-キーごとに不一致を示す警告をagentログへ出力し、ゲージ`cilium_drift_checker_config_delta`を公開します。値が`0`なら同期済み、0より大きければagentは現在のConfigMapを適用しておらず、再起動が必要です。ロールアウト時間を超えて`cilium_drift_checker_config_delta > 0`が続く場合にアラートを出してください。
+agentは不一致のkeyごとに警告をログに出力し、ゲージ `cilium_drift_checker_config_delta` を公開します。`0` は同期済み、0より大きい値はagentが現在のConfigMapを適用しておらず、再起動が必要であることを示します。`cilium_drift_checker_config_delta > 0` がロールアウト時間より長く続いた場合にalertを出してください。
 
-`cilium config set <key> <value>`はConfigMapを編集し、デフォルトでagentを再起動します。再起動を保留してドリフトゲージに変更待ちを表示するには、`--restart=false`を指定してください。
+`cilium config set <key> <value>` はConfigMapを編集し、デフォルトでagentを再起動します。再起動を保留し、driftゲージで変更の保留状態を確認するには、`--restart=false` を指定してください。
 
-### 8.2 CiliumNodeConfig（ノード単位の上書き）
+### 8.2 CiliumNodeConfig（ノードごとのオーバーライド）
 
-`CiliumNodeConfig`（`apiVersion: cilium.io/v2`、namespace `kube-system`）は、`spec.nodeSelector`に一致するノードのConfigMap／agentキーを上書きします（空のselector `{}`は全ノードに一致）。変更を反映するにはagent Podを再作成するか、ノードを再起動する必要があります。`v2alpha1`は1.20で削除されました。
+`CiliumNodeConfig`（`apiVersion: cilium.io/v2`、namespace `kube-system`）は、`spec.nodeSelector` に一致するノード上のConfigMap／agent keyをオーバーライドします（空のselector `{}` はすべてのノードに一致します）。変更を適用するにはagent Podを再作成するか、ノードを再起動する必要があります。`v2alpha1` は1.20で削除されました。
 
 ```yaml
 apiVersion: cilium.io/v2
@@ -351,26 +353,26 @@ spec:
     bpf-lb-acceleration: native
 ```
 
-典型的な用途は、対応ハードウェアを持つノードだけでXDPやIPv6 BIG TCPを有効にすること、kube-proxy replacementを段階的に展開することです。後者では、移行対象ノードに`io.cilium.migration/kube-proxy-replacement=true`ラベルを付け、kube-proxy DaemonSetをそのラベルの`NotIn` affinityでpatchし、CiliumNodeConfigに`kube-proxy-replacement: "true"`を設定したうえで、ノードごとにagent Podを削除します。kube-proxyを停止する前に`k8sServiceHost`と`k8sServicePort`を設定してください。
+代表的な用途: 適切なハードウェアを備えたノードだけでXDPまたはIPv6 BIG TCPを有効にすること、kube-proxy replacementを段階的にロールアウトすること（移行対象ノードに `io.cilium.migration/kube-proxy-replacement=true` のラベルを付け、kube-proxy DaemonSetにそのラベルを対象とする `NotIn` affinityを設定し、CiliumNodeConfigで `kube-proxy-replacement: "true"` を設定し、ノードごとにagent Podを削除）。kube-proxyを停止する前に `k8sServiceHost` と `k8sServicePort` が設定済みでなければなりません。
 
-### 8.3 KVStoreからCRDへのidentity移行（Double Write、ベータ）
+### 8.3 KVStoreからCRDへのidentity移行（「Double Write」、beta）
 
-1.17で導入され、1.20.2と1.21 pre.3でもベータです。割り当てモードはagentオプション`--identity-allocation-mode`で、Helm値`identityAllocationMode`を使って設定します（chartではConfigMapキー`identity-allocation-mode`として出力）。
+1.17で導入され、1.20.2および1.21 pre.3でもbetaのままです。割り当てモードはagentオプション `--identity-allocation-mode` で、Helm valueの `identityAllocationMode` を通じて設定します（chartでは `identity-allocation-mode` ConfigMap keyとして出力されます）。
 
-| 手順 | モード | ロールアウト順序 | 正とするデータ |
+| ステップ | モード | ロールアウト順序 | 正本 |
 |---|---|---|---|
 | 0 | `kvstore` | | KVStore |
-| 1 | `doublewrite-readkvstore` | operator、次にagent | KVStore（identityもCRDへ書き込むが、CRDは参照しない） |
-| 2 | `doublewrite-readcrd` | operator、次にagent | CRD（迅速なロールバック用にKVStoreにも書き込む） |
-| 3 | `crd` | agent、次にoperator | CRDのみ。KVStoreを廃止可能 |
+| 1 | `doublewrite-readkvstore` | operator、次にagent | KVStore（identityはCRDにも書き込まれるが、使用されない） |
+| 2 | `doublewrite-readcrd` | operator、次にagent | CRD（ロールバックを迅速に行えるよう、KVStoreにも引き続き書き込む） |
+| 3 | `crd` | agent、次にoperator | CRDのみ。KVStoreは廃止可能 |
 
-各段階の間でデータが収束するのを待ちます。operatorは`cilium_operator` namespaceにゲージを公開します。upstreamのupgradeページには古い名前`cilium_operator_identity_*_count`がまだ載っていますが、v1.20.2の`operator/doublewrite/metrics.go`では`doublewrite_crd_identities`、`doublewrite_kvstore_identities`、`doublewrite_crd_only_identities`、`doublewrite_kvstore_only_identities`を登録しており、`cilium_operator_doublewrite_*`として表示されます。使用バージョンでの正確な名前は、operatorのmetrics portへ`curl`して確認してください。KVStoreとCRDのガベージコレクションは実行時刻が異なるため、一時的な差は正常です（`--identity-gc-interval`、`--identity-heartbeat-timeout`）。逆方向（CRDからKVStore）への移行は手順を逆に繰り返します。初期状態からの復旧: agentが`crd`モードで動いていない状態で`kubectl delete ciliumid --all`を実行します。
+ステップ間では収束を待ってください。operatorは `cilium_operator` namespaceにゲージを公開します。upstreamのアップグレードページには古い名前 `cilium_operator_identity_*_count` が記載されていますが、v1.20.2の `operator/doublewrite/metrics.go` のコードでは `doublewrite_crd_identities`、`doublewrite_kvstore_identities`、`doublewrite_crd_only_identities`、`doublewrite_kvstore_only_identities` が登録され、`cilium_operator_doublewrite_*` として表示されます。使用中のバージョンにおける正確な名前は、operatorのmetrics portに対する `curl` で確認してください。KVStoreとCRDのガベージコレクションは異なるタイミングで実行されるため（`--identity-gc-interval`、`--identity-heartbeat-timeout`）、一時的な差異は正常です。逆方向の移行（CRDからKVStore）は、手順を逆順に繰り返すことで実行できます。クリーンな状態からの復旧: `crd` モードでagentを実行していない状態で `kubectl delete ciliumid --all` を実行します。
 
-単発の`cilium-dbg preflight migrate-identity`ツールは1.20.2で制約付き（identity churnが許されず、簡単にロールバックできない）として記載され、1.21プレリリースでは非推奨です。Double Writeを使ってください。
+一度だけ実行する `cilium-dbg preflight migrate-identity` ツールは1.20.2のドキュメントに記載されていますが、identityの入れ替わりが許されないこと、簡単にロールバックできないことなどの制限があります。1.21 pre-releaseでは非推奨となっているため、Double Writeを使用してください。
 
 ## 9. Cluster Meshのアーキテクチャ
 
-Cluster Meshは複数のKubernetesクラスターのコントロールプレーンを接続し、identity、endpoint、node、Serviceを共有します。一方、Podトラフィックはgatewayやproxyを介さず、ノード間を直接流れます。
+Cluster Meshは、複数のKubernetesクラスターのコントロールプレーンを接続し、identity、endpoint、node、Serviceを共有します。一方、Podトラフィックはgatewayやproxyを介さず、ノード間を直接流れます。
 
 ```
  Cluster 1                                         Cluster 2
@@ -392,17 +394,17 @@ Cluster Meshは複数のKubernetesクラスターのコントロールプレー�
                └──────── Pod -> Pod, node to node (VXLAN/Geneve or native) ───────┘
 ```
 
-構成要素（v1.20.2の`intro.rst`、`values.yaml`）:
+コンポーネント（v1.20.2 `intro.rst`、`values.yaml`）:
 
-- **clustermesh-apiserver**は3つのコンテナを含むDeploymentです。`etcd`は永続ストレージを使わない単一の組み込みインスタンスです。起動時にKubernetes API serverから状態を再構築し、mTLSで公開されます。`apiserver`はローカルのCiliumとKubernetesの状態（node、endpoint、identity、Service）をそのetcdに同期します（`etcdQPS: 50`）。`kvstoremesh`は各リモートクラスターの状態をローカルetcdキャッシュに取り込みます（`etcdQPS: 100`）。
-- **KVStoreMesh**: agentはローカルキャッシュからのみリモート状態を読み取るため、それぞれのagentがすべてのリモートetcdへ個別に接続する必要はありません。1.16からデフォルトで有効です。`clustermesh.apiserver.kvstoremesh.enabled`値は1.18で非推奨になり、**[1.21プレリリース]では無条件に有効となり**、値も削除されます。
-- **レプリカ**: `clustermesh.apiserver.replicas`のデフォルトは1です。各レプリカはそれぞれetcdクラスターを実行し、リモートクライアントはService経由で接続先を選びます。`service.enableSessionAffinity`（デフォルト`HAOnly`、ほかに`Always`、`Never`）は、再接続時に全状態を再同期する頻度を減らします。`podDisruptionBudget`はデフォルトで無効です。
-- **KVStoreモード**: Ciliumがすでに外部etcdをidentity／状態ストアとして利用している場合、Cluster Meshでも再利用できます（`clustermesh.apiserver.kvstoremesh.kvstoreMode: external`）。`external`と`crd` identity割り当てモードは併用できません。
-- **単一の信頼ドメイン**（v1.20.2 `intro.rst`）: 侵害されたクラスターから他のクラスターへ不正な状態を伝播されるおそれがあります。相互に信頼し、同等のセキュリティ態勢を持つクラスターだけを接続してください。
+- **clustermesh-apiserver** は3つのコンテナを持つDeploymentです。`etcd` は永続ストレージを持たない単一の組み込みインスタンスです。状態は起動時にKubernetes API serverから再構築され、mTLS経由で公開されます。`apiserver` はローカルのCiliumおよびKubernetesの状態（node、endpoint、identity、Service）をそのetcdに同期します（`etcdQPS: 50`）。`kvstoremesh` は各リモートクラスターの状態をローカルetcdのキャッシュに取り込みます（`etcdQPS: 100`）。
+- **KVStoreMesh**: agentはリモートの状態をローカルキャッシュからのみ読み取るため、agentごとにすべてのリモートetcdへの接続を開く必要はありません。1.16以降デフォルトで有効です。`clustermesh.apiserver.kvstoremesh.enabled` valueは1.18で非推奨になり、**[1.21 pre-release]** では常時有効となってvalueが削除されます。
+- **レプリカ**: `clustermesh.apiserver.replicas` のデフォルトは1です。各レプリカは独自のetcdクラスターを実行し、リモートクライアントはServiceを通じていずれか1つを選択します。`service.enableSessionAffinity`（デフォルトは `HAOnly`、選択肢は `Always`、`Never`）によって、再接続後に全面的な再同期が発生する頻度を下げられます。`podDisruptionBudget` はデフォルトで無効です。
+- **KVStoreモード**: Ciliumがidentity／state storeとして外部etcdをすでに使用している場合、Cluster Meshで再利用できます（`clustermesh.apiserver.kvstoremesh.kvstoreMode: external`）。`external` は `crd` identity割り当てモードと併用できません。
+- **単一の信頼ドメイン**（1.20.2 `intro.rst`）: 侵害されたクラスターが他のクラスターに不正な状態を広げる可能性があります。相互に信頼でき、セキュリティ態勢が同等のクラスターのみを接続してください。
 
 ### 9.1 データパス
 
-リモートPodはローカルipcacheに登録され、トンネルendpointとしてリモートノードが指定されます（overlayの場合）。ネイティブルーティングではunderlayによってルーティングされます。identityにはcluster IDが含まれるため、クラスター1でクラスター2のPodからのトラフィックを判定するポリシーは、リモートPodの数値identityを使い、gatewayなしで機能します。このためPod CIDRの重複を避け、node IP間の接続性を確保することが必須です。
+リモートPodは、ローカルのipcacheにリモートノードをトンネルendpointとして登録する形（overlay）、またはunderlayによるルーティングとして反映されます（ネイティブルーティング）。identityにはcluster IDが含まれるため、クラスター1でクラスター2のPodからのトラフィックに対するポリシー判定を行う際、リモートPodの数値identityが使われ、gatewayなしで機能します。そのため、Pod CIDRが重複せず、ノードIP間で接続できることが必須です。
 
 ## 10. Cluster Meshの設定
 
@@ -410,46 +412,46 @@ Cluster Meshは複数のKubernetesクラスターのコントロールプレー�
 
 | 要件 | 詳細 |
 |---|---|
-| データパスモードを統一 | すべてのクラスターをoverlay、またはすべてをネイティブルーティングにする |
-| Ciliumのマイナーバージョン差 | 最大1つ |
-| 一意で重複しないPod CIDR | 全クラスターの全ノードで重複を避ける |
-| ノード間の到達性 | 各ノードのInternalIPを利用（peering、TGW、VPN） |
-| ファイアウォール | TCP 2379（clustermesh-apiserver）、TCP 4240とICMP（health）、UDP 8472／6081（トンネル）、UDP 51871（WireGuard） |
-| ネイティブルーティングのみ | `ipv4NativeRoutingCIDR`に全クラスターのPod CIDRが含まれること（例: `10.0.0.0/8`）。Podが全ポートでクラスター間ルーティング可能なこと |
+| 同じデータパスモード | すべてのクラスターがoverlay、またはすべてがネイティブルーティング |
+| Cilium minorの差 | 1つ以内 |
+| 一意で重複しないPod CIDR | すべてのクラスターの全ノード間で重複しないこと |
+| ノード間の到達性 | 各ノードのInternalIPを使用（peering、TGW、またはVPN） |
+| ファイアウォール | TCP 2379（clustermesh-apiserver）、TCP 4240およびICMP（health）、UDP 8472／6081（トンネル）、UDP 51871（WireGuard） |
+| ネイティブルーティングのみ | `ipv4NativeRoutingCIDR` が各クラスターのPod CIDRをすべて包含（例: `10.0.0.0/8`）し、すべてのポートでPod間をクラスター横断でルーティングできること |
 
 ### 10.2 クラスター名とID
 
 | 設定 | ルール |
 |---|---|
-| `cluster.name` | 最大32文字。正規表現は`^([a-z0-9][-a-z0-9]*)?[a-z0-9]$`（`pkg/clustermesh/types/types.go`）。クラスターごとに一意にする。IDが0以外の場合、`default`は使えません |
-| `cluster.id` | デフォルトでは1～255。0は未設定を表し、予約済みです。`maxConnectedClusters: 511`の場合は511まで拡張。**ENIモードとaws-cni chaining**: `extraConfig.allow-unsafe-policy-skb-usage=true`を設定しない限り、chartは128～255（`maxConnectedClusters: 511`の場合は384～511）のIDを拒否します（`templates/validate.yaml:160-168`、cilium/cilium#21330）。EKSのENIモードでは128未満を使用してください |
-| `clustermesh.maxConnectedClusters` | `255`（デフォルト）または`511`。すべてのクラスターで同じ値にし、インストール時に設定 |
+| `cluster.name` | 最大32文字。正規表現は `^([a-z0-9][-a-z0-9]*)?[a-z0-9]$`（`pkg/clustermesh/types/types.go`）。クラスターごとに一意であること。IDが0以外の場合、`default` は使用不可 |
+| `cluster.id` | デフォルトでは1～255。0は未設定を意味し、予約済み。`maxConnectedClusters: 511` の場合は範囲が511まで拡張される。**ENIモードおよびaws-cni chaining**: `extraConfig.allow-unsafe-policy-skb-usage=true` を指定しない限り、chartはID 128～255（`maxConnectedClusters: 511` の場合は384～511も）を拒否します（`templates/validate.yaml:160-168`、cilium/cilium#21330）。ENIモードのEKSでは128未満のIDを使用してください |
+| `clustermesh.maxConnectedClusters` | `255`（デフォルト）または `511`。全クラスターで同じ値にし、インストール時にのみ設定 |
 
-トレードオフ: cluster IDは数値identityのビットを使用します。255クラスターの場合、クラスター内identityの最大数は65535です。511クラスターでは32767に減ります。稼働中のクラスターで`maxConnectedClusters`を変更すると、接続が中断したりポリシー判定を誤ったりする可能性があります。`values.yaml`の`cluster.id`コメントは現在も1～255と記載されており、511の場合には古い情報です。稼働中にクラスター名やIDを変える場合、identityにcluster IDが埋め込まれているため、すべてのワークロードを再起動する必要があります。
+トレードオフ: cluster IDは数値identityのビットを占有します。クラスター数が255の場合、クラスター内identityの最大数は65535です。511の場合は32767に減少します。稼働中のクラスターで `maxConnectedClusters` を変更すると、接続が中断され、ポリシーが誤って適用される可能性があります。`values.yaml` の `cluster.id` にあるコメントには引き続き1～255と記載されていますが、511の場合には古い情報です。稼働中のクラスターでクラスター名またはIDを変更するには、identityにcluster IDが埋め込まれているため、すべてのワークロードを再起動する必要があります。
 
 ### 10.3 TLSとauthMode
 
 | 値 | 意味 |
 |---|---|
-| `clustermesh.apiserver.tls.auto.method` | `helm`（証明書は`helm upgrade`時のみ更新されるため、少なくとも年1回アップグレード）、`cronJob`（デフォルトスケジュール`0 0 1 */4 *`、4か月ごと）、`certmanager` |
+| `clustermesh.apiserver.tls.auto.method` | `helm`（証明書は `helm upgrade` 時にのみ更新されるため、少なくとも毎年upgradeが必要）、`cronJob`（デフォルトスケジュール `0 0 1 */4 *`、4か月ごと）、`certmanager` |
 | `tls.auto.certValidityDuration` | `365`日 |
-| 共有CA | すべてのクラスターで同じCAを使う。Cluster Mesh有効化前に`cilium-ca` Secretを他クラスターへコピーするか、`tls.caBundle`を設定 |
-| ユーザー指定証明書 | Secretは`clustermesh-apiserver-{server,admin,remote,local}-cert`。CN: serverは`clustermesh-apiserver.<ns>.svc`（SANは`*.mesh.cilium.io`、`127.0.0.1`、`::1`、追加DNS名）、adminは`admin-<cluster>`、localは`local-<cluster>`、remoteは`remote`（1.20）または`remote-<cluster-name>`（`cluster`モード） |
+| 共有CA | すべてのクラスターで同じCAを共有する必要があります。有効化する前に `cilium-ca` Secretを他のクラスターにコピーするか、`tls.caBundle` を設定してください |
+| ユーザー提供の証明書 | Secret `clustermesh-apiserver-{server,admin,remote,local}-cert`。CN: serverは `clustermesh-apiserver.<ns>.svc`（SANは `*.mesh.cilium.io`、`127.0.0.1`、`::1`、追加DNS名）、adminは `admin-<cluster>`、localは `local-<cluster>`、remoteは `remote`（1.20）または `remote-<cluster-name>`（`cluster`モード） |
 
-`authMode`は、各クラスターがリモートclustermesh-apiserverに接続する際に使うetcdユーザーを制御します。
+`authMode` は、リモートclustermesh-apiserverへの接続時に各クラスターが使用するetcdユーザーを制御します。
 
 | authMode | 動作 | デフォルトのバージョン |
 |---|---|---|
-| `legacy` | すべてのクラスターがユーザー`remote`を使う | 1.17、1.18（`values.yaml`: v1.17.18の3416行、v1.18.14の3634行） |
-| `migration` | クラスターごとのユーザーを作成するが、認証には引き続き`remote`を使う。停止せず`legacy`から`cluster`へ移行するために必要 | 1.19、1.20 |
-| `cluster` | 各クラスターが`remote-<cluster-name>`として認証。同じCAを共有する場合に意味がある | **[1.21プレリリース]** |
-| `cluster-strict` | **[1.21プレリリース]** 共有`remote`ユーザーなしで`cluster`と同様に動作。すべてのクラスターが`cluster`を使ってから有効化 | - |
+| `legacy` | 全クラスターがユーザー `remote` を使用 | 1.17、1.18（`values.yaml`: v1.17.18の3416行目、v1.18.14の3634行目） |
+| `migration` | クラスターごとのユーザーを作成するが、認証では引き続き `remote` を使用。中断なくlegacyからclusterへ移行する場合、またはその逆方向へ移行する場合に必要 | 1.19、1.20 |
+| `cluster` | 各クラスターは `remote-<cluster-name>` として認証。CAを共有する場合にのみ意味がある | **[1.21 pre-release]** |
+| `cluster-strict` | **[1.21 pre-release]** `cluster` と同様だが、共有の `remote` ユーザーは使わない。すべてのクラスターが `cluster` を使用してから有効化すること | - |
 
-1.21での対応: `clustermesh.useAPIServer=true`かつ`tls.auto.enabled=false`の場合、remote証明書をCN `remote-<cluster-name>`で再発行するか、`authMode`を`migration`または`legacy`に戻します。自動証明書を使っていれば移行は透過的に行われる見込みです。`clustermesh.config.enabled=false`の場合は、`clustermesh-remote-users` ConfigMapを自分で作成する必要があります（1.19の注意点）。証明書の有効期間の変更: 1.19で生成方式を改訂し、CronJobをHelm hookではなくしました。1.20ではデフォルトの有効期間は1年で、4か月ごとに再生成され、CAの有効期間がleaf以上であることを検証します。また1.20で`clustermesh.apiserver.tls.server.{extraDnsNames,extraIpAddresses}`キーは`clustermesh.apiserver.tls.auto.server.*`へ移動しました。
+1.21での対応: `clustermesh.useAPIServer=true` かつ `tls.auto.enabled=false` の場合、CNが `remote-<cluster-name>` のリモート証明書を再発行するか、`authMode` を `migration` または `legacy` に戻してください。自動証明書を使う場合、移行は透過的に行われる見込みです。`clustermesh.config.enabled=false` の場合は、`clustermesh-remote-users` ConfigMapを自分で作成する必要があります（1.19の注意事項）。証明書の有効期間に関する変更: 1.19では生成処理を再設計（CronJobはHelm hookではなくなった）；1.20では有効期間がデフォルトで1年となり4か月ごとに再生成され、CAの有効期間がleafの有効期間以上であることを強制；1.20のkey `clustermesh.apiserver.tls.server.{extraDnsNames,extraIpAddresses}` は `clustermesh.apiserver.tls.auto.server.*` に移動。
 
-### 10.4 Helmの設定
+### 10.4 Helmによる設定
 
-クラスターごとのvalues（upstream設定ガイドと同じ形式。internal LBのannotationはAWS Load Balancer Controller標準のscheme annotationです。chartのコメントにも記載があるかは確認していません）:
+クラスターごとのvalues（upstreamの設定ガイドにある構成例。内部LB annotationはAWS Load Balancer Controllerの標準scheme annotationです。chartのコメントに記載されているかは未検証です）。
 
 ```yaml
 # cluster1.yaml
@@ -487,7 +489,7 @@ clustermesh:
         port: 2379
 ```
 
-先にCAをコピーし、インストール済みと同じchartバージョンで適用してください（upstreamガイドと同様に、この場合は`--reuse-values`を使えます）。
+まずCAをコピーしてから、インストール済みと同じchartバージョンを適用します（upstreamガイドのように、このケースでは `--reuse-values` を使用できます）。
 
 ```bash
 helm upgrade cilium oci://quay.io/cilium/charts/cilium --version 1.20.2 -n kube-system \
@@ -500,11 +502,11 @@ helm upgrade cilium oci://quay.io/cilium/charts/cilium --version 1.20.2 -n kube-
   --kube-context $CLUSTER2 --reuse-values -f clusters.yaml -f cluster2.yaml
 ```
 
-Service公開: `clustermesh.apiserver.service.type`のデフォルトは`NodePort`（`nodePort: 32379`）です。upstreamは安定したアドレスを得るため`LoadBalancer`を推奨しています。`NodePort`では安定したnode IPが必要です。`ClusterIP`の場合はClusterIP間をクラスター間でルーティング可能にします。AWSでは`service.beta.kubernetes.io/aws-load-balancer-scheme: internal`（およびpeer VPC CIDRに限定した`loadBalancerSourceRanges`）を必ず使うか、peering／TGW経由でNodePort／ClusterIPを使います。このコントロールプレーンをinternet-facing LBで公開すると、このリポジトリのポリシーに違反し、meshの信頼ドメインを露出します。peerクラスターのnode security groupまたはプライベートCIDRからのみTCP 2379を許可するsecurity groupも併用してください。
+Serviceの公開: `clustermesh.apiserver.service.type` のデフォルトは `NodePort`（`nodePort: 32379`）です。upstreamでは安定したアドレスを得るために `LoadBalancer` を推奨しています。`NodePort` には安定したノードIPが必要で、`ClusterIP` にはクラスター間でルーティング可能なClusterIPが必要です。AWSでは常に `service.beta.kubernetes.io/aws-load-balancer-scheme: internal`（およびpeer VPC CIDRに限定した `loadBalancerSourceRanges`）を使用するか、peering／TGW経由でNodePort／ClusterIPを使ってください。このコントロールプレーンにinternet-facing LBを使うことは、このリポジトリのポリシーに反し、meshの信頼ドメインを公開します。TCP 2379をpeerクラスターのnode security groupまたはプライベートCIDRからのみ許可するセキュリティグループを併用してください。
 
-部分的なmeshを構成する場合は、各クラスターの`clusters` mapに接続対象のクラスターだけを指定します。クラスターごとの静的な`ips`にも対応しています。**[1.21プレリリース]では**、静的IPを変更してもPodは再起動しなくなり、`clustermesh.apiserver.service.port`も設定可能です。
+部分的なmesh: 各クラスターに、接続対象のクラスターのみを含む `clusters` mapを設定してください。クラスターごとに静的な `ips` も指定できます。**[1.21 pre-release]** 静的IPを変更してもPodは再起動しなくなり、`clustermesh.apiserver.service.port` を設定可能です。
 
-CLIでの代替方法（Helmのラッパー。ラボで便利）:
+CLIによる代替方法（Helmをラップした、ラボに便利な方法）:
 
 ```bash
 cilium install --set cluster.name=$CLUSTER1 --set cluster.id=1 --context $CLUSTER1
@@ -516,24 +518,24 @@ cilium clustermesh status --context $CLUSTER1 --wait
 cilium connectivity test --context $CLUSTER1 --multi-cluster $CLUSTER2
 ```
 
-### 10.5 namespace: `defaultGlobalNamespace`
+### 10.5 Namespace: `defaultGlobalNamespace`
 
-`clustermesh.defaultGlobalNamespace`（デフォルト`true`。1.20.2 chartにはありますが、1.19.8 chartにはありません）は、namespace内のCiliumEndpoints、CiliumIdentities、Serviceをエクスポートするか制御します。`clustermesh.cilium.io/global: "true"`または`"false"`をnamespaceにannotation付与して上書きできます。クラスター間接続とポリシーには、送信元と送信先の両namespaceをglobalにする必要があります。Global Serviceはglobal namespace内に置き、Service annotationも付与してください。デフォルトを`false`にすると、クラスター間で同期する状態を減らし、スケーラビリティを高められます。
+`clustermesh.defaultGlobalNamespace`（デフォルトは `true`。1.20.2のchartにはありますが、1.19.8のchartにはありません）は、namespaceのCiliumEndpoints、CiliumIdentities、Serviceをエクスポートするかどうかを制御します。namespaceに `clustermesh.cilium.io/global: "true"` または `"false"` をannotationとして付けると、この設定を上書きできます。クラスター間の接続とポリシーには、送信元と送信先の両方のnamespaceがglobalである必要があります。また、Global Serviceはglobal namespaceに置き、Service annotationを付ける必要があります。デフォルトを `false` に設定するとクラスター間で同期される状態が少なくなり、スケーラビリティの向上に役立ちます。
 
-### 10.6 データの古さ: `cacheTTL`
+### 10.6 古いデータの扱い: `cacheTTL`
 
-`clustermesh.cacheTTL`のデフォルトは`"0s"`です。接続が切れたリモートクラスターのキャッシュデータは失効しません。接続が指定した時間内（例: `"15m"`）に復旧しなければ古いリモートデータを破棄するよう、期間を設定してください。
+`clustermesh.cacheTTL` のデフォルトは `"0s"` です。切断されたリモートクラスターのキャッシュデータは失効しません。指定時間内に接続が回復しない場合に古いリモートデータを破棄するには、期間（例: `"15m"`）を設定してください。
 
-## 11. Global Service、アフィニティ、EndpointSlice同期
+## 11. Global Service、affinity、EndpointSlice同期
 
-Global Serviceは、各クラスターで同じService名とnamespaceを使い、`service.cilium.io/global: "true"` annotationを付与します。すべてのクラスターのbackendが統合されます。
+Global Serviceは、各クラスターで同じService名とnamespaceを使用し、`service.cilium.io/global: "true"` annotationを付けます。すべてのクラスターのバックエンドが統合されます。
 
 | Annotation | 効果 |
 |---|---|
-| `service.cilium.io/global: "true"` | Serviceをglobalにする。いずれかのクラスターで省略またはfalseにすると、そのクラスターのServiceはローカルにとどまる |
-| `service.cilium.io/shared: "false"` | このクラスターのbackendをエクスポートしないが、リモートbackendは利用。両側でglobalかつsharedが有効なら各クラスターからローカルとリモートの両方が見える。`shared: "false"`のクラスターは何もエクスポートしない |
-| `service.cilium.io/affinity: none\|local\|remote` | `local`: 正常なローカルbackendを使い、すべて利用不可の場合のみリモートへ切り替え。`remote`は逆。`none`（デフォルト）は優先設定なし |
-| `service.cilium.io/global-sync-endpoint-slices: "true"` | **ベータ**。他のcontrollerからも見えるようにリモートbackendのEndpointSliceも作成。Helmの`clustermesh.enableEndpointSliceSynchronization=true`とoperator再起動が必要。headless Global Serviceではデフォルトで有効 |
+| `service.cilium.io/global: "true"` | Serviceをglobalにする。いずれかのクラスターでこのannotationを省略するかfalseに設定すると、そのクラスターのServiceはlocalのまま |
+| `service.cilium.io/shared: "false"` | このクラスターのバックエンドはエクスポートせず、リモートのバックエンドは引き続き利用する。両側でglobalかつsharedが有効なら、各クラスターはローカルとリモートの両方を参照する。`shared: "false"` のクラスターは何もエクスポートしない |
+| `service.cilium.io/affinity: none\|local\|remote` | `local`: 健全なローカルバックエンドを使い、ローカルがすべて利用不可の場合にのみリモートへフォールバック。`remote` は逆。`none`（デフォルト）は優先なし |
+| `service.cilium.io/global-sync-endpoint-slices: "true"` | **Beta。** リモートバックエンドのEndpointSliceも作成し、サードパーティcontrollerから参照できるようにする。Helmの `clustermesh.enableEndpointSliceSynchronization=true` とoperatorの再起動が必要。headless Global Serviceではデフォルトで有効 |
 
 ```yaml
 apiVersion: v1
@@ -551,18 +553,18 @@ spec:
     name: rebel-base
 ```
 
-`cilium-dbg service list --clustermesh-affinity`でアフィニティを確認できます（優先backendには`(preferred)`が付きます）。制約: Global NodePortとhost-networkクライアントがリモートbackendへロードバランスするには、kube-proxy replacement（または`socketLB.enabled=true`かつ`socketLB.hostNamespaceOnly=true`）が必要です。Cilium ingress controllerはEndpointSlice同期なしでmesh内で動作しますが、他のingress controllerでは同期が必要な場合があります。1.19で追加されたメトリクスは`cilium_agent_clustermesh_remote_cluster_endpoints`です。
+`cilium-dbg service list --clustermesh-affinity` でaffinityを確認します（優先バックエンドには `(preferred)` と表示されます）。制限事項: Global NodePortおよびhost-networkクライアントがリモートバックエンドにロードバランシングできるのは、kube-proxy replacementを使う場合（または `socketLB.enabled=true` かつ `socketLB.hostNamespaceOnly=true` の場合）のみです。Cilium ingress controllerはEndpointSlice同期なしでもmesh内で動作しますが、他のingress controllerでは同期が必要になる場合があります。1.19で追加されたメトリクス: `cilium_agent_clustermesh_remote_cluster_endpoints`。
 
-## 12. MCS-API（マルチクラスターサービス）
+## 12. MCS-API（Multi-Cluster Services）
 
-MCS-APIはKubernetes SIG-MulticlusterのAPIです。`ServiceExport`でServiceを公開し、各クラスターにDNS名`<svc>.<ns>.svc.clusterset.local`を持つ`ServiceImport`が作成されます。CiliumはGlobal Serviceの仕組みを再利用する`derived-<hash>`という派生Serviceとしてimportを実装しているため、2つの方式は併用できます。
+MCS-APIはKubernetes SIG-Multicluster APIです。`ServiceExport` でServiceを公開すると、各クラスターにDNS名 `<svc>.<ns>.svc.clusterset.local` の `ServiceImport` が作成されます。Ciliumは、Global Servicesの仕組みを再利用する派生Service `derived-<hash>` としてimportを実装するため、両方の仕組みは併用できます。
 
 | 項目 | 値 |
 |---|---|
-| 成熟度 | 1.19ではベータ（CRDは`multicluster.x-k8s.io/v1alpha1`）。1.20で安定版（`v1beta1`。`v1alpha1`も引き続きサポート） |
-| 有効化 | `clustermesh.mcsapi.enabled=true`（削除された`clustermesh.enableMCSAPISupport`を置き換え） |
-| CRD | chartがインストール（`clustermesh.mcsapi.installCRDs`、デフォルトtrue） |
-| CoreDNS | `clustermesh.mcsapi.corednsAutoConfigure.enabled`を使用（CoreDNS >= 1.12.2が必要。Kubernetes >= 1.35のデフォルト）。手動設定: `serviceimports`のlist／watch権限を持つClusterRole `coredns-mcsapi`と、CoreDNSの`multicluster clusterset.local` plugin |
+| 成熟度 | 1.19ではbeta（CRDは `multicluster.x-k8s.io/v1alpha1`）。1.20ではstable（`v1beta1`。`v1alpha1`も引き続きサポート） |
+| 有効化 | `clustermesh.mcsapi.enabled=true`（削除された `clustermesh.enableMCSAPISupport` を置き換える設定） |
+| CRD | chartがインストール（`clustermesh.mcsapi.installCRDs`、デフォルトはtrue） |
+| CoreDNS | `clustermesh.mcsapi.corednsAutoConfigure.enabled`（CoreDNS >= 1.12.2が必要。Kubernetes >= 1.35ではデフォルト）。手動で設定する場合: ClusterRole `coredns-mcsapi`（`serviceimports` のlist／watch）と、CoreDNSの `multicluster clusterset.local` plugin |
 | Namespace | Serviceのnamespaceがすべてのクラスターに存在すること |
 
 ```yaml
@@ -577,12 +579,12 @@ spec:
     service.cilium.io/affinity: local
 ```
 
-export間で調整されるプロパティ: SessionAffinity、Ports（union）、Type（ClusterSetIPまたはHeadless）、InternalTrafficPolicy、TrafficDistribution、label／annotation。競合時、Ciliumは`ServiceExport`のstatusに競合conditionを設定し、作成日時の古い順に解決します。この解決に頼らず、競合を修正してください。クラスターごとに別のDNS名を使う方法には対応していません。`mysvc-eu`と`mysvc-us`を個別にexportしてください。StatefulSet Podのhostnameは`<hostname>.<cluster>.<svc>.<ns>.svc.clusterset.local`として解決されます。Gateway APIでは`ServiceImport`を`backendRef`として使用できます。**[1.21プレリリース]では**、prefix削除後の名前が40文字を超えるミラーEndpointSliceは、アップグレード中に再作成され短時間の中断が起きる場合があります。
+エクスポート間で調整されるプロパティ: SessionAffinity、Ports（union）、Type（ClusterSetIPまたはHeadless）、InternalTrafficPolicy、TrafficDistribution、labels／annotations。競合時、Ciliumは `ServiceExport` のstatusに競合conditionを設定し、作成時刻（古いものが優先）で解決します。解決動作に頼らず、競合を修正してください。クラスターごとのDNS名はサポートされません。`mysvc-eu` と `mysvc-us` を別々にエクスポートしてください。StatefulSet Podのhostnameは `<hostname>.<cluster>.<svc>.<ns>.svc.clusterset.local` として解決されます。Gateway APIでは `ServiceImport` を `backendRef` として使用できます。**[1.21 pre-release]** prefixを除いた後の名前が40文字を超えるミラーEndpointSliceは、アップグレード中に再作成される場合があり、短時間の中断につながることがあります。
 
 ## 13. クラスター間ポリシー
 
-- **デフォルトのスコープ（1.19以降）**: selectorはローカルクラスターのendpointのみに一致します（`policy-default-local-cluster`、Helmの`clustermesh.policyDefaultLocalCluster: true`）。1.18以前のデフォルトは全クラスターでした。1.18からアップグレードする前に`cilium clustermesh inspect-policy-default-local-cluster --all-namespaces`（または`-p <namespace>`）で監査してください。以前の注記ではこのコマンドのCLI不具合が1.21 pre.3ツリーで修正されたとしていましたが、未検証です。使用するCLIバージョンで出力を確認してください。
-- **リモートクラスターを選択**するには、ラベル`io.cilium.k8s.policy.cluster`を使います。
+- **デフォルトのスコープ（1.19以降）**: selectorはローカルクラスターのendpointのみを対象にします（`policy-default-local-cluster`、Helmでは `clustermesh.policyDefaultLocalCluster: true`）。1.18まではデフォルトで全クラスターが対象でした。1.18からアップグレードする前に、`cilium clustermesh inspect-policy-default-local-cluster --all-namespaces`（または `-p <namespace>`）で監査してください。以前の注記では、このコマンドにあるCLIの不具合は1.21 pre.3ツリーで修正されたとしていましたが、検証はしていません。使用中のCLIバージョンでコマンドの出力を確認してください。
+- **リモートクラスターを選択**するには、ラベル `io.cilium.k8s.policy.cluster` を使います。
 
 ```yaml
 apiVersion: cilium.io/v2
@@ -600,156 +602,157 @@ spec:
         io.cilium.k8s.policy.cluster: cluster2
 ```
 
-任意のクラスターを選ぶには、代わりに`matchExpressions: [{key: io.cilium.k8s.policy.cluster, operator: Exists}]`を使います。
+任意のクラスターを対象にするには、代わりに `matchExpressions: [{key: io.cilium.k8s.policy.cluster, operator: Exists}]` を使います。
 
-- **エンティティ**: `cluster`は、ローカルクラスター限定の設定（1.18のオプション）がない限り、mesh内のリモートノードを含みます。1.20では`cluster-mesh`が追加され、mesh内のすべてのクラスターのendpointに加えて`cluster`の対象も含みます。
-- ポリシーは複製されません。各クラスターで個別に適用してください。
-- 相互認証（SPIRE）はCluster Meshと併用できず、1.21プレリリースでは完全に削除されます。このリポジトリのservice-meshノートによると、ztunnelもCluster Meshと併用できません。[mTLS、暗号化、ID](12-mtls-encryption-identity.md)を参照してください。
-- Cluster Meshと併用する場合、host firewallには制約があります（`host.rst`）。データプレーン暗号化はコントロールプレーンで使うmTLSとは別です。WireGuardまたはIPsecをすべてのクラスターで同じように設定し、UDP 51871をクラスター間で許可してください。Cluster Meshと暗号化を組み合わせた場合の正確な注意点は、今回再確認していません。
+- **Entity**: `cluster` はmesh内のリモートノードを含みますが、ローカルクラスターに限定することもできます（1.18のオプション）。1.20では `cluster-mesh` が追加され、mesh内の全クラスターのすべてのendpointと、`cluster` の対象全体を含みます。
+- ポリシーは複製されません。各クラスターに適用してください。
+- 相互認証（SPIRE）はCluster Meshでサポートされず、1.21 pre-releaseでは完全に削除されています。このリポジトリのservice meshに関する注記によると、ztunnelもCluster Meshとの併用はサポートされていません。[mTLS, encryption and identity](12-mtls-encryption-identity.md) を参照してください。
+- host firewallにはCluster Meshとの併用時の制限があります（`host.rst`）。データプレーンの暗号化はコントロールプレーンで使うmTLSとは別です。WireGuardまたはIPsecはすべてのクラスターで同じ設定にし、クラスター間でUDP 51871を開放する必要があります。Cluster Meshと暗号化の正確な併用上の注意点は、ここでは再検証していません。
 
 ## 14. EKS上のCluster Mesh
 
-upstreamの`eks-clustermesh-prep.rst`では、`eksctl`、CIDRが重複しない2つのVPC（例: `10.0.0.0/16`と`10.1.0.0/16`。`172.17.0.0/16`は避ける）、VPC peering、同一VPCおよびpeerからの通信を許可するsecurity groupを使います。そのガイドはinternet gatewayを備えたpublic subnetも作成します。このリポジトリでは、次のように適用してください。
+upstreamの `eks-clustermesh-prep.rst` では、`eksctl`、CIDRが重複しない2つのVPC（例: `10.0.0.0/16` と `10.1.0.0/16`。`172.17.0.0/16` は避ける）、VPC peering、および自身とpeerからのトラフィックを許可するセキュリティグループを使用します。このガイドでは、インターネットゲートウェイを備えたpublic subnetも作成します。このリポジトリでは、次のように変更してください。
 
-- ノードにはprivate subnetのみを使用し、public IPやEIPを割り当てないでください。
-- VPCをpeeringする（またはTransit Gatewayを使う）とともに、private route tableにpeer CIDRへのrouteを追加します。
-- security group ruleでは両クラスターのnode security group（またはprivate CIDR）を参照します。`0.0.0.0/0`や`::/0`は使わないでください。
-- clustermesh-apiserverはinternal NLB（`aws-load-balancer-scheme: internal`）で公開するか、peering経由のNodePortを使います。`loadBalancerSourceRanges`はpeer VPC CIDRに制限します。
-- ENIモードではPod IPをVPC内でルーティングできるため、ネイティブルーティングで必要なのは`ipv4NativeRoutingCIDR`に両VPCのPod rangeを含めることだけです。overlayモードではノード間（UDP 8472）の到達性だけが必要です。
-- 各EKSクラスターに別々の`cluster.name`／`cluster.id`を設定し、`maxConnectedClusters`は同じ値にします。ENIモードでは`cluster.id`を128未満にしてください。`extraConfig.allow-unsafe-policy-skb-usage=true`を設定しない限り、chartは128～255（`maxConnectedClusters: 511`では384～511）を拒否します（`validate.yaml:160-168`）。
+- ノードにはprivate subnetのみを使用し、ノードにpublic IPやEIPを割り当てないでください。
+- VPCをpeeringするかTransit Gatewayを使い、private route tableにpeer CIDRへの経路を追加してください。
+- セキュリティグループルールでは、両クラスターのnode security groupまたはプライベートCIDRを指定してください。`0.0.0.0/0` や `::/0` は絶対に使用しないでください。
+- clustermesh-apiserverは内部NLB（`aws-load-balancer-scheme: internal`）またはpeering経由のNodePortで公開し、`loadBalancerSourceRanges` をpeer VPC CIDRに設定してください。
+- ENIモードではVPCでルーティング可能なPod IPが割り当てられるため、ネイティブルーティングに必要なのは `ipv4NativeRoutingCIDR` が両VPCのPod範囲を包含することです。overlayモードで必要なのはノード間接続（UDP 8472）のみです。
+- EKSクラスターごとに異なる `cluster.name`／`cluster.id` を使い、`maxConnectedClusters` は同じ値にしてください。ENIモードでは `cluster.id` を128未満にしてください。chartは `extraConfig.allow-unsafe-policy-skb-usage=true` を設定しない限り、128～255（`maxConnectedClusters: 511` の場合は384～511も）を拒否します（`validate.yaml:160-168`）。
 
 ## 15. ラボ
 
-> このレビューでは実クラスターでラボを実行していません。upstreamのソースとドキュメントに照らして確認しました。使い捨てクラスターでのみ実行してください。
+> 今回のレビューでは、これらのラボを稼働中のクラスターで実行していません。upstreamのソースとドキュメントに照らして確認しました。破棄可能なクラスターでのみ実行してください。
 
 ### ラボ1: 2クラスターのCluster Mesh
 
-前提条件: ノード間通信可能な使い捨てクラスターが2つ（同じDocker host上で`networking.podSubnet`／`serviceSubnet`を変え、`disableDefaultCNI: true`にしたkindクラスター2つ、またはpeeringしたVPC内のEKSクラスター2つ）、Helm 3、Cilium CLI 0.20.1、`$CLUSTER1`／`$CLUSTER2` context。
+前提条件: 相互に到達可能なノードを持つ破棄可能なクラスター2つ（異なる `networking.podSubnet`／`serviceSubnet` と `disableDefaultCNI: true` を設定した、1つのDocker host上のkindクラスター2つ、またはpeeringしたVPC内のEKSクラスター2つ）、Helm 3、Cilium CLI 0.20.1、`$CLUSTER1`／`$CLUSTER2` のcontext。
 
-1. 各クラスターにCilium 1.20.2をインストールします。`cluster.name`、`cluster.id`をそれぞれ異なる値にし、Pod CIDRが重複しないようにします（cluster-poolのリストも異なる値にします）。
+1. 各クラスターにCilium 1.20.2をインストールします。それぞれ異なる `cluster.name`、`cluster.id` を設定し、Pod CIDRが重複しないようにしてください（cluster-poolのリストはクラスターごとに異なる必要があります）。
 2. CAをコピーします: `kubectl --context $CLUSTER1 get secret -n kube-system cilium-ca -o yaml | kubectl --context $CLUSTER2 create -f -`。
-3. 10.4節のvaluesファイルを適用します。ロードバランサーがないkindでは`service.type: NodePort`を使い、`clustermesh.config.clusters.<name>.ips`にnode IPをport `32379`とともに指定します。
-4. `cilium clustermesh status --context $CLUSTER1 --wait`を実行し、続けて`cilium connectivity test --context $CLUSTER1 --multi-cluster $CLUSTER2`を実行します。
+3. セクション10.4のvaluesファイルを適用します。kind（ロードバランサーなし）では `service.type: NodePort` を使用し、`clustermesh.config.clusters.<name>.ips` にノードIPを `32379` ポートとともに列挙してください。
+4. `cilium clustermesh status --context $CLUSTER1 --wait` を実行し、続いて `cilium connectivity test --context $CLUSTER1 --multi-cluster $CLUSTER2` を実行します。
 
-確認: `cilium clustermesh status`でclustermesh-apiserverがready、リモートクラスターが接続済みと表示されること。`kubectl exec -n kube-system ds/cilium -c cilium-agent -- cilium-dbg status --all-clusters`で、リモートクラスターがcluster IDとともにreadyと表示され、`synchronization status`がすべてtrueであること。`cilium-dbg node list`にリモートノードが含まれること。
+確認: `cilium clustermesh status` でclustermesh-apiserverがready、リモートクラスターがconnectedと表示されること；`kubectl exec -n kube-system ds/cilium -c cilium-agent -- cilium-dbg status --all-clusters` でリモートクラスターがcluster IDとともにreadyとして表示され、`synchronization status` がすべてtrueであること；`cilium-dbg node list` にリモートノードが含まれること。
 
-後片付け: 両クラスターで`helm uninstall cilium -n kube-system`を実行するか、使い捨てクラスターを削除します。接続に失敗した場合のロールバック: `clusters.yaml`から該当entryを削除し、同じchartバージョンで再度`helm upgrade`します。
+クリーンアップ: 両クラスターで `helm uninstall cilium -n kube-system` を実行するか、破棄可能なクラスターを削除します。接続に失敗した場合のロールバック: `clusters.yaml` の項目を削除し、同じchartバージョンで再度 `helm upgrade` します。
 
-### ラボ2: Global Service、`shared`、アフィニティ
+### ラボ2: Global Service、`shared`、affinity
 
-前提条件: ラボ1を完了していること。
+前提条件: ラボ1。
 
-1. 両クラスターで同じnamespaceを作成し、DeploymentとService `rebel-base`を配置します。`service.cilium.io/global: "true"`を設定し、Podは自身のクラスター名を応答として返すようにします。
-2. クラスター1のclient Podからcurlを繰り返し、両クラスターから応答が返ることを確認します。
-3. クラスター1のServiceに`service.cilium.io/affinity=local`を付けて再試行します。クラスター1からのみ応答されることを確認します。ローカルbackendを0にスケールし、クラスター2へfailoverすることを確認します。
-4. クラスター2で`service.cilium.io/shared: "false"`を設定し、クラスター1からクラスター2のbackendが見えなくなる一方、クラスター2からクラスター1には引き続き到達できることを確認します。
+1. 両クラスターで同じnamespaceと、`service.cilium.io/global: "true"` を設定したDeploymentおよびService `rebel-base` を作成します。Podは自分のクラスター名を応答として返すようにしてください。
+2. クラスター1のクライアントPodからcurlを繰り返し実行し、両クラスターから応答が返ることを確認します。
+3. クラスター1のServiceに `service.cilium.io/affinity=local` をannotationとして設定して再実行します。クラスター1からのみ応答が返ります。ローカルのバックエンドを0にスケールし、クラスター2へのfailoverを確認します。
+4. クラスター2で `service.cilium.io/shared: "false"` を設定します。クラスター1からはクラスター2のバックエンドが見えなくなり、クラスター2からは引き続きクラスター1に到達できることを確認します。
 
-確認: agent内の`cilium-dbg service list --clustermesh-affinity`に優先backendが表示されること。`cilium-dbg bpf lb list`にリモートbackendアドレスが表示されること。
+確認: agent上の `cilium-dbg service list --clustermesh-affinity` で優先バックエンドを確認し、`cilium-dbg bpf lb list` でリモートバックエンドアドレスを確認します。
 
-後片付け: 両クラスターでnamespaceを削除します。
+クリーンアップ: 両クラスターでnamespaceを削除します。
 
 ### ラボ3: MCS-API
 
-前提条件: ラボ1を完了し、`clustermesh.mcsapi.enabled=true`および`corednsAutoConfigure.enabled=true`を設定していること（手動設定の場合はCoreDNSを再起動）。
+前提条件: `clustermesh.mcsapi.enabled=true` と `corednsAutoConfigure.enabled=true` を設定したラボ1（手動で設定する場合はCoreDNSを再起動してください）。
 
-1. 両クラスターでnamespaceとServiceを作成し、両方で同名の`ServiceExport`を作成します。
-2. Podから`rebel-base.<namespace>.svc.clusterset.local`を名前解決し、curlします。
-3. exportするportをクラスター間で変え、`kubectl get serviceexport -o yaml`で競合conditionを確認します。
+1. 両クラスターでnamespaceとServiceを作成し、続いて各クラスターで同名の `ServiceExport` を作成します。
+2. Podから `rebel-base.<namespace>.svc.clusterset.local` を名前解決してcurlします。
+3. エクスポートするポートをクラスター間で異なる値にし、`kubectl get serviceexport -o yaml` で競合conditionを確認します。
 
-確認: 両クラスターに`ServiceImport`があり、`derived-<hash>`という派生Serviceが作成されること。DNS名が解決されること。
+確認: 両クラスターに `ServiceImport` が存在し、`derived-<hash>` という名前の派生Serviceが作成されていること。DNS名が名前解決されること。
 
-後片付け: ServiceExport、Service、namespaceを削除します。
+クリーンアップ: ServiceExport、Service、namespaceを削除します。
 
 ### ラボ4: ドリフト検出を使ったアップグレード訓練
 
-前提条件: valuesファイルからインストールした1.19.8の使い捨てクラスターと、Prometheus metrics endpoint（または`cilium-dbg metrics list`）へ到達できること。
+前提条件: valuesファイルからインストールした、Prometheus metrics endpointに到達可能な1.19.8の破棄可能なクラスター（または `cilium-dbg metrics list` を使用）。
 
 1. valuesを保存します: `helm get values cilium -n kube-system -o yaml > old-values.yaml`。
-2. 1.20.2向けpre-flight chartを実行してチェックの成功を確認し、その後削除します。
-3. `--version 1.20.2 -f old-values.yaml --set upgradeCompatibility=1.19`を指定してupgradeします。
-4. agent再起動が必要なConfigMapキーを`cilium config set --restart=false <key> <value>`で変更し、ドリフトメトリクスを読み取ります: `kubectl -n kube-system exec ds/cilium -c cilium-agent -- cilium-dbg metrics list | grep drift_checker_config_delta`。
-5. ロールバックします: `helm history cilium -n kube-system`でrevisionを確認してから、`helm rollback cilium <REVISION> -n kube-system`を実行します。
+2. 1.20.2の事前確認用chartを実行し、チェックの成功を確認してから削除します。
+3. `--version 1.20.2 -f old-values.yaml --set upgradeCompatibility=1.19` を指定してアップグレードします。
+4. agentの再起動が必要なConfigMap keyを、`cilium config set --restart=false <key> <value>` で1つ変更し、ドリフトメトリクスを確認します: `kubectl -n kube-system exec ds/cilium -c cilium-agent -- cilium-dbg metrics list | grep drift_checker_config_delta`。
+5. ロールバックします: `helm history cilium -n kube-system` を実行し、続いて `helm rollback cilium <REVISION> -n kube-system` を実行します。
 
-確認: 手順4の後に`cilium_drift_checker_config_delta`が0以外となり、agent再起動後に0へ戻ること。アップグレード後とロールバック後の両方で`cilium status`が正常であること。
+確認: ステップ4の後に `cilium_drift_checker_config_delta` が0以外となり、agent再起動後に0に戻ること。アップグレード後とロールバック後の両方で `cilium status` が正常であること。
 
-後片付け: 使い捨てクラスターを削除します。注意: このラボはロールバック手順を試します。1.20固有の機能を使ったクラスターでは実行しないでください。
+クリーンアップ: 破棄可能なクラスターを削除します。ロールバックに関する注意: このラボではロールバック手順を試します。1.20限定の機能を使ったクラスターでは実行しないでください。
 
-### ラボ5: ノードごとのCiliumNodeConfig上書き
+### ラボ5: ノードごとのオーバーライドに使うCiliumNodeConfig
 
-前提条件: 2ノード以上がある任意のCilium 1.20.2クラスター。
+前提条件: 2つ以上のノードを持つ、Cilium 1.20.2のクラスター。
 
 1. 1つのノードにラベルを付けます: `kubectl label node <node> io.cilium.test-override=true`。
-2. `kube-system`に、そのラベルをselectorに指定した`CiliumNodeConfig`を適用します。`debug: "true"`など影響の小さい`defaults`キーを使います。
+2. そのラベルを選択し、`debug: "true"` など影響の小さい `defaults` keyを指定した `CiliumNodeConfig` を `kube-system` に適用します。
 3. ラベル付きノードとラベルなしノードの両方でagent Podを削除します。
 
-確認: 再作成されたラベル付きノードのagentでは有効設定（`cilium-dbg config`）にoverrideが現れ、ラベルなしノードでは現れないこと。
+確認: ラベル付きノードで再作成されたagentの有効設定にオーバーライドが表示されること（`cilium-dbg config`）。ラベルなしノードでは表示されないこと。
 
-後片付け: CiliumNodeConfigを削除し、ラベルを外してagent Podをもう一度再作成します。
+クリーンアップ: CiliumNodeConfigを削除し、ラベルを削除して、agent Podをもう一度再作成します。
 
 ## バージョン差分
 
-| 領域 | 1.18 | 1.19 | 1.20 | 1.21 pre.3 |
+| 分野 | 1.18 | 1.19 | 1.20 | 1.21 pre.3 |
 |---|---|---|---|---|
 | 最小カーネル | 5.10 | 5.10 | 5.10 | 5.10（LLVM 21.1） |
 | Gateway API CRD | 1.3.0 | 1.4 | 1.6.1 | 1.6.1 |
 | Helm OCI chart | なし | あり | あり（推奨） | あり |
-| MCS-API | ベータ | ベータ（`v1alpha1`、CRD自動インストール） | 安定版（`v1beta1`） | `v1beta1` |
+| MCS-API | beta | beta（`v1alpha1`、CRD自動インストール） | stable（`v1beta1`） | `v1beta1` |
 | Cluster Meshポリシーのデフォルト | 全クラスター | ローカルのみ | ローカルのみ、`cluster-mesh` entity | ローカルのみ |
-| authModeデフォルト | `legacy` | `migration` | `migration` | `cluster`（および`cluster-strict`） |
-| KVStoreMesh | `enabled`が非推奨 | デフォルトで有効 | デフォルトで有効 | 常時有効 |
+| authModeのデフォルト | `legacy` | `migration` | `migration` | `cluster`（+ `cluster-strict`） |
+| KVStoreMesh | `enabled` は非推奨 | デフォルトで有効 | デフォルトで有効 | 常時有効 |
 | 相互認証 | あり | デフォルトで無効 | 非推奨 | 削除 |
-| Kafka L7／proxylib | 非推奨 | Kafka非推奨 | 削除 | 削除 |
+| Kafka L7／proxylib | 非推奨 | Kafkaは非推奨 | 削除 | 削除 |
 | BGPv1 | 非推奨 | 削除 | - | - |
-| マルチプールIPAM | ベータ | 安定版 | cluster-poolから移行可能 | Azure IPAMがmulti-poolへ移行 |
-| Double Write | ベータ | ベータ | ベータ | ベータ、`migrate-identity`は非推奨 |
-| configDriftDetection | バックポート | バックポート | 標準搭載 | 同じ |
+| Multi-pool IPAM | beta | stable | + cluster-pool移行 | Azure IPAMをmulti-poolへ移行 |
+| Double Write | beta | beta | beta | beta。`migrate-identity` は非推奨 |
+| configDriftDetection | バックポート | バックポート | ネイティブ実装 | 同じ |
 | ENI masqueradeのデフォルト | IPv4をfalseに変更 | false | false | IPv6 masqueradeは無効 |
 
 ## トラブルシューティング
 
-| 症状 | 確認項目 |
+| 症状 | 確認事項 |
 |---|---|
-| リモートクラスターが接続しない | `cilium clustermesh status --wait`。`kubectl exec -n kube-system ds/cilium -c cilium-agent -- cilium-dbg troubleshoot clustermesh [cluster...]`でDNS、接続性、TLS、etcd認可などを確認。KVStoreMesh使用時は`kubectl exec -n kube-system deploy/clustermesh-apiserver -c kvstoremesh -- clustermesh-apiserver kvstoremesh-dbg troubleshoot`も確認 |
-| リモートごとの状態 | `cilium-dbg status --all-clusters`でnode、endpoint、identity、Service、MCS-API export、再接続、`has-quorum`、`cluster-id`、`kvstoremesh`、同期状態を確認。`... kvstoremesh-dbg status --verbose`も確認 |
-| ログ | agent: `New remote cluster configuration`、`Connection to remote cluster established`、`Unable to establish etcd connection to remote cluster`。`kubectl logs -n kube-system deployment/clustermesh-apiserver -c apiserver`も確認 |
-| TLSエラー | CAの違い（`cilium-ca`をコピー）、証明書期限切れ（`helm`方式では1年後）、`authMode`に合わないCNを確認。Secret `cilium-clustermesh`と`cilium-kvstoremesh`も確認 |
-| `*.mesh.cilium.io`の名前解決 | hostAliasesで`cluster1.mesh.cilium.io`をLB IPに対応付け。KVStoreMeshなしではDaemonSet、KVStoreMeshありではclustermesh-apiserver Deploymentに設定 |
-| ポート | security groupでTCP 2379を参照またはprivate CIDRによって許可する必要があります |
-| クラスター間通信が拒否される | `cilium-dbg identity list`（ラベル`io.cilium.k8s.policy.cluster`）、`cilium-dbg bpf ipcache list`、`cilium-dbg service list`、`cilium-health status`を確認。1.19以降のローカルクラスター限定ポリシーと、両namespaceがglobalであることにも注意 |
-| CIDR重複またはID重複 | `cilium-dbg node list`に重複したnode rangeが表示されます。修正するにはIPの再割り当てとワークロード再起動が必要 |
-| 古いクラスターから1.20へのアップグレードが止まる | `CiliumNodeConfig v2alpha1` CRDの不具合を避けるため1.20.2以降を使用 |
-| 設定変更が反映されない | `cilium_drift_checker_config_delta > 0`ならagentを再起動 |
+| リモートクラスターに接続できない | `cilium clustermesh status --wait`；`kubectl exec -n kube-system ds/cilium -c cilium-agent -- cilium-dbg troubleshoot clustermesh [cluster...]`（DNS、接続性、TLS、etcd認可）；KVStoreMeshも使う場合は `kubectl exec -n kube-system deploy/clustermesh-apiserver -c kvstoremesh -- clustermesh-apiserver kvstoremesh-dbg troubleshoot` も実行 |
+| リモートごとの状態 | `cilium-dbg status --all-clusters`（node、endpoint、identity、Service、MCS-API export、再接続、`has-quorum`、`cluster-id`、`kvstoremesh`、同期状態）；`... kvstoremesh-dbg status --verbose` |
+| ログ | agent: `New remote cluster configuration`、`Connection to remote cluster established`、`Unable to establish etcd connection to remote cluster`；`kubectl logs -n kube-system deployment/clustermesh-apiserver -c apiserver` |
+| TLSエラー | CAが異なる（`cilium-ca` をコピー）、証明書の期限切れ（`helm`方式は1年後）、`authMode` に対するCNの誤り；Secret `cilium-clustermesh` および `cilium-kvstoremesh` |
+| `*.mesh.cilium.io` の名前解決 | hostAliasesによってDaemonSet（KVStoreMeshなしの場合）またはclustermesh-apiserver Deployment（KVStoreMeshありの場合）で `cluster1.mesh.cilium.io` をLB IPにマッピング |
+| ポート | セキュリティグループでTCP 2379を参照またはプライベートCIDRによって許可する必要あり |
+| クラスター間トラフィックが拒否される | `cilium-dbg identity list`（ラベル `io.cilium.k8s.policy.cluster`）、`cilium-dbg bpf ipcache list`、`cilium-dbg service list`、`cilium-health status`；1.19以降はポリシーのデフォルトスコープがローカルクラスターであることと、両方のnamespaceがglobalであることに注意 |
+| CIDRの重複またはIDの重複 | `cilium-dbg node list` で競合するnode範囲を確認。修正にはIPの再割り当てとワークロードの再起動が必要 |
+| 古いクラスターから1.20へのアップグレードが停止する | 1.20.2以降を使用（`CiliumNodeConfig v2alpha1` CRDの不具合） |
+| 設定変更が反映されない | `cilium_drift_checker_config_delta > 0` の場合はagentを再起動 |
 
-## 検証範囲と参照資料
+## 検証上の制約と参照先
 
-今回のレビューでは実クラスター上でラボを実行していません。以下のタグのupstreamソースとドキュメントで確認しました。確認できなかった事項は、断定せずにここへ記載しています。
+今回のレビューではラボを稼働中のクラスターで実行しておらず、以下のタグのupstreamソースおよびドキュメントに照らして確認しました。検証できなかった事項は、断定せずにここに記載しています。
 
-- Cilium 1.21でBPF masqueradingがデフォルト有効になるか。pre.2のリリースノートには有効化するとありますが、pre.3ツリーのdaemonデフォルトは`false`、chartの`bpf.masquerade`デフォルトもfalseで、`upgrade-next.inc`の「Changed Options」節は空です。
-- WireGuard／IPsecとCluster Meshの正確な注意点は再確認していません。
-- EKSのchaining modeの制約、EKS管理下のkube-proxy add-onを削除する正確なコマンド、Amazon Linux 2023が名前付きでサポート対象かどうか。
-- 1.17.9-0と1.18.3-0より新しいAWS保守Ciliumビルドのバージョン。
-- `bpf.tproxy`とENI IPv6の成熟度。引用した「ベータ」以上の確認はしていません。
-- 1.19.0のリリース日、1.17の正確なKubernetesテストマトリクス。
-- MCS-APIの「安定版」という表記はv1.20.0のリリース本文に基づきます。ソースで確認したのはベータバナーの削除と`v1beta1` CRDです。
-- Double Writeのメトリクス名はupstreamのupgradeページとコードが異なります（8.3節）。v1.20.2のコードに従いました。
-- chartの`kubeVersion`デフォルトはチャート制約であり、テスト済みKubernetesバージョン範囲ではありません。
+- Cilium 1.21でBPF masqueradingがデフォルトで有効になるかどうか。pre.2のリリースノートには有効になるとありますが、pre.3ツリーではdaemonのデフォルトは `false`、chartの `bpf.masquerade` のデフォルトもfalseで、`upgrade-next.inc` の「Changed Options」セクションは空です。
+- WireGuard／IPsecとCluster Meshの併用に関する正確な注意事項は再確認していません。
+- EKSのchainingモードの制限；EKS管理のkube-proxyアドオンを削除する正確なコマンド；Amazon Linux 2023が名前を挙げて記載されているかどうか。
+- 1.17.9-0および1.18.3-0より後のAWS管理Ciliumビルドのバージョン。
+- `bpf.tproxy` およびENI IPv6の、「beta」という記述を超える成熟度。
+- 1.19.0のリリース日および1.17の正確なKubernetesテストマトリクス。
+- MCS-APIの「stable」という表示はv1.20.0のリリース本文に由来します。ソースではbetaバナーが削除されたことと、`v1beta1` CRDが確認できます。
+- Double Writeのメトリクス名: upstreamのアップグレードページとコードで食い違っています（セクション8.3）。v1.20.2のコードに従いました。
+- chartのデフォルト `kubeVersion` はchartの制約であり、テスト済みのKubernetes範囲ではありません。
 
-参照資料:
+参照先:
 
-- [Cilium v1.20.2ドキュメント: operations/upgrade.rst](https://github.com/cilium/cilium/blob/v1.20.2/Documentation/operations/upgrade.rst)
-- [v1.20.2アップグレードノート](https://github.com/cilium/cilium/blob/v1.20.2/Documentation/operations/upgrade-current.inc)
-- [v1.20.2 Cluster Meshドキュメント](https://github.com/cilium/cilium/tree/v1.20.2/Documentation/network/clustermesh)
-- [v1.20.2 Cluster Meshトラブルシューティング](https://github.com/cilium/cilium/blob/v1.20.2/Documentation/operations/troubleshooting_clustermesh.rst)
-- [v1.20.2 HelmインストールとEKS](https://github.com/cilium/cilium/blob/v1.20.2/Documentation/installation/k8s-install-helm.rst)、[requirements-eks.rst](https://github.com/cilium/cilium/blob/v1.20.2/Documentation/installation/requirements-eks.rst)
+- [Cilium v1.20.2 Documentation: operations/upgrade.rst](https://github.com/cilium/cilium/blob/v1.20.2/Documentation/operations/upgrade.rst)
+- [v1.20.2 upgrade notes](https://github.com/cilium/cilium/blob/v1.20.2/Documentation/operations/upgrade-current.inc)
+- [v1.20.2 Cluster Mesh docs](https://github.com/cilium/cilium/tree/v1.20.2/Documentation/network/clustermesh)
+- [v1.20.2 Cluster Mesh troubleshooting](https://github.com/cilium/cilium/blob/v1.20.2/Documentation/operations/troubleshooting_clustermesh.rst)
+- [v1.20.2 Helm install and EKS](https://github.com/cilium/cilium/blob/v1.20.2/Documentation/installation/k8s-install-helm.rst)、[requirements-eks.rst](https://github.com/cilium/cilium/blob/v1.20.2/Documentation/installation/requirements-eks.rst)
 - [v1.20.2 ENI IPAM](https://github.com/cilium/cilium/blob/v1.20.2/Documentation/network/concepts/ipam/eni.rst)
-- [v1.20.2システム要件](https://github.com/cilium/cilium/blob/v1.20.2/Documentation/operations/system_requirements.rst)
-- [v1.20.2ノード単位設定](https://github.com/cilium/cilium/blob/v1.20.2/Documentation/configuration/per-node-config.rst)、[ConfigMapドリフト検出](https://github.com/cilium/cilium/blob/v1.20.2/Documentation/configuration/configmap-drift-detection.rst)
+- [v1.20.2 system requirements](https://github.com/cilium/cilium/blob/v1.20.2/Documentation/operations/system_requirements.rst)
+- [v1.20.2 per-node config](https://github.com/cilium/cilium/blob/v1.20.2/Documentation/configuration/per-node-config.rst)、[ConfigMap drift detection](https://github.com/cilium/cilium/blob/v1.20.2/Documentation/configuration/configmap-drift-detection.rst)
 - [v1.20.2 Helm values](https://github.com/cilium/cilium/blob/v1.20.2/install/kubernetes/cilium/values.yaml)
-- [v1.20.2 Double Writeメトリクスのコード](https://github.com/cilium/cilium/blob/v1.20.2/operator/doublewrite/metrics.go)
-- [v1.21.0-pre.3アップグレードノート](https://github.com/cilium/cilium/blob/v1.21.0-pre.3/Documentation/operations/upgrade-next.inc)、[values.yaml](https://github.com/cilium/cilium/blob/v1.21.0-pre.3/install/kubernetes/cilium/values.yaml)
+- [v1.20.2 Double Write metrics code](https://github.com/cilium/cilium/blob/v1.20.2/operator/doublewrite/metrics.go)
+- [v1.21.0-pre.3 upgrade notes](https://github.com/cilium/cilium/blob/v1.21.0-pre.3/Documentation/operations/upgrade-next.inc)、[values.yaml](https://github.com/cilium/cilium/blob/v1.21.0-pre.3/install/kubernetes/cilium/values.yaml)
 - リリースノート: [v1.20.2](https://github.com/cilium/cilium/releases/tag/v1.20.2)、[v1.20.0](https://github.com/cilium/cilium/releases/tag/v1.20.0)、[v1.19.0](https://github.com/cilium/cilium/releases/tag/v1.19.0)、[v1.18.0](https://github.com/cilium/cilium/releases/tag/v1.18.0)、[v1.17.0](https://github.com/cilium/cilium/releases/tag/v1.17.0)、[v1.21.0-pre.3](https://github.com/cilium/cilium/releases/tag/v1.21.0-pre.3)
-- AWS: 代替CNIプラグイン、Auto Mode networking、Hybrid Nodes CNIに関するEKS User Guideページ
+- AWS: 代替CNIプラグイン、Auto Mode networking、hybrid node CNIに関するEKSユーザーガイドのページ。
+- v1.20.6、v1.20.2、v1.21.0-pre.5の行にあるCiliumリリース一覧: `gh release list -R cilium/cilium --limit 10`（2026-12-19にアクセス）。
 
 ## クイズ
 
-[Part 13のクイズ](../../quizzes/networking/cilium/13-clustermesh-install-upgrade-quiz.md)で理解度を確認してください。
+[Part 13 quiz](../../quizzes/networking/cilium/13-clustermesh-install-upgrade-quiz.md) で理解度を確認してください。

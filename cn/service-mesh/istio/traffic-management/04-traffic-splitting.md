@@ -1,26 +1,26 @@
 # 流量拆分
 
-流量拆分是 Istio 最强大的功能之一，无需更改代码即可实现 Canary 部署、A/B 测试和 Blue/Green 部署。
+流量拆分是 Istio 最强大的功能之一，无需更改代码即可实现 Canary 部署、A/B 测试和蓝绿部署。
 
 ## 目录
 
 1. [流量拆分概述](#traffic-splitting-overview)
 2. [Canary 部署](#canary-deployment)
-3. [Blue/Green 部署](#bluegreen-deployment)
+3. [蓝绿部署](#bluegreen-deployment)
 4. [A/B 测试](#ab-testing)
 5. [渐进式发布](#progressive-rollout)
 6. [与流量镜像配合使用](#using-with-traffic-mirroring)
-7. [实用示例](#practical-examples)
+7. [实际示例](#practical-examples)
 8. [监控和回滚](#monitoring-and-rollback)
 9. [故障排查](#troubleshooting)
 
-## 流量拆分概述 {#traffic-splitting-overview}
+## 流量拆分概述
 
-已针对 Istio 1.31.0 和 Argo Rollouts 1.10.1 进行检查。以下示例适用于可随时销毁的测试命名空间；不要运行多个使用相同 selector 的 Rollout，也不要让手动脚本/GitOps 覆盖由 Rollouts 管理的权重和子集哈希。开始发布前，请先安装引用的 Services、DestinationRules、AnalysisTemplates、gateway 和 Prometheus。首次部署会建立一个稳定的 ReplicaSet；Canary 步骤/分析则用于检查后续更新。权重控制的是请求分配比例，而不是用户的稳定百分比。
+已针对 Istio 1.31.0 和 Argo Rollouts 1.10.1 进行检查；命令于 2026 年 12 月 19 日更新为 1.11.0（未重新运行）。这些示例适用于可随时销毁的测试命名空间，且彼此互为替代方案；不要使用相同的 selector 运行多个 Rollout，也不要让手动脚本或 GitOps 覆盖由 Rollouts 管理的权重和子集哈希。开始发布前，请先安装所引用的 Service、DestinationRule、AnalysisTemplate、网关和 Prometheus。首次部署会建立一个稳定的 ReplicaSet；Canary 步骤和分析会在后续更新中运行。权重控制的是请求分布，而不是固定比例的用户。
 
 流量拆分使用 VirtualService 中的 `weight` 字段，按比例在多个服务版本之间分配流量。
 
-![VirtualService 按权重拆分传入的用户请求，将 90% 的流量发送到版本 1，将 10% 的流量发送到版本 2。](../../../.gitbook/assets/en-service-mesh-istio-traffic-management-04-traffic-splitting-0.png)
+![VirtualService 按权重拆分传入的用户请求，将 90% 的请求发送到版本 1，将 10% 的请求发送到版本 2。](../../../.gitbook/assets/en-service-mesh-istio-traffic-management-04-traffic-splitting-0.png)
 
 [🔍 查看交互式图表](https://www.atomai.click/kubernetes-docs/archmaps/en-service-mesh-istio-traffic-management-04-traffic-splitting-0.html)
 
@@ -46,19 +46,19 @@ spec:
       weight: 10  # 10% of traffic
 ```
 
-## Canary 部署 {#canary-deployment}
+## Canary 部署
 
-Canary 部署是一种安全验证新版本的策略：首先仅将新版本部署给一小部分用户。将 Argo Rollouts 与 Istio 配合使用，可以实现自动化渐进式部署，并根据指标自动回滚。
+Canary 部署是一种安全验证新版本的策略：先只向一小部分用户部署新版本。将 Argo Rollouts 与 Istio 配合使用，可以实现自动化渐进式部署，并基于指标自动回滚。
 
 ### Argo Rollouts + Istio 架构
 
-![Argo Rollouts 管理 VirtualService、DestinationRule 和 Pod 版本，而 AnalysisTemplate 查询 Prometheus 指标，以批准或拒绝 Canary 发布。](../../../.gitbook/assets/en-service-mesh-istio-traffic-management-04-traffic-splitting-1.png)
+![Argo Rollouts 管理 VirtualService、DestinationRule 和 Pod 版本；AnalysisTemplate 查询 Prometheus 指标，以批准或拒绝 Canary 发布。](../../../.gitbook/assets/en-service-mesh-istio-traffic-management-04-traffic-splitting-1.png)
 
 [🔍 查看交互式图表](https://www.atomai.click/kubernetes-docs/archmaps/en-service-mesh-istio-traffic-management-04-traffic-splitting-1.html)
 
 ### Canary 部署流程
 
-![Canary 发布分阶段将流量切换到新版本，比例从 10% 逐步升至 75%；任何阶段的错误率、延迟或指标检查失败时，都会自动回滚，将 100% 的流量切回稳定版本。](../../../.gitbook/assets/en-service-mesh-istio-traffic-management-04-traffic-splitting-2.png)
+![Canary 发布分阶段将流量切换到新版本，比例从 10% 提高到 75%；任何阶段的错误率、延迟或指标检查失败，都会自动回滚，将 100% 的流量切回稳定版本。](../../../.gitbook/assets/en-service-mesh-istio-traffic-management-04-traffic-splitting-2.png)
 
 [🔍 查看交互式图表](https://www.atomai.click/kubernetes-docs/archmaps/en-service-mesh-istio-traffic-management-04-traffic-splitting-2.html)
 
@@ -67,10 +67,10 @@ Canary 部署是一种安全验证新版本的策略：首先仅将新版本部�
 ```bash
 # Install Argo Rollouts
 kubectl create namespace argo-rollouts
-kubectl apply -n argo-rollouts -f https://github.com/argoproj/argo-rollouts/releases/download/v1.10.1/install.yaml
+kubectl apply -n argo-rollouts -f https://github.com/argoproj/argo-rollouts/releases/download/v1.11.0/install.yaml
 
 # Install Argo Rollouts CLI (optional)
-curl -LO https://github.com/argoproj/argo-rollouts/releases/download/v1.10.1/kubectl-argo-rollouts-linux-amd64
+curl -LO https://github.com/argoproj/argo-rollouts/releases/download/v1.11.0/kubectl-argo-rollouts-linux-amd64
 chmod +x kubectl-argo-rollouts-linux-amd64
 sudo mv kubectl-argo-rollouts-linux-amd64 /usr/local/bin/kubectl-argo-rollouts
 
@@ -235,13 +235,13 @@ spec:
 ```
 
 **要点**：
-- Rollout 中显式列出的路由需要匹配的 `http[].name` 值；如果恰好只有一条路由，则可以省略 routes 列表
-- Rollout 只会自动更新此 VirtualService 的 `weight` 值
-- 必须配置两个目标：stable 和 canary
+- Rollout 中明确列出的路由必须具有匹配的 `http[].name` 值；如果只有一条路由，可以省略 routes 列表
+- Rollout 只会自动更新此 VirtualService 中的 `weight` 值
+- 必须有两个目标：stable 和 canary
 
 ### 步骤 5：定义 DestinationRule
 
-**重要**：Argo Rollouts **不会**自动创建 DestinationRule。必须预先创建。
+**重要**：Argo Rollouts **不会**自动创建 DestinationRule。必须预先创建它。
 
 ```yaml
 apiVersion: networking.istio.io/v1
@@ -264,11 +264,11 @@ spec:
 - 子集名称（`stable`、`canary`）必须与 Rollout 的 `stableSubsetName` 和 `canarySubsetName` 匹配
 - Rollout 会自动向 Pod 添加 `rollouts-pod-template-hash` 标签
 - DestinationRule 子集会根据此标签选择 Pod
-- 如有需要，请保留稳定的应用标签；Rollout 会在每个子集中添加和更新 pod-template 哈希。发送流量前，请等待这些 selector 生效。
+- 如有需要，请保留稳定的应用标签；Rollout 会在每个子集中添加并更新 Pod 模板哈希。发送流量前，请等待这些 selector 生效。
 
 ### 步骤 6：定义 AnalysisTemplate
 
-使用这些 Canary 门禁前，请将以下 relabeling 规则添加到**采集工作负载 Istio 指标的 Prometheus Pod 抓取任务**中。确认抓取到的指标序列中包含 `rollout_hash` 和 `reporter="destination"`。它用于识别 `podTemplateHashValue: Latest` 传入的实际 Canary ReplicaSet；服务级平均值会掩盖小规模 Canary 中的故障。请提供有代表性的请求流量；测量值缺失或为 NaN 时，不得推进发布。
+使用这些 Canary 闸门之前，请将以下重新标记规则添加到**采集工作负载 Istio 指标的 Prometheus Pod 抓取任务**中。确认抓取到的时间序列中包含 `rollout_hash` 和 `reporter="destination"`。该规则会标识由 `podTemplateHashValue: Latest` 传入的实际 Canary ReplicaSet；针对整个服务的平均值会掩盖小规模 Canary 中的故障。请提供具有代表性的请求流量；测量值缺失或为 NaN 时，不得晋级发布。
 
 ```yaml
 # Add to the existing pod scrape job's relabel_configs
@@ -354,7 +354,7 @@ spec:
           )
 ```
 
-### 部署执行和监控
+### 发布执行与监控
 
 #### 部署新版本
 
@@ -383,7 +383,7 @@ kubectl argo rollouts abort reviews
 kubectl argo rollouts undo reviews
 ```
 
-#### 监控部署进度
+#### 监控发布进度
 
 ```bash
 # Check Rollout status
@@ -401,7 +401,7 @@ kubectl get pods -l app=reviews --show-labels
 
 ### 高级配置：基于指标自动推进
 
-将此策略合并到上面的完整 Rollout 中；保留其 selector/template。下方其他简化的 Rollout 示例也只是覆盖配置，并非独立清单。
+将此策略合并到上面的完整 Rollout 中；保留其 selector 和 template。下面其他精简的 Rollout 示例同样是叠加配置，而非独立清单。
 
 ```yaml
 apiVersion: argoproj.io/v1alpha1
@@ -490,7 +490,7 @@ spec:
 
 #### 1. 必须预先创建 VirtualService 和 DestinationRule
 
-Argo Rollouts 不会创建这些资源。部署 Rollout 之前，必须先创建它们：
+Argo Rollouts 不会创建这些资源。部署 Rollout 之前必须创建它们：
 
 ```bash
 # Order is important
@@ -501,7 +501,7 @@ kubectl apply -f analysis-templates.yaml
 kubectl apply -f rollout.yaml
 ```
 
-#### 2. Rollout 管理的标签
+#### 2. 由 Rollout 管理的标签
 
 Argo Rollouts 会自动添加/管理以下标签：
 
@@ -512,9 +512,9 @@ rollouts-pod-template-hash: <hash>  # For ReplicaSet identification
 
 这些标签用于在 DestinationRule 中选择子集。
 
-#### 3. 必须设置 HTTP 路由名称
+#### 3. 必须指定 HTTP 路由名称
 
-只有显式选中的路由才需要设置引用名称。未管理的 header 路由无需命名；此示例选择了 `primary`：
+只有明确选中的路由才需要指定所引用的名称。未由 Rollout 管理的 header 路由无需命名；此示例选中的是 `primary`：
 
 ```yaml
 # Wrong example
@@ -535,7 +535,7 @@ http:
 
 #### 4. 启用 Istio 注入
 
-必须将 Istio sidecar 注入 Rollout 的 Pod：
+必须向 Rollout 的 Pod 注入 Istio sidecar：
 
 ```bash
 # Method 1: Namespace level
@@ -552,11 +552,11 @@ template:
 
 ### 与 VirtualService 匹配条件配合使用
 
-如果 tester/region/tier header 会控制特权访问，则必须由可信层提供。始终选择 `canary` 的未管理路由不会因权重回滚而改变，因此可能继续指向已缩容的 Canary；中止/清理时应将其移除或调整。
+如果 tester/region/tier header 会控制特权访问，则必须由可信层提供这些 header。始终选择 `canary` 的未托管路由不会因权重回滚而改变，因此可能继续指向已缩容的 Canary；中止/清理时应将其移除或调整。
 
-Argo Rollouts 可与 VirtualService 匹配条件配合使用。这样可以只将满足特定条件的流量路由到 Canary。
+Argo Rollouts 可以与 VirtualService 匹配条件配合使用，从而只将符合特定条件的流量路由到 Canary。
 
-#### 示例 1：基于 header 的 Canary（供内部测试人员使用）
+#### 示例 1：基于 header 的 Canary（面向内部测试人员）
 
 ```yaml
 apiVersion: networking.istio.io/v1
@@ -599,7 +599,7 @@ curl -H "x-canary-tester: true" http://reviews:9080/
 curl http://reviews:9080/
 ```
 
-#### 示例 2：按区域分阶段部署
+#### 示例 2：基于区域的分阶段部署
 
 ```yaml
 apiVersion: networking.istio.io/v1
@@ -671,7 +671,7 @@ spec:
       - pause: {duration: 2m}
 ```
 
-#### 示例 3：按用户级别部署
+#### 示例 3：基于用户等级的部署
 
 ```yaml
 apiVersion: networking.istio.io/v1
@@ -716,7 +716,7 @@ spec:
         subset: stable
 ```
 
-#### 示例 4：按移动应用版本部署
+#### 示例 4：基于移动应用版本的部署
 
 ```yaml
 apiVersion: networking.istio.io/v1
@@ -753,7 +753,7 @@ spec:
 
 ### 完整部署示例
 
-这是适用于全新实验环境安装的组合参考清单。对于现有部署，需要按顺序进行更改并检查传播情况；此 apply 操作并非原子操作：
+这是用于全新实验环境安装的组合参考清单。现有部署需要按顺序进行变更并检查变更是否传播；此 apply 操作不是原子操作：
 
 ```yaml
 ---
@@ -854,7 +854,7 @@ spec:
 
 #### 1. 路由顺序很重要
 
-VirtualService 中的 HTTP 路由**按顺序评估**。带有 match 的路由应放在由 Rollout 管理的路由之前：
+VirtualService 中的 HTTP 路由会**按顺序评估**。带有 match 的路由应放在由 Rollout 管理的路由之前：
 
 ```yaml
 # Correct example
@@ -885,7 +885,7 @@ http:
 
 #### 2. Rollout 只管理指定的路由
 
-Rollout 只会修改 `routes` 字段中指定路由的权重：
+Rollout 只修改 `routes` 字段中指定路由的权重：
 
 ```yaml
 strategy:
@@ -955,7 +955,7 @@ spec:
       - pause: {duration: 2m}
 ```
 
-### 故障排查 {#troubleshooting}
+### 故障排查
 
 #### Rollout 卡在 Progressing 状态
 
@@ -978,7 +978,7 @@ kubectl get virtualservice reviews-vsvc -o yaml | grep "name:"
 kubectl get pods -l app=reviews -o jsonpath='{.items[*].spec.containers[*].name}'
 ```
 
-#### 流量没有进入 Canary
+#### 流量未发送到 Canary
 
 ```bash
 # Check VirtualService weight
@@ -1007,9 +1007,9 @@ kubectl argo rollouts undo reviews --to-revision=2
 kubectl argo rollouts abort reviews
 ```
 
-### 使用 Argo Rollouts 进行 Blue/Green 部署
+### 使用 Argo Rollouts 进行蓝绿部署
 
-Argo Rollouts 也支持 Blue/Green 策略：
+Argo Rollouts 也支持蓝绿策略：
 
 ```yaml
 apiVersion: argoproj.io/v1alpha1
@@ -1051,27 +1051,27 @@ spec:
 
 <span id="bluegreen-deployment"></span>
 
-## Blue/Green 部署
+## 蓝绿部署
 
-Blue/Green 部署会维护两个完全相同的生产环境，并即时切换流量。将 Argo Rollouts 与 Istio 配合使用，可以安全地切换流量并自动回滚。
+蓝绿部署维护两个相同的生产环境，并即时切换流量。将 Argo Rollouts 与 Istio 配合使用，可以安全地切换流量并自动回滚。
 
-Service selector 的更改会异步传播，现有连接可能仍会继续使用旧的 ReplicaSet。手动暂停并不代表审批失败。推广前检查失败时，生产环境会继续使用旧版本；推广后分析可以在保留旧 ReplicaSet 的情况下切回旧版本。
+Service selector 的变更会异步传播，现有连接可能继续使用旧 ReplicaSet。手动暂停不代表审批失败。晋级前检查失败时，生产环境会继续使用旧版本；晋级后分析可以切回旧版本，同时保留旧 ReplicaSet。
 
-### Argo Rollouts Blue/Green 架构
+### Argo Rollouts 蓝绿架构
 
-![Argo Rollouts 管理 Active 和 Preview Services，将 100% 的生产流量发送到 Blue Pod，将仅用于测试的流量发送到 Green Pod，并通过 PrePromotion 和 PostPromotion Analysis 分别验证两侧。](../../../.gitbook/assets/en-service-mesh-istio-traffic-management-04-traffic-splitting-3.png)
+![Argo Rollouts 管理 Active 和 Preview Service，将 100% 的生产流量发送到 Blue Pod，并将仅供测试的流量发送到 Green Pod；通过晋级前和晋级后分析分别验证两侧。](../../../.gitbook/assets/en-service-mesh-istio-traffic-management-04-traffic-splitting-3.png)
 
 [🔍 查看交互式图表](https://www.atomai.click/kubernetes-docs/archmaps/en-service-mesh-istio-traffic-management-04-traffic-splitting-3.html)
 
-### Blue/Green 部署流程
+### 蓝绿部署流程
 
-![Blue/Green 部署会先部署 Green 版本，在 Preview Service 上进行预检；切换生产流量前需要获得批准；如果任何预检、审批或部署后验证步骤失败，则会自动回滚到 Blue。](../../../.gitbook/assets/en-service-mesh-istio-traffic-management-04-traffic-splitting-4.png)
+![蓝绿部署先部署 Green 版本，再通过 Preview Service 对其进行预先测试；切换生产流量前必须获得批准。如果任何预先测试、审批或事后验证步骤失败，则自动回滚到 Blue。](../../../.gitbook/assets/en-service-mesh-istio-traffic-management-04-traffic-splitting-4.png)
 
 [🔍 查看交互式图表](https://www.atomai.click/kubernetes-docs/archmaps/en-service-mesh-istio-traffic-management-04-traffic-splitting-4.html)
 
-### 步骤 1：定义 Services
+### 步骤 1：定义 Service
 
-Blue/Green 部署需要两个 Services：
+蓝绿部署需要两个 Service：
 
 ```yaml
 ---
@@ -1228,9 +1228,9 @@ spec:
 
 ### 步骤 4：定义 AnalysisTemplate
 
-#### 预检（冒烟测试）
+#### 预先测试（冒烟测试）
 
-Job provider 在 Job 完成且退出代码为 0 时判定成功；它不会将打印出来的 HTTP 状态解析为 `result`。这些测试会访问 Bookinfo 的 `/health` 和 `/reviews/0` 端点。显式设置 native-sidecar 注解后，Job 可以在保留网格 mTLS 的同时完成；这需要 Kubernetes/Istio 支持 native sidecar 行为。请在所选 EKS 版本上测试。
+Job provider 会在 Job 完成且退出代码为 0 时判定成功；它不会把打印出来的 HTTP 状态解析为 `result`。这些测试使用 Bookinfo 的 `/health` 和 `/reviews/0` 端点。显式的 native-sidecar 注解可让 Job 在保留网格 mTLS 的同时完成；这要求 Kubernetes/Istio 支持 native sidecar 行为。请在所选 EKS 版本上进行测试。
 
 ```yaml
 apiVersion: argoproj.io/v1alpha1
@@ -1297,7 +1297,7 @@ spec:
           backoffLimit: 1
 ```
 
-#### 部署后验证测试
+#### 晋级后验证测试
 
 ```yaml
 apiVersion: argoproj.io/v1alpha1
@@ -1355,7 +1355,7 @@ spec:
           )
 ```
 
-### 部署执行和管理
+### 发布执行与管理
 
 #### 部署新版本
 
@@ -1371,7 +1371,7 @@ kubectl argo rollouts get rollout reviews --watch
 curl http://reviews-preview.example.com/
 ```
 
-#### 手动批准（Promotion）
+#### 手动批准（晋级）
 
 ```bash
 # Manually approve after pre-tests succeed
@@ -1416,7 +1416,7 @@ kubectl argo rollouts undo reviews --to-revision=3
 
 A/B 测试会同时运行两个版本，并根据特定条件对用户进行分类，以衡量效果。
 
-![用户被平均分配到版本 A 和版本 B；他们的参与度指标会汇总到同一项分析中，最终确定获胜版本并保留或采用该版本。](../../../.gitbook/assets/en-service-mesh-istio-traffic-management-04-traffic-splitting-5.png)
+![用户被平均分配到版本 A 和版本 B；用户参与度指标汇总后进行分析，并据此选出胜出版本予以保留或采用。](../../../.gitbook/assets/en-service-mesh-istio-traffic-management-04-traffic-splitting-5.png)
 
 [🔍 查看交互式图表](https://www.atomai.click/kubernetes-docs/archmaps/en-service-mesh-istio-traffic-management-04-traffic-splitting-5.html)
 
@@ -1509,7 +1509,7 @@ spec:
         subset: version-a
 ```
 
-### 基于地理位置的 A/B 测试
+### 基于地理区域的 A/B 测试
 
 ```yaml
 apiVersion: networking.istio.io/v1
@@ -1542,13 +1542,13 @@ spec:
         subset: version-a
 ```
 
-## 渐进式发布 {#progressive-rollout}
+## 渐进式发布
 
-渐进式发布会随时间自动提高流量比例。使用 Argo Rollouts 的 Canary 策略，可以实现自动化渐进式部署。
+渐进式发布会随时间自动提高流量比例。使用 Argo Rollouts 的 Canary 策略即可实现自动化渐进式部署。
 
 ### 手动渐进式发布
 
-若要手动操作，请配置明确的暂停，并且只有在查看 AnalysisRun 和实际流量后才推进到下一阶段。定时器加上简单的计数器 grep 并不能作为错误率门禁。在此控制器管理的示例中，请使用：
+如需手动操作，请配置明确的暂停，并且只有在检查 AnalysisRun 和实际流量后才推进到下一阶段。仅凭计时器加上原始计数器的 grep 结果，并不能作为错误率闸门。在此由控制器管理的示例中，请使用：
 
 ```bash
 kubectl argo rollouts get rollout reviews
@@ -1558,9 +1558,9 @@ kubectl argo rollouts promote reviews
 kubectl argo rollouts abort reviews
 ```
 
-## 与流量镜像配合使用 {#using-with-traffic-mirroring}
+## 与流量镜像配合使用
 
-将流量拆分与镜像结合，可以让部署更加安全。
+将流量拆分与镜像结合使用，可以让部署更加安全。
 
 ```yaml
 apiVersion: networking.istio.io/v1
@@ -1589,9 +1589,9 @@ spec:
       value: 100
 ```
 
-## 实用示例 {#practical-examples}
+## 实际示例
 
-### 示例 1：按用户群体部署
+### 示例 1：基于用户群体的部署
 
 ```yaml
 apiVersion: networking.istio.io/v1
@@ -1649,7 +1649,7 @@ spec:
       weight: 10
 ```
 
-### 示例 2：按时间部署
+### 示例 2：基于时间的部署
 
 ```yaml
 apiVersion: networking.istio.io/v1
@@ -1742,7 +1742,7 @@ spec:
         subset: v1
 ```
 
-## 监控和回滚 {#monitoring-and-rollback}
+## 监控和回滚
 
 ### Prometheus 查询
 
@@ -1766,7 +1766,7 @@ scalar(sum(rate(istio_requests_total{reporter="destination",destination_service=
 
 ### 自动回滚
 
-使用上面的 AnalysisTemplates 作为 Rollout 门禁。Prometheus 计数器总数不是速率，查询结果为空/失败也不能证明系统正常。请检查最新 ReplicaSet 的测量值、最小流量和 AnalysisRun 阶段。让 Argo Rollouts 负责路由更改；不要应用会与之冲突的 VirtualService，也不要假定 `abort` 会将期望镜像改回去。`undo` 会还原期望模板，而 `abort` 会停止正在进行的 Rollout，并根据策略的稳定状态引导流量。完全推广后，请验证适用的 undo/重新部署路径。
+使用上面的 AnalysisTemplate 作为发布闸门。Prometheus 计数器的总值不是速率，查询为空或失败也不能证明系统健康。请检查最新 ReplicaSet 的测量值、最低流量和 AnalysisRun 阶段。让 Argo Rollouts 负责路由变更；不要应用相互冲突的 VirtualService，也不要假定 `abort` 会将期望镜像恢复为原值。`undo` 会回退期望模板，而 `abort` 会停止正在进行的发布，并根据策略的稳定状态引导流量。完全晋级后，请验证合适的 undo/重新部署路径。
 
 ```bash
 kubectl get analysisruns
@@ -1776,7 +1776,7 @@ kubectl argo rollouts get rollout reviews
 
 ## 故障排查
 
-### 流量拆分未生效
+### 流量拆分不起作用
 
 ```bash
 # 1. Check DestinationRule
@@ -1844,8 +1844,8 @@ kubectl apply -f rollback-v1.yaml
 
 ### 3. 监控至关重要
 
-- **Golden Signals** 监控：延迟、流量、错误、饱和度
-- **基于 SLO 的决策**：未达到目标 SLO 时自动回滚
+- **黄金信号**监控：延迟、流量、错误、饱和度
+- **基于 SLO 做出决策**：未达到目标 SLO 时自动回滚
 - **实时告警**：通过 Slack、PagerDuty 等设置通知
 
 ### 4. 测试自动化
@@ -1939,13 +1939,13 @@ metadata:
 
 ### 渐进式交付
 - [渐进式交付](https://www.weave.works/blog/what-is-progressive-delivery-all-about)
-- [Argo Rollouts 渐进式交付概念](https://github.com/argoproj/argo-rollouts/blob/v1.10.1/docs/concepts.md)
+- [Argo Rollouts 渐进式交付概念](https://github.com/argoproj/argo-rollouts/blob/v1.11.0/docs/concepts.md)
 
-- [主要参考资料 1](https://raw.githubusercontent.com/argoproj/argo-rollouts/v1.10.1/docs/features/traffic-management/istio.md)
-- [主要参考资料 2](https://raw.githubusercontent.com/argoproj/argo-rollouts/v1.10.1/docs/analysis/prometheus.md)
-- [主要参考资料 3](https://raw.githubusercontent.com/argoproj/argo-rollouts/v1.10.1/docs/analysis/job.md)
-- [主要参考资料 4](https://raw.githubusercontent.com/argoproj/argo-rollouts/v1.10.1/docs/features/analysis.md)
-- [主要参考资料 5](https://raw.githubusercontent.com/argoproj/argo-rollouts/v1.10.1/docs/features/bluegreen.md)
+- [主要参考资料 1](https://raw.githubusercontent.com/argoproj/argo-rollouts/v1.11.0/docs/features/traffic-management/istio.md)
+- [主要参考资料 2](https://raw.githubusercontent.com/argoproj/argo-rollouts/v1.11.0/docs/analysis/prometheus.md)
+- [主要参考资料 3](https://raw.githubusercontent.com/argoproj/argo-rollouts/v1.11.0/docs/analysis/job.md)
+- [主要参考资料 4](https://raw.githubusercontent.com/argoproj/argo-rollouts/v1.11.0/docs/features/analysis.md)
+- [主要参考资料 5](https://raw.githubusercontent.com/argoproj/argo-rollouts/v1.11.0/docs/features/bluegreen.md)
 - [主要参考资料 6](https://raw.githubusercontent.com/istio/istio/1.31.0/samples/bookinfo/platform/kube/bookinfo.yaml)
 - [主要参考资料 7](https://raw.githubusercontent.com/istio/istio/1.31.0/samples/curl/curl.yaml)
 - [主要参考资料 8](https://istio.io/latest/docs/reference/config/annotations/)

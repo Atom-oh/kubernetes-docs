@@ -1,8 +1,8 @@
 # 云原生运维测验
 
-阅读指南后，使用这些测验检查对概念和执行要求的掌握情况。不同主题采用不同形式：选择题、书面回答、练习和进阶问题。展开每个问题即可查看答案。
+阅读指南后，请使用这些测验检查对概念和执行要求的掌握情况。不同主题采用不同形式：选择题、书面作答、练习和进阶问题。展开每个问题即可查看答案。
 
-对于练习，在运行命令之前，请先核对指南中的版本、前置条件和验证范围。
+对于练习，在运行命令前，请先确认指南中列出的版本、前提条件和验证范围。
 
 ## 完整测验索引
 
@@ -21,7 +21,7 @@
 - [AI/ML 最佳实践测验](./ai-ml/07-ai-ml-best-practices-quiz.md)
 - [EKS 上的 Agentic AI 平台测验](./ai-ml/08-agentic-ai-platform-quiz.md)
 - [LLM Gateway 测验](./ai-ml/08-llm-gateway-quiz.md)
-- [EKS 上 Kubeflow 架构与安装测验](./ai-ml/kubeflow/01-architecture-installation-quiz.md)
+- [EKS 上的 Kubeflow 架构与安装测验](./ai-ml/kubeflow/01-architecture-installation-quiz.md)
 - [Kubeflow Pipelines 测验](./ai-ml/kubeflow/02-pipelines-quiz.md)
 - [Kubeflow Notebooks 测验](./ai-ml/kubeflow/03-notebooks-quiz.md)
 - [第 4 部分：Katib（超参数调优和 AutoML）测验](./ai-ml/kubeflow/04-katib-quiz.md)
@@ -29,7 +29,7 @@
 - [KServe 测验](./ai-ml/kubeflow/06-kserve-quiz.md)
 - [MLflow 跟踪测验](./ai-ml/mlflow/01-tracking-quiz.md)
 - [MLflow 模型注册表测验](./ai-ml/mlflow/02-model-registry-quiz.md)
-- [在 EKS 上部署 MLflow 测验](./ai-ml/mlflow/03-eks-deployment-quiz.md)
+- [MLflow 在 EKS 上的部署测验](./ai-ml/mlflow/03-eks-deployment-quiz.md)
 - [Ray 架构测验](./ai-ml/ray/01-architecture-quiz.md)
 - [KubeRay Operator 测验](./ai-ml/ray/02-kuberay-operator-quiz.md)
 - [Ray Train / Tune 测验](./ai-ml/ray/03-ray-train-tune-quiz.md)
@@ -39,7 +39,7 @@
 - [SageMaker AI 与 MLflow 执行测验](./ai-ml/sagemaker-ai/03-sagemaker-mlflow-execution-quiz.md)
 - [SageMaker Qwen 事实验证结果测验](./ai-ml/sagemaker-ai/04-validation-results-quiz.md)
 
-### 自动扩缩容
+### 自动扩缩
 
 - [Knative 测验](./autoscaling/03-knative-quiz.md)
 - [KEDA 测验](./autoscaling/05-keda-quiz.md)
@@ -47,15 +47,16 @@
 
 ### 基础知识
 
-- [Linux 基础测验](./basics/01-linux-basics-quiz.md)
+- [Linux 基础知识测验](./basics/01-linux-basics-quiz.md)
 - [Linux 运维技能测验](./basics/02-linux-advanced-quiz.md)
 - [容器技术测验](./basics/03-container-technology-quiz.md)
-- [Kubernetes 简介测验](./basics/04-kubernetes-introduction-quiz.md)
+- [Kubernetes 入门测验](./basics/04-kubernetes-introduction-quiz.md)
 - [eBPF 基础知识测验](./basics/05-ebpf-fundamentals-quiz.md)
 - [网络基础知识第 1 部分测验：分层模型、链路与路由](./basics/06-network-fundamentals-part1-quiz.md)
 - [网络基础知识第 2 部分测验：传输与 TLS](./basics/06-network-fundamentals-part2-quiz.md)
-- [网络基础知识第 3 部分测验：应用层协议](./basics/06-network-fundamentals-part3-quiz.md)
+- [网络基础知识第 3 部分测验：应用协议](./basics/06-network-fundamentals-part3-quiz.md)
 - [网络基础知识第 4 部分测验：数据传输过程与云](./basics/06-network-fundamentals-part4-quiz.md)
+- [systemd 自动启动与文件来源原理测验](./basics/07-systemd-autostart-file-origin-quiz.md)
 
 ### 容器镜像仓库
 
@@ -89,7 +90,7 @@
 - [Kubernetes 上的 Flink 架构测验](./data-on-eks/flink/01-architecture-quiz.md)
 - [Flink Kubernetes Operator 测验](./data-on-eks/flink/02-flink-kubernetes-operator-quiz.md)
 - [状态、检查点与流处理模式测验](./data-on-eks/flink/03-state-checkpointing-streaming-quiz.md)
-- [运维、高可用与托管 Flink 测验](./data-on-eks/flink/04-operations-ha-quiz.md)
+- [运维、高可用性与托管 Flink 测验](./data-on-eks/flink/04-operations-ha-quiz.md)
 - [Kafka 基础知识测验](./data-on-eks/kafka/01-kafka-fundamentals-quiz.md)
 - [Strimzi Operator 测验](./data-on-eks/kafka/02-strimzi-operator-quiz.md)
 - [Kafka 运维测验](./data-on-eks/kafka/03-kafka-operations-quiz.md)
@@ -102,7 +103,7 @@
 - [Unified Studio 域与项目治理测验](./data-on-eks/sagemaker-unified-studio/01-domains-projects-governance-quiz.md)
 - [Kubernetes 上的 Spark 基础知识测验](./data-on-eks/spark/01-spark-fundamentals-quiz.md)
 - [Spark Operator 测验](./data-on-eks/spark/02-spark-operator-quiz.md)
-- [Amazon EMR on EKS 测验](./data-on-eks/spark/03-emr-on-eks-quiz.md)
+- [EKS 上的 Amazon EMR 测验](./data-on-eks/spark/03-emr-on-eks-quiz.md)
 - [第 4 部分：性能与成本调优测验](./data-on-eks/spark/04-performance-tuning-quiz.md)
 - [第 5 部分：最佳实践与安全测验](./data-on-eks/spark/05-best-practices-quiz.md)
 
@@ -112,7 +113,7 @@
 
 ### Amazon EKS
 
-- [EKS 简介测验](./eks/01-eks-introduction-quiz.md)
+- [EKS 入门测验](./eks/01-eks-introduction-quiz.md)
 - [EKS 集群创建测验 - 第 1 部分](./eks/02-eks-cluster-creation-part1-quiz.md)
 - [EKS 集群创建测验 - 第 2 部分](./eks/02-eks-cluster-creation-part2-quiz.md)
 - [EKS 集群创建测验 - 第 3 部分](./eks/02-eks-cluster-creation-part3-quiz.md)
@@ -131,7 +132,7 @@
 - [Amazon EKS 监控与日志记录测验](./eks/06-eks-monitoring-logging-quiz.md)
 - [Amazon EKS 成本优化测验](./eks/07-eks-cost-optimization-quiz.md)
 - [Amazon EKS 升级测验](./eks/08-eks-upgrades-quiz.md)
-- [Amazon EKS 故障排查测验](./eks/09-eks-troubleshooting-quiz.md)
+- [Amazon EKS 故障排除测验](./eks/09-eks-troubleshooting-quiz.md)
 - [Amazon EKS 高可用性与韧性测验](./eks/10-eks-resiliency-quiz.md)
 - [Amazon EKS 高级调试测验](./eks/11-eks-advanced-debugging-quiz.md)
 - [Kubernetes 版本功能与路线图测验](./eks/12-kubernetes-version-roadmap-quiz.md)
@@ -141,7 +142,7 @@
 
 - [EKS Auto Mode 入门测验](./eks-auto-mode/01-getting-started-quiz.md)
 - [EKS Auto Mode NodePool 配置测验](./eks-auto-mode/02-nodepool-configuration-quiz.md)
-- [EKS Auto Mode 扩缩容行为测验](./eks-auto-mode/03-scaling-behavior-quiz.md)
+- [EKS Auto Mode 扩缩行为测验](./eks-auto-mode/03-scaling-behavior-quiz.md)
 - [EKS Auto Mode Spot 策略测验](./eks-auto-mode/04-spot-strategies-quiz.md)
 - [EKS Auto Mode 运维测验](./eks-auto-mode/05-operations-quiz.md)
 - [EKS Auto Mode 成本管理测验](./eks-auto-mode/06-cost-management-quiz.md)
@@ -151,7 +152,7 @@
 
 ### EKS 混合节点
 
-- [EKS 混合节点前置条件测验](./eks-hybrid-nodes/01-prerequisites-quiz.md)
+- [EKS 混合节点前提条件测验](./eks-hybrid-nodes/01-prerequisites-quiz.md)
 - [EKS 混合节点网络配置测验](./eks-hybrid-nodes/02-network-configuration-quiz.md)
 - [EKS 混合节点气隙环境设置测验](./eks-hybrid-nodes/03-airgap-setup-quiz.md)
 - [EKS 混合节点节点引导测验](./eks-hybrid-nodes/04-node-bootstrap-quiz.md)
@@ -199,26 +200,27 @@
 - [Gateway API 测验](./networking/04-gateway-api-quiz.md)
 - [跨组织 VPC 连接测验](./networking/05-cross-org-vpc-connectivity-quiz.md)
 - [Pod 网络基准测试测验](./networking/06-pod-network-benchmark-quiz.md)
-- [Calico 简介测验](./networking/calico/01-introduction-quiz.md)
+- [SSH 密钥交换、主机密钥与用户密钥原理测验](./networking/beginner/05-ssh-access-key-principles-quiz.md)
+- [Calico 入门测验](./networking/calico/01-introduction-quiz.md)
 - [Calico 架构测验](./networking/calico/02-architecture-quiz.md)
 - [Calico 网络模式测验](./networking/calico/03-networking-modes-quiz.md)
 - [BGP 深入解析测验](./networking/calico/04-bgp-deep-dive-quiz.md)
 - [网络策略测验](./networking/calico/05-network-policy-quiz.md)
 - [eBPF 数据平面测验](./networking/calico/06-ebpf-dataplane-quiz.md)
-- [进阶主题测验](./networking/calico/07-advanced-topics-quiz.md)
+- [高级主题测验](./networking/calico/07-advanced-topics-quiz.md)
 - [EKS 集成测验](./networking/calico/08-eks-integration-quiz.md)
 - [运维测验](./networking/calico/09-operations-quiz.md)
 - [Calico 术语表测验](./networking/calico/glossary-quiz.md)
 
 #### Cilium
 
-- [Cilium 简介与基本概念测验](./networking/cilium/01-introduction-quiz.md)
+- [Cilium 入门与基本概念测验](./networking/cilium/01-introduction-quiz.md)
 - [Cilium eBPF 测验](./networking/cilium/02-ebpf-quiz.md)
 - [Cilium 网络验证练习](./networking/cilium/03-networking-quiz.md)
 - [Cilium IPAM 与网络策略测验](./networking/cilium/04-ipam-policy-quiz.md)
 - [Cilium L2–L7 网络与负载均衡测验](./networking/cilium/05-l2-l7-networking-quiz.md)
 - [Cilium 安全与可见性测验](./networking/cilium/06-security-visibility-quiz.md)
-- [Cilium 进阶测验](./networking/cilium/07-advanced-topics-quiz.md)
+- [Cilium 高级测验](./networking/cilium/07-advanced-topics-quiz.md)
 - [术语表测验](./networking/cilium/glossary-quiz.md)
 - [Cilium 网络概念测验](./networking/cilium/networking-concepts-quiz.md)
 
@@ -226,15 +228,15 @@
 
 - [可观测性优化测验](./observability/09-observability-optimization-quiz.md)
 - [Prometheus Alertmanager 测验](./observability/alerting/01-alertmanager-quiz.md)
-- [CloudWatch 警报测验](./observability/alerting/02-cloudwatch-alarms-quiz.md)
+- [CloudWatch Alarms 测验](./observability/alerting/02-cloudwatch-alarms-quiz.md)
 - [Grafana OnCall 测验](./observability/alerting/03-grafana-oncall-quiz.md)
 - [Grafana 仪表板测验](./observability/grafana/grafana-quiz.md)
-- [可观测性实验室第 1 部分：基础设施设置测验](./observability/labs/01-infrastructure-setup-quiz.md)
-- [可观测性实验室第 2 部分：可观测性技术栈测验](./observability/labs/02-observability-stack-quiz.md)
-- [可观测性实验室第 3 部分：MSA 部署与金丝雀发布测验](./observability/labs/03-msa-deployment-quiz.md)
-- [可观测性实验室第 4 部分：负载测试与自动扩缩容测验](./observability/labs/04-load-testing-scaling-quiz.md)
-- [可观测性实验室第 5 部分：告警与 AIOps 测验](./observability/labs/05-alerting-aiops-quiz.md)
-- [可观测性实验室第 6 部分：分布式跟踪分析测验](./observability/labs/06-distributed-tracing-quiz.md)
+- [可观测性实验第 1 部分：基础设施设置测验](./observability/labs/01-infrastructure-setup-quiz.md)
+- [可观测性实验第 2 部分：可观测性技术栈测验](./observability/labs/02-observability-stack-quiz.md)
+- [可观测性实验第 3 部分：MSA 部署与金丝雀发布测验](./observability/labs/03-msa-deployment-quiz.md)
+- [可观测性实验第 4 部分：负载测试与自动扩缩测验](./observability/labs/04-load-testing-scaling-quiz.md)
+- [可观测性实验第 5 部分：告警与 AIOps 测验](./observability/labs/05-alerting-aiops-quiz.md)
+- [可观测性实验第 6 部分：分布式跟踪分析测验](./observability/labs/06-distributed-tracing-quiz.md)
 - [Grafana Loki 测验](./observability/logging/01-loki-quiz.md)
 - [Amazon OpenSearch Service 测验](./observability/logging/02-opensearch-quiz.md)
 - [CloudWatch Logs 测验](./observability/logging/03-cloudwatch-logs-quiz.md)
@@ -245,7 +247,7 @@
 - [Prometheus 测验](./observability/metrics/01-prometheus-quiz.md)
 - [VictoriaMetrics 测验](./observability/metrics/02-victoriametrics-quiz.md)
 - [Grafana Mimir 测验](./observability/metrics/03-mimir-quiz.md)
-- [CloudWatch 指标测验](./observability/metrics/04-cloudwatch-metrics-quiz.md)
+- [CloudWatch Metrics 测验](./observability/metrics/04-cloudwatch-metrics-quiz.md)
 - [Datadog 测验](./observability/metrics/05-datadog-quiz.md)
 - [Grafana Tempo 测验](./observability/tracing/01-tempo-quiz.md)
 - [AWS X-Ray 测验](./observability/tracing/02-xray-quiz.md)
@@ -256,20 +258,20 @@
 
 - [基础设施设置测验](./ops/01-infrastructure-setup-quiz.md)
 - [基础设施进阶测验](./ops/02-infrastructure-advanced-quiz.md)
-- [CI 管道测验](./ops/03-ci-pipelines-quiz.md)
+- [CI 流水线测验](./ops/03-ci-pipelines-quiz.md)
 - [GitOps 多集群测验](./ops/04-gitops-multi-cluster-quiz.md)
 - [GitOps 自动化测验](./ops/05-gitops-automation-quiz.md)
-- [扩缩容策略测验](./ops/06-scaling-strategies-quiz.md)
+- [扩缩策略测验](./ops/06-scaling-strategies-quiz.md)
 - [可观测性告警测验](./ops/07-observability-alerts-quiz.md)
 - [可观测性分析测验](./ops/08-observability-analysis-quiz.md)
 - [可观测性技术栈测验](./ops/09-observability-stack-quiz.md)
 - [资源优化测验](./ops/10-resource-optimization-quiz.md)
 - [EKS 升级运维测验](./ops/11-upgrade-operations-quiz.md)
-- [活动容量规划测验](./ops/12-event-capacity-planning-quiz.md)
-- [FinOps 成本可视化平台测验](./ops/13-finops-cost-platform-quiz.md)
+- [事件容量规划测验](./ops/12-event-capacity-planning-quiz.md)
+- [FinOps 成本可见性平台测验](./ops/13-finops-cost-platform-quiz.md)
 - [Tekton Pipelines 测验](./ops/14-tekton-pipelines-quiz.md)
-- [分区集群运维测验](./ops/15-zonal-operations-guide-quiz.md)
-- [故障排查手册测验](./ops/16-troubleshooting-playbook-quiz.md)
+- [可用区集群运维测验](./ops/15-zonal-operations-guide-quiz.md)
+- [故障排除手册测验](./ops/16-troubleshooting-playbook-quiz.md)
 - [EKS Spot 生产环境实验测验](./ops/17-spot-production-experiments-quiz.md)
 
 ### 平台工程
@@ -295,7 +297,7 @@
 - [Kubernetes 身份验证与授权测验](./security/02-kubernetes-auth-authz-quiz.md)
 - [Pod 安全标准测验](./security/03-pod-security-standards-quiz.md)
 - [网络策略测验](./security/04-network-policies-quiz.md)
-- [机密管理测验](./security/05-secrets-management-quiz.md)
+- [密钥管理测验](./security/05-secrets-management-quiz.md)
 - [EKS 安全最佳实践测验](./security/06-eks-security-best-practices-quiz.md)
 - [容器镜像安全测验](./security/07-image-security-quiz.md)
 - [运行时安全测验](./security/08-runtime-security-quiz.md)
@@ -303,6 +305,7 @@
 - [cert-manager 测验](./security/10-cert-manager-quiz.md)
 - [Kubescape 测验](./security/11-kubescape-quiz.md)
 - [SPIFFE/SPIRE 测验](./security/12-spiffe-spire-quiz.md)
+- [容器镜像中软件包清单的原理测验](./security/19-image-package-records-quiz.md)
 
 ### 服务网格
 
@@ -312,7 +315,7 @@
 - [Cilium 服务网格可观测性测验](./service-mesh/cilium-service-mesh/observability.md)
 - [Cilium 服务网格安全测验](./service-mesh/cilium-service-mesh/security.md)
 - [Cilium 服务网格流量管理测验](./service-mesh/cilium-service-mesh/traffic-management.md)
-- [Istio 进阶主题测验](./service-mesh/istio/advanced.md)
+- [Istio 高级主题测验](./service-mesh/istio/advanced.md)
 - [基础测验](./service-mesh/istio/basic.md)
 - [Istio 比较测验](./service-mesh/istio/comparison.md)
 - [可观测性测验](./service-mesh/istio/observability.md)
@@ -331,7 +334,7 @@
 - [IAM 身份验证流程测验](./service-mesh/vpc-lattice/03-auth-flow-quiz.md)
 - [基础知识：链路本地与 SNI 测验](./service-mesh/vpc-lattice/04-networking-basics-quiz.md)
 - [工作负载身份迁移测验](./service-mesh/vpc-lattice/05-spiffe-to-iam-quiz.md)
-- [约束与决策要点测验](./service-mesh/vpc-lattice/06-constraints-quiz.md)
+- [约束与决策点测验](./service-mesh/vpc-lattice/06-constraints-quiz.md)
 - [内核数据路径测验](./service-mesh/vpc-lattice/07-kernel-datapath-quiz.md)
 
 ### 存储
@@ -347,7 +350,10 @@
 
 ### Linux 内核
 
-- [cat 读取文件时内核会执行什么测验](./kernel/00-cat-system-calls-quiz.md)
+- [cat 读取文件时内核执行的操作测验](./kernel/00-cat-system-calls-quiz.md)
 - [容器背后的内核功能测验](./kernel/01-container-primitives-quiz.md)
 - [内核网络栈测验](./kernel/02-network-stack-quiz.md)
 - [EKS 节点内核调优测验](./kernel/03-eks-node-tuning-quiz.md)
+- [共享内核的容器测验](./kernel/04-containers-share-kernel-quiz.md)
+- [ConfigMap 卷更新与文件引用原理测验](./kernel/05-configmap-volume-file-reference-quiz.md)
+- [已安装内核与正在运行的内核原理测验](./kernel/06-installed-vs-running-kernel-quiz.md)

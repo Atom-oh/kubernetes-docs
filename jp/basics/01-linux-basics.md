@@ -1,24 +1,24 @@
-# Linux の基礎
+# Linuxの基礎
 
-> **対応バージョン**: 検証済みの例: Ubuntu 24.04 LTS、Debian 13、Amazon Linux 2023。パッケージ名やサービス名はディストリビューションによって異なります **最終更新**: 2026年9月15日
+> **サポート対象バージョン**: 確認済みの例: Ubuntu 24.04 LTS、Debian 13、Amazon Linux 2023。パッケージ名やサービス名はディストリビューションによって異なります。**最終更新日**: 2026年9月15日
 
-Linux の基礎を理解することは、Kubernetes とコンテナ技術を理解するために不可欠です。このドキュメントでは、Kubernetes 環境で特に重要となる Linux の中核的な概念を扱います。
+Linuxの基礎を理解することは、Kubernetesとコンテナ技術を理解するうえで不可欠です。このドキュメントでは、Kubernetes環境で特に重要となるLinuxの中核的な概念を解説します。
 
-ターミナルやネットワークに初めて触れる場合は、[はじめての Linux ネットワーク](../networking/beginner/README.md) のレッスン 1 から始めてください。このドキュメントは、その後にコンテナやカーネルの概念をより深く参照するためのリファレンスとしても機能します。
+ターミナルやネットワーキングに初めて触れる方は、[Linux Networking from the Beginning](../networking/beginner/README.md)のレッスン1から始めてください。このドキュメントは、その後にコンテナやカーネルの概念をさらに深く学ぶためのリファレンスとしても利用できます。
 
 ## ラボ環境のセットアップ
 
-このドキュメントの例を実際に試すには、次の環境が必要です。
+このドキュメントの例を実行するには、次の環境が必要です。
 
 ### 必要な環境
 
-* Linux オペレーティングシステム (Ubuntu 24.04 LTS、Debian 13、または Amazon Linux 2023 を推奨)
+* Linuxオペレーティングシステム（Ubuntu 24.04 LTS、Debian 13、またはAmazon Linux 2023を推奨）
 * ターミナルへのアクセス
-* sudo 権限
+* sudo権限
 
-### クラウド環境のセットアップ (任意)
+### クラウド環境のセットアップ（任意）
 
-隔離されたトレーニング用 VM を使用してください。AWS の場合は、正しいアーキテクチャとリージョンの AL2023 を選択します。古いハードコードされた AMI は移植性がありません。AWS は AL2 の標準サポートが 2026 年 6 月 30 日に終了したと公表しています。以下は AMI を検索するだけの操作です。インスタンスの作成と権限を絞ったアクセスは別途用意し、その後に既存のインスタンスへ接続してください。
+隔離されたトレーニング用VMを使用してください。AWSでは、正しいアーキテクチャとリージョンを指定してAL2023を選択してください。古い、AMI IDをハードコードした設定は移植性がありません。AWSによると、AL2の標準サポートは2026年6月30日に終了しています。次のコマンドはAMIを検索するだけです。インスタンスの作成とスコープを限定したアクセス権の設定は別途行い、その後、既存のインスタンスに接続してください。
 
 ```bash
 # Read-only AMI discovery; select a kernel-specific parameter when reproducibility is required.
@@ -30,88 +30,88 @@ aws ssm get-parameter --region us-east-1 \
 ssh -i your-key.pem ec2-user@your-instance-public-ip
 ```
 
-### ローカル環境のセットアップ (任意)
+### ローカル環境のセットアップ（任意）
 
-ローカルで練習する場合は、次のいずれかを利用できます。
+ローカルで練習する場合は、次のいずれかを使用できます。
 
-* **VirtualBox + Vagrant**: 仮想マシン環境を構築します
-* **WSL2**: Windows 上で Linux 環境を利用します
-* **Docker**: 基本的なシェル演習には適していますが、通常のコンテナは完全な systemd ホストや、ホストネットワーク/カーネル演習に必要な権限を提供しません。
+* **VirtualBox + Vagrant**: 仮想マシン環境を構築する
+* **WSL2**: Windows上でLinux環境を使用する
+* **Docker**: 基本的なシェル操作の練習に適しています。通常のコンテナでは、完全なsystemdホスト環境や、ホストネットワーク／カーネルに関する演習に必要な権限は提供されません。
 
 ## 目次
 
-* [Linux カーネルとユーザー空間](01-linux-basics.md#linux-kernel-and-user-space)
+* [Linuxカーネルとユーザー空間](01-linux-basics.md#linux-kernel-and-user-space)
 * [プロセス管理](01-linux-basics.md#process-management)
-* [Namespace](01-linux-basics.md#namespaces)
-* [cgroups (Control Groups)](01-linux-basics.md#cgroups-control-groups)
+* [名前空間](01-linux-basics.md#namespaces)
+* [cgroups（コントロールグループ）](01-linux-basics.md#cgroups-control-groups)
 * [ファイルシステム](01-linux-basics.md#file-system)
-* [ネットワークの基礎](01-linux-basics.md#networking-basics)
+* [ネットワーキングの基礎](01-linux-basics.md#networking-basics)
 * [セキュリティコンテキスト](01-linux-basics.md#security-context)
-* [systemd とサービス管理](01-linux-basics.md#systemd-and-service-management)
-* [カーネルパラメータとモジュール](01-linux-basics.md#kernel-parameters-and-modules)
+* [systemdとサービス管理](01-linux-basics.md#systemd-and-service-management)
+* [カーネルパラメーターとモジュール](01-linux-basics.md#kernel-parameters-and-modules)
 * [システムリソース制限](01-linux-basics.md#system-resource-limits)
 * [ログ管理](01-linux-basics.md#log-management)
-* [DNS とネットワーク設定](01-linux-basics.md#dns-and-network-configuration)
+* [DNSとネットワーク設定](01-linux-basics.md#dns-and-network-configuration)
 * [時刻同期](01-linux-basics.md#time-synchronization)
 * [パッケージ管理](01-linux-basics.md#package-management)
-* [必須の Linux コマンド](01-linux-basics.md#essential-linux-commands)
-* [コンテナ関連の Linux 機能](01-linux-basics.md#container-related-linux-features)
+* [Linuxの基本コマンド](01-linux-basics.md#essential-linux-commands)
+* [コンテナ関連のLinux機能](01-linux-basics.md#container-related-linux-features)
 
-## Linux カーネルとユーザー空間 {#linux-kernel-and-user-space}
+## Linuxカーネルとユーザー空間
 
 ### カーネルの役割
 
-> **重要な概念**: Linux カーネルはオペレーティングシステムの中核であり、ハードウェアとソフトウェアの仲介役として動作します。
+> **重要な概念**: Linuxカーネルはオペレーティングシステムの中核であり、ハードウェアとソフトウェアの間を仲介します。
 
-Linux カーネルはオペレーティングシステムの中核であり、ハードウェアとソフトウェアの仲介役として動作します。主な機能は次のとおりです。
+Linuxカーネルはオペレーティングシステムの中核であり、ハードウェアとソフトウェアの間を仲介します。主な機能は次のとおりです。
 
-* **プロセス管理**: プロセスの生成、スケジューリング、終了
+* **プロセス管理**: プロセスの作成、スケジューリング、終了
 * **メモリ管理**: 仮想メモリと物理メモリの割り当て
 * **デバイス管理**: ハードウェアデバイスとの通信
-* **システムコールインターフェイス**: ユーザー空間のプログラムがカーネルのサービスにアクセスする手段を提供
+* **システムコールインターフェース**: ユーザー空間のプログラムがカーネルのサービスにアクセスするための手段を提供
 
 ### ユーザー空間
 
-ユーザー空間は、通常のアプリケーションが動作するメモリ領域です。ユーザー空間のプログラムは、システムコールを通じてカーネルのサービスにアクセスします。
+ユーザー空間は、通常のアプリケーションが実行されるメモリ領域です。ユーザー空間のプログラムは、システムコールを通じてカーネルのサービスにアクセスします。
 
-![Linux のユーザー空間、カーネル空間、ハードウェアの各層: アプリケーションと Shell はシステムライブラリとシステムコールインターフェイスを介してカーネルのサブシステムに到達し、デバイスドライバーが CPU、メモリ、ストレージ、ネットワークカードに到達します。](../.gitbook/assets/en-basics-01-linux-basics-0.png)
+![Linuxのユーザー空間、カーネル空間、ハードウェアの各層。アプリケーションとシェルは、システムライブラリとシステムコールインターフェースを通じてカーネルサブシステムにアクセスし、デバイスドライバーはCPU、メモリ、ストレージ、ネットワークカードにアクセスする。](../.gitbook/assets/en-basics-01-linux-basics-0.png)
 
 [🔍 インタラクティブな図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-basics-01-linux-basics-0.html)
 
 ### システムコールの例
 
-| システムコール | 説明 | 関連コマンド |
+| システムコール | 説明                     | 関連コマンド         |
 | ----------- | --------------------- | ------------------- |
-| `fork()`    | 新しいプロセスの作成 | `ps`, `top`         |
-| `exec()`    | プログラムの実行 | `bash`, `sh`        |
-| `open()`    | ファイルのオープン | `cat`, `less`       |
-| `read()`    | ファイルからのデータ読み取り | `cat`, `grep`       |
-| `write()`   | ファイルへのデータ書き込み | `echo`, `tee`       |
-| `socket()`  | ネットワークソケットの作成 | `netstat`, `ss`     |
-| `clone()`   | Namespace の作成 | `unshare`, `docker` |
+| `fork()`    | 新しいプロセスを作成    | `ps`、`top`         |
+| `exec()`    | プログラムを実行       | `bash`、`sh`        |
+| `open()`    | ファイルを開く             | `cat`、`less`       |
+| `read()`    | ファイルからデータを読み取る   | `cat`、`grep`       |
+| `write()`   | ファイルにデータを書き込む    | `echo`、`tee`       |
+| `socket()`  | ネットワークソケットを作成 | `netstat`、`ss`     |
+| `clone()`   | 名前空間を作成      | `unshare`、`docker` |
 
-### Linux カーネルアーキテクチャ
+### Linuxカーネルのアーキテクチャ
 
-![層で表した Linux カーネルアーキテクチャ: アプリケーションと Shell はシステムライブラリとシステムコールインターフェイスを介してカーネルに入り、カーネルのサブシステムはデバイスドライバーを介してハードウェアを駆動します。](../.gitbook/assets/en-basics-01-linux-basics-1.png)
+![層構造で示したLinuxカーネルのアーキテクチャ。アプリケーションとシェルはシステムライブラリとシステムコールインターフェースを通じてカーネルに入り、カーネルサブシステムはデバイスドライバーを通じてハードウェアを制御する。](../.gitbook/assets/en-basics-01-linux-basics-1.png)
 
 [🔍 インタラクティブな図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-basics-01-linux-basics-1.html)
 
-## プロセス管理 {#process-management}
+## プロセス管理
 
 ### プロセスとスレッド
 
-* **プロセス**: 実行中のプログラムのインスタンスで、独立したメモリ空間を持ちます
-* **スレッド**: プロセス内で実行される作業単位。同一プロセスのスレッドはメモリ空間を共有します
+* **プロセス**: 独立したメモリ空間を持つ、実行中プログラムのインスタンス
+* **スレッド**: プロセス内で実行される作業単位。同じプロセスのスレッドはメモリ空間を共有します。
 
 ### プロセスの状態
 
-* **Running**: 現在 CPU 上で実行中
-* **Waiting**: I/O の完了やイベントの発生を待機中
-* **Ready**: 実行可能だが CPU の割り当てを待機中
-* **Zombie**: 終了したが、親プロセスがその状態を確認していない
-* **Stopped**: 一時停止された状態
+* **実行中**: CPU上で現在実行されている
+* **待機中**: I/Oの完了またはイベントの発生を待っている
+* **実行可能**: 実行可能だが、CPUの割り当てを待っている
+* **ゾンビ**: 終了しているが、親プロセスが状態を確認していない
+* **停止中**: 一時停止状態
 
-### 主要なプロセス管理コマンド
+### 主なプロセス管理コマンド
 
 ```bash
 # View process list
@@ -136,22 +136,22 @@ fg %<job-number>
 bg %<job-number>
 ```
 
-## Namespace {#namespaces}
+## 名前空間
 
-Namespace (名前空間) は、プロセスグループを分離して、それぞれのグループがシステムリソースを独立して認識できるようにする Linux カーネルの機能です。これはコンテナ技術の中核的な要素です。
+名前空間は、プロセスのグループを分離し、各グループがシステムリソースを独立して認識できるようにするLinuxカーネルの機能です。これはコンテナ技術の中核をなす要素です。
 
-### 主な Namespace の種類
+### 主な名前空間の種類
 
-* **PID Namespace**: プロセス ID の分離。コンテナが独自の PID 1 (init) を持てるようにします
-* **Network Namespace**: ネットワークスタックの分離 (インターフェイス、IP アドレス、ルーティングテーブル、ファイアウォールなど)。コンテナネットワークの基盤です
-* **Mount Namespace**: マウントテーブルを分離します。ファイルシステムの内容やコンテナのルート分離には、適切なマウント/ルート設定が必要です
-* **UTS Namespace**: ホスト名と NIS ドメイン名の分離 (DNS ドメインではありません)。各コンテナに固有のホスト識別子を与えます
-* **IPC Namespace**: プロセス間通信リソースの分離 (共有メモリ、セマフォ、メッセージキューなど)。マイクロサービスアーキテクチャにおけるサービス分離で重要です
-* **User Namespace**: ユーザー ID とグループ ID の分離。rootless なコンテナ実行をサポートし、セキュリティを強化します
-* **cgroup Namespace**: cgroup ルートディレクトリの分離。コンテナ内部でリソース制限を確認できるようにします
-* **Time Namespace**: CLOCK_MONOTONIC/CLOCK_BOOTTIME のオフセットを仮想化します (Linux 5.6 以降)。実時間の壁時計は対象外です
+* **PID名前空間**: プロセスIDを分離し、コンテナが独自のPID 1（init）を持てるようにする
+* **ネットワーク名前空間**: ネットワークスタック（インターフェース、IPアドレス、ルーティングテーブル、ファイアウォールなど）を分離する。コンテナネットワーキングの基盤となる
+* **マウント名前空間**: マウントテーブルを分離する。ファイルシステムの内容とコンテナのルートを分離するには、適切なマウント／ルート設定が必要
+* **UTS名前空間**: ホスト名とNISドメイン名（DNSドメイン名ではない）を分離し、各コンテナに一意のホスト識別子を与える
+* **IPC名前空間**: プロセス間通信のリソース（共有メモリ、セマフォ、メッセージキューなど）を分離する。マイクロサービスアーキテクチャにおけるサービス分離で重要となる
+* **ユーザー名前空間**: ユーザーIDとグループIDを分離し、セキュリティを強化するrootlessコンテナ実行をサポートする
+* **cgroup名前空間**: cgroupのルートディレクトリを分離し、コンテナ内から見えるリソース制限を提供する
+* **時間名前空間**: CLOCK_MONOTONIC/CLOCK_BOOTTIMEのオフセットを仮想化する（Linux 5.6以降）。リアルタイムの壁時計は仮想化しない
 
-### Namespace 関連コマンド
+### 名前空間関連のコマンド
 
 ```bash
 # Check process namespaces
@@ -174,28 +174,28 @@ unshare --user --map-root-user --mount --net bash
 sudo unshare --time --fork bash
 ```
 
-## cgroups (Control Groups)
+## cgroups（コントロールグループ）
 
-cgroups は、プロセスグループのリソース使用量を制限・分離する Linux カーネルの機能です。コンテナのリソース制限を実装するために使用されます。クラウドネイティブ環境や Kubernetes におけるリソース管理の中核技術です。
+cgroupsは、プロセスグループによるリソース使用を制限・分離するLinuxカーネルの機能です。コンテナのリソース制限を実装するために使用されます。クラウドネイティブ環境やKubernetesにおけるリソース管理の中核技術です。
 
-### cgroups の主な機能
+### cgroupsの主な機能
 
-* **CPU 時間の制限**: プロセスグループが使用できる CPU 時間を制限し、CPU コアを割り当てます
-* **メモリの制限**: プロセスグループが使用できるメモリを制限し、OOM (Out of Memory) の挙動を制御します
-* **ブロック I/O の制限**: ディスク I/O 帯域幅の制限と優先度の設定
-* **ネットワークトラフィック制御**: tc/eBPF と cgroup の分類を組み合わせます。cgroup v2 には単独のネットワーク帯域幅設定はありません
-* **デバイスアクセス制御**: 特定デバイスに対するアクセス制御と権限管理
-* **PIDs の制御**: プロセス生成数を制限して fork 爆弾を防ぎます
-* **Freezer**: プロセスグループの一時停止と再開 (コンテナの一時停止に使用)
-* **cpuset**: プロセスを特定の CPU コアや NUMA ノードにバインドします
+* **CPU時間の制限**: プロセスグループが利用できるCPU時間を制限し、CPUコアを割り当てる
+* **メモリ制限**: プロセスグループが利用できるメモリを制限し、OOM（メモリ不足）の動作を制御する
+* **ブロックI/Oの制限**: ディスクI/Oの帯域幅を制限し、優先度を設定する
+* **ネットワークトラフィック制御**: tc/eBPFとcgroupによる分類を組み合わせる。cgroup v2には、単独で使えるネットワーク帯域幅の設定項目はない
+* **デバイスアクセス制御**: 特定のデバイスに対するアクセス制御と権限管理
+* **PID制御**: プロセスの作成数を制限してfork爆弾を防ぐ
+* **Freezer**: プロセスグループを一時停止・再開する（コンテナの一時停止に使用）
+* **cpuset**: プロセスを特定のCPUコアやNUMAノードに割り当てる
 
-### cgroups v1 と v2
+### cgroups v1とv2
 
-* **cgroups v1**: リソースの種類ごとに独立した階層を持ちます。レガシーシステムで今も使われています
-* **cgroups v2**: 単一の統合された階層でより一貫した管理を行います。最新のディストリビューションではデフォルトです
-* **ハイブリッドモード**: v1 と v2 を併用し、互換性を保ちながら新機能を活用します
+* **cgroups v1**: リソースの種類ごとに別々の階層構造を持つ。レガシーシステムで現在も使用されている
+* **cgroups v2**: 一貫性のある管理を実現する統合された単一階層構造。最新のディストリビューションでデフォルト
+* **ハイブリッドモード**: 互換性を維持しつつ新機能を利用するため、v1とv2を併用する
 
-### cgroups 関連コマンド
+### cgroups関連のコマンド
 
 ```bash
 # Check cgroups
@@ -220,31 +220,31 @@ podman stats  # Monitor container resource usage
 docker run --cpus=0.5 --memory=512m nginx  # Set resource limits
 ```
 
-## ファイルシステム {#file-system}
+## ファイルシステム
 
-### ファイルシステム階層
+### ファイルシステムの階層構造
 
-Linux は、単一のルートディレクトリ (`/`) から始まる階層的なファイルシステム構造を持ちます。
+Linuxは、単一のルートディレクトリ（`/`）から始まる階層型のファイルシステム構造を持ちます。
 
-主要なディレクトリ:
+主なディレクトリ:
 
-* `/bin`: 基本的なコマンド
+* `/bin`: 基本コマンド
 * `/sbin`: システム管理コマンド
 * `/etc`: システム設定ファイル
 * `/home`: ユーザーのホームディレクトリ
-* `/var`: 可変データ (ログ、キャッシュなど)
+* `/var`: 可変データ（ログ、キャッシュなど）
 * `/tmp`: 一時ファイル
 * `/usr`: ユーザープログラムとデータ
-* `/proc`: プロセスとカーネルの情報 (仮想ファイルシステム)
-* `/sys`: システムとハードウェアの情報 (仮想ファイルシステム)
+* `/proc`: プロセスとカーネルの情報（仮想ファイルシステム）
+* `/sys`: システムとハードウェアの情報（仮想ファイルシステム）
 
 ### ファイルシステムの種類
 
-* **ext4**: 一般的な Linux ファイルシステム。デフォルト設定はディストリビューションによって異なります
-* **XFS**: 大規模なファイルシステムに適しています
-* **Btrfs**: スナップショットや圧縮などの高度な機能を提供します
-* **OverlayFS**: 複数のディレクトリを単一のディレクトリとして表現します (コンテナで広く利用)
-* **tmpfs**: メモリを backing store とする一時ファイルシステム。swap を無効にしていない場合、ページが swap される可能性があります
+* **ext4**: 一般的なLinuxファイルシステム。デフォルトはディストリビューションによって異なる
+* **XFS**: 大容量のファイルシステムに適している
+* **Btrfs**: スナップショットや圧縮などの高度な機能を提供する
+* **OverlayFS**: 複数のディレクトリを単一のディレクトリとして表現する（コンテナで広く使用）
+* **tmpfs**: メモリを基盤とする一時ファイルシステム。swapが無効化されていない限り、ページがswapに移動することがある
 
 ### マウントとボリューム
 
@@ -260,13 +260,13 @@ df -h
 umount <mount-point>
 ```
 
-## ネットワークの基礎 {#networking-basics}
+## ネットワーキングの基礎
 
-### ネットワークインターフェイス
+### ネットワークインターフェース
 
-* **lo**: ループバックインターフェイス (127.0.0.1)
-* **eth0、ens3 など**: 物理ネットワークインターフェイス
-* **docker0、cni0 など**: 仮想ブリッジインターフェイス (コンテナネットワーク)
+* **lo**: ループバックインターフェース（127.0.0.1）
+* **eth0、ens3など**: 物理ネットワークインターフェース
+* **docker0、cni0など**: 仮想ブリッジインターフェース（コンテナネットワーキング）
 
 ### ネットワーク設定コマンド
 
@@ -287,7 +287,7 @@ ss -tuln
 tcpdump -i <interface>
 ```
 
-### Network Namespace と仮想インターフェイス
+### ネットワーク名前空間と仮想インターフェース
 
 ```bash
 # Create network namespace
@@ -300,23 +300,23 @@ ip link add <veth1> type veth peer name <veth2>
 ip link set <veth2> netns <namespace-name>
 ```
 
-## セキュリティコンテキスト {#security-context}
+## セキュリティコンテキスト
 
 ### ユーザーとグループ
 
-* **UID (User ID)**: ユーザー識別子
-* **GID (Group ID)**: グループ識別子
-* **root (UID 0)**: 管理者権限を持つ特別なユーザー
+* **UID（ユーザーID）**: ユーザー識別子
+* **GID（グループID）**: グループ識別子
+* **root（UID 0）**: 管理者権限を持つ特別なユーザー
 
-### ファイルパーミッション
+### ファイル権限
 
-Linux のファイルパーミッションは、所有者、グループ、その他のユーザーに対する読み取り (r)、書き込み (w)、実行 (x) の権限で構成されます。
+Linuxのファイル権限は、所有者、グループ、その他のユーザーそれぞれに対する読み取り（r）、書き込み（w）、実行（x）の権限で構成されます。
 
-![ls -l の 10 文字のパーミッション文字列が、ファイル種別を表す 1 文字と、所有者・グループ・その他に対する r w x の 3 文字組に分かれる仕組み。drwxr-xr-- はディレクトリで、所有者は全権限、グループは読み取りと実行、その他は読み取りのみのアクセスであることを示します。](../.gitbook/assets/en-basics-01-linux-basics-2.png)
+![ls -lの10文字の権限文字列が、ファイル種別を表す文字と、所有者・グループ・その他のユーザーそれぞれのr w xの3文字に分かれることを示す図。drwxr-xr--は、所有者にはすべての権限、グループには読み取りと実行、その他のユーザーには読み取りのみを許可するディレクトリとして解説されている。](../.gitbook/assets/en-basics-01-linux-basics-2.png)
 
 [🔍 インタラクティブな図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-basics-01-linux-basics-2.html)
 
-### パーミッション関連コマンド
+### 権限関連のコマンド
 
 ```bash
 # Change file permissions
@@ -332,9 +332,9 @@ chmod 2755 <filename>  # Set setgid
 chmod 1755 <filename>  # Set sticky bit
 ```
 
-### SELinux と AppArmor
+### SELinuxとAppArmor
 
-* **SELinux (Security-Enhanced Linux)**: NSA が開発した強制アクセス制御システム
+* **SELinux（Security-Enhanced Linux）**: NSAが開発した強制アクセス制御システム
 * **AppArmor**: プログラムごとのセキュリティプロファイルを使用するアクセス制御システム
 
 ```bash
@@ -353,28 +353,28 @@ aa-enforce /etc/apparmor.d/<profile>
 aa-complain /etc/apparmor.d/<profile>
 ```
 
-## systemd とサービス管理 {#systemd-and-service-management}
+## systemdとサービス管理
 
-systemd は、現代の Linux システムにおける init システムかつサービスマネージャーです。Kubernetes ノード上の kubelet や containerd といった中核サービスの管理に使用されます。
+systemdは、最新のLinuxシステムで使われるinitシステム兼サービスマネージャーです。Kubernetesノード上のkubeletやcontainerdなどのコアサービスを管理するために使用されます。
 
-### systemd の主な機能
+### systemdの主な機能
 
-* **サービス管理**: システムサービスの起動、停止、再起動、有効化/無効化
-* **依存関係管理**: サービス依存関係の自動管理と並列起動
-* **ロギング**: journald による統合的なログ管理
-* **タイマー**: cron を置き換え可能なタイマーユニット
-* **リソース管理**: cgroups によるサービス単位のリソース制限
+* **サービス管理**: システムサービスの起動、停止、再起動、有効化／無効化
+* **依存関係の管理**: サービス間の依存関係を自動管理し、並列起動する
+* **ログ記録**: journaldによる統合ログ管理
+* **タイマー**: cronの代わりに使えるタイマーユニット
+* **リソース管理**: cgroupsを使ったサービスごとのリソース制限
 
-### systemd ユニットの種類
+### systemdのユニットの種類
 
-* **service**: システムサービス (例: kubelet.service、containerd.service)
+* **service**: システムサービス（例: kubelet.service、containerd.service）
 * **socket**: ソケットベースのアクティベーション
-* **target**: ユニットのグループ (ランレベルに類似)
+* **target**: ユニットのグループ（ランレベルに類似）
 * **timer**: スケジュールされたタスク
 * **mount**: ファイルシステムのマウント
 * **device**: デバイスユニット
 
-### systemd コマンド
+### systemdのコマンド
 
 ```bash
 # Check service status
@@ -407,9 +407,9 @@ systemctl --failed
 systemctl daemon-reload
 ```
 
-### systemd ユニットファイルの記述
+### systemdユニットファイルの作成
 
-小さなトレーニング用サービスでユニットの構造を確認します。kubelet は systemctl cat kubelet で確認し、ディストリビューションや kubeadm が管理するユニットとドロップインは置き換えずにそのまま維持してください。
+小規模なトレーニング用サービスを使って、ユニットの構造を確認します。systemctl cat kubeletでkubeletを調べてください。ディストリビューションまたはkubeadmが管理するユニットやドロップインを置き換えず、そのまま維持してください。
 
 ```ini
 # /etc/systemd/system/linux-basics-demo.service
@@ -428,9 +428,11 @@ RestartSec=10
 WantedBy=multi-user.target
 ```
 
-### systemd のリソース制限
+[systemdの自動起動とファイルの出所に関する原則](./07-systemd-autostart-file-origin.md)では、どのユニットが起動時に実行されるか、その理由、およびどのパッケージがユニットと実行ファイルを配置したかを追跡する方法を説明しています。
 
-以下のコマンドは、上記のトレーニング用ユニットをラボ VM に保存し、daemon-reload を完了していることを前提としています。この学習用の制限を本番の kubelet/containerd に適用しないでください。
+### systemdのリソース制限
+
+以下のコマンドは、上記のトレーニング用ユニットを保存し、ラボVMでdaemon-reloadを完了していることを前提とします。これらの学習用制限を本番環境のkubelet/containerdに適用しないでください。
 
 ```bash
 # CPU limit (20%)
@@ -446,15 +448,15 @@ sudo systemctl set-property --runtime linux-basics-demo.service IOWeight=500
 systemctl show linux-basics-demo.service | grep -E 'CPUQuota|MemoryMax|IOWeight'
 ```
 
-## カーネルパラメータとモジュール {#kernel-parameters-and-modules}
+## カーネルパラメーターとモジュール
 
-### sysctl によるカーネルパラメータ設定
+### sysctlによるカーネルパラメーターの設定
 
-sysctl は、実行中のカーネルパラメータを参照・変更するためのツールです。Kubernetes クラスターを構成する際のネットワークおよびシステムパラメータのチューニングに不可欠です。
+sysctlは、実行中のカーネルパラメーターを照会・変更するツールです。Kubernetesクラスターの設定時に、ネットワークやシステムのパラメーターを調整するために不可欠です。
 
-#### CNI 固有の sysctl 設定とチューニング例
+#### CNI固有のsysctl設定と調整例
 
-これらは、すべての Kubernetes ノードに必須のデフォルト値ではありません。選択した IP ファミリー、CNI、Service プロキシの要件を確認してください。bridge-netfilter の設定は br_netfilter を使用する構成にのみ適用されます。パフォーマンス/ARP/conntrack の値は測定なしに本番へ適用しないでください。既存の値を記録し、隔離されたトレーニング用 VM を使用してください。
+以下の設定は、すべてのKubernetesノードで必須となるデフォルト値ではありません。選択したIPファミリー、CNI、Serviceプロキシの要件を確認してください。ブリッジのnetfilter設定は、br_netfilterを使用する構成にのみ適用されます。パフォーマンス、ARP、conntrackの値は、測定せずに本番環境へ適用しないでください。既存値を記録し、隔離されたトレーニング用VMを使用してください。
 
 ```bash
 # Enable IP forwarding (required for container networking)
@@ -495,7 +497,7 @@ sudo sysctl --system
 
 ### カーネルモジュールの管理
 
-必要なモジュールは、ランタイム/CNI/ストレージの選択によって異なります。IPVS モードは Kubernetes 1.35 以降で非推奨です。以下の IPVS コマンドは既存の IPVS クラスター専用です。新しいクラスターで、列挙されたすべてのモジュールを事前ロードしないでください。
+モジュールの要件は、ランタイム、CNI、ストレージの選択によって異なります。IPVSモードはKubernetes 1.35以降で非推奨です。以下のIPVSコマンドは、既存のIPVSクラスターにのみ使用してください。新しいクラスターで、一覧にあるすべてのモジュールをプリロードしないでください。
 
 ```bash
 # Load modules
@@ -538,11 +540,11 @@ cat /proc/filesystems  # Supported file systems
 cat /proc/sys/net/ipv4/ip_forward  # IP forwarding status
 ```
 
-## システムリソース制限 {#system-resource-limits}
+## システムリソース制限
 
-### ulimit - ユーザー単位のリソース制限
+### ulimit - ユーザーごとのリソース制限
 
-ulimit は、プロセスが使用できるシステムリソースを制限します。Kubernetes ノードで十分なリソースを確保するために調整が必要になる場合があります。
+ulimitは、プロセスが使用できるシステムリソースを制限します。十分なリソースを確保するために、Kubernetesノードで調整が必要になる場合があります。
 
 ```bash
 # Check current limits
@@ -574,9 +576,9 @@ root            hard    nofile          65536
 EOF
 ```
 
-### PAM の制限設定
+### PAMの制限設定
 
-limits.conf は、pam_limits を使用する新しいログインセッションに適用されます。通常の systemd システムサービスは自動的にこれを継承しないため、LimitNOFILE や TasksMax といったサービスのドロップインを使用してください。既存のセッションやプロセスは変更されません。重複した common-session のエントリを無闇に追記するのではなく、ディストリビューションの PAM チェーンを確認してください。
+limits.confは、pam_limitsを使用する新しいログインセッションに適用されます。通常のsystemdシステムサービスには自動的に継承されません。LimitNOFILE/TasksMaxなどのサービス用ドロップインを使用してください。既存のセッションやプロセスには変更が反映されません。common-sessionの設定を重複して追加するのではなく、ディストリビューションのPAMチェーンを確認してください。
 
 ```bash
 # Inspect the active configuration; PAM file names differ by distribution.
@@ -584,7 +586,7 @@ grep -R pam_limits.so /etc/pam.d
 systemctl show kubelet -p LimitNOFILE -p TasksMax
 ```
 
-### プロセス単位のリソース確認
+### プロセスごとのリソース確認
 
 ```bash
 # Check current resource limits for a process
@@ -594,11 +596,11 @@ cat /proc/<PID>/limits
 find /proc/<PID>/fd -mindepth 1 -maxdepth 1 -printf '%f\n' | wc -l
 ```
 
-## ログ管理 {#log-management}
+## ログ管理
 
-### journald - systemd の統合ロギング
+### journald - systemd統合ログ
 
-journald は systemd のロギングシステムで、Kubernetes ノード上のシステムサービスのログを管理します。
+journaldは、Kubernetesノード上のシステムサービスのログを管理するsystemdのログシステムです。
 
 ```bash
 # Full system logs
@@ -641,7 +643,7 @@ journalctl --vacuum-time=7d   # Remove archived journal files older than 7 days
 journalctl --vacuum-size=1G   # Remove oldest archived journals toward 1GiB total
 ```
 
-### journald の設定
+### journaldの設定
 
 ```bash
 # journald configuration file
@@ -657,9 +659,9 @@ sudo vi /etc/systemd/journald.conf
 sudo systemctl restart systemd-journald
 ```
 
-### 従来の syslog
+### 従来のsyslog
 
-一部のシステムでは、今も syslog が使用されています。
+一部のシステムでは、現在もsyslogを使用しています。
 
 ```bash
 # syslog file locations
@@ -676,7 +678,7 @@ grep -i "error" /var/log/syslog
 
 ### ログローテーション
 
-通常のアプリケーションのファイルには logrotate を使用します。copytruncate にはコピーと切り詰めの競合があり、レコードが失われる可能性があります。アプリケーションが対応している場合は、ログの再オープンを優先してください。kubelet は CRI コンテナログのローテーションを自身で管理します。
+通常のアプリケーションファイルにはlogrotateを使用してください。copytruncateではコピーと切り詰めの間に競合が発生し、ログ記録が失われる可能性があります。アプリケーションが対応している場合は、ログを再オープンする方法を優先してください。KubeletはCRIコンテナログのローテーションを独自に管理します。
 
 ```bash
 # logrotate configuration
@@ -702,11 +704,11 @@ sudo vi /etc/logrotate.d/linux-basics-demo
 sudo logrotate -f /etc/logrotate.d/linux-basics-demo
 ```
 
-## DNS とネットワーク設定 {#dns-and-network-configuration}
+## DNSとネットワーク設定
 
-### DNS の設定
+### DNSの設定
 
-NetworkManager や systemd-resolved がホストの resolv.conf を管理している場合があるため、まずそれを確認してください。8.8.8.8 のようなパブリックリゾルバーでは cluster.local の Service を解決できません。ClusterFirst の Pod は kubelet が構成したクラスター DNS を使用します。ホストのリゾルバーにクラスターの検索サフィックスを追加しても、クラスター DNS への接続性は得られません。
+ホストのresolv.confをNetworkManagerまたはsystemd-resolvedが管理している場合があるため、まず確認してください。8.8.8.8などのパブリックリゾルバーでは、cluster.localのServiceを解決できません。ClusterFirstのPodは、kubeletが設定するクラスターDNSを使用します。ホストのリゾルバーにクラスター検索サフィックスを追加しても、クラスターDNSへの接続性は得られません。
 
 ```bash
 # On the Linux host
@@ -718,7 +720,7 @@ kubectl -n kube-system get service kube-dns
 # nslookup kubernetes.default.svc.cluster.local
 ```
 
-以下は **Pod のリゾルバーファイル形式**の例です。IP、namespace、クラスタードメインは実際の値に置き換えてください。ホストの設定にコピーしないでください。
+以下は、**Podのリゾルバーファイル形式**の例です。IP、名前空間、クラスターのドメイン名を実際の値に置き換えてください。ホストの設定にそのままコピーしないでください。
 
 ```text
 nameserver <cluster-dns-service-ip>
@@ -728,7 +730,7 @@ options ndots:5
 
 ### systemd-resolved
 
-現代の Linux ディストリビューションは systemd-resolved を使用します。
+最新のLinuxディストリビューションではsystemd-resolvedが使用されています。
 
 ```bash
 # Check systemd-resolved status
@@ -746,7 +748,7 @@ resolvectl flush-caches
 
 ### ネットワーク設定ファイル
 
-ディストリビューションが NetworkManager と netplan のどちらを使用しているかを確認してください。netplan の YAML は /etc/netplan 配下のファイル内容であり、シェルコマンドではありません。リモートのアドレス設定やルーティングを変更する前に復旧手段を用意し、netplan try で検証してください。
+ディストリビューションがNetworkManagerとnetplanのどちらを使用しているか確認してください。netplanのYAMLは/etc/netplanに置くファイルの内容であり、シェルコマンドではありません。リモートのアドレスやルーティングを変更する前に復旧手段を準備し、netplan tryで検証してください。
 
 ```bash
 nmcli connection show
@@ -769,13 +771,13 @@ sudo netplan generate
 sudo netplan try
 ```
 
-## 時刻同期 {#time-synchronization}
+## 時刻同期
 
-分散システムにおいて時刻同期は非常に重要です。Kubernetes クラスターのすべてのノードは正確な時刻を維持する必要があります。
+時刻同期は分散システムにおいて非常に重要です。Kubernetesクラスター内のすべてのノードで、正確な時刻を維持する必要があります。
 
-### chronyd (推奨)
+### chronyd（推奨）
 
-chronyd は、変動するネットワーク条件に適した NTP クライアント/サーバーです。同期性能は、クロック、参照ソース、設定によって左右されます。
+chronydは、変化するネットワーク状況に適したNTPクライアント／サーバーです。同期性能は、クロック、時刻ソース、設定によって異なります。
 
 ```bash
 # Install chronyd (RHEL/CentOS)
@@ -801,9 +803,9 @@ chronyc sourcestats
 # sudo chronyc makestep
 ```
 
-### chronyd の設定
+### chronydの設定
 
-RHEL 系のシステムでは通常 /etc/chrony.conf を、Debian/Ubuntu では /etc/chrony/chrony.conf を使用します。パブリックサーバーに置き換える前に、ディストリビューションやプロバイダーの設定 (EC2 の Amazon Time Sync Service を含む) を確認してください。以下は設定ファイルの内容です。
+RHEL系のシステムでは一般に/etc/chrony.confを使用します。Debian/Ubuntuでは/etc/chrony/chrony.confを使用します。パブリックサーバーに置き換える前に、ディストリビューションやプロバイダーの設定（EC2上のAmazon Time Sync Serviceを含む）を確認してください。以下は設定ファイルの内容です。
 
 ```text
 # Choose an approved reachable time source.
@@ -820,9 +822,9 @@ chronyc tracking
 chronyc sources
 ```
 
-### timesyncd (ディストリビューション固有の選択)
+### timesyncd（ディストリビューション固有の選択肢）
 
-Ubuntu は 25.10 でデフォルトの時刻サービスを chrony に切り替えました。それ以前のリリースやイメージでは systemd-timesyncd が使われている場合があります。有効な時刻サービスは 1 つだけにしてください。show-timesync は timesyncd 固有のコマンドです。chrony は chronyc で確認してください。
+Ubuntuは25.10でデフォルトの時刻サービスをchronyに切り替えました。それ以前のリリースやイメージではsystemd-timesyncdを使用している場合があります。有効にする時刻サービスは1つにしてください。show-timesyncはtimesyncd専用です。chronyはchronycで確認してください。
 
 ```bash
 timedatectl status
@@ -862,11 +864,11 @@ sudo timedatectl set-timezone Asia/Seoul
 sudo timedatectl set-ntp true
 ```
 
-## パッケージ管理 {#package-management}
+## パッケージ管理
 
-Kubernetes と関連ツールをインストール・管理するためのパッケージマネージャーの使い方です。
+Kubernetesや関連ツールのインストールと管理にパッケージマネージャーを使用します。
 
-### apt (Debian/Ubuntu)
+### apt（Debian/Ubuntu）
 
 ```bash
 # Update package list
@@ -906,7 +908,7 @@ sudo apt autoremove
 sudo apt autoclean
 ```
 
-### yum/dnf (RHEL/CentOS/Fedora)
+### yum/dnf（RHEL/CentOS/Fedora）
 
 ```bash
 # Install package
@@ -952,7 +954,7 @@ sudo dnf clean all
 
 ### パッケージバージョンの固定
 
-Kubernetes コンポーネントにはバージョン互換性の要件があるため、自動更新を防ぐ必要があります。
+Kubernetesコンポーネントにはバージョン互換性の要件があるため、自動更新を防ぐ必要があります。
 
 ```bash
 # apt (Ubuntu/Debian)
@@ -969,7 +971,7 @@ sudo dnf versionlock add kubelet kubeadm kubectl
 sudo dnf versionlock delete kubelet kubeadm kubectl
 ```
 
-## 必須の Linux コマンド {#essential-linux-commands}
+## Linuxの基本コマンド
 
 ### ファイルとディレクトリの管理
 
@@ -1012,63 +1014,63 @@ systemctl restart <service> # Or use start/stop as separate subcommands
 journalctl -u <service> # View service logs
 ```
 
-## コンテナ関連の Linux 機能 {#container-related-linux-features}
+## コンテナ関連のLinux機能
 
 ### OverlayFS
 
-OverlayFS は、複数のディレクトリを単一のディレクトリとして表現する union マウントファイルシステムです。Docker などのコンテナランタイムがイメージレイヤーを実装するために使用します。
+OverlayFSは、複数のディレクトリを単一のディレクトリとして表現するユニオンマウント型のファイルシステムです。Dockerなどのコンテナランタイムが、イメージのレイヤーを実装するために使用します。
 
-### ネットワークブリッジと NAT
+### ネットワークブリッジとNAT
 
-Docker のデフォルトのブリッジネットワークは、外部トラフィックに対してブリッジと NAT を使用します。Kubernetes の CNI 実装はルーティング、オーバーレイ、VPC ネイティブネットワークを使用する場合があり、Pod 間のトラフィックが常に NAT されるわけではありません。
+Dockerのデフォルトブリッジネットワークでは、外部とのトラフィックにブリッジとNATを使用します。KubernetesのCNI実装では、ルーティング、オーバーレイ、VPCネイティブネットワーキングが使われる場合があります。Pod間のトラフィックが常にNATされるわけではありません。
 
-![単一ホスト上の Docker ブリッジネットワーク: 2 つのコンテナが veth ペアを介して docker0 ブリッジに接続し、トラフィックは iptables の NAT ルールとホストの eth0 インターフェイスを通過して外部のインターネットに到達します。](../.gitbook/assets/en-basics-01-linux-basics-10.png)
+![単一ホストでのDockerブリッジネットワーキング。2つのコンテナがvethペアを介してdocker0ブリッジに接続し、外部インターネットへ到達するトラフィックはiptablesのNATルールとホストのeth0インターフェースを通過する。](../.gitbook/assets/en-basics-01-linux-basics-10.png)
 
 [🔍 インタラクティブな図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-basics-01-linux-basics-10.html)
 
-### システムコールのフィルタリング (seccomp)
+### システムコールのフィルタリング（seccomp）
 
-seccomp (Secure Computing Mode) は、プロセスが利用できるシステムコールを制限する Linux カーネルの機能です。コンテナのセキュリティを強化するために使用されます。
+seccomp（Secure Computing Mode）は、プロセスが利用できるシステムコールを制限するLinuxカーネルの機能です。コンテナのセキュリティ強化に使用されます。
 
-### Capabilities の制限
+### ケイパビリティの制限
 
-Linux の capabilities は、従来の root 権限をより細かい権限単位に分割します。コンテナには必要な capabilities のみを付与し、セキュリティを高めます。
+Linuxのケイパビリティは、従来のroot権限をより小さな権限単位に分割します。コンテナに必要なケイパビリティのみを付与することで、セキュリティを強化できます。
 
-主要な capabilities:
+主なケイパビリティ:
 
 * `CAP_NET_ADMIN`: ネットワーク設定の変更
-* `CAP_SYS_ADMIN`: システム管理作業
+* `CAP_SYS_ADMIN`: システム管理タスク
 * `CAP_CHOWN`: ファイル所有者の変更
-* `CAP_DAC_OVERRIDE`: ファイルパーミッションのバイパス
+* `CAP_DAC_OVERRIDE`: ファイル権限の回避
 
 ## まとめ
 
-Linux の基礎と機能は、Kubernetes とコンテナ技術を理解するために不可欠です。このドキュメントで扱った主なトピックをまとめます。
+Linuxの基礎と機能は、Kubernetesやコンテナ技術を理解するうえで不可欠です。このドキュメントで扱った主なトピックをまとめます。
 
 ### 中核技術
 
-* **Namespace と cgroups**: コンテナの分離とリソース管理の基盤
-* **OverlayFS**: コンテナイメージのレイヤー化の中核
-* **systemd**: Kubernetes ノードのサービス管理
+* **名前空間とcgroups**: コンテナの分離とリソース管理の基盤
+* **OverlayFS**: コンテナイメージのレイヤー構造の中核
+* **systemd**: Kubernetesノードのサービス管理
 
-### 必須の運用知識
+### 運用に不可欠な知識
 
-* **カーネルパラメータのチューニング**: sysctl によるネットワークとシステムの最適化
-* **モジュール管理**: CNI プラグインとストレージドライバーのサポート
-* **ログ管理**: journald によるシステムおよびサービスログの分析
-* **時刻同期**: 分散システムにおける一貫性の維持
+* **カーネルパラメーターの調整**: sysctlによるネットワークとシステムの最適化
+* **モジュール管理**: CNIプラグインとストレージドライバーのサポート
+* **ログ管理**: journaldによるシステムログとサービスログの分析
+* **時刻同期**: 分散システムにおける整合性の維持
 
 ### トラブルシューティング
 
-* **リソース制限**: ulimit と cgroups によるリソース管理
-* **ネットワーク**: DNS、ブリッジ、iptables の設定
-* **パッケージ管理**: Kubernetes コンポーネントのバージョン管理
+* **リソース制限**: ulimitとcgroupsによるリソース管理
+* **ネットワーキング**: DNS、ブリッジ、iptablesの設定
+* **パッケージ管理**: Kubernetesコンポーネントのバージョン管理
 
-この Linux の基礎があれば、Kubernetes 環境の問題を効果的にトラブルシューティングし、クラスターを最適化して、安定して運用できるようになります。
+このLinuxの基礎知識を身につければ、Kubernetes環境の問題を効率的にトラブルシューティングし、クラスターを最適化して、安定して運用できるようになります。
 
 ## クイズ
 
-この章で学んだ内容を確認するには、[Linux 基礎クイズ](../quizzes/basics/01-linux-basics-quiz.md) に取り組んでください。
+この章で学んだ内容を確認するには、[Linux Basics Quiz](../quizzes/basics/01-linux-basics-quiz.md)に挑戦してください。
 
 ## 参考資料
 

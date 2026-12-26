@@ -1,10 +1,10 @@
 # Conceptos básicos de Linux
 
-> **Versiones compatibles**: Ejemplos revisados: Ubuntu 24.04 LTS, Debian 13, Amazon Linux 2023; los nombres de paquetes/servicios varían según la distribución **Última actualización**: 15 de septiembre de 2026
+> **Versiones compatibles**: ejemplos revisados: Ubuntu 24.04 LTS, Debian 13 y Amazon Linux 2023; los nombres de paquetes y servicios varían según la distribución. **Última actualización**: 15 de septiembre de 2026
 
-Comprender los fundamentos de Linux es esencial para entender Kubernetes y la tecnología de contenedores. Este documento cubre los conceptos principales de Linux que son especialmente importantes en entornos de Kubernetes.
+Comprender los fundamentos de Linux es esencial para entender Kubernetes y la tecnología de contenedores. Este documento abarca los conceptos fundamentales de Linux que son especialmente importantes en los entornos de Kubernetes.
 
-Si el terminal y las redes son nuevos para ti, comienza en la lección 1 de [Linux Networking from the Beginning](../networking/beginner/README.md). Este documento también sirve posteriormente como referencia más profunda para los conceptos de contenedores y kernel.
+Si la terminal y las redes son algo nuevo para ti, empieza por la lección 1 de [Redes en Linux desde cero](../networking/beginner/README.md). Este documento también sirve después como referencia más detallada sobre los contenedores y el kernel.
 
 ## Configuración del entorno de laboratorio
 
@@ -12,13 +12,13 @@ Para seguir los ejemplos de este documento, necesitarás el siguiente entorno:
 
 ### Entorno necesario
 
-* Sistema operativo Linux (se recomienda Ubuntu 24.04 LTS, Debian 13 o Amazon Linux 2023)
-* Acceso a terminal
+* Un sistema operativo Linux (se recomienda Ubuntu 24.04 LTS, Debian 13 o Amazon Linux 2023)
+* Acceso a una terminal
 * Privilegios de sudo
 
-### Configuración del entorno de nube (opcional)
+### Configuración del entorno en la nube (opcional)
 
-Usa una VM de formación aislada. Para AWS, selecciona AL2023 con la arquitectura y Region correctas; la antigua AMI codificada de forma fija no es portable. AWS indica que el soporte estándar de AL2 finalizó el 30 de junio de 2026. Lo siguiente solo busca una AMI; organiza por separado la creación de la instancia y el acceso con alcance limitado, y después conéctate a la instancia existente.
+Usa una VM de entrenamiento aislada. Para AWS, selecciona AL2023 con la arquitectura y la Región correctas; la AMI antigua codificada de forma fija no es portable. AWS indica que el soporte estándar de AL2 finalizó el 30 de junio de 2026. Lo siguiente solo busca una AMI; organiza por separado la creación de la instancia y el acceso con alcance limitado, y luego conéctate a la instancia existente.
 
 ```bash
 # Read-only AMI discovery; select a kernel-specific parameter when reproducibility is required.
@@ -34,84 +34,84 @@ ssh -i your-key.pem ec2-user@your-instance-public-ip
 
 Para practicar localmente, puedes usar una de las siguientes opciones:
 
-* **VirtualBox + Vagrant**: Configura un entorno de máquina virtual
-* **WSL2**: Usa un entorno Linux en Windows
-* **Docker**: Adecuado para ejercicios básicos de shell; los contenedores comunes no proporcionan un host systemd completo ni permiso para ejercicios de redes/kernel del host.
+* **VirtualBox + Vagrant**: configura un entorno de máquina virtual
+* **WSL2**: usa un entorno Linux en Windows
+* **Docker**: adecuado para ejercicios básicos de shell; los contenedores habituales no proporcionan un host completo con systemd ni permisos para realizar ejercicios de redes del host o del kernel.
 
-## Índice
+## Tabla de contenido
 
 * [Kernel de Linux y espacio de usuario](01-linux-basics.md#linux-kernel-and-user-space)
-* [Gestión de procesos](01-linux-basics.md#process-management)
-* [Namespaces](01-linux-basics.md#namespaces)
-* [cgroups (Control Groups)](01-linux-basics.md#cgroups-control-groups)
+* [Administración de procesos](01-linux-basics.md#process-management)
+* [Espacios de nombres](01-linux-basics.md#namespaces)
+* [cgroups (grupos de control)](01-linux-basics.md#cgroups-control-groups)
 * [Sistema de archivos](01-linux-basics.md#file-system)
-* [Conceptos básicos de redes](01-linux-basics.md#networking-basics)
+* [Fundamentos de redes](01-linux-basics.md#networking-basics)
 * [Contexto de seguridad](01-linux-basics.md#security-context)
-* [systemd y gestión de servicios](01-linux-basics.md#systemd-and-service-management)
+* [systemd y administración de servicios](01-linux-basics.md#systemd-and-service-management)
 * [Parámetros y módulos del kernel](01-linux-basics.md#kernel-parameters-and-modules)
 * [Límites de recursos del sistema](01-linux-basics.md#system-resource-limits)
-* [Gestión de logs](01-linux-basics.md#log-management)
-* [Configuración de DNS y red](01-linux-basics.md#dns-and-network-configuration)
+* [Administración de registros](01-linux-basics.md#log-management)
+* [DNS y configuración de red](01-linux-basics.md#dns-and-network-configuration)
 * [Sincronización de hora](01-linux-basics.md#time-synchronization)
-* [Gestión de paquetes](01-linux-basics.md#package-management)
+* [Administración de paquetes](01-linux-basics.md#package-management)
 * [Comandos esenciales de Linux](01-linux-basics.md#essential-linux-commands)
-* [Características de Linux relacionadas con contenedores](01-linux-basics.md#container-related-linux-features)
+* [Funciones de Linux relacionadas con los contenedores](01-linux-basics.md#container-related-linux-features)
 
-## Kernel de Linux y espacio de usuario {#linux-kernel-and-user-space}
+## Kernel de Linux y espacio de usuario
 
-### Rol del kernel
+### Función del kernel
 
-> **Concepto clave**: El kernel de Linux es el núcleo del sistema operativo y actúa como intermediario entre el hardware y el software.
+> **Concepto clave**: el kernel de Linux es el núcleo del sistema operativo y actúa como intermediario entre el hardware y el software.
 
-El kernel de Linux es el núcleo del sistema operativo y actúa como intermediario entre el hardware y el software. Sus funciones principales incluyen:
+El kernel de Linux es el núcleo del sistema operativo y actúa como intermediario entre el hardware y el software. Sus principales funciones incluyen:
 
-* **Gestión de procesos**: Creación, planificación y terminación de procesos
-* **Gestión de memoria**: Memoria virtual y asignación de memoria física
-* **Gestión de dispositivos**: Comunicación con dispositivos de hardware
-* **Interfaz de llamadas al sistema**: Proporciona una forma para que los programas del espacio de usuario accedan a los servicios del kernel
+* **Administración de procesos**: creación, planificación y finalización de procesos
+* **Administración de memoria**: asignación de memoria virtual y física
+* **Administración de dispositivos**: comunicación con los dispositivos de hardware
+* **Interfaz de llamadas al sistema**: proporciona a los programas del espacio de usuario una forma de acceder a los servicios del kernel
 
 ### Espacio de usuario
 
-El espacio de usuario es la región de memoria donde se ejecutan las aplicaciones comunes. Los programas del espacio de usuario acceden a los servicios del kernel mediante llamadas al sistema.
+El espacio de usuario es la región de memoria donde se ejecutan las aplicaciones habituales. Los programas del espacio de usuario acceden a los servicios del kernel mediante llamadas al sistema.
 
-![Espacio de usuario de Linux, espacio del kernel y capas de hardware: las aplicaciones y la shell llegan a los subsistemas del kernel a través de las bibliotecas del sistema y la interfaz de llamadas al sistema, y los controladores de dispositivos llegan a la CPU, la memoria, el almacenamiento y la tarjeta de red.](../.gitbook/assets/en-basics-01-linux-basics-0.png)
+![Capas del espacio de usuario, el espacio del kernel y el hardware de Linux: las aplicaciones y el shell acceden a los subsistemas del kernel a través de las bibliotecas del sistema y la interfaz de llamadas al sistema, y los controladores de dispositivos acceden a la CPU, la memoria, el almacenamiento y la tarjeta de red.](../.gitbook/assets/en-basics-01-linux-basics-0.png)
 
 [🔍 Ver diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-basics-01-linux-basics-0.html)
 
 ### Ejemplos de llamadas al sistema
 
-| Llamada al sistema | Descripción                 | Comandos relacionados |
-| ------------------ | --------------------------- | --------------------- |
-| `fork()`           | Crear un proceso nuevo      | `ps`, `top`           |
-| `exec()`           | Ejecutar un programa        | `bash`, `sh`          |
-| `open()`           | Abrir un archivo            | `cat`, `less`         |
-| `read()`           | Leer datos de un archivo    | `cat`, `grep`         |
-| `write()`          | Escribir datos en un archivo | `echo`, `tee`       |
-| `socket()`         | Crear un socket de red      | `netstat`, `ss`       |
-| `clone()`          | Crear un namespace          | `unshare`, `docker`   |
+| Llamada al sistema | Descripción           | Comandos relacionados |
+| ------------------ | --------------------- | --------------------- |
+| `fork()`           | Crear un proceso nuevo | `ps`, `top`            |
+| `exec()`           | Ejecutar un programa   | `bash`, `sh`           |
+| `open()`           | Abrir un archivo       | `cat`, `less`          |
+| `read()`           | Leer datos de un archivo | `cat`, `grep`        |
+| `write()`          | Escribir datos en un archivo | `echo`, `tee`    |
+| `socket()`         | Crear un socket de red | `netstat`, `ss`        |
+| `clone()`          | Crear un espacio de nombres | `unshare`, `docker` |
 
 ### Arquitectura del kernel de Linux
 
-![Arquitectura del kernel de Linux en capas: las aplicaciones y la shell entran al kernel mediante las bibliotecas del sistema y la interfaz de llamadas al sistema, y los subsistemas del kernel controlan el hardware mediante controladores de dispositivos.](../.gitbook/assets/en-basics-01-linux-basics-1.png)
+![Arquitectura del kernel de Linux por capas: las aplicaciones y el shell acceden al kernel a través de las bibliotecas del sistema y la interfaz de llamadas al sistema, y los subsistemas del kernel controlan el hardware mediante los controladores de dispositivos.](../.gitbook/assets/en-basics-01-linux-basics-1.png)
 
 [🔍 Ver diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-basics-01-linux-basics-1.html)
 
-## Gestión de procesos {#process-management}
+## Administración de procesos
 
 ### Procesos e hilos
 
-* **Proceso**: Una instancia de un programa en ejecución con su propio espacio de memoria independiente
-* **Hilo**: Una unidad de trabajo que se ejecuta dentro de un proceso; los hilos del mismo proceso comparten espacio de memoria
+* **Proceso**: instancia de un programa en ejecución con su propio espacio de memoria independiente
+* **Hilo**: unidad de trabajo que se ejecuta dentro de un proceso; los hilos de un mismo proceso comparten el espacio de memoria
 
 ### Estados de los procesos
 
-* **En ejecución**: Se está ejecutando actualmente en la CPU
-* **En espera**: Espera a la finalización de E/S o a que ocurra un evento
-* **Listo**: Está listo para ejecutarse, pero espera la asignación de CPU
-* **Zombi**: Ha terminado, pero el proceso padre no ha comprobado su estado
-* **Detenido**: Estado suspendido
+* **En ejecución**: se está ejecutando en la CPU
+* **En espera**: espera a que termine una operación de E/S o a que ocurra un evento
+* **Listo**: está listo para ejecutarse, pero espera a que se le asigne la CPU
+* **Zombi**: ha terminado, pero el proceso padre aún no ha consultado su estado
+* **Detenido**: estado suspendido
 
-### Comandos principales de gestión de procesos
+### Comandos clave para administrar procesos
 
 ```bash
 # View process list
@@ -136,22 +136,22 @@ fg %<job-number>
 bg %<job-number>
 ```
 
-## Namespaces
+## Espacios de nombres
 
-Los namespaces son una característica del kernel de Linux que aísla grupos de procesos para que cada grupo pueda ver los recursos del sistema de forma independiente. Son un elemento central de la tecnología de contenedores.
+Los espacios de nombres son una función del kernel de Linux que aísla grupos de procesos para que cada grupo pueda ver los recursos del sistema de forma independiente. Son un elemento fundamental de la tecnología de contenedores.
 
-### Tipos principales de namespace
+### Principales tipos de espacios de nombres
 
-* **PID Namespace**: Aislamiento de ID de procesos; permite que los contenedores tengan su propio PID 1 (init)
-* **Network Namespace**: Aislamiento de la pila de red (interfaces, direcciones IP, tablas de enrutamiento, firewalls, etc.); base de las redes de contenedores
-* **Mount Namespace**: Aísla las tablas de montaje; el contenido del sistema de archivos y el aislamiento de la raíz del contenedor requieren configuraciones adecuadas de montajes/raíz
-* **UTS Namespace**: Aislamiento del nombre de host y del nombre de dominio NIS (no de dominios DNS); proporciona a cada contenedor un identificador de host único
-* **IPC Namespace**: Aislamiento de recursos de comunicación entre procesos (memoria compartida, semáforos, colas de mensajes, etc.); importante para el aislamiento de servicios en arquitectura de microservicios
-* **User Namespace**: Aislamiento de ID de usuarios y grupos; admite la ejecución de contenedores rootless para mejorar la seguridad
-* **cgroup Namespace**: Aislamiento del directorio raíz de cgroup; proporciona visibilidad de los límites de recursos dentro de los contenedores
-* **Time Namespace**: Virtualiza los desplazamientos de CLOCK_MONOTONIC/CLOCK_BOOTTIME (Linux 5.6+), no el reloj de pared en tiempo real
+* **Espacio de nombres PID**: aísla los identificadores de proceso y permite que los contenedores tengan su propio PID 1 (`init`)
+* **Espacio de nombres de red**: aísla la pila de red (interfaces, direcciones IP, tablas de enrutamiento, cortafuegos, etc.); es la base de las redes de contenedores
+* **Espacio de nombres de montaje**: aísla las tablas de montajes; el aislamiento del contenido del sistema de archivos y de la raíz del contenedor requiere montajes y una configuración de raíz adecuados
+* **Espacio de nombres UTS**: aísla el nombre del host y el nombre de dominio NIS (no los dominios DNS) y proporciona a cada contenedor un identificador de host único
+* **Espacio de nombres IPC**: aísla los recursos de comunicación entre procesos (memoria compartida, semáforos, colas de mensajes, etc.); es importante para aislar servicios en arquitecturas de microservicios
+* **Espacio de nombres de usuario**: aísla los identificadores de usuario y grupo y permite ejecutar contenedores sin privilegios de root para mejorar la seguridad
+* **Espacio de nombres cgroup**: aísla el directorio raíz de cgroup y hace visibles los límites de recursos dentro de los contenedores
+* **Espacio de nombres de tiempo**: virtualiza los desplazamientos de `CLOCK_MONOTONIC`/`CLOCK_BOOTTIME` (Linux 5.6 o posterior), no el reloj de tiempo real
 
-### Comandos relacionados con namespaces
+### Comandos relacionados con los espacios de nombres
 
 ```bash
 # Check process namespaces
@@ -174,26 +174,26 @@ unshare --user --map-root-user --mount --net bash
 sudo unshare --time --fork bash
 ```
 
-## cgroups (Control Groups)
+## cgroups (grupos de control)
 
-cgroups es una característica del kernel de Linux que limita y aísla el uso de recursos de grupos de procesos. Se utiliza para implementar límites de recursos de los contenedores. Es una tecnología central para la gestión de recursos en entornos cloud-native y Kubernetes.
+cgroups es una función del kernel de Linux que limita y aísla el uso de recursos de los grupos de procesos. Se utiliza para implementar límites de recursos de contenedores. Es una tecnología fundamental para administrar recursos en entornos nativos de la nube y en Kubernetes.
 
-### Características principales de cgroups
+### Funciones principales de cgroups
 
-* **Limitación de tiempo de CPU**: Limita el tiempo de CPU disponible para grupos de procesos y asigna núcleos de CPU
-* **Limitación de memoria**: Limita la memoria disponible para grupos de procesos y controla el comportamiento de OOM (Out of Memory)
-* **Limitación de E/S de bloques**: Limitación de ancho de banda de E/S de disco y configuración de prioridad
-* **Control de tráfico de red**: Combina tc/eBPF con clasificación de cgroup; cgroup v2 no tiene un control independiente del ancho de banda de red
-* **Control de acceso a dispositivos**: Control de acceso y gestión de permisos para dispositivos específicos
-* **Control de PIDs**: Limita el número de creación de procesos para evitar fork bombs
-* **Freezer**: Pausa y reanuda grupos de procesos (se utiliza para pausar contenedores)
-* **cpuset**: Vincula procesos a núcleos de CPU y nodos NUMA específicos
+* **Límite de tiempo de CPU**: limita el tiempo de CPU disponible para los grupos de procesos y asigna núcleos de CPU
+* **Límite de memoria**: limita la memoria disponible para los grupos de procesos y controla el comportamiento ante OOM (falta de memoria)
+* **Límite de E/S de bloques**: limita el ancho de banda de E/S del disco y establece prioridades
+* **Control del tráfico de red**: combina `tc`/eBPF con la clasificación de cgroup; cgroup v2 no tiene un control independiente del ancho de banda de red
+* **Control del acceso a dispositivos**: controla el acceso y administra los permisos de dispositivos específicos
+* **Control de PIDs**: limita la cantidad de procesos que se pueden crear para evitar bombas de bifurcación
+* **Freezer**: pausa y reanuda grupos de procesos (se utiliza para pausar contenedores)
+* **cpuset**: vincula procesos a núcleos de CPU y nodos NUMA específicos
 
 ### cgroups v1 y v2
 
-* **cgroups v1**: Jerarquía independiente para cada tipo de recurso; aún se usa en sistemas heredados
-* **cgroups v2**: Jerarquía única unificada para una gestión más coherente; predeterminada en distribuciones modernas
-* **Modo híbrido**: Usa v1 y v2 juntos para mantener la compatibilidad mientras aprovecha nuevas características
+* **cgroups v1**: jerarquía separada para cada tipo de recurso; todavía se utiliza en sistemas heredados
+* **cgroups v2**: jerarquía única y unificada para una administración más coherente; es la predeterminada en las distribuciones modernas
+* **Modo híbrido**: usa v1 y v2 conjuntamente para mantener la compatibilidad y aprovechar las nuevas funciones
 
 ### Comandos relacionados con cgroups
 
@@ -220,31 +220,31 @@ podman stats  # Monitor container resource usage
 docker run --cpus=0.5 --memory=512m nginx  # Set resource limits
 ```
 
-## Sistema de archivos {#file-system}
+## Sistema de archivos
 
 ### Jerarquía del sistema de archivos
 
-Linux tiene una estructura jerárquica de sistema de archivos que comienza desde un único directorio raíz (`/`).
+Linux tiene una estructura jerárquica de sistema de archivos que parte de un único directorio raíz (`/`).
 
 Directorios principales:
 
-* `/bin`: Comandos básicos
-* `/sbin`: Comandos de administración del sistema
-* `/etc`: Archivos de configuración del sistema
-* `/home`: Directorios personales de usuarios
-* `/var`: Datos variables (logs, caché, etc.)
-* `/tmp`: Archivos temporales
-* `/usr`: Programas y datos de usuario
-* `/proc`: Información de procesos y del kernel (sistema de archivos virtual)
-* `/sys`: Información del sistema y hardware (sistema de archivos virtual)
+* `/bin`: comandos básicos
+* `/sbin`: comandos de administración del sistema
+* `/etc`: archivos de configuración del sistema
+* `/home`: directorios personales de los usuarios
+* `/var`: datos variables (registros, caché, etc.)
+* `/tmp`: archivos temporales
+* `/usr`: programas y datos de usuario
+* `/proc`: información sobre los procesos y el kernel (sistema de archivos virtual)
+* `/sys`: información del sistema y el hardware (sistema de archivos virtual)
 
 ### Tipos de sistemas de archivos
 
-* **ext4**: Un sistema de archivos Linux común; los valores predeterminados varían según la distribución
-* **XFS**: Adecuado para sistemas de archivos grandes
-* **Btrfs**: Proporciona características avanzadas como snapshots y compresión
-* **OverlayFS**: Representa varios directorios como un único directorio (se utiliza habitualmente en contenedores)
-* **tmpfs**: Sistema de archivos temporal respaldado por memoria; las páginas pueden intercambiarse a swap salvo que se desactive para él
+* **ext4**: sistema de archivos común en Linux; los valores predeterminados varían según la distribución
+* **XFS**: adecuado para sistemas de archivos grandes
+* **Btrfs**: ofrece funciones avanzadas como instantáneas y compresión
+* **OverlayFS**: representa varios directorios como uno solo (se utiliza habitualmente en contenedores)
+* **tmpfs**: sistema de archivos temporal respaldado por memoria; sus páginas pueden trasladarse al espacio de intercambio, salvo que este esté deshabilitado para el sistema de archivos
 
 ### Montajes y volúmenes
 
@@ -260,13 +260,13 @@ df -h
 umount <mount-point>
 ```
 
-## Conceptos básicos de redes {#networking-basics}
+## Fundamentos de redes
 
 ### Interfaces de red
 
-* **lo**: Interfaz de loopback (127.0.0.1)
-* **eth0, ens3, etc.**: Interfaces de red físicas
-* **docker0, cni0, etc.**: Interfaces de bridge virtuales (redes de contenedores)
+* **lo**: interfaz de bucle invertido (127.0.0.1)
+* **eth0, ens3, etc.**: interfaces de red físicas
+* **docker0, cni0, etc.**: interfaces de puente virtuales (redes de contenedores)
 
 ### Comandos de configuración de red
 
@@ -287,7 +287,7 @@ ss -tuln
 tcpdump -i <interface>
 ```
 
-### Namespaces de red e interfaces virtuales
+### Espacios de nombres de red e interfaces virtuales
 
 ```bash
 # Create network namespace
@@ -300,23 +300,23 @@ ip link add <veth1> type veth peer name <veth2>
 ip link set <veth2> netns <namespace-name>
 ```
 
-## Contexto de seguridad {#security-context}
+## Contexto de seguridad
 
 ### Usuarios y grupos
 
-* **UID (User ID)**: Identificador de usuario
-* **GID (Group ID)**: Identificador de grupo
-* **root (UID 0)**: Usuario especial con privilegios administrativos
+* **UID (identificador de usuario)**: identificador del usuario
+* **GID (identificador de grupo)**: identificador del grupo
+* **root (UID 0)**: usuario especial con privilegios administrativos
 
 ### Permisos de archivos
 
-Los permisos de archivos de Linux constan de permisos de lectura (r), escritura (w) y ejecución (x) para el propietario, el grupo y otros usuarios.
+Los permisos de archivos de Linux constan de permisos de lectura (r), escritura (w) y ejecución (x) para el propietario, el grupo y los demás usuarios.
 
-![Cómo la cadena de permisos de 10 caracteres de ls -l se divide en un carácter de tipo de archivo más tripletas r w x para propietario, grupo y otros, descodificando drwxr-xr-- como un directorio con acceso completo para el propietario, lectura/ejecución para el grupo y acceso de solo lectura para otros.](../.gitbook/assets/en-basics-01-linux-basics-2.png)
+![Cómo se divide la cadena de permisos de 10 caracteres de ls -l en un carácter de tipo de archivo y grupos de tres caracteres r w x para el propietario, el grupo y los demás usuarios; se muestra cómo interpretar drwxr-xr-- como un directorio con acceso completo para el propietario, lectura y ejecución para el grupo y solo lectura para los demás.](../.gitbook/assets/en-basics-01-linux-basics-2.png)
 
 [🔍 Ver diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-basics-01-linux-basics-2.html)
 
-### Comandos relacionados con permisos
+### Comandos relacionados con los permisos
 
 ```bash
 # Change file permissions
@@ -334,8 +334,8 @@ chmod 1755 <filename>  # Set sticky bit
 
 ### SELinux y AppArmor
 
-* **SELinux (Security-Enhanced Linux)**: Sistema de control de acceso obligatorio desarrollado por la NSA
-* **AppArmor**: Sistema de control de acceso que utiliza perfiles de seguridad por programa
+* **SELinux (Security-Enhanced Linux)**: sistema de control de acceso obligatorio desarrollado por la NSA
+* **AppArmor**: sistema de control de acceso que utiliza perfiles de seguridad para cada programa
 
 ```bash
 # Check SELinux status
@@ -353,26 +353,26 @@ aa-enforce /etc/apparmor.d/<profile>
 aa-complain /etc/apparmor.d/<profile>
 ```
 
-## systemd y gestión de servicios {#systemd-and-service-management}
+## systemd y administración de servicios
 
-systemd es el sistema init y gestor de servicios para sistemas Linux modernos. Se utiliza para gestionar servicios principales como kubelet y containerd en nodos de Kubernetes.
+systemd es el sistema de inicio y el administrador de servicios de los sistemas Linux modernos. Se utiliza para administrar servicios fundamentales, como kubelet y containerd, en los nodos de Kubernetes.
 
-### Características principales de systemd
+### Funciones principales de systemd
 
-* **Gestión de servicios**: Iniciar, detener, reiniciar, habilitar/deshabilitar servicios del sistema
-* **Gestión de dependencias**: Gestión automática de dependencias de servicios e inicio paralelo
-* **Logging**: Gestión de logs integrada mediante journald
-* **Timers**: Unidades de temporizador que pueden reemplazar cron
-* **Gestión de recursos**: Límites de recursos por servicio mediante cgroups
+* **Administración de servicios**: iniciar, detener, reiniciar y habilitar o deshabilitar servicios del sistema
+* **Administración de dependencias**: administración automática de las dependencias entre servicios e inicio en paralelo
+* **Registro**: administración integrada de registros mediante journald
+* **Temporizadores**: unidades temporizadoras que pueden sustituir a cron
+* **Administración de recursos**: límites de recursos por servicio mediante cgroups
 
-### Tipos de unidades systemd
+### Tipos de unidades de systemd
 
-* **service**: Servicios del sistema (p. ej., kubelet.service, containerd.service)
-* **socket**: Activación basada en socket
-* **target**: Grupos de unidades (similares a runlevels)
-* **timer**: Tareas programadas
-* **mount**: Montajes de sistemas de archivos
-* **device**: Unidades de dispositivos
+* **service**: servicios del sistema (p. ej., kubelet.service, containerd.service)
+* **socket**: activación basada en sockets
+* **target**: grupos de unidades (similares a los niveles de ejecución)
+* **timer**: tareas programadas
+* **mount**: montajes de sistemas de archivos
+* **device**: unidades de dispositivos
 
 ### Comandos de systemd
 
@@ -409,7 +409,7 @@ systemctl daemon-reload
 
 ### Escritura de archivos de unidad de systemd
 
-Un pequeño servicio de formación ilustra la estructura de una unidad. Inspecciona kubelet con systemctl cat kubelet; conserva la unidad y los drop-ins administrados por la distribución/kubeadm en lugar de sustituirlos.
+Un pequeño servicio de entrenamiento ilustra la estructura de una unidad. Inspecciona kubelet con systemctl cat kubelet; conserva la unidad y los archivos complementarios administrados por la distribución o kubeadm en lugar de sustituirlos.
 
 ```ini
 # /etc/systemd/system/linux-basics-demo.service
@@ -428,9 +428,11 @@ RestartSec=10
 WantedBy=multi-user.target
 ```
 
+[Principios del inicio automático de systemd y el origen de los archivos](./07-systemd-autostart-file-origin.md) explica qué unidades se ejecutan al arrancar y por qué, y cómo rastrear qué paquete instaló una unidad y su ejecutable.
+
 ### Límites de recursos de systemd
 
-Los comandos siguientes suponen que la unidad de formación anterior se guardó y que daemon-reload se completó en la VM de laboratorio. No apliques estos límites didácticos a kubelet/containerd de producción.
+Los comandos siguientes presuponen que la unidad de entrenamiento anterior se guardó y que se ejecutó daemon-reload en la VM de laboratorio. No apliques estos límites didácticos a kubelet/containerd en producción.
 
 ```bash
 # CPU limit (20%)
@@ -446,15 +448,15 @@ sudo systemctl set-property --runtime linux-basics-demo.service IOWeight=500
 systemctl show linux-basics-demo.service | grep -E 'CPUQuota|MemoryMax|IOWeight'
 ```
 
-## Parámetros y módulos del kernel {#kernel-parameters-and-modules}
+## Parámetros y módulos del kernel
 
 ### Configuración de parámetros del kernel mediante sysctl
 
-sysctl es una herramienta para consultar y modificar parámetros del kernel en ejecución. Es esencial para el ajuste de parámetros de red y del sistema al configurar clusters de Kubernetes.
+sysctl es una herramienta para consultar y modificar los parámetros del kernel en ejecución. Es esencial para ajustar los parámetros de red y del sistema al configurar clústeres de Kubernetes.
 
-#### Configuración de sysctl específica de CNI y ejemplos de ajuste
+#### Ejemplos de configuración y ajuste de sysctl específicos de CNI
 
-No son valores predeterminados obligatorios para todos los nodos de Kubernetes. Comprueba la familia de IP elegida, los requisitos de CNI y del proxy de Service. La configuración de bridge-netfilter se aplica solo a configuraciones que usan br_netfilter. No apliques valores de rendimiento/ARP/conntrack a producción sin mediciones; registra los valores existentes y usa una VM de formación aislada.
+Estos no son valores predeterminados obligatorios para todos los nodos de Kubernetes. Comprueba los requisitos de la familia IP, el CNI y el proxy de Service elegidos. La configuración de bridge-netfilter solo se aplica a las configuraciones que usan br_netfilter. No apliques valores de rendimiento, ARP o conntrack en producción sin mediciones; registra los valores existentes y utiliza una VM de entrenamiento aislada.
 
 ```bash
 # Enable IP forwarding (required for container networking)
@@ -493,9 +495,9 @@ EOF
 sudo sysctl --system
 ```
 
-### Gestión de módulos del kernel
+### Administración de módulos del kernel
 
-Los módulos dependen de la elección del runtime/CNI/almacenamiento. El modo IPVS está obsoleto desde Kubernetes 1.35; los comandos IPVS siguientes son solo para clusters IPVS existentes. No precargues todos los módulos enumerados en clusters nuevos.
+Los módulos dependen de la elección del entorno de ejecución, el CNI y el almacenamiento. El modo IPVS está obsoleto desde Kubernetes 1.35; los comandos IPVS siguientes son solo para clústeres IPVS existentes. No precargues todos los módulos enumerados en clústeres nuevos.
 
 ```bash
 # Load modules
@@ -523,7 +525,7 @@ EOF
 sudo modprobe -r <module-name>
 ```
 
-### Comprobación de versión y características del kernel
+### Comprobación de la versión y las funciones del kernel
 
 ```bash
 # Check kernel version
@@ -538,11 +540,11 @@ cat /proc/filesystems  # Supported file systems
 cat /proc/sys/net/ipv4/ip_forward  # IP forwarding status
 ```
 
-## Límites de recursos del sistema {#system-resource-limits}
+## Límites de recursos del sistema
 
-### ulimit - Límites de recursos por usuario
+### ulimit: límites de recursos por usuario
 
-ulimit limita los recursos del sistema que pueden usar los procesos. Pueden ser necesarios ajustes en los nodos de Kubernetes para garantizar recursos suficientes.
+ulimit limita los recursos del sistema que pueden usar los procesos. Puede ser necesario ajustar estos límites en los nodos de Kubernetes para garantizar que haya suficientes recursos.
 
 ```bash
 # Check current limits
@@ -576,7 +578,7 @@ EOF
 
 ### Configuración de límites de PAM
 
-limits.conf se aplica a las nuevas sesiones de inicio de sesión que usan pam_limits. Los servicios comunes del sistema systemd no lo heredan automáticamente; usa drop-ins de servicio como LimitNOFILE/TasksMax. Las sesiones/procesos existentes no cambian. Inspecciona la cadena PAM de la distribución en lugar de añadir a ciegas entradas common-session duplicadas.
+limits.conf se aplica a las nuevas sesiones de inicio de sesión que usan pam_limits. Los servicios ordinarios del sistema de systemd no lo heredan automáticamente; utiliza archivos complementarios del servicio, como LimitNOFILE/TasksMax. Las sesiones y los procesos existentes no se modifican. Inspecciona la cadena PAM de la distribución en lugar de añadir a ciegas entradas duplicadas de common-session.
 
 ```bash
 # Inspect the active configuration; PAM file names differ by distribution.
@@ -594,11 +596,11 @@ cat /proc/<PID>/limits
 find /proc/<PID>/fd -mindepth 1 -maxdepth 1 -printf '%f\n' | wc -l
 ```
 
-## Gestión de logs {#log-management}
+## Administración de registros
 
-### journald - logging integrado de systemd
+### journald: registro integrado de systemd
 
-journald es el sistema de logging de systemd que gestiona los logs de servicios del sistema en nodos de Kubernetes.
+journald es el sistema de registro de systemd, que administra los registros de los servicios del sistema en los nodos de Kubernetes.
 
 ```bash
 # Full system logs
@@ -674,9 +676,9 @@ grep "kubelet" /var/log/syslog
 grep -i "error" /var/log/syslog
 ```
 
-### Rotación de logs
+### Rotación de registros
 
-Usa logrotate para archivos de aplicaciones comunes. copytruncate tiene una condición de carrera de copia/truncado que puede perder registros; es preferible reabrir los logs cuando la aplicación lo admita. Kubelet gestiona por sí mismo la rotación de logs de contenedores CRI.
+Usa logrotate para los archivos de aplicaciones habituales. copytruncate tiene una condición de carrera entre la copia y el truncamiento que puede hacer que se pierdan registros; si la aplicación lo permite, es preferible volver a abrir los registros. Kubelet administra por sí mismo la rotación de los registros de contenedores CRI.
 
 ```bash
 # logrotate configuration
@@ -702,11 +704,11 @@ sudo vi /etc/logrotate.d/linux-basics-demo
 sudo logrotate -f /etc/logrotate.d/linux-basics-demo
 ```
 
-## Configuración de DNS y red {#dns-and-network-configuration}
+## DNS y configuración de red
 
 ### Configuración de DNS
 
-NetworkManager/systemd-resolved puede controlar el resolv.conf del host, así que inspecciónalo primero. Los resolvers públicos como 8.8.8.8 no pueden resolver Services de cluster.local. Los Pods ClusterFirst usan el DNS del cluster configurado por kubelet; agregar sufijos de búsqueda del cluster a un resolver del host no proporciona conectividad DNS del cluster.
+NetworkManager/systemd-resolved puede administrar el archivo resolv.conf del host, así que inspecciónalo primero. Los resolutores públicos como 8.8.8.8 no pueden resolver los Services de cluster.local. Los Pods con la política ClusterFirst usan el DNS del clúster configurado por kubelet; añadir sufijos de búsqueda del clúster a un resolutor del host no proporciona conectividad con el DNS del clúster.
 
 ```bash
 # On the Linux host
@@ -718,7 +720,7 @@ kubectl -n kube-system get service kube-dns
 # nslookup kubernetes.default.svc.cluster.local
 ```
 
-Lo siguiente ilustra un **formato de archivo resolver de Pod**. Sustituye la IP, el namespace y el dominio del cluster por valores reales; no lo copies en la configuración del host.
+Lo siguiente muestra el **formato del archivo de resolución de un Pod**. Sustituye la IP, el espacio de nombres y el dominio del clúster por los valores reales; no copies el contenido en la configuración del host.
 
 ```text
 nameserver <cluster-dns-service-ip>
@@ -728,7 +730,7 @@ options ndots:5
 
 ### systemd-resolved
 
-Las distribuciones Linux modernas usan systemd-resolved.
+Las distribuciones modernas de Linux usan systemd-resolved.
 
 ```bash
 # Check systemd-resolved status
@@ -746,7 +748,7 @@ resolvectl flush-caches
 
 ### Archivos de configuración de red
 
-Identifica si la distribución usa NetworkManager o netplan. El YAML de netplan es contenido de archivo bajo /etc/netplan, no comandos de shell. Prepara una ruta de recuperación antes de cambiar direccionamiento/enrutamiento remoto y valida con netplan try.
+Determina si la distribución usa NetworkManager o netplan. El YAML de netplan es contenido de archivo en /etc/netplan, no son comandos de shell. Prepara una forma de recuperación antes de cambiar el direccionamiento o el enrutamiento remoto, y valida los cambios con netplan try.
 
 ```bash
 nmcli connection show
@@ -769,13 +771,13 @@ sudo netplan generate
 sudo netplan try
 ```
 
-## Sincronización de hora {#time-synchronization}
+## Sincronización de hora
 
-La sincronización de hora es muy importante en sistemas distribuidos. Todos los nodos de un cluster de Kubernetes deben mantener una hora precisa.
+La sincronización de hora es muy importante en los sistemas distribuidos. Todos los nodos de un clúster de Kubernetes deben mantener la hora exacta.
 
 ### chronyd (recomendado)
 
-chronyd es un cliente/servidor NTP adecuado para condiciones de red variables. El rendimiento de la sincronización depende del reloj, las fuentes y la configuración.
+chronyd es un cliente/servidor NTP adecuado para distintas condiciones de red. El rendimiento de la sincronización depende del reloj, las fuentes y la configuración.
 
 ```bash
 # Install chronyd (RHEL/CentOS)
@@ -803,7 +805,7 @@ chronyc sourcestats
 
 ### Configuración de chronyd
 
-Los sistemas de la familia RHEL suelen usar /etc/chrony.conf; Debian/Ubuntu usan /etc/chrony/chrony.conf. Inspecciona la configuración de la distribución/proveedor (incluido Amazon Time Sync Service en EC2) antes de sustituirla por servidores públicos. Lo siguiente es contenido de archivo de configuración.
+Los sistemas de la familia RHEL suelen usar /etc/chrony.conf; Debian/Ubuntu usan /etc/chrony/chrony.conf. Inspecciona la configuración de la distribución o el proveedor (incluido Amazon Time Sync Service en EC2) antes de sustituirla por servidores públicos. Lo siguiente es contenido de un archivo de configuración.
 
 ```text
 # Choose an approved reachable time source.
@@ -822,7 +824,7 @@ chronyc sources
 
 ### timesyncd (opción específica de la distribución)
 
-Ubuntu cambió su servicio de hora predeterminado a chrony en 25.10; las versiones/imágenes anteriores pueden usar systemd-timesyncd. Usa un servicio de hora activo. show-timesync es específico de timesyncd; inspecciona chrony con chronyc.
+Ubuntu cambió su servicio de hora predeterminado a chrony en la versión 25.10; las versiones e imágenes anteriores pueden usar systemd-timesyncd. Usa un solo servicio de hora activo. show-timesync es específico de timesyncd; inspecciona chrony con chronyc.
 
 ```bash
 timedatectl status
@@ -842,7 +844,7 @@ NTP=<approved-ntp-server>
 sudo systemctl restart systemd-timesyncd
 ```
 
-### Configuración de zona horaria
+### Configuración de la zona horaria
 
 ```bash
 # Check current time and timezone
@@ -862,9 +864,9 @@ sudo timedatectl set-timezone Asia/Seoul
 sudo timedatectl set-ntp true
 ```
 
-## Gestión de paquetes {#package-management}
+## Administración de paquetes
 
-Uso del gestor de paquetes para instalar y gestionar Kubernetes y herramientas relacionadas.
+Uso de administradores de paquetes para instalar y administrar Kubernetes y las herramientas relacionadas.
 
 ### apt (Debian/Ubuntu)
 
@@ -952,7 +954,7 @@ sudo dnf clean all
 
 ### Bloqueo de versiones de paquetes
 
-Los componentes de Kubernetes tienen requisitos de compatibilidad de versiones, por lo que deben evitarse las actualizaciones automáticas.
+Los componentes de Kubernetes tienen requisitos de compatibilidad de versiones, por lo que se deben impedir las actualizaciones automáticas.
 
 ```bash
 # apt (Ubuntu/Debian)
@@ -969,9 +971,9 @@ sudo dnf versionlock add kubelet kubeadm kubectl
 sudo dnf versionlock delete kubelet kubeadm kubectl
 ```
 
-## Comandos esenciales de Linux {#essential-linux-commands}
+## Comandos esenciales de Linux
 
-### Gestión de archivos y directorios
+### Administración de archivos y directorios
 
 ```bash
 ls -la           # List files (including hidden)
@@ -1004,7 +1006,7 @@ df -h            # Disk usage
 du -sh <path>    # Directory size
 ```
 
-### Gestión de procesos y servicios
+### Administración de procesos y servicios
 
 ```bash
 systemctl status <service> # Check service status
@@ -1012,70 +1014,70 @@ systemctl restart <service> # Or use start/stop as separate subcommands
 journalctl -u <service> # View service logs
 ```
 
-## Características de Linux relacionadas con contenedores {#container-related-linux-features}
+## Funciones de Linux relacionadas con los contenedores
 
 ### OverlayFS
 
-OverlayFS es un sistema de archivos de montaje union que representa varios directorios como un único directorio. Lo usan runtimes de contenedores como Docker para implementar capas de imágenes.
+OverlayFS es un sistema de archivos de montaje unificado que representa varios directorios como uno solo. Lo utilizan entornos de ejecución de contenedores como Docker para implementar capas de imágenes.
 
-### Bridge de red y NAT
+### Puente de red y NAT
 
-La red bridge predeterminada de Docker usa bridges y NAT para el tráfico externo. Las implementaciones de CNI de Kubernetes pueden usar enrutamiento, overlays o redes nativas de VPC; el tráfico de Pod a Pod no siempre usa NAT.
+La red de puente predeterminada de Docker usa puentes y NAT para el tráfico externo. Las implementaciones de CNI de Kubernetes pueden usar enrutamiento, superposiciones o redes nativas de VPC; el tráfico de Pod a Pod no siempre se traduce mediante NAT.
 
-![Red bridge de Docker en un único host: dos contenedores se conectan al bridge docker0 mediante pares veth, y el tráfico pasa por reglas NAT de iptables y la interfaz eth0 del host para llegar a Internet externo.](../.gitbook/assets/en-basics-01-linux-basics-10.png)
+![Red de puente de Docker en un único host: dos contenedores se conectan al puente docker0 mediante pares veth, y el tráfico atraviesa las reglas NAT de iptables y la interfaz eth0 del host para llegar a Internet externo.](../.gitbook/assets/en-basics-01-linux-basics-10.png)
 
 [🔍 Ver diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-basics-01-linux-basics-10.html)
 
 ### Filtrado de llamadas al sistema (seccomp)
 
-seccomp (Secure Computing Mode) es una característica del kernel de Linux que restringe las llamadas al sistema disponibles para los procesos. Se usa para mejorar la seguridad de los contenedores.
+seccomp (Secure Computing Mode) es una función del kernel de Linux que restringe las llamadas al sistema disponibles para los procesos. Se utiliza para mejorar la seguridad de los contenedores.
 
-### Restricción de capabilities
+### Restricción de capacidades
 
-Las capabilities de Linux dividen los privilegios root tradicionales en unidades de permisos más pequeñas. Los contenedores reciben solo las capabilities necesarias para mejorar la seguridad.
+Las capacidades de Linux dividen los privilegios tradicionales de root en unidades de permiso más pequeñas. Los contenedores reciben únicamente las capacidades necesarias para mejorar la seguridad.
 
-Capabilities principales:
+Capacidades principales:
 
-* `CAP_NET_ADMIN`: Cambios de configuración de red
-* `CAP_SYS_ADMIN`: Tareas de administración del sistema
-* `CAP_CHOWN`: Cambiar la propiedad de archivos
-* `CAP_DAC_OVERRIDE`: Omitir permisos de archivos
+* `CAP_NET_ADMIN`: cambios en la configuración de red
+* `CAP_SYS_ADMIN`: tareas de administración del sistema
+* `CAP_CHOWN`: cambiar la propiedad de archivos
+* `CAP_DAC_OVERRIDE`: omitir los permisos de archivos
 
 ## Conclusión
 
-Los fundamentos y las características de Linux son esenciales para entender Kubernetes y la tecnología de contenedores. Esta es una síntesis de los temas principales tratados en este documento:
+Los fundamentos y las funciones de Linux son esenciales para entender Kubernetes y la tecnología de contenedores. A continuación, se resumen los temas principales tratados en este documento:
 
-### Tecnologías principales
+### Tecnologías fundamentales
 
-* **Namespaces y cgroups**: Base para el aislamiento de contenedores y la gestión de recursos
-* **OverlayFS**: Núcleo de las capas de imágenes de contenedores
-* **systemd**: Gestión de servicios de nodos de Kubernetes
+* **Namespaces y cgroups**: base del aislamiento de contenedores y la administración de recursos
+* **OverlayFS**: núcleo de la superposición de capas de imágenes de contenedores
+* **systemd**: administración de servicios en los nodos de Kubernetes
 
-### Conocimientos esenciales de operaciones
+### Conocimientos esenciales para las operaciones
 
-* **Ajuste de parámetros del kernel**: Optimización de red y sistema mediante sysctl
-* **Gestión de módulos**: Soporte para plugins CNI y drivers de almacenamiento
-* **Gestión de logs**: Análisis de logs de sistema y servicios mediante journald
-* **Sincronización de hora**: Mantenimiento de la consistencia en sistemas distribuidos
+* **Ajuste de parámetros del kernel**: optimización de la red y el sistema mediante sysctl
+* **Administración de módulos**: compatibilidad con complementos CNI y controladores de almacenamiento
+* **Administración de registros**: análisis de registros del sistema y los servicios mediante journald
+* **Sincronización de hora**: mantenimiento de la coherencia en sistemas distribuidos
 
-### Solución de problemas
+### Resolución de problemas
 
-* **Límites de recursos**: Gestión de recursos mediante ulimit y cgroups
-* **Redes**: Configuración de DNS, bridge e iptables
-* **Gestión de paquetes**: Gestión de versiones de componentes de Kubernetes
+* **Límites de recursos**: administración de recursos mediante ulimit y cgroups
+* **Redes**: configuración de DNS, puentes e iptables
+* **Administración de paquetes**: administración de versiones de los componentes de Kubernetes
 
-Con esta base de Linux, puedes solucionar eficazmente problemas en entornos de Kubernetes, optimizar clusters y operarlos de forma confiable.
+Con estos fundamentos de Linux, podrás resolver eficazmente problemas en entornos de Kubernetes, optimizar clústeres y operarlos de forma fiable.
 
 ## Cuestionario
 
-Para comprobar lo que has aprendido en este capítulo, realiza el [Cuestionario de conceptos básicos de Linux](../quizzes/basics/01-linux-basics-quiz.md).
+Para comprobar lo que has aprendido en este capítulo, realiza el [Cuestionario sobre los conceptos básicos de Linux](../quizzes/basics/01-linux-basics-quiz.md).
 
 ## Referencias
 
 * [The Linux Documentation Project](https://tldp.org/)
 * [Documentación del kernel de Linux](https://www.kernel.org/doc/)
-* [Namespaces de Linux](https://man7.org/linux/man-pages/man7/namespaces.7.html)
-* [Control Groups v2](https://www.kernel.org/doc/html/latest/admin-guide/cgroup-v2.html)
+* [Espacios de nombres de Linux](https://man7.org/linux/man-pages/man7/namespaces.7.html)
+* [Grupos de control v2](https://www.kernel.org/doc/html/latest/admin-guide/cgroup-v2.html)
 
 ## Referencias de verificación
 

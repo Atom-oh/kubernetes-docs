@@ -1,25 +1,25 @@
-# Prácticas recomendadas de Argo CD
+# Buenas prácticas de ArgoCD
 
-> **Base de revisión**: Argo CD 3.5.2 / Helm Chart 10.8.4 / Kustomize 5.8.1; ejemplos de manifiestos actualizados al parche 3.5.5 (aún incluye Kustomize 5.8.1) después de revisar las notas de la versión (los ejemplos no se volvieron a ejecutar)
-> **Última actualización**: 16 de octubre de 2026
+> **Base de revisión**: Argo CD 3.5.2 / Helm Chart 10.8.4 / Kustomize 5.8.1; los ejemplos de manifiestos se actualizaron al parche 3.5.13 (3.5.13 incluye Kustomize 5.8.3; los ejemplos no se volvieron a ejecutar)
+> **Última actualización**: 19 de diciembre de 2026
 
-## Tabla de contenidos
+## Tabla de contenido
 
 - [Estructura del repositorio](#repository-structure)
-- [Promoción de entornos](#environment-promotion)
-- [Gestión de recursos](#resource-management)
+- [Promoción entre entornos](#environment-promotion)
+- [Administración de recursos](#resource-management)
 - [Ajuste del rendimiento](#performance-tuning)
 - [Recuperación ante desastres](#disaster-recovery)
 - [Estrategias de actualización](#upgrade-strategies)
-- [Resolución de problemas](#troubleshooting)
-- [Prácticas recomendadas de EKS](#eks-best-practices)
-- [Lista de verificación de producción](#production-checklist)
+- [Solución de problemas](#troubleshooting)
+- [Buenas prácticas de EKS](#eks-best-practices)
+- [Lista de verificación para producción](#production-checklist)
 
-## Estructura del repositorio {#repository-structure}
+## Estructura del repositorio
 
-### Patrón monorepo
+### Patrón de monorepo
 
-Un único repositorio para todas las aplicaciones y entornos:
+Un solo repositorio para todas las aplicaciones y entornos:
 
 ```
 gitops-repo/
@@ -52,21 +52,21 @@ gitops-repo/
 ```
 
 **Ventajas:**
-- Fuente única de verdad
-- Cambios sencillos entre aplicaciones
+- Una única fuente de verdad
+- Facilidad para realizar cambios en varias aplicaciones
 - CI/CD simplificado
-- Un commit atómico de Git puede describir varias aplicaciones; sus implementaciones en el clúster no son una única transacción atómica
+- Una sola confirmación atómica de Git puede describir varias aplicaciones; sus implementaciones en los clústeres no constituyen una única transacción atómica
 
 **Desventajas:**
-- Puede volverse grande
-- Complejidad en el control de acceso
+- Puede crecer mucho
+- Complejidad del control de acceso
 - Punto único de fallo
 
 ![Diagrama que compara un monorepo, donde un repositorio Git contiene los directorios app-a, app-b e infra, con un polyrepo, donde los mismos componentes se dividen en tres repositorios Git independientes: app-a-repo, app-b-repo e infra-repo.](../../.gitbook/assets/en-gitops-argocd-09-best-practices-0.png)
 
 [🔍 Ver diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-gitops-argocd-09-best-practices-0.html)
 
-### Patrón polyrepo
+### Patrón de polyrepo
 
 Repositorios separados por aplicación o equipo:
 
@@ -88,17 +88,17 @@ Organization:
 ```
 
 **Ventajas:**
-- Propiedad clara
+- Responsabilidades claras
 - Implementaciones independientes
-- Control de acceso detallado
+- Control de acceso granular
 - Repositorios más pequeños
 
 **Desventajas:**
-- Es más difícil coordinar cambios
-- Más repositorios que gestionar
-- Posibilidad de desviaciones
+- Es más difícil coordinar los cambios
+- Hay más repositorios que administrar
+- Posibilidad de divergencias
 
-### Estructura de repositorio App of Apps
+### Estructura del repositorio de App of Apps
 
 ```
 gitops-root/
@@ -128,15 +128,15 @@ gitops-root/
 | Namespace | `{app}` o `{app}-{env}` | `frontend`, `frontend-prod` |
 | Repositorio | `gitops-{scope}` | `gitops-platform` |
 
-## Promoción de entornos {#environment-promotion}
+## Promoción entre entornos
 
 ### Estrategia de ramas de Git
 
-Las ramas de entorno de larga duración son una opción; los overlays basados en directorios en una rama main compartida suelen reducir la divergencia entre ramas. App of Apps es una capacidad administrativa: restrinja el acceso al repositorio raíz y la creación de Application secundarias. Una sincronización manual de producción es una barrera independiente de un cambio de Git revisado.
+Las ramas de entorno de larga duración son una opción; los overlays basados en directorios sobre una rama main compartida suelen reducir la divergencia entre ramas. App of Apps es una capacidad administrativa: restringe el acceso al repositorio raíz y la creación de Applications secundarias. La sincronización manual de producción es una barrera independiente de un cambio de Git revisado.
 
 ### Promoción basada en directorios
 
-Promueva el mismo artefacto probado sin reconstruirlo por entorno. Estos ejemplos suponen bases existentes y etiquetas inmutables exigidas por el registro; prefiera digests cuando no se garantiza la inmutabilidad de las etiquetas. Cambiar el contenido de una etiqueta mutable no actualiza por sí mismo Git ni una plantilla de Pod de Deployment. El nombre de la imagen base es `my-app`; aplique conjuntamente las transformaciones de nombre/etiqueta en el overlay. Un overlay que coincida con un nombre antiguo no actualizará una imagen ya renombrada por la base.
+Promociona el mismo artefacto probado sin volver a compilarlo para cada entorno. Estos ejemplos presuponen bases existentes y etiquetas inmutables impuestas por el registro; prefiere los digests cuando no se garantice la inmutabilidad de las etiquetas. Cambiar el contenido de una etiqueta mutable no actualiza por sí mismo Git ni la plantilla de Pod de un Deployment. El nombre de la imagen base es `my-app`; aplica juntas las transformaciones de nombre y etiqueta en el overlay. Un overlay que coincida con un nombre antiguo no actualizará una imagen cuyo nombre ya haya cambiado la base.
 
 ```yaml
 # overlays/dev/kustomization.yaml
@@ -172,9 +172,9 @@ images:
     newTag: v1.2.3
 ```
 
-### Pipeline de promoción automatizada
+### Canalización de promoción automatizada
 
-Este flujo de trabajo abre una PR para un **digest ya probado**. Adapte el registro de ejemplo y la ruta del overlay. Proporcione `GITOPS_PR_TOKEN` mediante un token de GitHub App o un token con alcance limitado y acceso de escritura a contents/pull requests para el repositorio de destino. Los cambios realizados con el GITHUB_TOKEN predeterminado tienen restricciones para activar flujos de trabajo posteriores; verifique que puedan ejecutarse las comprobaciones necesarias. Exija revisión, pruebas y políticas de artefactos mediante rulesets del repositorio/protección de ramas.
+Este flujo de trabajo abre una PR para un **digest ya probado**. Adapta el registro y la ruta del overlay del ejemplo. Proporciona `GITOPS_PR_TOKEN` mediante un token de GitHub App o un token con alcance limitado que tenga acceso de escritura a contents/pull requests en el repositorio de destino. Los cambios realizados con el GITHUB_TOKEN predeterminado tienen restricciones para activar flujos de trabajo posteriores; verifica que puedan ejecutarse las comprobaciones necesarias. Impón las revisiones, pruebas y políticas de artefactos mediante reglas de repositorio/protección de ramas.
 
 ```yaml
 name: Promote tested image to production
@@ -205,8 +205,8 @@ jobs:
           mkdir -p "$tool_dir"
           cd "$tool_dir"
           curl -fsSL -o kustomize.tar.gz \
-            https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize/v5.8.1/kustomize_v5.8.1_linux_amd64.tar.gz
-          echo "029a7f0f4e1932c52a0476cf02a0fd855c0bb85694b82c338fc648dcb53a819d  kustomize.tar.gz" | sha256sum -c -
+            https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize/v5.8.3/kustomize_v5.8.3_linux_amd64.tar.gz
+          echo "cb9e31198d3f63b44848bd0afc4c8efc56e6cfef9c93a4a39a211940e6decd61  kustomize.tar.gz" | sha256sum -c -
           tar -xzf kustomize.tar.gz kustomize
           echo "$tool_dir" >> "$GITHUB_PATH"
       - name: Update production overlay
@@ -220,7 +220,7 @@ jobs:
           kustomize edit set image "my-app=my-registry/my-app@${IMAGE_DIGEST}"
           kustomize build . > /dev/null
       - name: Create reviewed promotion PR
-        uses: peter-evans/create-pull-request@5f6978faf089d4d20b00c7766989d076bb2fc7f1 # v8.1.1
+        uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
         with:
           token: ${{ secrets.GITOPS_PR_TOKEN }}
           branch: promote-production
@@ -232,11 +232,11 @@ jobs:
             Require the repository's validation and approval checks before merging.
 ```
 
-## Gestión de recursos {#resource-management}
+## Administración de recursos
 
-### Recursos de componentes
+### Recursos de los componentes
 
-Estos valores de Chart 10.8.4 son **puntos de partida para la medición**, no una tabla de dimensionamiento garantizada. Incorpórelos a sus valores existentes y mantenga un único propietario de la implementación. El chart proporciona los nombres de contenedor y tipos de carga de trabajo correctos; evite parches incompletos de Deployment que añadan accidentalmente un contenedor.
+Estos valores de Chart 10.8.4 son **puntos de partida para mediciones**, no una tabla de dimensionamiento garantizada. Combínalos con tus valores existentes y conserva un único responsable de la implementación. El chart proporciona los nombres de contenedor y los tipos de carga de trabajo correctos; evita los parches incompletos de Deployment que agregan un contenedor por accidente.
 
 ```yaml
 fullnameOverride: argocd
@@ -269,18 +269,18 @@ repoServer:
       memory: 2Gi
 ```
 
-| Medición | Dirección de ajuste |
+| Medición | Orientación para el ajuste |
 |---|---|
-| Tiempo de manifiesto, solicitudes simultáneas, tamaño del repositorio | CPU/memoria de repo-server, paralelismo, disco |
-| Recuentos de recursos por clúster y memoria de watch/cache | Memoria del Controller y distribución de clústeres |
-| Retraso de la cola de reconciliación/sincronización y limitación de API | Concurrencia del procesador junto con la capacidad de API objetivo |
-| Limitación de CPU, OOM y reinicios | Requests/limits junto con la ejecución simultánea |
+| Tiempo de generación de manifiestos, solicitudes simultáneas, tamaño del repositorio | CPU/memoria de repo-server, paralelismo, disco |
+| Cantidad de recursos por clúster y memoria de watch/caché | Memoria del Controller y distribución entre clústeres |
+| Retraso en las colas de reconciliación/sincronización y limitación de la API | Concurrencia de procesadores junto con la capacidad de la API de destino |
+| Limitación de CPU, OOM y reinicios | Solicitudes/límites junto con la ejecución simultánea |
 
-El número de aplicaciones por sí solo no establece un umbral de fragmentación de 100/500 aplicaciones. Redis es una caché reconstruible, pero la pérdida de caché puede causar carga de recálculo y latencia. Aplique los requisitos previos de nodo/anti-affinity/PDB de la [sección de instalación HA](01-installation.md#high-availability-setup). No replique ciegamente todos los componentes.
+La cantidad de aplicaciones por sí sola no establece un umbral de fragmentación de 100/500 aplicaciones. Redis es una caché reconstruible, pero perderla puede provocar carga de recálculo y latencia. Aplica los requisitos previos de nodos/anti-affinity/PDB de la [sección de instalación de HA](01-installation.md#high-availability-setup). No repliques todos los componentes sin evaluar la necesidad.
 
 ### HPA opcional de repo-server
 
-Esto requiere Metrics Server y requests de CPU. Con HPA habilitado, este controla el número de réplicas. El escalado de CPU no explica todos los cuellos de botella de generación de manifiestos; escalar únicamente según la memoria de caché persistente puede mantener réplicas innecesarias en ejecución.
+Esto requiere Metrics Server y solicitudes de CPU. Cuando HPA está habilitado, controla la cantidad de réplicas. El escalado por CPU no explica todos los cuellos de botella de generación de manifiestos; escalar únicamente según la memoria persistente de la caché puede mantener réplicas innecesarias en ejecución.
 
 ```yaml
 repoServer:
@@ -295,11 +295,11 @@ repoServer:
         stabilizationWindowSeconds: 300
 ```
 
-## Ajuste del rendimiento {#performance-tuning}
+## Ajuste del rendimiento
 
 ### Ubicación y significado de la configuración
 
-Combine estos valores de Helm. `configs.params` genera `argocd-cmd-params-cm`; `configs.cm` genera `argocd-cm`. Los valores consumidos mediante configuraciones de línea de comandos/entorno requieren el rollout del controller/repo-server/server afectado; verifique el Pod renderizado y los logs de inicio.
+Combina estos valores con los mismos valores de Helm. `configs.params` genera `argocd-cmd-params-cm`; `configs.cm` genera `argocd-cm`. Los valores que se consumen mediante parámetros de línea de comandos o variables de entorno requieren que se reinicie el controller/repo-server/server afectado; verifica el Pod renderizado y los registros de inicio.
 
 ```yaml
 configs:
@@ -322,15 +322,15 @@ repoServer:
     value: 2m
 ```
 
-- Los procesadores de estado/operación controlan la concurrencia, no la frecuencia de sondeo; 20/10 son los valores de concurrencia predeterminados.
-- El tiempo de espera RPC de repo-server de 180 segundos, el tiempo de ejecución de herramientas de dos minutos y el tiempo de espera de solicitudes Git de treinta segundos son límites distintos. Identifique la etapa lenta y el comportamiento de cancelación antes de aumentarlos.
-- `reposerver.parallelism.limit` limita la generación simultánea de manifiestos, no el TTL de la caché. Sométalo a pruebas de carga con respecto a los límites de memoria/procesos.
-- La reconciliación periódica predeterminada es de 120 segundos más hasta 60 segundos de jitter. El ejemplo usa 300 + 60 segundos (cinco a seis minutos); los webhooks y otras causas de actualización son independientes.
-- `application.resourceTrackingMethod` establece el seguimiento de recursos, no la frecuencia de actualización. Revise los efectos de migración antes de cambiar un método de seguimiento existente.
+- Los procesadores de estado/operación controlan la concurrencia, no la frecuencia de sondeo; 20/10 son los valores predeterminados de concurrencia.
+- El tiempo de espera RPC de 180 segundos de repo-server, el tiempo de espera de ejecución de herramientas de dos minutos y el tiempo de espera de solicitudes de Git de treinta segundos son límites distintos. Identifica la etapa lenta y el comportamiento de cancelación antes de aumentarlos.
+- `reposerver.parallelism.limit` limita la generación simultánea de manifiestos, no el TTL de la caché. Pruébalo con carga frente a los límites de memoria/procesos.
+- La reconciliación periódica predeterminada es de 120 segundos más hasta 60 segundos de fluctuación. El ejemplo usa 300 + 60 segundos (de cinco a seis minutos); los webhooks y otras causas de actualización son independientes.
+- `application.resourceTrackingMethod` establece el seguimiento de recursos, no la frecuencia de actualización. Revisa los efectos de la migración antes de cambiar un método de seguimiento existente.
 
 ### Fragmentación de varios clústeres de destino
 
-La unidad de fragmentación predeterminada es el **clúster** de destino. Aumentar las réplicas no distribuye uniformemente todas las Applications que tienen como destino un clúster. El chart coordina las réplicas de StatefulSet con `ARGOCD_CONTROLLER_REPLICAS`. La distribución dinámica de clústeres y round-robin/consistent-hashing son experimentales en esta versión; no las presente como valores predeterminados universales para producción.
+La unidad de fragmentación predeterminada es el **clúster** de destino. Aumentar las réplicas no distribuye de manera uniforme todas las Applications que apuntan a un mismo clúster. El chart coordina las réplicas de StatefulSet con `ARGOCD_CONTROLLER_REPLICAS`. En esta versión, la distribución round-robin/hash consistente y la distribución dinámica de clústeres son experimentales; no las presentes como valores predeterminados universales para producción.
 
 ```yaml
 controller:
@@ -340,11 +340,11 @@ configs:
     controller.sharding.algorithm: legacy
 ```
 
-### Límites de Application y HPA
+### Límites de las Applications y HPA
 
-Divida las Applications grandes según los límites de propiedad y ciclo de vida. Las divisiones arbitrarias por tipo de recurso complican las dependencias y el orden de eliminación de Secret/Service/Deployment. Las Applications secundarias en App of Apps no constituyen una única implementación atómica.
+Divide las Applications grandes según los límites de responsabilidad y ciclo de vida. Las divisiones arbitrarias por tipo de recurso complican las dependencias entre Secret/Service/Deployment y el orden de eliminación. Las Applications secundarias de App of Apps no constituyen una única implementación atómica.
 
-Este ejemplo supone un proyecto `workloads` existente, un namespace de destino y un HPA que controla el Deployment `my-app`. Prefiera omitir las réplicas de Git; cuando sea necesario, limite las exclusiones de diff/apply a ese recurso. Haga coincidir `ignoreDifferences.name` con el nombre final después de cualquier prefijo/sufijo de Kustomize. `ApplyOutOfSyncOnly` optimiza los destinos de aplicación; no cambia la frecuencia de sincronización.
+Este ejemplo presupone que ya existen el proyecto `workloads`, el namespace de destino y un HPA que controla el Deployment `my-app`. Es preferible omitir las réplicas de Git; si es necesario, limita las exclusiones de diff/apply a ese recurso. Haz que `ignoreDifferences.name` coincida con el nombre final después de cualquier prefijo/sufijo de Kustomize. `ApplyOutOfSyncOnly` optimiza los destinos de apply; no cambia la frecuencia de sincronización.
 
 ```yaml
 apiVersion: argoproj.io/v1alpha1
@@ -378,13 +378,13 @@ spec:
     - /spec/replicas
 ```
 
-## Recuperación ante desastres {#disaster-recovery}
+## Recuperación ante desastres
 
-### Alcance de la copia de seguridad
+### Alcance de las copias de seguridad
 
-`argocd admin export` exporta Applications/AppProjects/ApplicationSets, cuatro ConfigMaps principales y Secrets seleccionados de Argo CD. **No es una copia de seguridad completa del namespace**. No suponga que se incluyen cmd-params, la configuración Notifications/CMP y los Secrets de TLS/notificaciones gestionados por separado. Compruebe también los namespaces adicionales configurados para Application/ApplicationSet.
+`argocd admin export` exporta Applications/AppProjects/ApplicationSets, cuatro ConfigMaps principales y determinados Secrets de Argo CD. **No es una copia de seguridad completa del namespace**. No des por sentado que incluye cmd-params, la configuración de Notifications/CMP y los Secrets de TLS/notificaciones administrados por separado. Comprueba también los namespaces adicionales configurados para Application/ApplicationSet.
 
-Use la versión de CLI correspondiente, un kubecontext verificado, la herramienta `age` y un destinatario público aprobado. Guarde las identidades privadas por separado y pruebe el descifrado/la recuperación. La instantánea complementaria cifra todos los ConfigMaps/Secrets del namespace, incluidos potencialmente los Secrets de release de Helm. Seleccione los objetos necesarios durante la recuperación; no aplique a ciegas toda la instantánea complementaria.
+Usa una versión de CLI compatible, un kubecontext verificado, la herramienta `age` y un destinatario público aprobado. Guarda las identidades privadas por separado y prueba el descifrado/la recuperación. La instantánea complementaria cifra todos los ConfigMaps/Secrets del namespace, incluidos posiblemente los Secrets de versión de Helm. Selecciona los objetos necesarios durante la recuperación; no apliques sin más toda la instantánea complementaria.
 
 ```bash
 #!/usr/bin/env bash
@@ -406,11 +406,11 @@ kubectl get configmaps,secrets -n argocd -o yaml |
 mv "$ARGO_BACKUP_DIR/namespace-config.yaml.age.tmp" "$ARGO_BACKUP_DIR/namespace-config.yaml.age"
 ```
 
-Conserve también los manifiestos de instalación/valores de Helm fijados, CRD y controllers de extensiones, y los procedimientos de recuperación para secretos externos/KMS, SSO, DNS y certificados. Las bases de datos/PV de aplicaciones necesitan copias de seguridad independientes. Elija la frecuencia y retención de las copias según sus RPO/RTO y su política de acceso.
+Conserva también los manifiestos de instalación/valores de Helm fijados, los CRD y los controllers de extensiones, así como los procedimientos de recuperación para Secrets/KMS externos, SSO, DNS y certificados. Las bases de datos/PV de las aplicaciones requieren copias de seguridad independientes. Elige la frecuencia y la retención de las copias de seguridad según tu RPO/RTO y tu política de acceso.
 
 ### Alternativa de copia de seguridad de configuración con Velero
 
-Este Schedule supone que Velero está instalado y que hay un BackupStorageLocation `aws-s3` disponible. Verifique la zona horaria de la programación, el cifrado y el control de acceso. Un selector de etiquetas part-of puede omitir las Applications creadas por usuarios, por lo que el ejemplo no tiene tal filtro. La recuperación de CRD/instalación/PV sigue siendo una parte independiente de DR.
+Este Schedule presupone una instalación de Velero y un BackupStorageLocation `aws-s3` disponible. Verifica la zona horaria de la programación, el cifrado y el control de acceso. Un selector de etiquetas part-of puede omitir Applications creadas por usuarios, por lo que el ejemplo no aplica ese filtro. La recuperación de CRD/instalación/PV sigue siendo una parte independiente de la recuperación ante desastres.
 
 ```yaml
 apiVersion: velero.io/v1
@@ -436,7 +436,7 @@ spec:
 
 ### Recuperación por etapas
 
-Primero prepare una **instalación de recuperación aislada** usando la versión y el método de instalación originales. Establezca un único administrador activo para que las instancias primaria y de recuperación no modifiquen simultáneamente las mismas cargas de trabajo. Para el diseño predeterminado de StatefulSet, detenga los controllers de Application y ApplicationSet mientras inspecciona los cambios de importación. Adapte el tipo de carga de trabajo para la distribución dinámica.
+Primero prepara una **instalación de recuperación aislada** con la versión y el método de instalación originales. Establece un único administrador activo para que las instancias principal y de recuperación no modifiquen las mismas cargas de trabajo al mismo tiempo. En el diseño predeterminado de StatefulSet, detén los controllers de Application y ApplicationSet mientras inspeccionas los cambios importados. Adapta el tipo de carga de trabajo si se utiliza distribución dinámica.
 
 ```bash
 set -euo pipefail
@@ -457,26 +457,26 @@ argocd admin import -n argocd --dry-run "$ARGO_RESTORE_DIR/data.yaml"
 # Keep controllers stopped while reviewing the recovery copy and destinations.
 ```
 
-Revise el archivo de recuperación protegido en la misma shell: clústeres/namespaces de destino, credenciales de repositorio/clúster, finalizers de eliminación, políticas de sincronización automatizada y campos `operation` almacenados. Para retener la sincronización automática, actualice tanto las Applications como las plantillas de ApplicationSet y elimine las operaciones pendientes de la copia de recuperación. Compruebe si la fuente Git/Helm revertiría estas retenciones antes de reiniciar los controllers.
+Revisa el archivo de recuperación protegido en el mismo shell: clústeres/namespaces de destino, credenciales de repositorios/clústeres, finalizers de eliminación, políticas de sincronización automatizada y campos `operation` almacenados. Para suspender la sincronización automática, actualiza tanto las Applications como las plantillas de ApplicationSet y elimina las operaciones pendientes de la copia de recuperación. Antes de reiniciar los controllers, comprueba si la fuente de Git/Helm revertiría estas suspensiones.
 
 ```bash
 argocd admin import -n argocd "$ARGO_RESTORE_DIR/data.yaml"
 ```
 
-Recupere los ConfigMaps/Secrets complementarios necesarios y las dependencias externas; a continuación, restaure las réplicas de controller desde la configuración de instalación revisada. Inspeccione los diffs/la salud de Applications representativas antes de reanudar las implementaciones individualmente. Una sincronización de todas las aplicaciones, una importación con `--prune` o la eliminación del namespace no es un paso de recuperación predeterminado.
+Recupera los ConfigMaps/Secrets complementarios necesarios y las dependencias externas; luego, restaura las réplicas de los controllers a partir de la configuración de instalación revisada. Inspecciona las diferencias/el estado de Applications representativas antes de reanudar las implementaciones individualmente. Sincronizar todas las aplicaciones, importar con `--prune` o eliminar el namespace no son pasos de recuperación predeterminados.
 
-## Estrategias de actualización {#upgrade-strategies}
+## Estrategias de actualización
 
-### Propiedad de versión e instalación
+### Versión y responsable de la instalación
 
-El ejemplo se dirige a una actualización de parche 3.5.x revisada a 3.5.5, no a un salto incondicional desde 2.x o versiones menores anteriores. Revise cada nota de migración menor/mayor intermedia, combinación de Kubernetes probada y cambio de CRD/RBAC/SSO/CMP en entornos que no sean de producción. Conserve el propietario existente de manifiesto/Helm/GitOps. No aplique este procedimiento autogestionado a la capacidad administrada de Argo CD de EKS.
+El ejemplo se dirige a una actualización de parche 3.5.x revisada a 3.5.13, no a un salto incondicional desde 2.x o versiones menores anteriores. Revisa en entornos que no sean de producción todas las notas de migración de versiones menores/mayores intermedias, las combinaciones probadas de Kubernetes y los cambios de CRD/RBAC/SSO/CMP. Conserva el responsable existente de manifiestos/Helm/GitOps. No apliques este procedimiento autoadministrado a la capacidad de Argo CD administrada por EKS.
 
 ```bash
-# Example: reviewed 3.5.x patch upgrade to 3.5.5, manifest-managed non-HA install.
+# Example: reviewed 3.5.x patch upgrade to 3.5.13, manifest-managed non-HA install.
 kubectl config current-context
 argocd version
 kubectl apply --server-side -n argocd \
-  -f https://raw.githubusercontent.com/argoproj/argo-cd/v3.5.5/manifests/install.yaml
+  -f https://raw.githubusercontent.com/argoproj/argo-cd/v3.5.13/manifests/install.yaml
 kubectl rollout status deployment/argocd-server -n argocd --timeout=5m
 kubectl rollout status deployment/argocd-repo-server -n argocd --timeout=5m
 kubectl rollout status statefulset/argocd-application-controller -n argocd --timeout=5m
@@ -486,11 +486,11 @@ argocd version
 argocd app list
 ```
 
-Para una instalación de manifiesto HA, use `manifests/ha/install.yaml`; para overlays personalizados, actualice y renderice la base fijada. La aplicación del lado del servidor maneja CRD grandes. Inspeccione primero los conflictos de propiedad de campos; use `--force-conflicts` de la guía oficial solo para una transferencia de propiedad prevista. Los rollouts correctos de Pod no completan la validación de migración, SSO, diff y sync.
+Para una instalación de manifiestos de HA, usa `manifests/ha/install.yaml`; para overlays personalizados, actualiza y renderiza la base fijada. La aplicación del lado del servidor gestiona los CRD de gran tamaño. Inspecciona primero los conflictos de propiedad de campos; usa `--force-conflicts` de la guía oficial solo cuando se pretenda transferir la propiedad. Que los Pods se implementen correctamente no completa la validación de la migración, SSO, diff y sincronización.
 
-### Alternativa para instalaciones gestionadas por Helm
+### Alternativa para instalaciones administradas con Helm
 
-El chart 10.8.4 revisado implementa Argo CD v3.5.2, por lo que esta ruta de Helm no alcanza el parche 3.5.5 mencionado antes. Argo CD 3.5.5 aparece por primera vez en el chart 10.10.3, una actualización menor del chart que no se ha revisado aquí.
+El chart 10.8.4 revisado implementa Argo CD v3.5.2, por lo que esta vía con Helm no llega al parche 3.5.13 usado anteriormente. No hay ningún chart argo-cd que incluya 3.5.13: el último chart 3.5.x es 10.11.7 (v3.5.7) y 10.12+ implementa Argo CD 3.6, por lo que la vía con Helm no puede llegar a este parche sin una actualización de versión menor revisada.
 
 ```bash
 helm repo add argo https://argoproj.github.io/argo-helm
@@ -502,13 +502,13 @@ helm upgrade argocd argo/argo-cd --version 10.8.4 \
   --namespace argocd -f reviewed-values.yaml --wait --timeout 10m
 ```
 
-`--hide-secret` oculta los manifiestos de Secret en la salida de dry-run; compruebe también si hay valores sensibles incrustados en otros lugares. Es posible que los cambios en CRD, datos persistentes e integraciones no se reviertan mediante un rollback de imagen, por lo que debe conservar un plan probado de copia de seguridad/recuperación.
+`--hide-secret` suprime los manifiestos de Secret en la salida de la ejecución de prueba; comprueba también si hay valores confidenciales insertados en otros lugares. Los cambios de CRD, datos persistentes e integraciones quizá no se reviertan al restablecer una imagen anterior, así que conserva un plan de copia de seguridad/recuperación probado.
 
 ### Límites de la validación en paralelo
 
-Dos namespaces en un clúster siguen compartiendo CRD y otros recursos de ámbito de clúster. Cambiar solo el namespace de instalación no reescribe los subjects de ClusterRoleBinding. Kubernetes no tiene un comando `kubectl rename namespace`. Prefiera validar en un clúster independiente y planifique explícitamente las credenciales, los ID de seguimiento/instancia, los controllers activos y el cambio de tráfico. Eliminar el namespace antiguo puede propagarse mediante los finalizers de Application a las cargas de trabajo gestionadas.
+Dos namespaces en un mismo clúster siguen compartiendo CRD y otros recursos con alcance de clúster. Cambiar solo el namespace de instalación no modifica los subjects de ClusterRoleBinding. Kubernetes no tiene un comando `kubectl rename namespace`. Es preferible validar en un clúster independiente y planificar explícitamente las credenciales, los identificadores de seguimiento/instancia, los controllers activos y el cambio de tráfico. Eliminar el namespace antiguo puede desencadenar, mediante los finalizers de Application, la eliminación de las cargas de trabajo administradas.
 
-## Resolución de problemas {#troubleshooting}
+## Solución de problemas
 
 ### Inspeccionar la sincronización y las diferencias
 
@@ -526,7 +526,7 @@ argocd app get my-app --refresh
 argocd app get my-app --hard-refresh
 ```
 
-`--force` no es una opción genérica de resolución de problemas y puede recrear recursos. La actualización completa no aplica ni revierte las cargas de trabajo, pero regenera manifiestos; evite ejecutarla repetidamente en todas las aplicaciones.
+`--force` no es una opción genérica para solucionar problemas y puede volver a crear recursos. La actualización forzada de la caché no aplica ni revierte las cargas de trabajo, pero vuelve a generar manifiestos; evita ejecutarla repetidamente en todas las aplicaciones.
 
 ### Repositorios y webhooks
 
@@ -538,7 +538,7 @@ kubectl get secrets -n argocd -l argocd.argoproj.io/secret-type=repository
 kubectl logs -n argocd deployment/argocd-server --tail=100 | grep -i webhook
 ```
 
-Compruebe la confianza TLS/SSH, el alcance de las credenciales, DNS/egress y las firmas, URL y logs de entrega de los webhooks del proveedor. Enumerar nombres de Secret no requiere imprimir valores de credenciales. `argocd repo update --repo-cache-expiration` no es un comando válido de configuración de caché.
+Comprueba la confianza de TLS/SSH, el alcance de las credenciales, DNS/egress y las firmas, URL y registros de entrega de los webhooks del proveedor. Enumerar los nombres de Secret no requiere mostrar los valores de las credenciales. `argocd repo update --repo-cache-expiration` no es un comando válido para configurar la caché.
 
 ### OOM y procesamiento lento
 
@@ -550,7 +550,7 @@ argocd app get my-app -o json |
   jq '.status.operationState | {phase, startedAt, finishedAt}'
 ```
 
-Distinga OOMKilled de la limitación de CPU, presión de disco de clones, manifiestos grandes, tiempos de espera de Git y limitación de API. Ajuste los recursos/la concurrencia mediante el propietario de Helm/Git. Eliminar todos los Pods de repo-server no borra la caché de manifiestos de Redis y añade carga de interrupción/clonado.
+Distingue OOMKilled de la limitación de CPU, la presión sobre el disco de clonación, los manifiestos grandes, los tiempos de espera de Git y la limitación de la API. Ajusta los recursos/la concurrencia mediante el responsable de Helm/Git. Eliminar todos los Pods de repo-server no borra la caché de manifiestos de Redis y añade interrupciones/carga de clonación.
 
 ### Comprobaciones adicionales
 
@@ -564,17 +564,17 @@ kubectl logs -n argocd deployment/argocd-server --tail=100
 kubectl logs -n argocd deployment/argocd-repo-server --tail=100
 ```
 
-Los manifiestos renderizados pueden incluir Secrets generados; manténgalos fuera de los logs compartidos. El controller predeterminado es un StatefulSet; inspeccione el Deployment real si la distribución dinámica está habilitada. Limite el registro de depuración temporal al componente afectado y gestione su rollout y eliminación.
+Los manifiestos renderizados pueden incluir Secrets generados; no los incluyas en registros compartidos. El controller predeterminado es un StatefulSet; si está habilitada la distribución dinámica, inspecciona el Deployment real. Limita el registro temporal de depuración al componente afectado y administra su reinicio y eliminación.
 
-## Prácticas recomendadas de EKS {#eks-best-practices}
+## Buenas prácticas de EKS
 
 ### Credenciales de AWS
 
-Un ARN de rol de ServiceAccount por sí solo no completa el acceso al EKS de destino. Configure la autenticación EKS del controller/server, los permisos assume-role, las entradas de acceso EKS de destino o la asignación de autenticación heredada y Kubernetes RBAC. Conceda a repo-server un rol independiente de mínimo privilegio solo cuando el acceso a S3/OCI/CMP lo requiera. También se requiere la confianza OIDC de IRSA o una asociación de Pod Identity; esto no es lo mismo que la autorización para extraer imágenes. Siga la [sección de instalación de EKS](01-installation.md#argocd-on-amazon-eks) para conocer el destino real y las cuentas de servicio.
+El ARN de rol de una ServiceAccount por sí solo no basta para acceder al EKS de destino. Configura la autenticación EKS del controller/server, los permisos para asumir el rol, las entradas de acceso del EKS de destino o la asignación de autenticación heredada y RBAC de Kubernetes. Asigna a repo-server un rol independiente con los mínimos privilegios solo cuando el acceso a S3/OCI/CMP lo requiera. También se necesita una relación de confianza OIDC de IRSA o una asociación de Pod Identity; esto no equivale a la autorización para extraer imágenes. Sigue la [sección de instalación de EKS](01-installation.md#argocd-on-amazon-eks) para conocer el destino y las ServiceAccounts correspondientes.
 
 ### ALB interno con HTTPS
 
-Esto requiere AWS Load Balancer Controller, conectividad de administrador a la VPC, certificado DNS/ACM coincidente, grupos de seguridad restringidos y SSO. Reemplace el ARN del certificado y el nombre de host. El backend permanece HTTPS con `server.insecure=false`; el acceso de CLI a través de este único grupo de destino HTTP usa `--grpc-web`.
+Esto requiere AWS Load Balancer Controller, conectividad administrativa a la VPC, DNS/certificado ACM coincidentes, grupos de seguridad restringidos y SSO. Sustituye el ARN del certificado y el nombre de host. El backend sigue usando HTTPS con `server.insecure=false`; el acceso de CLI a través de este único grupo de destino HTTP usa `--grpc-web`.
 
 ```yaml
 apiVersion: networking.k8s.io/v1
@@ -606,35 +606,35 @@ spec:
               number: 443
 ```
 
-Adjunte una Web ACL de WAF regional revisada en la misma región mediante su anotación independiente. Verifique la política y la región del bucket de logs de acceso de ALB. No habilite de forma predeterminada opciones de suscripción/con coste, como Shield Advanced.
+Adjunta un AWS WAF Web ACL regional revisado en la misma región mediante su anotación independiente. Verifica la política del bucket de registros de acceso del ALB y la región. No habilites de forma predeterminada opciones sujetas a suscripción o con costo, como Shield Advanced.
 
 ### Actualizaciones de versión de EKS
 
-Compruebe las combinaciones actuales/de destino probadas de EKS y Argo CD, la compatibilidad de complementos/CRD/nodo/kubelet y las API eliminadas. Actualice los planos de control de EKS una versión menor a la vez; las actualizaciones de nodos/complementos son independientes. Una actualización de versión in situ no requiere cambiar el endpoint de API existente. Un clúster de reemplazo sí requiere actualizaciones de endpoint/CA/acceso.
+Comprueba las combinaciones probadas de versiones actuales/de destino de EKS y Argo CD, la compatibilidad de add-ons/CRD/nodos/kubelet y las API eliminadas. Actualiza los planos de control de EKS de una versión menor a la siguiente; las actualizaciones de nodos/add-ons son independientes. Una actualización de versión in situ no requiere cambiar el endpoint de API existente. Un clúster de reemplazo sí requiere actualizar el endpoint/CA/acceso.
 
-Si retiene la sincronización automática, registre la configuración original y cambie su propietario Git/ApplicationSet. Un cambio de Application secundaria solo mediante CLI puede ser revertido por su elemento padre. Después de verificar la conectividad, los diffs y una sincronización de muestra, restaure la política **original** de prune/selfHeal/automated en lugar de habilitar la automatización incondicionalmente.
+Si suspendes la sincronización automática, registra la configuración original y cambia el responsable de Git/ApplicationSet. Un cambio de CLI únicamente en una Application secundaria puede ser revertido por su padre. Tras verificar la conectividad, las diferencias y una sincronización de muestra, restaura la política **original** de prune/selfHeal/automatización en vez de habilitar la automatización incondicionalmente.
 
-## Lista de verificación de producción {#production-checklist}
+## Lista de verificación para producción
 
-- [ ] Verifique SSO/RBAC/TLS y el acceso de recuperación antes de deshabilitar el admin predeterminado
-- [ ] Cifre/externalice secretos y limite las credenciales de repositorio/clúster
-- [ ] Mida los recursos, la concurrencia y si se necesita fragmentación de clústeres
-- [ ] Verifique nodos/anti-affinity/PDB de HA y réplicas/elección de líder específicas de componentes
-- [ ] Valide la selección de métricas/ServiceMonitor y la entrega de alertas; recopile logs JSON y auditoría/eventos de Kubernetes
-- [ ] Aplique origen/destino de AppProject, ventanas de sincronización y PR de promoción revisadas
-- [ ] Pruebe el descifrado de copias de seguridad cifradas, la recuperación de configuración complementaria y DR de administrador único
-- [ ] Mantenga runbooks de actualización, resolución de problemas y restauración de configuración específicos de la versión
+- [ ] Verificar SSO/RBAC/TLS y el acceso de recuperación antes de deshabilitar el administrador predeterminado
+- [ ] Cifrar/externar los Secrets y limitar el alcance de las credenciales de repositorios/clústeres
+- [ ] Medir los recursos, la concurrencia y si se necesita fragmentar por clúster
+- [ ] Verificar los nodos/anti-affinity/PDB de HA y las réplicas/la elección de líder específicas de cada componente
+- [ ] Validar la selección de métricas/ServiceMonitor y la entrega de alertas; recopilar registros JSON y eventos/auditoría de Kubernetes
+- [ ] Aplicar las restricciones de origen/destino de AppProject, las ventanas de sincronización y las PR de promoción revisadas
+- [ ] Probar el descifrado de copias de seguridad cifradas, la recuperación de configuración complementaria y la recuperación ante desastres con un único administrador
+- [ ] Mantener procedimientos operativos para la actualización por versión, la solución de problemas y la restauración de la configuración
 
 ## Referencias
 
-- [Prácticas recomendadas](https://argo-cd.readthedocs.io/en/release-3.5/user-guide/best_practices/)
+- [Buenas prácticas](https://argo-cd.readthedocs.io/en/release-3.5/user-guide/best_practices/)
 - [Alta disponibilidad y escalado](https://argo-cd.readthedocs.io/en/release-3.5/operator-manual/high_availability/)
-- [Implementación y alcance de copia de seguridad](https://github.com/argoproj/argo-cd/blob/v3.5.5/cmd/argocd/commands/admin/backup.go)
+- [Implementación y alcance de las copias de seguridad](https://github.com/argoproj/argo-cd/blob/v3.5.13/cmd/argocd/commands/admin/backup.go)
 - [Guía de actualización](https://argo-cd.readthedocs.io/en/release-3.5/operator-manual/upgrading/overview/)
 - [Valores de Chart 10.8.4](https://github.com/argoproj/argo-helm/blob/argo-cd-10.8.4/charts/argo-cd/values.yaml)
-- [Versión incluida de Kustomize](https://github.com/argoproj/argo-cd/blob/v3.5.5/hack/tool-versions.sh)
+- [Versión incluida de Kustomize](https://github.com/argoproj/argo-cd/blob/v3.5.13/hack/tool-versions.sh)
 - [Programaciones de Velero](https://velero.io/docs/main/backup-reference/#schedule-a-backup)
 
 ## Cuestionario
 
-Pruebe el [cuestionario de prácticas recomendadas](../../quizzes/gitops/argocd/09-best-practices-quiz.md).
+Prueba el [cuestionario sobre buenas prácticas](../../quizzes/gitops/argocd/09-best-practices-quiz.md).

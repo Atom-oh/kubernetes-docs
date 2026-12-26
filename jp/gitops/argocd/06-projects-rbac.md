@@ -1,36 +1,36 @@
 # ArgoCD Projects と RBAC
 
-> **レビュー対象**: Argo CD 3.5.2。リリースノートのレビュー後にパッチ 3.5.5 へ更新（例は再実行していません）
-> **最終更新**: 2026年10月16日
+> **レビュー対象**: Argo CD 3.5.2。パッチ 3.5.13 に更新（例は再実行していません）
+> **最終更新日**: 2026年12月19日
 
 ## 目次
 - [AppProject の概要](#appproject-overview)
-- [デフォルト Project](#default-project)
-- [カスタム Project](#custom-projects)
-- [RBAC 設定](#rbac-configuration)
+- [デフォルトプロジェクト](#default-project)
+- [カスタムプロジェクト](#custom-projects)
+- [RBAC の設定](#rbac-configuration)
 - [マルチテナンシーのパターン](#multi-tenancy-patterns)
-- [CI/CD 用 JWT Token](#jwt-tokens-for-cicd)
-- [孤立リソースのモニタリング](#orphaned-resource-monitoring)
+- [CI/CD 用 JWT トークン](#jwt-tokens-for-cicd)
+- [孤立リソースの監視](#orphaned-resource-monitoring)
 
-## AppProject の概要 {#appproject-overview}
+## AppProject の概要
 
-AppProject は Application を論理的にグループ化し、デプロイ可能なリソース、デプロイ先、および管理者を対象とするアクセス制御を定義します。
+AppProject は Application を論理的にグループ化し、デプロイできるリソース、デプロイ先、管理者を制御するアクセス制御を定義します。
 
-AppProject はソース、宛先、レンダリングされたリソース種別、および Argo CD API の権限を制限します。Kubernetes RBAC、Pod Security Admission、NetworkPolicy、ResourceQuota を置き換えるものではありません。Pod 種別を拒否しても、Deployment による特権 Pod の作成は防げません。
+AppProject は、ソース、宛先、レンダリングされたリソースの種類、Argo CD API の権限を制限します。Kubernetes RBAC、Pod Security Admission、NetworkPolicy、ResourceQuota に取って代わるものではありません。Pod の種類を拒否しても、Deployment が特権 Pod を作成することは防げません。
 
-実際のリポジトリ URL、グループ、登録済み Cluster、Namespace を指定してください。プラットフォーム管理者は Application Namespace を事前作成し、そのセキュリティおよびクォータポリシーを所有します。以下のチーム/環境 Project では Cluster スコープのリソースを許可していません。別のプラットフォーム Project は信頼できる管理者向けです。完全な Project の例は、それぞれ独立した代替案であり、同名のものも含まれます。
+実際のリポジトリ URL、グループ、登録済みクラスター、Namespace を指定してください。プラットフォーム管理者はアプリケーションの Namespace を事前に作成し、そのセキュリティポリシーとクォータポリシーを管理します。以下のチーム別・環境別プロジェクトではクラスター範囲のリソースを許可していません。別個のプラットフォームプロジェクトは、信頼された管理者向けです。完全なプロジェクト例はそれぞれ独立した選択肢であり、同じ名前のものも含まれます。
 
 ### 主な機能
 
 | 機能 | 説明 |
 |---------|-------------|
 | ソースの制限 | 使用できる Git リポジトリを制限する |
-| 宛先の制限 | 対象 Cluster と Namespace を制限する |
-| リソースの許可リスト/拒否リスト | 作成できる K8s リソースを制御する |
-| Role の定義 | Project 固有の RBAC Role を定義する |
-| Sync Window | Application が sync できる時間を定義する |
+| 宛先の制限 | 対象クラスターと Namespace を制限する |
+| リソースの許可リスト／拒否リスト | 作成可能な K8s リソースを制御する |
+| ロール定義 | プロジェクト固有の RBAC ロールを定義する |
+| 同期ウィンドウ | Application を同期できる時間帯を定義する |
 
-### AppProject 設定例
+### AppProject の設定例
 
 ```yaml
 apiVersion: argoproj.io/v1alpha1
@@ -82,11 +82,11 @@ spec:
       name: kube-root-ca.crt
 ```
 
-## デフォルト Project {#default-project}
+## デフォルトプロジェクト
 
-ArgoCD は、すべてのソース、宛先、およびリソース種別を許可するデフォルト Project を作成します。制限はできますが削除はできません。
+ArgoCD は、すべてのソース、宛先、リソースの種類を許可するデフォルトプロジェクトを作成します。このプロジェクトは制限できますが、削除はできません。
 
-### デフォルト Project の仕様
+### デフォルトプロジェクトの仕様
 
 ```yaml
 apiVersion: argoproj.io/v1alpha1
@@ -106,15 +106,15 @@ spec:
     kind: '*'
 ```
 
-### デフォルト Project を使用する場合
+### デフォルトプロジェクトを使用する場面
 
 - 開発環境
-- 簡易テスト
-- マルチテナンシー要件のない小規模チーム
+- 簡単なテスト
+- マルチテナンシーの要件がない小規模チーム
 
-### デフォルト Project の制限
+### デフォルトプロジェクトの制限
 
-本番環境では、デフォルト Project を制限してください。
+本番環境では、デフォルトプロジェクトを制限してください。
 
 ```yaml
 apiVersion: argoproj.io/v1alpha1
@@ -133,9 +133,9 @@ spec:
     kind: '*'
 ```
 
-## カスタム Project {#custom-projects}
+## カスタムプロジェクト
 
-### チームベースの Project
+### チーム別プロジェクト
 
 ```yaml
 apiVersion: argoproj.io/v1alpha1
@@ -180,7 +180,7 @@ spec:
     - myorg:frontend-viewers
 ```
 
-### 環境ベースの Project
+### 環境別プロジェクト
 
 ```yaml
 apiVersion: argoproj.io/v1alpha1
@@ -225,7 +225,7 @@ spec:
     - p, proj:production:deployer, applications, get, production/*, allow
 ```
 
-### プラットフォームインフラストラクチャ Project
+### プラットフォームインフラストラクチャプロジェクト
 
 ```yaml
 apiVersion: argoproj.io/v1alpha1
@@ -288,14 +288,14 @@ spec:
 
 ### スコープの解釈と検証
 
-- AppProject の宛先は、`(server OR registered name) AND namespace` に一致します。両方の Cluster 識別子を指定しても AND 制約は追加されません。これらの例では server のみを使用しています。一方、Application の宛先では server または name のいずれかを選択する必要があります。
-- ResourceQuota と LimitRange は Namespace スコープです。`clusterResourceBlacklist` ではこれらをブロックできません。Argo CD のデプロイパスには `namespaceResourceBlacklist` を使用してください。
-- `namespaceResourceWhitelist` を省略すると、デフォルトで Namespace スコープの種別が許可されます。明示的な許可/拒否リストはともに評価されます。Cluster スコープの種別には許可リストが必要です。Argo CD 3.5.4 は、Cluster リソースリスト内の name パターンもサポートしています。
-- Namespace 管理を委任する場合は、その name も制限してください（`group:'', kind:Namespace, name:team-a-*`）。それでも Namespace label の変更は許可されます。テナント境界には、事前プロビジョニングと Admission Control の方が安全です。
-- `manualSync` は許可 Window 外での手動例外を許可します。自動 sync を無効化するものでも、例外をオンコール Role に限定するものでもありません。sync の章で、重複する拒否 Window と明示的な Time Zone を確認してください。
-- デフォルトを制限する前に、既存の Application を明示的な Project に移動し、アクセスを検証してください。
+- AppProject の宛先は `(server OR 登録名) AND namespace` に一致します。クラスター識別子を両方指定しても、AND 条件が追加されるわけではありません。これらの例では server のみを使っています。一方、Application の宛先では server または name のどちらかを選ぶ必要があります。
+- ResourceQuota と LimitRange は Namespace スコープです。clusterResourceBlacklist ではこれらをブロックできません。Argo CD のデプロイ経路には namespaceResourceBlacklist を使用してください。
+- namespaceResourceWhitelist を省略すると、Namespace スコープの種類はデフォルトで許可されます。明示的な許可リストと拒否リストは併せて評価されます。クラスター範囲の種類には許可リストが必要です。Argo CD 3.5.4 では、クラスターリソースリストで名前パターンもサポートされています。
+- Namespace の管理を委任する場合は、その名前も制限してください（group:'', kind:Namespace, name:team-a-*）。この設定でも Namespace のラベル変更は許可されます。テナントの境界を守るには、事前プロビジョニングと Admission 制御のほうが安全です。
+- manualSync は許可ウィンドウ外での手動例外を許可しますが、自動同期を無効にするものでも、例外をオンコールロールだけに限定するものでもありません。同期の章で、重複する拒否ウィンドウと明示的なタイムゾーンを確認してください。
+- default を制限する前に、既存の Application を明示的なプロジェクトに移し、アクセスを検証してください。
 
-## RBAC 設定 {#rbac-configuration}
+## RBAC の設定
 
 ArgoCD RBAC は `argocd-rbac-cm` ConfigMap で設定します。
 
@@ -308,22 +308,22 @@ g, <subject>, <role>
 
 | フィールド | 説明 |
 |-------|-------------|
-| `subject` | User、group、または Role |
+| `subject` | ユーザー、グループ、またはロール |
 | `resource` | applications、clusters、repositories など |
 | `action` | get、create、update、delete、sync など |
 | `object` | リソース識別子（project/app または *） |
 | `effect` | allow または deny |
 
-### 組み込み Role
+### 組み込みロール
 
-| Role | 説明 |
+| ロール | 説明 |
 |------|-------------|
 | `role:readonly` | すべてのリソースへの読み取り専用アクセス |
-| `role:admin` | すべてのリソースへの完全アクセス |
+| `role:admin` | すべてのリソースへのフルアクセス |
 
-### 完全な RBAC 設定
+### RBAC 設定の全体例
 
-この例では、暗黙的な Application アクセスを許可せず、明示的な group 権限を割り当てます。Developer は team-frontend にスコープされます。role:authenticated にはポリシーエントリを残さないでください。デフォルトポリシーによって付与された権限は User deny では削除できません。role:readonly をデフォルトにすると、Project をまたいだ読み取りが公開されます。組み込み Role のルールを policy.csv にコピー/再定義しないでください。
+この例では Application への暗黙的なアクセスを一切付与せず、グループに明示的な権限を割り当てます。開発者のスコープは team-frontend に限定されます。role:authenticated にはポリシーエントリを設定しないでください。デフォルトポリシーで付与された権限はユーザーの deny では取り消せません。デフォルトを role:readonly にすると、プロジェクトをまたいだ読み取りが可能になります。組み込みロールのルールを policy.csv にコピーしたり、再定義したりしないでください。
 
 ```yaml
 apiVersion: v1
@@ -370,13 +370,13 @@ data:
     p, role:sre, projects, get, production, allow
 ```
 
-追加のポリシーフラグメントは、Kustomize/Helm を使用して既存の ConfigMap data に統合してください。Argo CD は policy.example-N.csv キーを policy.csv に追加します。各フラグメントを ConfigMap 全体の置き換えとして適用したり、無関係に広い allow の例を蓄積したりしないでください。
+追加のポリシー断片は、Kustomize/Helm を使って既存の ConfigMap の data に統合してください。Argo CD は policy.example-N.csv キーを policy.csv に追加します。各断片を ConfigMap 全体の置き換えとして適用しないでください。また、無関係で広範な allow の例を蓄積しないでください。
 
-Argo CD API RBAC は Kubernetes RBAC とは別です。object の project/app は宛先 Namespace を識別しません。コントロールプレーン Namespace 外の Application も project/application-namespace/app を使用します。Glob マッチングは slash を区切り文字として扱わないため、完全な resource-action path を含めてください。
+Argo CD API の RBAC は Kubernetes RBAC とは別です。object の project/app は宛先 Namespace を識別しません。コントロールプレーンの Namespace 外にある Application でも、project/application-namespace/app を使います。glob マッチングではスラッシュは区切り文字として扱われないため、リソースのアクションパス全体を含めてください。
 
-3.x のデフォルトでは、Application の update/delete 権限は、子 Kubernetes リソースに対する同じ操作を自動的には付与しません。これらの操作には、`server.rbac.disableApplicationFineGrainedRBACInheritance` を考慮して `update/<group>/<kind>/<namespace>/<name>` または `delete/...` を使用してください。
+3.x のデフォルトでは、Application の update/delete 権限によって、子 Kubernetes リソースに対する同じ操作が自動的に許可されることはありません。それらの操作には `update/<group>/<kind>/<namespace>/<name>` または `delete/...` を使用し、`server.rbac.disableApplicationFineGrainedRBACInheritance` の設定も考慮してください。
 
-sync はデプロイ済みリソースの作成、更新、および prune を実行できます。Application の削除を拒否しても、sync/prune による削除は防げません。rollback API も sync を確認します。個別の action/rollback または rollback 専用の権限はありません。override はローカル manifest などのソース置換を許可するもので、単に sync を強制するものではありません。`application.sync.requireOverridePrivilegeForRevisionSync` は、revision が指定された場合に override を要求できます。
+sync はデプロイ済みリソースの作成、更新、prune を実行できます。Application の削除を拒否しても、sync/prune による削除は防げません。rollback API でも sync が確認されます。独立した action/rollback 権限や、ロールバック専用の権限はありません。override はローカルマニフェストなどへのソース置き換えを許可するもので、単に強制同期するためのものではありません。リビジョンを指定したときに override を必須にするには、application.sync.requireOverridePrivilegeForRevisionSync を設定します。
 
 ### リソース固有の権限
 
@@ -421,15 +421,15 @@ policy.example-2.csv: |
   p, role:operator, applications, get, production/*, allow
 ```
 
-## マルチテナンシーのパターン {#multi-tenancy-patterns}
+## マルチテナンシーのパターン
 
 ### チームごとの Namespace
 
-![チーム A、チーム B、およびプラットフォームチームは、宛先によって Argo CD のデプロイ先をそれぞれの Namespace（team-a、team-b、および共有の monitoring と logging Namespace）に制限する ArgoCD AppProject 内で Application Role を受け取ります。](../../.gitbook/assets/en-gitops-argocd-06-projects-rbac-0.png)
+![Team A、Team B、Platform Team に、各自の Namespace（team-a、team-b、および共有の monitoring と logging Namespace）だけに Argo CD のデプロイ先を制限する AppProject 内で、アプリケーションロールを割り当てる構成。](../../.gitbook/assets/en-gitops-argocd-06-projects-rbac-0.png)
 
 [🔍 インタラクティブ図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-gitops-argocd-06-projects-rbac-0.html)
 
-実装:
+実装例:
 
 ```yaml
 apiVersion: argoproj.io/v1alpha1
@@ -475,7 +475,7 @@ spec:
     - team-b-admins
 ```
 
-### 環境ごとの Cluster
+### 環境ごとのクラスター
 
 ```yaml
 apiVersion: argoproj.io/v1alpha1
@@ -519,13 +519,13 @@ spec:
 
 <span id="jwt-tokens-for-cicd"></span>
 
-## CI/CD 用 JWT Token
+## CI/CD 用 JWT トークン
 
-自動化のために Project スコープの Token を作成します。
+自動化にはプロジェクトスコープのトークンを作成します。
 
-### JWT Token の作成
+### JWT トークンの作成
 
-Project を更新する権限を持つ Operator が Token を発行/取り消しします。CI Role 自体には get/sync のみが付与されます。まず my-project、その ci-deployer Role、および my-app Application を準備してください。有効期限前にローテーションしてください。CLI のデフォルトでは有効期限はありません。
+プロジェクトの更新を許可されたオペレーターがトークンを発行／失効させます。CI ロール自体が持つ権限は get/sync のみです。まず my-project、その ci-deployer ロール、および my-app Application を用意してください。有効期限が切れる前にローテーションしてください。CLI のデフォルトでは有効期限がありません。
 
 ```bash
 set -euo pipefail
@@ -536,11 +536,11 @@ argocd proj role create-token my-project ci-deployer \
 # Store this file's value in the approved CI secret store; do not commit or print it.
 ```
 
-明示的な識別子が必要な場合は `--id UNIQUE_ID` を使用してください。--token-id は 3.5.4 の flag ではありません。expires-in は 24h などの duration を受け入れます。署名済み Token の値は発行時に返され、後で取得するためには保存されません。
+明示的な識別子が必要な場合は `--id UNIQUE_ID` を使います。--token-id は 3.5.4 のフラグではありません。expires-in には 24h などの期間を指定できます。署名済みトークンの値は発行時に返され、後から取得できるように保存されることはありません。
 
-### CI/CD での Token の使用
+### CI/CD でのトークンの使用
 
-この Role を既存の my-project AppProject にマージしてください。これだけではソース/宛先の権限や Application は作成されません。
+このロールを既存の my-project AppProject に統合してください。これだけではソース／宛先の権限や Application は作成されません。
 
 ```yaml
 spec:
@@ -551,7 +551,7 @@ spec:
     - p, proj:my-project:ci-deployer, applications, sync, my-project/*, allow
 ```
 
-workflow は workflow SHA を強制するのではなく、Application で宣言された revision を sync します。不変の revision が必要な場合は Git で targetRevision を pin してください。--revision を使用する前に server override の設定を確認してください。本番 Environment の承認/保護ルールは別途設定してください。
+このワークフローは、ワークフローの SHA を強制するのではなく、Application で宣言されたリビジョンを同期します。変更不能なリビジョンが必要な場合は、Git で targetRevision を固定してください。--revision を使う前に、サーバーの override 設定を確認してください。本番 Environment の承認／保護ルールは別途設定してください。
 
 ```yaml
 name: Sync declared Argo CD application
@@ -574,7 +574,7 @@ jobs:
       shell: bash
       run: |
         set -euo pipefail
-        ARGOCD_VERSION=v3.5.5
+        ARGOCD_VERSION=v3.5.13
         case "$(uname -m)" in
           x86_64) cli_arch=amd64 ;;
           aarch64|arm64) cli_arch=arm64 ;;
@@ -601,9 +601,9 @@ jobs:
         "$RUNNER_TEMP/argocd" app wait my-app --server "$ARGOCD_SERVER" --grpc-web --sync --health --timeout 300
 ```
 
-### Token 管理
+### トークンの管理
 
-Token メタデータは Project の Role/status レコードに保存/正規化されます。iat/exp/id を手動で宣言しても、署名済み Token は発行されません。Role ポリシーの変更は、すでに発行済みの Token に影響します。Operator 認証情報を使用して、ID label ではなく ISSUED AT の整数値により 1 つの Token を取り消してください。
+トークンのメタデータは、プロジェクトのロール／ステータスレコードに保存・正規化されます。iat/exp/id を手動で宣言しても、署名済みトークンは発行されません。ロールポリシーを変更すると、発行済みトークンにも影響します。トークンを失効させるには、ID ラベルではなく、発行時刻を示す ISSUED AT の整数値を使い、オペレーターの認証情報で操作してください。
 
 ```bash
 argocd proj role list-tokens my-project ci-deployer --unixtime
@@ -613,22 +613,22 @@ argocd proj role list-tokens my-project ci-deployer --unixtime
 argocd proj role delete-token my-project ci-deployer "$SELECTED_ISSUED_AT"
 ```
 
-### In-Cluster CI の Token ストレージ
+### クラスター内 CI 用のトークン保存
 
-Kubernetes Secret には、CI job 用に以前発行した Token を保存できます。これは Argo CD Token の発行者ではなく、特別な argocd-token Secret type もありません。たとえば、CI job の Namespace と安全なファイル入力を使用してください。
+Kubernetes Secret を使って、以前に発行したトークンを CI ジョブ用に保存できます。これは Argo CD のトークン発行機能ではなく、特別な argocd-token Secret タイプもありません。たとえば、CI ジョブの Namespace を使って、ファイル入力を安全に行ってください。
 
 ```bash
 kubectl create secret generic argocd-ci-token -n ci \
   --from-file=token=./argocd-ci.token
 ```
 
-先に ci Namespace と job RBAC をプロビジョニングしてください。承認済みの CI job でのみ Secret を mount/read し、Token の有効期限前に値をローテーションしてください。Token の値を Git に置かないでください。
+まず ci Namespace とジョブの RBAC を用意してください。Secret をマウント／読み取りできるのは、許可された CI ジョブだけにします。トークンの有効期限前に値をローテーションしてください。トークンの値を Git に置かないでください。
 
-## 孤立リソースのモニタリング {#orphaned-resource-monitoring}
+## 孤立リソースの監視
 
-ArgoCD で管理されていない対象 Namespace 内のリソースを検出します。
+ArgoCD によって管理されていない、対象 Namespace 内のリソースを検出します。
 
-### 孤立リソースモニタリングを有効にする
+### 孤立リソース監視の有効化
 
 ```yaml
 apiVersion: argoproj.io/v1alpha1
@@ -652,7 +652,7 @@ spec:
   clusterResourceWhitelist: []
 ```
 
-### 孤立リソースを表示する
+### 孤立リソースの表示
 
 ```bash
 argocd app resources my-app --orphaned
@@ -664,17 +664,17 @@ curl --fail --silent --show-error --max-time 30 \
   | jq '.orphanedNodes'
 ```
 
-警告は任意です。warn:false でも孤立候補の表示は許可されます。Project によって拒否されたリソースと組み込みのデフォルト object には例外があります。大規模な kube-system のスキャンを避けるため、モニタリングする Namespace を絞り込んでください。
+警告は任意です。warn:false でも、孤立候補を表示できます。プロジェクトによって拒否されたリソースや、組み込みのデフォルトオブジェクトには例外があります。kube-system を大規模にスキャンしないよう、監視対象の Namespace を絞ってください。
 
-### クリーンアップ前の確認
+### 削除前の確認
 
-孤立モニタリングは、Argo CD Application によって追跡されていないトップレベルの Namespace スコープリソースを報告します。それらは別の Operator に属している場合や、GitOps 外で意図的に管理されている場合があります。label selector `managed-by!=argocd` はそのような label がないリソースにも一致し、Argo CD の追跡を実装するものではありません。その selector を PostSync の削除 job に変換しないでください。
+孤立リソース監視では、Argo CD Application に追跡されていない、Namespace スコープのトップレベルリソースが報告されます。それでも、別の Operator に属していたり、GitOps の外で意図的に管理されていたりする可能性があります。ラベルセレクター `managed-by!=argocd` は、そのラベルがないリソースにも一致し、Argo CD の追跡機能を実装するものではありません。このセレクターを PostSync の削除ジョブに転用しないでください。
 
-リソースが廃止済みかどうかを判断する前に、孤立リスト、owner reference、実際の Argo CD 追跡メタデータ、および所有 Controller を確認してください。正当なリソースは、スコープを狭くした孤立モニタリングの ignore ルールで除外してください。削除する場合は、明示的にレビューしたリソースリストと適切なバックアップ/復旧手順を使用する必要があります。ここでの例は候補を報告するだけです。
+リソースが不要かどうかを判断する前に、孤立リスト、owner reference、実際の Argo CD 追跡メタデータ、所有するコントローラーを確認してください。孤立リソース監視の ignore ルールは、正当なリソースだけを対象とするよう範囲を絞ってください。削除する場合は、明示的に確認したリソースリストと適切なバックアップ／復旧手順を使用してください。ここに示した例は候補を報告するだけです。
 
 ## ポリシーの検証
 
-ベース ConfigMap の例を argocd-rbac-cm.yaml として保存してください。CLI は有効な kubeconfig も初期化しますが、policy-file チェックは live 設定を変更しません。動的な AppProject Role、実際の SSO claim、および Kubernetes admission は別途確認してください。
+基本の ConfigMap 例を argocd-rbac-cm.yaml として保存してください。CLI は有効な kubeconfig も初期化しますが、ポリシーファイルのチェックによって稼働中の設定が変更されることはありません。動的な AppProject ロール、実際の SSO クレーム、Kubernetes Admission はそれぞれ別途確認してください。
 
 ```bash
 argocd admin settings rbac validate --policy-file ./argocd-rbac-cm.yaml
@@ -685,15 +685,15 @@ argocd admin settings rbac can developers get applications team-b/my-app \
   --policy-file ./argocd-rbac-cm.yaml
 ```
 
-validate は、組み込み role:admin が User CSV にないという警告を出す場合があります。can はデフォルトで組み込みポリシーを含みます。警告を消すために組み込み Role を複製しないでください。local-user/SSO-group の衝突と実際の group claim を確認してください。exec ポリシーだけでは terminal は有効になりません。exec.enabled と基盤となる Kubernetes 権限も確認してください。
+validate は、組み込みの role:admin がユーザーの CSV にないと警告する場合があります。can はデフォルトで組み込みポリシーを含みます。警告を消すために組み込みロールを重複定義しないでください。ローカルユーザーと SSO グループの衝突、および実際のグループクレームを確認してください。exec ポリシーだけではターミナルは有効になりません。exec.enabled と、基盤となる Kubernetes 権限も確認してください。
 
-## 参照
+## 参考資料
 
-- [Argo CD 3.5.4 RBAC](https://github.com/argoproj/argo-cd/blob/v3.5.4/docs/operator-manual/rbac.md)
-- [Project のマッチングと検証](https://github.com/argoproj/argo-cd/blob/v3.5.4/pkg/apis/application/v1alpha1/app_project_types.go)
-- [ソースの整合性](https://github.com/argoproj/argo-cd/blob/v3.5.4/docs/user-guide/source-integrity-git-gpg.md)
-- [Project Token CLI](https://github.com/argoproj/argo-cd/blob/v3.5.4/cmd/argocd/commands/project_role.go)
+- [Argo CD 3.5.13 RBAC](https://github.com/argoproj/argo-cd/blob/v3.5.13/docs/operator-manual/rbac.md)
+- [プロジェクトのマッチングと検証](https://github.com/argoproj/argo-cd/blob/v3.5.13/pkg/apis/application/v1alpha1/app_project_types.go)
+- [ソースの完全性](https://github.com/argoproj/argo-cd/blob/v3.5.13/docs/user-guide/source-integrity-git-gpg.md)
+- [プロジェクトトークン CLI](https://github.com/argoproj/argo-cd/blob/v3.5.13/cmd/argocd/commands/project_role.go)
 
 ## クイズ
 
-学習内容を確認するには、[ArgoCD Projects と RBAC のクイズ](../../quizzes/gitops/argocd/06-projects-rbac-quiz.md)を試してください。
+学んだ内容を確認するには、[ArgoCD Projects と RBAC のクイズ](../../quizzes/gitops/argocd/06-projects-rbac-quiz.md)に挑戦してください。

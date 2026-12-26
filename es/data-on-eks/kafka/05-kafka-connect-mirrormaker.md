@@ -1,81 +1,66 @@
 # Parte 5: Kafka Connect y MirrorMaker
 
-> **Línea base de revisión**: Strimzi 1.3.0, Kafka 4.3.1, Debezium PostgreSQL 3.6.3.Final, Aiven S3 sink 3.4.3\
-> **Última revisión**: 16 de octubre de 2026
+> **Referencia de revisión**: Strimzi 1.3.0, Kafka 4.3.1, Debezium PostgreSQL 3.6.3.Final, Aiven S3 sink 3.4.6 (la compatibilidad con Kafka 4.3.1 no se volvió a probar para 3.4.6; sha512 calculado a partir del archivo zip de la versión)\
+> **Última revisión**: 19 de diciembre de 2026
 
 ## Workers y conectores de Connect
 
-Kafka Connect ejecuta plugins que mueven datos entre Kafka y sistemas externos.
-La configuración es suficiente solo cuando ya existe un plugin adecuado y se
-cumplen los requisitos previos de permisos de base de datos/almacenamiento, formato
-y red.
+Kafka Connect ejecuta complementos que mueven datos entre Kafka y sistemas externos.
+La configuración es suficiente solo cuando ya existe un complemento adecuado y
+se cumplen los requisitos de permisos de la base de datos/almacenamiento, formato y red.
 
 | Dirección | Ejemplo | Distinción importante |
 | --- | --- | --- |
-| Origen: sistema externo → Kafka | Debezium PostgreSQL CDC | La instantánea inicial y la transmisión lógica de WAL son diferentes del sondeo de JDBC |
-| Sink: Kafka → sistema externo | Aiven S3 sink | Los formatos admitidos y el comportamiento de entrega dependen del plugin específico |
+| Origen: sistema externo → Kafka | Debezium PostgreSQL CDC | La instantánea inicial y la transmisión lógica de WAL difieren del sondeo de JDBC |
+| Destino: Kafka → sistema externo | Aiven S3 sink | Los formatos admitidos y el comportamiento de entrega dependen del complemento específico |
 
-En modo distribuido, un **broker de Kafka** coordina el grupo de workers; un
-worker elegido como líder calcula las asignaciones. Si falla un worker, se activa
-una reasignación, que puede tardar y provocar una repetición de datos. El fallo de
-una tarea de conector no es automáticamente lo mismo que el fallo de un worker;
-investiga los fallos y configura el comportamiento de reinicio.
+En modo distribuido, un **broker de Kafka** coordina el grupo de workers; un worker líder elegido calcula las asignaciones. Si falla un worker, se activa una reasignación, que
+puede tardar y provocar la reproducción de datos. El fallo de una tarea del conector no es automáticamente
+el mismo evento que el fallo de un worker; inspeccione los fallos y configure el comportamiento de reinicio.
 
-Connect en modo independiente puede ejecutarse en un contenedor o en Kubernetes,
-pero no tiene conmutación por error de workers distribuidos. `KafkaConnect` de
-Strimzi administra el modo distribuido. Tres workers no hacen que un conector de
-PostgreSQL con una sola tarea ejecute tres tareas.
+Connect en modo independiente puede ejecutarse en un contenedor o en Kubernetes, pero no tiene
+conmutación por error de workers distribuidos. `KafkaConnect` de Strimzi administra el modo distribuido.
+Tres workers no hacen que un conector de PostgreSQL de una sola tarea ejecute tres tareas.
 
-Connect distribuido usa topics compactados de configuración, offsets de origen y
-estado. El topic de configuración necesita **una partición**. Asigna a cada
-despliegue de Connect su propio ID de grupo y nombres de topics. RF=3 es la línea
-base en este caso porque hay tres brokers; no es un mínimo universal que funcione
-con menos brokers. La replicación no es una copia de seguridad. Los offsets de
-consumidor de un sink suelen residir en grupos de consumidores de Kafka, no en el
-topic de almacenamiento de offsets de origen.
+Connect distribuido usa temas compactados para la configuración, los offsets de origen y el estado.
+El tema de configuración necesita **una partición**. Asigne a cada implementación de Connect su propio
+ID de grupo y nombres de temas. RF=3 es la referencia aquí porque hay tres brokers;
+no es un mínimo universal que funcione con menos brokers. La replicación no es una
+copia de seguridad. Los offsets de consumidor del conector de destino normalmente residen en grupos de consumidores de Kafka, no en el tema de almacenamiento de offsets de origen.
 
 ## Strimzi v1 es más que un cambio de apiVersion
 
-Strimzi 1.3.0 sirve la API `kafka.strimzi.io/v1`. Convierte los recursos antiguos
-con el procedimiento de migración de la versión antes de actualizar; no te limites
-a cambiar el nombre de `v1beta2`.
+Strimzi 1.3.0 sirve la API `kafka.strimzi.io/v1`. Convierta los recursos antiguos mediante el
+procedimiento de migración de la versión antes de actualizar; no se limite a cambiar el nombre de `v1beta2`.
 
 | Recurso | Campo actual de v1 |
 | --- | --- |
 | Grupo de workers de KafkaConnect | `spec.groupId` |
-| Nombres de topics internos de KafkaConnect | `spec.configStorageTopic`, `spec.offsetStorageTopic`, `spec.statusStorageTopic` |
-| Destino y almacenamiento de workers de KafkaMirrorMaker2 | `spec.target`, con su propio `groupId` y los tres campos de nombres de topics |
+| Nombres de temas internos de KafkaConnect | `spec.configStorageTopic`, `spec.offsetStorageTopic`, `spec.statusStorageTopic` |
+| Destino y almacenamiento de workers de KafkaMirrorMaker2 | `spec.target`, con su propio `groupId` y los tres campos de nombres de temas |
 | Conexión de origen de KafkaMirrorMaker2 | `spec.mirrors[].source` |
 
 Los campos antiguos de MM2 `connectCluster`, `clusters`, `sourceCluster`, `targetCluster` y
-`heartbeatConnector` no están en este esquema v1. Apache MM2 incluye una
-implementación de conector de heartbeat, pero eso no significa que sea un campo
-configurable de `KafkaMirrorMaker2` v1.
+`heartbeatConnector` no forman parte de este Schema de v1. Apache MM2 incluye una implementación
+del conector de heartbeat, pero eso no lo convierte en un campo configurable de `KafkaMirrorMaker2` v1.
 
 ## Preparar el ejemplo de Connect
 
-Usa el clúster `my-cluster` de tres brokers de la
-[Parte 2](./02-strimzi-operator.md), con TLS/SCRAM y los operadores Topic/User.
-Reemplaza la cuenta/repositorio ECR y los nombres de DB/S3 del ejemplo antes del
-despliegue. Prepara estas dependencias adicionales:
+Use el clúster `my-cluster` de tres brokers de la [Parte 2](./02-strimzi-operator.md), con TLS/SCRAM
+y los operadores Topic/User. Reemplace la cuenta/repositorio ECR y los nombres de DB/S3 del ejemplo
+antes de la implementación. Prepare estas dependencias adicionales:
 
 - `debezium-db-credentials`: un Secret de Kubernetes con una clave `password`.
 - `rds-ca`: un Secret con `ca.crt`, que contenga la cadena de CA de PostgreSQL/RDS de confianza.
-- Un repositorio ECR existente, un Secret de inserción
-  `kubernetes.io/dockerconfigjson` vigente llamado `ecr-registry-credentials` y
-  permiso para que los nodos extraigan la imagen.
-- Una identidad de AWS para la carga de trabajo de los **Pods de Connect**, limitada al bucket/prefijo de S3 previsto. Configura Pod Identity o IRSA y valida la cadena de credenciales real del plugin. La identidad para compilar e insertar imágenes y la identidad de S3 en tiempo de ejecución son independientes.
+- Un repositorio ECR existente, un Secret de envío actual `kubernetes.io/dockerconfigjson`
+  llamado `ecr-registry-credentials` y permiso de extracción de imágenes para los nodos.
+- Una identidad de AWS para la carga de trabajo de los **pods de Connect**, limitada al bucket/prefijo de S3 previsto. Configure Pod Identity o IRSA y valide la cadena de credenciales real del complemento. La identidad para compilar y enviar imágenes y la identidad de S3 en tiempo de ejecución son distintas.
 
-Los tokens de autorización de ECR caducan después de 12 horas. Mantén/actualiza
-el Secret de inserción antes de compilar. Asignar un rol de IRSA por sí solo no
-garantiza que el generador de imágenes seleccionado pueda iniciar sesión en ECR.
-Strimzi 1.3 compila imágenes de Connect únicamente con Buildah; comprueba los
-requisitos del Pod de compilación en los nodos reales.
+Los tokens de autorización de ECR caducan después de 12 horas. Mantenga/actualice el Secret de envío
+antes de las compilaciones. Asignar un rol de IRSA por sí solo no garantiza que el constructor de imágenes seleccionado pueda iniciar sesión en ECR. Strimzi 1.3 compila imágenes de Connect solo con Buildah; compruebe los requisitos del pod de compilación en los nodos reales.
 
-Guarda lo siguiente como `create-topics.py`, ejecútalo y aplica
-`connect-topics.json`. La retención de datos de siete días es una elección para el
-laboratorio; dimensiona la retención según los requisitos de interrupción y
-recuperación antes de depender de este pipeline.
+Guarde lo siguiente como `create-topics.py`, ejecútelo y aplique `connect-topics.json`.
+La retención de datos de siete días es una opción para el laboratorio; dimensione la retención según los requisitos de interrupción y recuperación antes de depender de esta canalización.
 
 ```python
 import json
@@ -141,23 +126,19 @@ spec:
         operations: [IdempotentWrite]
 ```
 
-Guarda el recurso de usuario como `connect-user.yaml`. El permiso de creación
-está limitado al prefijo de topics internos de Connect; los cinco topics se
-crean previamente con ajustes explícitos mediante el operador Topic. La creación
-automática de topics de datos de origen está deshabilitada. Las tablas/topics
-adicionales requieren una actualización explícita correspondiente.
+Guarde el recurso de usuario como `connect-user.yaml`. El permiso de creación está limitado
+al prefijo de temas internos de Connect; el Topic Operator crea de antemano los cinco
+temas con ajustes explícitos. La creación automática de temas de datos de origen está deshabilitada.
+Las tablas/temas adicionales requieren una actualización explícita correspondiente.
 
-## Compilar y desplegar Connect
+## Compilar e implementar Connect
 
-Guárdalo como `connect.yaml`. Ambos artefactos de plugin descargados tienen
-sumas de comprobación SHA-512. `spec.build` es una opción admitida; una imagen
-precompilada y probada o volúmenes de imágenes de plugins admitidos son otras
-opciones. Una compilación correcta no demuestra que haya acceso a DB/S3.
+Guárdelo como `connect.yaml`. Ambos artefactos de complemento descargados tienen sumas de comprobación SHA-512.
+`spec.build` es una opción admitida; una imagen probada y precompilada o volúmenes de imágenes de complementos admitidos son otras opciones. Una compilación correcta no demuestra que haya acceso a DB/S3.
 
-El proveedor de configuración de directorio lee un Secret montado desde una ruta
-permitida; no necesita permisos RBAC de lectura de Secrets de la API de Kubernetes.
-Esto reemplaza el ejemplo incompleto `${secrets:...}`, que no tenía ni el proveedor
-ni los permisos de acceso.
+El proveedor de configuración de directorios lee un Secret montado desde una ruta permitida; no
+necesita RBAC para leer Secrets mediante la API de Kubernetes. Esto reemplaza el ejemplo incompleto
+`${secrets:...}`, que no tenía ni proveedor ni permisos de acceso.
 
 ```yaml
 apiVersion: kafka.strimzi.io/v1
@@ -218,7 +199,7 @@ spec:
   build:
     output:
       type: docker
-      image: 123456789012.dkr.ecr.ap-northeast-2.amazonaws.com/connect-cluster:kafka4.3.1-deb3.6.3-s3-3.4.3
+      image: 123456789012.dkr.ecr.ap-northeast-2.amazonaws.com/connect-cluster:kafka4.3.1-deb3.6.3-s3-3.4.6
       pushSecret: ecr-registry-credentials
     plugins:
       - name: debezium-postgres
@@ -229,8 +210,8 @@ spec:
       - name: aiven-s3
         artifacts:
           - type: zip
-            url: https://github.com/Aiven-Open/cloud-storage-connectors-for-apache-kafka/releases/download/v3.4.3/s3-sink-connector-for-apache-kafka-3.4.3.zip
-            sha512sum: d355c7d41713dab83384a51e28b6670f63775a0aa394eb0d9e99172d862f53d9e42c54534369cdcfefadfeb4f50e7ffac2029c65dd878f0def3db33058627758
+            url: https://github.com/Aiven-Open/cloud-storage-connectors-for-apache-kafka/releases/download/v3.4.6/s3-sink-connector-for-apache-kafka-3.4.6.zip
+            sha512sum: 12d5f20afdcda112496340ddb8ce27d5ba50adc2d292148ef3bec63435c2bcb4157f9ca05e33c38905f697df025039659bc9f55091209e6f14778d71405700a2
   resources:
     requests:
       cpu: "1"
@@ -252,34 +233,27 @@ kubectl apply -f connect.yaml
 kubectl -n kafka wait --for=condition=Ready --timeout=900s kafkaconnect/connect-cluster
 ```
 
-Con `strimzi.io/use-connector-resources: "true"`, administra los cambios de los
-conectores mediante los CR; los cambios directos a través de REST pueden ser
-revertidos por la reconciliación. Restringe la API REST de Connect y los permisos
-de actualización de Kubernetes. Todos los plugins de este despliegue de workers
-comparten los Secrets montados y la identidad de carga de trabajo; aísla los
-distintos dominios de confianza en despliegues de Connect diferentes.
+Con `strimzi.io/use-connector-resources: "true"`, gestione los cambios de conectores mediante
+los CR; los cambios directos en REST pueden revertirse durante la reconciliación. Restrinja la API REST de Connect
+y los permisos de actualización de Kubernetes. Todos los complementos de esta implementación de workers comparten
+sus Secrets montados y la identidad de carga de trabajo; aísle los distintos dominios de confianza en
+implementaciones de Connect diferentes.
 
 ## Origen CDC de PostgreSQL
 
-Antes de aplicar `source.yaml`, habilita la replicación lógica de PostgreSQL y
-configura los slots de replicación/emisores de WAL necesarios, el usuario de
-replicación y los privilegios de tabla. En RDS PostgreSQL, habilitar el parámetro
-de replicación lógica puede requerir un reinicio. Sigue el procedimiento de la
-versión real del motor. Supervisa el WAL retenido: un slot detenido puede llenar
-el almacenamiento. No elimines un slot como paso rutinario de reinicio.
+Antes de aplicar `source.yaml`, habilite la replicación lógica de PostgreSQL y disponga
+las ranuras de replicación/WAL senders, el usuario de replicación y los privilegios de tabla necesarios.
+En RDS PostgreSQL, habilitar el parámetro de replicación lógica puede requerir un reinicio.
+Siga el procedimiento correspondiente a la versión real del motor. Supervise el WAL retenido: una ranura estancada puede llenar el almacenamiento. No elimine una ranura como paso rutinario de reinicio.
 
-El propietario autorizado de la tabla crea la publicación en la base de datos
-`orders`:
+El propietario autorizado de la tabla crea la publicación en la base de datos `orders`:
 
 ```sql
 CREATE PUBLICATION debezium_orders_pub
 FOR TABLE public.orders, public.order_items;
 ```
 
-Asegúrate de que las claves primarias/identidades de réplica sean adecuadas para
-los eventos de actualización/eliminación que necesitas. El conector toma una
-instantánea inicial y luego transmite WAL. El conector de PostgreSQL usa una sola
-tarea; `tasksMax` es un máximo, no una garantía de paralelismo.
+Asegúrese de que las claves principales/identidades de réplica sean adecuadas para los eventos de actualización/eliminación que necesite. El conector toma una instantánea inicial y luego transmite WAL. El conector de PostgreSQL usa una tarea; `tasksMax` es un máximo, no una garantía de paralelismo.
 
 ```yaml
 apiVersion: kafka.strimzi.io/v1
@@ -309,17 +283,17 @@ spec:
     snapshot.mode: initial
 ```
 
-La contraseña montada no se muestra en el manifiesto. Prueba la rotación de
-credenciales y el comportamiento de reinicio/reconfiguración en lugar de suponer
-que las conexiones existentes a la DB adoptan de inmediato un Secret modificado.
+La contraseña montada no aparece en el manifiesto. Pruebe la rotación de credenciales y
+el comportamiento de reinicio/reconfiguración, en lugar de suponer que las conexiones existentes a la base de datos
+adoptan inmediatamente un Secret modificado.
 
 ## Aiven S3 sink
 
-Guárdalo como `sink.yaml`. La clase real del conector 3.4.3 es
+Guárdelo como `sink.yaml`. La clase real del conector 3.4.6 es
 `io.aiven.kafka.connect.s3.AivenKafkaConnectS3SinkConnector`.
-La clase del ejemplo antiguo `io.aiven.kafka.connect.s3.S3SinkConnector` no está
-en ese artefacto. `flush.size` y `rotate.schedule.interval.ms` tampoco son claves
-de configuración suyas; no deben copiarse de un conector S3 de otro proveedor.
+La clase del ejemplo anterior, `io.aiven.kafka.connect.s3.S3SinkConnector`, no está presente en
+ese artefacto. `flush.size` y `rotate.schedule.interval.ms` tampoco son claves de configuración suyas;
+no deben copiarse de un conector S3 de otro proveedor.
 
 ```yaml
 apiVersion: kafka.strimzi.io/v1
@@ -346,82 +320,64 @@ spec:
     file.max.records: 10000
 ```
 
-Esto almacena **envolturas de eventos CDC**, incluidos la operación y los datos
-anteriores/posteriores, no una tabla de estado actual materializada
-automáticamente. El origen y el sink usan convertidores JSON con las envolturas de
-esquema habilitadas. Mantén los ajustes de los convertidores coherentes con los
-registros reales de Kafka. `file.max.records` controla la agrupación de registros,
-y `offset.flush.interval.ms` del worker afecta el vaciado periódico; no promete
+Esto almacena **envolturas de eventos CDC**, incluidos los datos de operación y de antes/después,
+no una tabla de estado actual materializada automáticamente. El origen y el destino usan
+convertidores JSON con envolturas de Schema habilitadas. Mantenga la configuración de los convertidores coherente
+con los registros reales de Kafka. `file.max.records` controla la agrupación de registros, y el
+`offset.flush.interval.ms` del worker afecta al vaciado periódico; no garantiza
 que cada objeto llegue dentro de un plazo fijo.
 
-Se usa la cadena predeterminada de credenciales de AWS cuando no hay opciones de
-credenciales explícitas. Concede las operaciones de objetos/multiparte que
-requiere el plugin solo para el destino previsto y cualquier clave KMS necesaria.
-Prueba eventos normales, eliminaciones, tombstones, reintentos y repetición tras
-reinicio antes de tratar el archivo como origen de recuperación. Los objetos de
-S3 no proporcionan automáticamente un comportamiento de exactamente una vez de
-extremo a extremo.
+Se usa la cadena de credenciales predeterminada de AWS cuando no se especifican opciones explícitas de credenciales.
+Otorgue solo las operaciones de objetos/multipart necesarias para el complemento, limitadas al
+destino previsto y a cualquier clave KMS requerida. Pruebe eventos normales, eliminaciones,
+tombstones, reintentos y reproducción tras reinicios antes de considerar el archivo como una fuente de recuperación.
+Los objetos de S3 no proporcionan automáticamente un comportamiento de exactamente una vez de extremo a extremo.
 
 ```bash
 kubectl apply -f source.yaml -f sink.yaml
 kubectl -n kafka get kafkaconnector orders-db-source orders-s3-sink -o yaml
 ```
 
-Inspecciona la generación actual, las condiciones, `status.connectorStatus.connector.state`
-y el estado/trace de cada tarea. Comprueba también el progreso real del origen y
-el destino. `Ready=True` es una observación del estado del operador, no una prueba
-de que los datos estén actualizados.
+Inspeccione la generación actual, las condiciones, `status.connectorStatus.connector.state`
+y el estado/trace de cada tarea. Compruebe también el progreso real del origen y del destino.
+`Ready=True` es una observación del estado del operador, no una prueba de que los datos estén actualizados.
 
 ## MirrorMaker 2 y recuperación ante desastres
 
-MM2 conserva los bytes de los registros y los números de partición al escribir
-nuevos offsets de destino. No conserva los números de offset de origen ni migra
-automáticamente los ID del registro de esquemas, las transacciones de
-aplicaciones, el estado de sinks externos o todas las políticas de seguridad.
+MM2 conserva los bytes de los registros y los números de partición al escribir nuevos offsets de destino.
+No conserva los números de offset de origen ni migra automáticamente los ID del registro de Schema, las transacciones de la aplicación, el estado de los destinos externos ni todas las políticas de seguridad.
 
 | Componente | Responsabilidad y límite |
 | --- | --- |
-| MirrorSourceConnector | Copia registros y emite asignaciones de sincronización de offsets; la sincronización de topics/configuración/ACL depende de los ajustes |
-| MirrorCheckpointConnector | Traduce offsets de grupos de origen y emite checkpoints; puede actualizar grupos de destino inactivos aptos |
-| Apache MirrorHeartbeatConnector | Emite registros de heartbeat; su tarea puede hacerlo sin leer datos de origen, por lo que la presencia de heartbeats por sí sola no demuestra ni el estado del origen ni la replicación completa |
+| MirrorSourceConnector | Copia registros y emite asignaciones de sincronización de offsets; la sincronización de temas/configuración/ACL depende de los ajustes |
+| MirrorCheckpointConnector | Traduce los offsets de grupos de origen y emite checkpoints; puede actualizar grupos de destino inactivos aptos |
+| Apache MirrorHeartbeatConnector | Emite registros heartbeat; su tarea puede hacerlo sin leer datos de origen, por lo que la presencia de heartbeats por sí sola no demuestra ni el estado del origen ni la replicación completa |
 
-El modo activo-pasivo usa replicación unidireccional y un procedimiento explícito
-de cambio. Si no se puede recuperar el origen, pueden perderse los registros que
-no se hayan replicado antes del fallo. Los registros reproducidos pueden
-duplicarse; la ventana de repetición no tiene por qué ser pequeña. Mide la
-actualización de la replicación y de los checkpoints, bloquea a los antiguos
-emisores, verifica los permisos y la disponibilidad del esquema en el destino,
-cambia los endpoints de la aplicación/suscripciones a topics y prueba las
-posiciones reanudadas. MM2 no realiza estos pasos de aplicación.
+El modo activo-pasivo usa replicación unidireccional y un procedimiento explícito de conmutación.
+Si no se puede recuperar el origen, es posible que se pierdan los registros que no se replicaron antes del fallo. Los registros reproducidos pueden duplicarse; la ventana de reproducción no tiene por qué ser pequeña.
+Mida la replicación y la actualidad de los checkpoints, impida que los escritores antiguos escriban, verifique los permisos del destino y la disponibilidad del Schema, cambie los endpoints de la aplicación/suscripciones a temas
+y pruebe las posiciones reanudadas. MM2 no realiza estos pasos de la aplicación.
 
-En el modo activo-activo, `DefaultReplicationPolicy` añade prefijos a los topics
-remotos y detecta ciclos **de vuelta a un alias que ya está en su cadena de
-origen**. No excluye todos los topics con prefijo: la replicación de varios saltos
-a un tercer clúster puede ser legítima. `IdentityReplicationPolicy` pierde esa
-información de nombres y no ofrece una protección equivalente contra bucles. Usa
-filtros direccionales deliberados y define la propiedad; no es un sistema genérico
-de resolución de conflictos para dos emisores.
+En el modo activo-activo, `DefaultReplicationPolicy` agrega prefijos a los temas remotos y detecta
+ciclos **de vuelta a un alias que ya esté en su cadena de origen**. No excluye
+todos los temas con prefijo: la replicación de varios saltos a un tercer clúster puede ser legítima.
+`IdentityReplicationPolicy` pierde esa información de nombres y no proporciona una protección equivalente contra bucles. Use filtros direccionales deliberados y una asignación clara de responsabilidades;
+no es un sistema genérico para resolver conflictos entre dos escritores.
 
 ## Ejemplo actual de KafkaMirrorMaker2 v1
 
-Esta plantilla unidireccional requiere acceso de red/DNS entre clústeres en
-funcionamiento, tres brokers de destino, los Secrets de origen/destino indicados
-en el namespace `kafka` y ACL de Kafka preparados por separado. Las cadenas de
-endpoints son marcadores de posición. Ejecuta los workers donde ambos clústeres
-sean accesibles; `spec.target` selecciona el almacenamiento de Kafka, no una
-región de Kubernetes.
+Esta plantilla unidireccional requiere acceso DNS/de red entre clústeres funcional,
+tres brokers de destino, los Secrets de origen/destino enumerados en el espacio de nombres `kafka` y ACL de Kafka preparadas por separado. Las cadenas de endpoint son marcadores de posición. Ejecute los workers donde ambos
+clústeres sean accesibles; `spec.target` selecciona el almacenamiento de Kafka, no una región de Kubernetes.
 
-| Identidad | Alcance necesario que se debe planificar |
+| Identidad | Alcance requerido que se debe planificar |
 | --- | --- |
-| Origen | Leer/describir los topics seleccionados y describir los offsets de los grupos seleccionados |
-| Destino | Conectarse a los topics internos y al grupo de workers; escribir/crear los topics remotos previstos y los topics internos de MM2; leer las asignaciones de offsets/checkpoints; actualizar los offsets de grupos seleccionados inactivos |
+| Origen | Leer/describir los temas seleccionados y describir los offsets de los grupos seleccionados |
+| Destino | Conectarse a los temas internos y al grupo de workers; escribir/crear los temas remotos previstos y los temas internos de MM2; leer asignaciones de offsets/checkpoints; actualizar los offsets de grupos inactivos seleccionados |
 
-Crea previamente los topics internos con la compactación/particionado adecuados o
-concede los derechos específicos de creación que requiera la configuración
-seleccionada. Las credenciales de origen y destino pueden ser diferentes. Este
-ejemplo almacena las sincronizaciones de offsets en el destino y deshabilita la
-copia de ACL/configuración para que las políticas de destino se administren
-explícitamente.
+Cree de antemano los temas internos con la compactación/partición adecuadas o conceda
+los permisos de creación específicos que requiera la configuración seleccionada. Las credenciales de origen y destino pueden ser distintas. Este ejemplo almacena las sincronizaciones de offsets en el destino y deshabilita
+la copia de ACL/configuración, de modo que las políticas del destino se administran explícitamente.
 
 ```yaml
 apiVersion: kafka.strimzi.io/v1
@@ -489,56 +445,42 @@ spec:
 ```
 
 El patrón coincide con los prefijos `orders.` y `payments.`; no incluye
-`orders`, `payments` ni `orders-db.public.orders` sin más. Adáptalo al inventario
-real de topics. Los conectores de origen y de checkpoints deben coincidir en la
-política de replicación, el separador y la ubicación de sincronización de offsets.
+`orders`, `payments` ni `orders-db.public.orders` sin sufijo. Adáptelo al inventario real de temas.
+Los conectores de origen y de checkpoint deben coincidir en la política de replicación,
+el separador y la ubicación de sincronización de offsets.
 
-`sync.group.offsets.enabled=true` solo actualiza grupos de destino aptos
-**inactivos/ausentes** con offsets traducibles; no sobrescribe un grupo que esté
-consumiendo activamente. La pertenencia de consumidores, los permisos, la
-disponibilidad de asignaciones/checkpoints y las posiciones de destino ya
-confirmadas afectan al resultado. Nunca deduzcas que una conmutación por error ha
-sido exitosa basándote únicamente en este ajuste o en una condición Ready del
-operador.
+`sync.group.offsets.enabled=true` solo actualiza grupos de destino **inactivos/ausentes** aptos con offsets traducibles; no sobrescribe un grupo que esté consumiendo activamente.
+La pertenencia de consumidores, los permisos, la disponibilidad de asignaciones/checkpoints y
+las posiciones de destino ya confirmadas afectan al resultado. Nunca deduzca que una
+conmutación por error se completó correctamente solo por este ajuste o por una condición Ready del operador.
 
 ## Red y supervisión
 
-Para los workers de la región de destino, el tráfico de extracción desde el
-origen hasta los workers cruza regiones. Comprimir el **productor de destino**
-del worker no comprime retroactivamente ese tráfico de extracción; la compresión
-del productor/topic de origen y la ubicación son importantes. Mide ambos tramos
-de red, la CPU y la latencia en lugar de prometer un ahorro a partir de un solo
-parámetro.
+Para los workers de la región de destino, el tráfico de lectura del origen al worker atraviesa regiones.
+Comprimir el **productor de destino** del worker no comprime retroactivamente ese
+tráfico de lectura; importan la compresión y la ubicación del productor/tema de origen. Mida
+ambos tramos de red, la CPU y la latencia en vez de prometer un ahorro a partir de un solo ajuste.
 
-`replication-latency-ms` se mide cuando el destino confirma un registro, en
-relación con la marca temporal del registro. El modo de marca temporal, la
-reproducción histórica y la desviación del reloj influyen en esta métrica.
-`record-age-ms` se observa en la ruta de lectura. Supervisa también el progreso
-por partición, los errores, la frescura de los datos y la frescura de los
-checkpoints; un flujo detenido o vacío puede producir muestras obsoletas o
-ausentes. Los nombres de métricas de Prometheus dependen de las asignaciones del
-exportador, por lo que un nombre de métrica de Kafka no es automáticamente un
-nombre de PromQL.
+`replication-latency-ms` se mide cuando el destino confirma un registro, en relación
+con la marca de tiempo del registro. El modo de marca de tiempo, la reproducción histórica y la desviación del reloj influyen en el valor.
+`record-age-ms` se observa en la ruta de lectura. Supervise también el progreso por partición,
+los errores, la actualidad de los datos y la actualidad de los checkpoints; un flujo detenido o vacío puede producir muestras obsoletas/ausentes. Los nombres de las métricas de Prometheus dependen de las asignaciones del exportador, por lo que el nombre de una métrica de Kafka no es automáticamente un nombre de PromQL.
 
 ## Referencias y validación
 
-Los ejemplos se comprobaron con las CRD v1 publicadas y las definiciones nativas
-de configuración de los conectores. Las comprobaciones locales del comportamiento
-de MM2 no establecen que funcionen la conectividad real entre regiones, los
-privilegios de la base de datos, las compilaciones de ECR, la entrega a S3 ni un
-cambio satisfactorio para la recuperación ante desastres.
+Los ejemplos se verificaron con las definiciones de configuración de conectores nativos y los CRD v1 publicados. Las comprobaciones locales del comportamiento de MM2 no demuestran la conectividad real entre regiones, los privilegios de la base de datos, las compilaciones de ECR, la entrega a S3 ni una conmutación correcta para la recuperación ante desastres.
 
-- [CRD de Strimzi 1.3.0: campos de recursos autoritativos](https://github.com/strimzi/strimzi-kafka-operator/tree/1.3.0/install/cluster-operator)
-- [Guía de despliegue de Strimzi 1.3.0](https://strimzi.io/docs/operators/1.3.0/deploying.html)
+- [CRD de Strimzi 1.3.0: campos autoritativos de los recursos](https://github.com/strimzi/strimzi-kafka-operator/tree/1.3.0/install/cluster-operator)
+- [Guía de implementación de Strimzi 1.3.0](https://strimzi.io/docs/operators/1.3.0/deploying.html)
 - [Conector PostgreSQL de Debezium 3.6](https://debezium.io/documentation/reference/3.6/connectors/postgresql.html)
-- [Conector S3 de Aiven 3.4.3](https://github.com/Aiven-Open/cloud-storage-connectors-for-apache-kafka/blob/v3.4.3/s3-sink-connector/README.md)
+- [Conector S3 de Aiven 3.4.6](https://github.com/Aiven-Open/cloud-storage-connectors-for-apache-kafka/blob/v3.4.6/s3-sink-connector/README.md)
 - [Duración del token de autorización de ECR](https://docs.aws.amazon.com/AmazonECR/latest/APIReference/API_GetAuthorizationToken.html)
 - [MirrorSourceConnector de Kafka 4.3.1](https://github.com/apache/kafka/blob/4.3.1/connect/mirror/src/main/java/org/apache/kafka/connect/mirror/MirrorSourceConnector.java)
 - [MirrorCheckpointTask de Kafka 4.3.1](https://github.com/apache/kafka/blob/4.3.1/connect/mirror/src/main/java/org/apache/kafka/connect/mirror/MirrorCheckpointTask.java)
 - [MirrorHeartbeatTask de Kafka 4.3.1](https://github.com/apache/kafka/blob/4.3.1/connect/mirror/src/main/java/org/apache/kafka/connect/mirror/MirrorHeartbeatTask.java)
 - [MirrorSourceTask de Kafka 4.3.1](https://github.com/apache/kafka/blob/4.3.1/connect/mirror/src/main/java/org/apache/kafka/connect/mirror/MirrorSourceTask.java)
 
-## Próximos pasos
+## Pasos siguientes
 
 [Parte 6: integración con MSK](./06-msk-integration.md) compara las opciones administradas.
 
@@ -546,4 +488,4 @@ cambio satisfactorio para la recuperación ante desastres.
 
 ## Cuestionario
 
-[Cuestionario sobre topics](../../quizzes/data-on-eks/kafka/05-kafka-connect-mirrormaker-quiz.md)
+[Cuestionario sobre temas](../../quizzes/data-on-eks/kafka/05-kafka-connect-mirrormaker-quiz.md)

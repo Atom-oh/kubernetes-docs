@@ -1,38 +1,38 @@
-# コンテナイメージセキュリティ
+# コンテナイメージのセキュリティ
 
-> **最終更新**: 2026年10月16日
-> **検証基準**: Trivy 0.76.0、Trivy Operator 0.35.0/chart 0.37.0、Cosign 3.1.3、Kyverno 1.19.1、Connaisseur 3.13.0/chart 2.13.0。CLI/設定の基準で、全Kubernetes版にまたがるデプロイテストの主張ではありません。
+> **最終更新日**: 2026年12月19日
+> **検証の基準**: Trivy 0.76.0、Trivy Operator 0.37.0/chart 0.39.0、Cosign 3.1.3、Kyverno 1.19.1、Connaisseur 3.13.0/chart 2.13.0。これらはCLI/設定の基準であり、すべてのKubernetesバージョンでデプロイをテストしたという主張ではありません。
 
-イメージセキュリティは**ビルド、スキャン、デプロイした成果物が同一である**ことの確認から始まります。スキャンは既知脆弱性/設定問題を見つけ、署名は署名者とdigestを結び付けます。どちらもアプリの安全性は保証しません。
+イメージのセキュリティは、**ビルド、スキャン、デプロイされた成果物が同一であること**の確認から始まります。スキャンでは既知の脆弱性や設定上の問題を特定し、署名によって署名者とダイジェストを結び付けます。どちらもアプリケーションの安全性を保証するものではありません。
 
 ## 目次
 
-1. [イメージスキャン概要](#image-scanning-overview)
+1. [イメージスキャンの概要](#image-scanning-overview)
 2. [Trivy](#trivy)
-3. [Amazon ECRイメージスキャン](#amazon-ecr-image-scanning)
-4. [Cosign/Sigstoreでの署名](#image-signing-with-cosignsigstore)
-5. [Admission Controlでの検証](#image-verification-in-admission-control)
+3. [Amazon ECRのイメージスキャン](#amazon-ecr-image-scanning)
+4. [Cosign/Sigstoreによるイメージ署名](#image-signing-with-cosignsigstore)
+5. [Admission Controlでのイメージ検証](#image-verification-in-admission-control)
 6. [サプライチェーンセキュリティ](#supply-chain-security)
-7. [ベースイメージ選択](#base-image-selection)
-8. [イメージregistryのベストプラクティス](#image-registry-best-practices)
-9. [CI/CDパイプライン統合](#cicd-pipeline-integration)
+7. [ベースイメージの選択](#base-image-selection)
+8. [イメージレジストリのベストプラクティス](#image-registry-best-practices)
+9. [CI/CDパイプラインへの統合](#cicd-pipeline-integration)
 
 <span id="shift-left-security"></span>
 <span id="scan-targets"></span>
 
-## イメージスキャン概要 {#image-scanning-overview}
+## イメージスキャンの概要
 
-シフトレフトはIDE、PR、buildへ確認を導入します。release後にも新CVEが現れるためregistry再スキャンとruntime検出は別要件として残ります。
+シフトレフトでは、IDE、PR、ビルドにチェックを導入します。リリース後にも新しいCVEが公開されるため、レジストリの再スキャンとランタイム検知は、それぞれ独立した要件として引き続き必要です。
 
-| 対象 | 確認 | ツール例 |
+| 対象 | チェック項目 | ツールの例 |
 |---|---|---|
-| OS/言語package | 識別、DB経過時間、修正版、VEX判断 | Trivy、Grype |
-| IaC/Dockerfile | 非root実行、権限、設定 | Trivy misconfig、Checkov |
-| Secret | image layerやsource内認証情報 | Trivy secret、TruffleHog |
-| License/SBOM | component/license検出範囲 | Syft、Trivy |
-| Runtime動作 | 稼働syscall、process、network | Falcoなど別ツール |
+| OS/言語のパッケージ | 識別、データベースの古さ、修正バージョン、VEXの判定 | Trivy、Grype |
+| IaC/Dockerfile | 非rootでの実行、権限、設定 | Trivy misconfig、Checkov |
+| シークレット | イメージレイヤーまたはソース内の認証情報 | Trivy secret、TruffleHog |
+| ライセンス/SBOM | コンポーネントとライセンスの検出範囲 | Syft、Trivy |
+| ランタイムの動作 | 実行中のシステムコール、プロセス、ネットワーク通信 | Falcoなどの別ツール |
 
-流れは`source checks → build once → scan that artifact → push → sign/verify digest → admission checks → rescan`です。組織が重大度の判定条件を定め、例外に所有者、理由、期限を付けます。
+一連の流れは `ソースのチェック → 一度だけビルド → その成果物をスキャン → プッシュ → ダイジェストに署名/検証 → Admissionチェック → 再スキャン` です。組織は重大度のゲートを定義し、例外には担当者、理由、有効期限を設定します。
 
 <span id="trivy-installation"></span>
 <span id="image-scanning"></span>
@@ -40,11 +40,11 @@
 <span id="trivy-configuration-file"></span>
 <span id="trivy-operator-kubernetes-integration"></span>
 
-## Trivy {#trivy}
+## Trivy
 
 ### インストールとスキャン
 
-OS/CPU architectureに合う公式packageとchecksumを確認します。Linux ARM64にamd64を入れたり廃止apt-key手順を使ったりしないでください。自動化ではCLI/action版を固定します。
+OS/CPUアーキテクチャに対応する公式リリースパッケージと、そのチェックサムを検証してください。Linux ARM64にamd64バイナリをインストールしたり、廃止されたapt-keyの手順を使用したりしないでください。自動化ではCLI/actionのバージョンを固定してください。
 
 ```bash
 trivy --version
@@ -59,7 +59,7 @@ trivy config ./k8s/
 trivy config ./charts/my-app/ --helm-values ./charts/my-app/values.yaml
 ```
 
-`IMAGE_REF`は実digestが必要な意図的placeholderです。`--scanners config`でなく`misconfig`を使います。`--ignore-unfixed`は修正なし脆弱性を隠すのでdefault gateで無差別に使いません。registry、脆弱性/Java DB、check bundleのnetwork/cache要件を確認します。`trivy config`に`--offline-scan`はありません。
+`IMAGE_REF` は実際のダイジェストが必要な意図的なプレースホルダーです。`--scanners config` ではなく `misconfig` を使用してください。`--ignore-unfixed` は修正のない脆弱性を非表示にするため、デフォルトのゲートで無差別に有効にしないでください。レジストリ、脆弱性/Javaデータベース、チェックバンドルに必要なネットワーク接続やキャッシュ要件を確認してください。`trivy config` に `--offline-scan` オプションはありません。
 
 ### 設定と例外
 
@@ -81,7 +81,7 @@ vulnerability:
   ignore-unfixed: false
 ```
 
-image/filesystemスキャンの基準です。未対応vulnerability.typeやtop-level ignore一覧を加えません。.trivyignore/対応ignore-policy形式でsecretと脆弱性の例外を区別して管理します。例の.trivyignoreにdefault除外はありません。
+これはイメージ/ファイルシステムスキャンの基準設定です。未対応の vulnerability.type やトップレベルのignoreリストを追加しないでください。.trivyignore/サポートされているignore-policy形式を使って例外を管理し、シークレットと脆弱性の例外を区別してください。例の.trivyignoreにはデフォルトの除外項目はありません。
 
 <span id="trivy-overview"></span>
 
@@ -90,28 +90,28 @@ image/filesystemスキャンの基準です。未対応vulnerability.typeやtop-
 ```bash
 helm repo add aqua https://aquasecurity.github.io/helm-charts/
 helm repo update aqua
-helm upgrade --install trivy-operator aqua/trivy-operator   --version 0.37.0 --namespace trivy-system --create-namespace   --values trivy-operator-values.yaml
+helm upgrade --install trivy-operator aqua/trivy-operator   --version 0.39.0 --namespace trivy-system --create-namespace   --values trivy-operator-values.yaml
 kubectl get vulnerabilityreports -A
 ```
 
-chart 0.37.0はapp 0.35.0を導入します。[values](https://github.com/Atom-oh/kubernetes-docs/blob/main/examples/security/image-security/trivy-operator-values.yaml)はignoreUnfixed:falseを明示します。reportはoperator生成結果です。架空CVE/package版manifestをscan証拠として適用しないでください。実report schema、監視namespace、registry認証情報、scan-Job権限、resourceを確認します。監査はchart renderだけです。
+Chart 0.39.0はアプリケーション0.37.0をデプロイします。[valuesファイル](https://github.com/Atom-oh/kubernetes-docs/blob/main/examples/security/image-security/trivy-operator-values.yaml)ではignoreUnfixed:falseを明示的に設定しています。レポートはOperatorが生成した結果です。捏造したCVE/パッケージバージョンのマニフェストをスキャンの証拠として適用しないでください。実際のレポートスキーマ、監視対象のnamespace、レジストリ認証情報、スキャンJobの権限、リソースを確認してください。この監査ではChart 0.37.0をレンダリングして確認しました。Chart 0.39.0の値については2026年12月19日に`ignoreUnfixed`を確認しましたが、レンダリングはしていません。
 
 <span id="basic-scanning-vs-enhanced-scanning"></span>
 <span id="enabling-enhanced-scanning"></span>
 <span id="retrieving-scan-results"></span>
 <span id="notifications-via-eventbridge"></span>
 
-## Amazon ECRイメージスキャン {#amazon-ecr-image-scanning}
+## Amazon ECRのイメージスキャン
 
-| 特性 | Basic | Enhanced |
+| プロパティ | Basic | Enhanced |
 |---|---|---|
-| 現エンジン | AWSネイティブscanner | Amazon Inspector |
-| 範囲 | OS package脆弱性 | OSと対応言語package |
-| 頻度 | 手動またはscan-on-push | scan-on-pushまたはcontinuous |
+| 現在のエンジン | AWSネイティブスキャナー | Amazon Inspector |
+| 対象範囲 | OSパッケージの脆弱性 | OSおよびサポート対象の言語パッケージ |
+| 頻度 | 手動またはプッシュ時のスキャン | プッシュ時または継続的 |
 | 結果 | imageScanFindings.findings | imageScanFindings.enhancedFindings |
-| イベント | ECR basic-scan完了 | Inspector2 scan/finding |
+| イベント | ECR Basicスキャン完了 | Inspector2のスキャン/検出イベント |
 
-旧Clair説明と現Basicを区別します。mode切り替えで既存結果の可視性が変わり得ます。Enhanced範囲はrepository filter、再scan期間、対応image基準に依存し、全imageを永久scanしません。アーカイブimageは復元後にscanします。
+以前のClairに関する説明と、現在のBasicエンジンを混同しないでください。スキャンモードを切り替えると、すでに存在する結果の表示方法が変わる場合があります。Enhancedの対象範囲は、リポジトリフィルター、再スキャン期間、サポート対象イメージの条件によって異なります。すべてのイメージが永久にスキャンされるわけではありません。アーカイブ済みイメージは、スキャン前に復元する必要があります。
 
 ```bash
 aws ecr put-registry-scanning-configuration --scan-type ENHANCED --rules '[
@@ -122,13 +122,13 @@ aws ecr put-registry-scanning-configuration --scan-type ENHANCED --rules '[
 aws ecr describe-image-scan-findings --repository-name production/my-app   --image-id imageDigest=sha256:REPLACE_WITH_64_HEX_DIGEST   --query 'imageScanFindings.enhancedFindings[?severity==`CRITICAL`]'
 ```
 
-設定コマンドはregistryを書き換え、監査では実行していません。DescribeImagesの旧Basic要約に頼らずDescribeImageScanFindingsを使います。ECR scan有効化は脆弱imageのpush/pull/deployを自動ブロックしません。
+設定コマンドはレジストリ設定を書き込みますが、この監査では実行していません。DescribeImagesにある古いBasicの要約に頼るのではなく、DescribeImageScanFindingsを使用してください。ECRスキャンを有効にしても、脆弱なイメージのプッシュ、プル、デプロイが自動的にブロックされるわけではありません。
 
-### Inspectorアラートと権限
+### Inspectorのアラートと権限
 
-Enhanced findingはsource aws.inspector2、detail-type Inspector2 Finding、detail.severity/status/resources[].typeで絞ります。Basic ECR Image Scan/finding-severity-countsと混ぜません。数値0のfieldも存在するためexists:trueは正の脆弱性数を意味しません。
+Enhancedの検出結果は、sourceがaws.inspector2、detail-typeがInspector2 Finding、detail.severity/status/resources[].typeを使ってフィルタリングしてください。これをBasic ECR Image Scanやfinding-severity-countsと混在させないでください。数値が0のフィールドも存在します。exists:trueは脆弱性の件数が正であることを意味しません。
 
-[完全CloudFormation例](https://github.com/Atom-oh/kubernetes-docs/blob/main/examples/security/image-security/inspector-alerts.yaml)は暗号化SNSとEventBridge実行roleを接続します。IAM委任を許すpolicyを持つ同account/Regionの既存対称customer-managed KMSが必要で、承認SNS購読は別です。現EventBridgeはSNS targetの実行roleをサポートします。event-bus KMSのSourceArn/SourceAccount条件を、service principalから暗号化SNSへの直接経路へコピーしません。templateはcfn-lint通過済みですが、実配信、KMS認可、retryは環境でのテストが必要です。
+[CloudFormationの完全な例](https://github.com/Atom-oh/kubernetes-docs/blob/main/examples/security/image-security/inspector-alerts.yaml)では、暗号化されたSNSトピックをEventBridge実行ロールに接続します。同一アカウント/リージョンに既存の対称Customer Managed KMSキーが必要で、そのキーのポリシーはIAMへの委任を許可する必要があります。承認済みのSNSコンシューマーサブスクリプションは別途必要です。現在のEventBridgeはSNSターゲットに実行ロールをサポートしています。イベントバス向けのKMS SourceArn/SourceAccount条件を、サービスプリンシパルから暗号化されたSNSへ直接接続する経路にコピーしないでください。このテンプレートはcfn-lintを通過しましたが、実際の配信、KMS認可、再試行にはデプロイ環境でのテストが必要です。
 
 <span id="cosign-overview"></span>
 <span id="cosign-installation"></span>
@@ -136,13 +136,13 @@ Enhanced findingはsource aws.inspector2、detail-type Inspector2 Finding、deta
 <span id="keyless-signing-oidc-based"></span>
 <span id="github-actions-integration"></span>
 
+<span id="image-signing-with-cosignsigstore"></span>
 
+## Cosign/Sigstoreによるイメージ署名
 
-## Cosign/Sigstoreによるイメージ署名 {#image-signing-with-cosignsigstore}
+### 署名の順序と信頼
 
-### 署名順序と信頼
-
-通常registryフローはimageをpushしdigestを取得して署名します。信頼鍵または正確なOIDC issuer/identity、digest、必要な透明性/時刻証拠を検証します。署名だけでは承認署名者や脆弱性不在は成立しません。
+一般的なレジストリの流れでは、イメージをプッシュし、ダイジェストを取得して、そのダイジェストに署名します。信頼された鍵または正確なOIDC issuer/identity、ダイジェスト、必要な透明性/タイムスタンプの証拠を検証してください。署名だけでは、署名者が承認済みであることも、脆弱性がないことも確認できません。
 
 ```bash
 cosign version
@@ -151,22 +151,22 @@ cosign sign --key cosign.key "$IMAGE_REF"
 cosign verify --key cosign.pub "$IMAGE_REF"
 ```
 
-秘密鍵をcommitしません。認証情報管理/KMSなどでlifecycleを管理します。Keyless GitHub Actionsはid-token:writeとActions OIDC環境を使います。GITHUB_TOKENはregistry/API認証情報で、OIDC ID token自身ではありません。
+秘密鍵をコミットしないでください。認証情報マネージャー/KMSまたは同等の制御を使って、鍵のライフサイクルを管理してください。キーレスのGitHub Actionsではid-token:writeとActions OIDC環境を使用します。GITHUB_TOKENはレジストリ/APIの認証情報であり、OIDC IDトークンそのものではありません。
 
 ```bash
 cosign sign --yes "$IMAGE_REF"
 cosign verify   --certificate-identity 'https://github.com/example-org/example-app/.github/workflows/secure-build.yaml@refs/heads/main'   --certificate-oidc-issuer 'https://token.actions.githubusercontent.com'   "$IMAGE_REF"
 ```
 
-identityを承認workflowへ置換します。--certificate-identity-regexpはglobでなく正規表現です。`https://github.com/org/repo/*`など寛容式より正確IDかアンカー付きregexを優先します。Cosign 3 bundle/OCI-referrerと下流verifierの互換性を確認します。
+identityは承認済みのワークフローに置き換えてください。--certificate-identity-regexpが受け取るのは正規表現であり、globではありません。`https://github.com/org/repo/*`のような許容範囲の広い式ではなく、正確なidentityまたはアンカー付きの正規表現を推奨します。Cosign 3のbundle/OCI-referrerと下流検証ツールとの互換性を確認してください。
 
 <span id="kyverno-imageverify"></span>
 
-## Admission Controlでのイメージ検証 {#image-verification-in-admission-control}
+## Admission Controlでのイメージ検証
 
-Kyverno 1.19.1はClusterPolicy非推奨を警告します。新例はpolicies.kyverno.io/v1のValidatingPolicyとImageValidatingPolicyです。旧verifyImages ruleは新policy kind名ではありません。
+Kyverno 1.19.1では、ClusterPolicyが非推奨であるという警告が出ます。新しい例ではpolicies.kyverno.io/v1のValidatingPolicyとImageValidatingPolicyを使用します。従来のverifyImagesルールは、新しいポリシー種別の名前ではありません。
 
-### Registryとdigestのポリシー
+### レジストリとダイジェストのポリシー
 
 ```yaml
 apiVersion: policies.kyverno.io/v1
@@ -198,9 +198,9 @@ spec:
       message: All container images must use the approved repository and a SHA-256 digest.
 ```
 
-pods/ephemeralcontainers更新を含み、通常/init/ephemeral containerを対象にします。example-orgを承認repositoryへ置換します。digest形式は内容アドレスを固定し、署名/脆弱性を検証しません。
+これはpods/ephemeralcontainersの更新を含め、通常のコンテナ、initコンテナ、ephemeralコンテナを対象にします。example-orgは承認済みのリポジトリに置き換えてください。ダイジェストの形式でコンテンツアドレスを固定できますが、署名や脆弱性の検証は行われません。
 
-### Workflow署名ポリシー
+### ワークフロー署名のポリシー
 
 ```yaml
 apiVersion: policies.kyverno.io/v1
@@ -251,15 +251,15 @@ spec:
       message: Image signature must match the approved workflow and transparency proof.
 ```
 
-matchImageReferences外は検証をskipされ得るためregistry policyも適用します。namespace例外、PolicyException権限、Webhook可用性/timeout、registry認証情報、TLS信頼を設計し、実admissionをテストします。署名policyはCRD schema確認で、実registry/Fulcio/Rekor検証の証拠ではありません。本番例は透明性確認を無効にしません。
+matchImageReferencesの範囲外にあるイメージは、イメージ検証の対象外になることがあります。そのため、レジストリポリシーも適用してください。namespaceの例外、PolicyExceptionへのアクセス、webhookの可用性/タイムアウト、レジストリ認証情報、TLSの信頼を設計したうえで、実際のAdmissionリクエストをテストしてください。署名ポリシーはCRDスキーマに照らして確認しましたが、実際のレジストリ/Fulcio/Rekor検証を行った証拠ではありません。本番環境向けの例では透明性チェックを無効にしません。
 
 <span id="connaisseur"></span>
 
-### Connaisseurという代替 — 旧署名経路
+### Connaisseurの代替案: 従来の署名経路
 
-**Connaisseur 3.13.0は既定Cosign 3 bundleを利用しません。** 旧署名tagとSimpleSigning payloadのcosign/v2検証を使います。別の互換producerを使用します。[旧方式署名スクリプト](https://github.com/Atom-oh/kubernetes-docs/blob/main/examples/security/image-security/connaisseur-sign-legacy.sh)はCosign 3.1.3で`--new-bundle-format=false --registry-referrers-mode=legacy`を明示し、透明性upload/検証を維持します。付属署名設定は旧verifierのlog形式にRekor v1を明示選択します。実承認鍵とdigestを渡します。secure-build.yamlの既定bundleとは別で、その出力を直接Connaisseurへ渡しません。legacy flagは非推奨なのでproducer/verifier協調移行を計画します。CLI optionと両source契約は確認しましたがregistry/署名統合は実行していません。
+**Connaisseur 3.13.0は、デフォルトのCosign 3 bundleを利用しません**。従来の署名タグとSimpleSigningペイロードを使うcosign/v2の検証経路を使用します。互換性のある署名生成ツールを別途使用してください。[従来の署名スクリプト](https://github.com/Atom-oh/kubernetes-docs/blob/main/examples/security/image-security/connaisseur-sign-legacy.sh)では、透明性情報のアップロード/検証を維持しつつ、Cosign 3.1.3の`--new-bundle-format=false --registry-referrers-mode=legacy`を明示的に設定しています。付属の署名設定では、従来の検証ツールのログ形式に合わせてRekor v1を明示的に選択します。実際に承認された鍵とダイジェストを指定してください。この経路はsecure-build.yamlのデフォルトのbundle形式とは別です。そのワークフローのデフォルト出力をConnaisseurに直接渡さないでください。従来のフラグは非推奨のため、署名生成側と検証側を連携して移行する計画を立ててください。CLIオプションと両方のソースコントラクトは確認しましたが、レジストリ/署名の統合は実行していません。
 
-Connaisseur 3.13.0/chart 2.13.0も選択肢です。[values例](https://github.com/Atom-oh/kubernetes-docs/blob/main/examples/security/image-security/connaisseur-values.yaml)ではvalidators/policyはapplication下、denyは明示static validatorです。同梱公開鍵は合成test keyで、実信頼鍵へ置換が必要です。
+Connaisseur 3.13.0/chart 2.13.0も選択肢の1つです。[valuesの例](https://github.com/Atom-oh/kubernetes-docs/blob/main/examples/security/image-security/connaisseur-values.yaml)では、validatorsとpolicyをapplicationの下に置き、denyを明示的に定義された静的validatorとして設定しています。同梱されている公開鍵は合成されたテスト鍵であり、実際の信頼鍵に置き換える必要があります。
 
 ```bash
 helm repo add connaisseur https://sse-secure-systems.github.io/connaisseur/charts
@@ -267,13 +267,13 @@ helm upgrade --install connaisseur connaisseur/connaisseur   --version 2.13.0 --
 kubectl label namespace production securesystemsengineering.connaisseur/webhook=validate
 ```
 
-例はnamespaced-validationのvalidateを使い、そのlabelがあるnamespaceだけ確認します。namespace label変更権限があるIDは選択を迂回できるため管理します。KyvernoとConnaisseurは代替で両方必須ではありません。Helm renderは実署名allow/denyテストを代替しません。
+この例ではnamespace単位のvalidateモードを使用し、そのラベルが付いたnamespaceだけをチェックします。namespaceラベルを変更できるidentityはこの選択を回避できるため、その権限を管理してください。KyvernoとConnaisseurは代替手段であり、両方をインストールする必要はありません。Helmによるレンダリングは、実際の署名に対する許可/拒否のテストの代わりにはなりません。
 
 <span id="sbom-software-bill-of-materials-generation"></span>
 <span id="sbom-based-vulnerability-scanning"></span>
 <span id="slsa-supply-chain-levels-for-software-artifacts"></span>
 
-## サプライチェーンセキュリティ {#supply-chain-security}
+## サプライチェーンセキュリティ
 
 ### SBOMとアテステーション
 
@@ -287,34 +287,36 @@ cosign attest --yes --type spdxjson --predicate sbom.spdx.json "$IMAGE_REF"
 cosign verify-attestation --type spdxjson   --certificate-identity 'https://github.com/example-org/example-app/.github/workflows/secure-build.yaml@refs/heads/main'   --certificate-oidc-issuer 'https://token.actions.githubusercontent.com' "$IMAGE_REF"
 ```
 
-Syft/Trivy生成コマンドは選択肢です。SBOMは検出内容の一覧で、完全性/安全性は保証しません。cosign attach sbomは非推奨で、単純添付と署名attestationは異なります。predicate内容、subject digest、署名者、検証時刻、policyを一緒に検証します。
+SyftとTrivyによる生成コマンドは、どちらか一方を使用する選択肢です。SBOMはツールが検出したものを一覧化しますが、完全性や安全性を保証するものではありません。cosign attach sbomは非推奨です。また、通常の添付は署名付きアテステーションとは異なります。predicateの内容、subjectダイジェスト、署名者、検証時刻、ポリシーをまとめて検証してください。
 
-### SLSA来歴情報
+SBOMツールが読み取るパッケージレコードがイメージのどこにあるか、エントリーが欠落する理由、リストを実行中のPodに関連付ける方法については、[コンテナイメージ内のパッケージリストの原則](./19-image-package-records.md)を参照してください。
 
-来歴はbuild入力、builder、成果物の関係を記録します。生成action実行だけでSLSA Build Level 3は満たされません。関連分離、来歴偽造耐性、source policy要件を別評価します。
+### SLSA provenance
 
-既存slsa-github-generator再利用workflowでは対応toolchainとcaller要件を確認します。下の新workflowは現actions/attestを使います。attest-build-provenance v4はwrapperで、新実装はactions/attestが案内されています。public/private repositoryのGitHub planとSigstore trust rootの違いを確認します。
+provenanceは、ビルド入力、ビルダー、成果物の間の関係を記録します。生成actionを呼び出しただけで、SLSA Build Level 3を満たすことにはなりません。関連する分離、provenanceの偽造耐性、ソースポリシーの要件を個別に評価してください。
+
+既存のslsa-github-generator再利用可能ワークフローについては、サポート対象のツールチェーンと呼び出し元の要件を確認してください。以下の新しいワークフローでは、現在のactions/attestを使用しています。attest-build-provenanceのバージョン4はラッパーであり、新規実装にはactions/attestが案内されています。公開リポジトリと非公開リポジトリでは、GitHubプランとSigstoreの信頼ルートが異なるため、その違いを確認してください。
 
 <span id="image-type-comparison"></span>
 <span id="using-distroless-images"></span>
 <span id="using-chainguard-images"></span>
 <span id="alpine-security-hardening"></span>
 
-## ベースイメージ選択 {#base-image-selection}
+## ベースイメージの選択
 
-| イメージ | 特性 | 確認 |
+| イメージ | 特徴 | 確認事項 |
 |---|---|---|
-| Distroless | 標準runtimeはshell/package managerなし | debug版、library、アプリ依存は異なる |
-| Alpine | 小さなmuslベース配布 | glibc互換性、保守寿命、実digest |
-| Chainguard | 最小runtimeとdev版が別 | runtimeにshell/pipがあると思わない |
-| Ubuntu/Debian | 広いpackage/tool選択 | サイズだけで脆弱性数は決まらない |
-| Scratch | 空のbase | コピーbinary、CAファイル、アプリ依存に脆弱性が残り得る |
+| Distroless | 標準ランタイムにはシェル/パッケージマネージャーが含まれない | デバッグ用バリアント、ライブラリ、アプリの依存関係は異なる |
+| Alpine | muslベースの小型ディストリビューション | glibcとの互換性、メンテナンス期間、実際のダイジェスト |
+| Chainguard | ランタイム用と開発用で異なる最小構成のバリアント | ランタイムイメージにシェル/pipが含まれると思い込まない |
+| Ubuntu/Debian | パッケージ/ツールの選択肢が幅広い | サイズだけで脆弱性の件数は決まらない |
+| Scratch | 空のベースイメージ | コピーしたバイナリ、CAファイル、アプリの依存関係にも脆弱性が含まれることがある |
 
-旧Go 1.22/Alpine 3.19例を現在の対応基準と誤解しないでください。更新時は保守、OS EOL、CPU ABI、digest、scan結果を確認します。Distrolessにはbuild段階からbinaryを渡し、Chainguard Pythonはdevで依存/venvを準備してruntimeへコピーします。本文ではDockerfile buildや脆弱性数比較を実行していません。
+古いGo 1.22/Alpine 3.19の例を、現在サポートされている基準と取り違えないでください。更新時には、メンテナンス状況、OSのEOL、CPU ABI、ダイジェスト、スキャン結果を確認してください。Distrolessにはビルドステージからバイナリをコピーします。Chainguard Pythonのパターンに従い、開発ステージで依存関係/venvを準備してから、ランタイムへコピーしてください。このドキュメントではDockerfileのビルドや脆弱性件数の比較は実行していません。
 
 ### 最小ベースイメージのビルド例
 
-[完全build context](https://github.com/Atom-oh/kubernetes-docs/tree/main/examples/security/image-security/base-images)は固定メッセージを出すGo/Pythonと3 Dockerfileです。1つ選んでパターンを比較します。web server例ではありません。base-index digestとamd64/arm64提供は確認し、container build/runtimeは実行していません。
+[完全なビルドコンテキスト](https://github.com/Atom-oh/kubernetes-docs/tree/main/examples/security/image-security/base-images)には、固定メッセージを出力するGo/Pythonプログラムと3つのDockerfileが含まれています。パターンを比較するにはDockerfileを選択してください。これらはWebサーバーの例ではありません。ベースインデックスのダイジェストとamd64/arm64の利用可否は確認しましたが、コンテナのビルド/ランタイムは実行していません。
 
 **Dockerfile.distroless**
 
@@ -355,34 +357,34 @@ USER 10001:10001
 ENTRYPOINT ["python3", "/app/app.py"]
 ```
 
-アプリはGo 1.27.1/Python 3.12で直接実行し、全3 DockerfileがHIGH/CRITICAL設定確認を通過しました。このfixtureのPython requirementsは空です。実依存追加にはlock/hash、builder/runtime ABI確認、脆弱性scanが必要です。Alpine apk repositoryとbase digest更新は別管理します。
+アプリはGo 1.27.1とPython 3.12で直接実行し、3つのDockerfileすべてがHIGH/CRITICALの設定チェックに合格しました。このフィクスチャではPythonのrequirementsは空です。実際の依存関係を追加する場合は、ロック/ハッシュ、ビルダー/ランタイムのABIチェック、脆弱性スキャンが必要です。Alpineのapkリポジトリ管理とベースダイジェストの更新は、別途行ってください。
 
 <span id="using-private-registries"></span>
 <span id="image-pull-policies"></span>
 <span id="immutable-tag-policy-kyverno"></span>
 
-## イメージregistryのベストプラクティス {#image-registry-best-practices}
+## イメージレジストリのベストプラクティス
 
-- private imageは承認pull IDが必要。ECR kubelet/node/Fargate実行roleはアプリPod Identityと異なる。
-- 外部registryは有効なkubernetes.io/dockerconfigjson SecretとServiceAccount imagePullSecretsを使える。Base64は暗号化ではない。
-- imagePullPolicy:Alwaysはregistry参照確認で、署名検証ではない。digest固定、admission検証、scan gateを別設定。
-- latest禁止だけでは省略tagやinit/ephemeralを見逃し得る。上のregistry/digest policyで範囲をテスト。
-- 意図的public imageの匿名pullは本質的脆弱性ではない。機密性、push権限、来歴、rate limit、licenseを分ける。
-- 保持/GCで使用中digestや必要署名/attestation referrerを消さないようにし、復旧をテスト。
+- プライベートイメージには、承認済みのプル用identityが必要です。ECRのkubelet/node/Fargate実行ロールは、アプリケーションのPod Identityとは異なります。
+- 外部レジストリには、有効なkubernetes.io/dockerconfigjson SecretとServiceAccountのimagePullSecretsを使用できます。Base64は暗号化ではありません。
+- imagePullPolicy:Alwaysが制御するのはレジストリ参照の確認であり、署名の検証ではありません。ダイジェストの固定、Admission検証、スキャンゲートを別途設定してください。
+- latestだけを禁止するパターンでは、省略されたタグやinit/ephemeralイメージを見逃す場合があります。上記のレジストリ/ダイジェストポリシーを使って対象範囲をテストしてください。
+- 意図的に公開されているイメージを匿名でプルできること自体は、必ずしも脆弱性ではありません。機密性、プッシュ権限、provenance、レート制限、ライセンス要件はそれぞれ分けて検討してください。
+- 保持/ガベージコレクションによって、稼働中のダイジェストや必要な署名/アテステーションのreferrerが削除されないようにしてください。復旧もテストしてください。
 
 <span id="complete-image-security-pipeline"></span>
 
+<span id="cicd-pipeline-integration"></span>
 
+## CI/CDパイプラインへの統合
 
-## CI/CDパイプライン統合 {#cicd-pipeline-integration}
+アプリケーションリポジトリの.github/workflows/secure-build.yamlに配置する前に、[ワークフローファイル全体](https://github.com/Atom-oh/kubernetes-docs/blob/main/examples/security/image-security/secure-build.yaml)を確認してください。実際のDockerfileとビルドコンテキストが前提条件です。このワークフローが意図する特性は次のとおりです。
 
-アプリrepositoryの.github/workflows/secure-build.yamlへ置く前に[完全workflow](https://github.com/Atom-oh/kubernetes-docs/blob/main/examples/security/image-security/secure-build.yaml)を確認します。実Dockerfileとcontextが前提です。意図する特性:
-
-1. PR scanはregistry公開/OIDC署名なしのread-only job。
-2. main-push release jobは1度だけbuildし、そのlocal imageをscan。
-3. 再buildせずpushしRepoDigestを取得。
-4. 署名、検証、SBOM attestation、来歴に同じdigestを使用。
-5. Actionはreview済みcommit SHA固定。別artifact-storage記録は無効。
+1. PRのスキャンでは読み取り専用のJobを使い、レジストリへの公開/OIDC署名は行いません。
+2. mainへのpush時のリリースJobでは、一度だけビルドして、そのローカルイメージをスキャンします。
+3. 再ビルドせずにプッシュし、RepoDigestを取得します。
+4. 署名、検証、SBOMアテステーション、provenanceには同じダイジェストを使います。
+5. actionはレビュー済みのコミットSHAに固定し、個別の成果物ストレージレコードは無効にします。
 
 ```yaml
 name: Secure Image Build
@@ -507,33 +509,33 @@ jobs:
           create-storage-record: false
 ```
 
-GHCR package権限、Actions OIDC、attestation plan対応、networkを設定します。YAML/action入力とshell構文は確認しましたがGitHub runnerのbuild/push/sign/attestは実行していません。SBOM/署名失敗を無視したり空digestを渡したりしません。SARIF追加時はfork PRのsecurity-events権限とscan失敗後の結果保持を別対応します。
+GHCRパッケージの権限、Actions OIDC、アテステーションのプラン対応、ネットワークアクセスを設定してください。ワークフローのYAML/action入力値とシェル構文は確認しましたが、GitHub Runnerでのビルド/プッシュ/署名/アテステーションのワークフローは実行していません。SBOM/署名の失敗を無視したり、空のダイジェストを後続に渡したりしないでください。SARIFアップロードを追加する場合は、forkからのPRでのsecurity-events権限と、スキャン失敗後の結果保持を別途考慮してください。
 
-## 実施した確認と限界
+## 実施したチェックと制限事項
 
-- Trivy 0.76.0: 合成secret 2ケースとDockerfile非root確認2件。実CVE DB/remote image scanなし。
-- Cosign 3.1.3: 合成local key/blobの正常/改変検証。private fixtureで透明性を省略しても本番registry/OIDC検証の証拠ではない。
-- Kyverno 1.19.1: init/ephemeralを含むCEL registry/digest 6ケースと固定CRD schema 2つ。実admission/network署名検証なし。
-- Trivy Operator/Connaisseur render、合成ECR API-model/JMESPath fixture、CloudFormation lint、actionlintを実行。AWS resource、通知、registry pushは実行していない。
+- Trivy 0.76: 合成したシークレットのケース2件と、Dockerfileの非rootチェック2件。実際のCVEデータベースやリモートイメージのスキャンは行っていません。
+- Cosign 3.1.3: 合成したローカル鍵/blobを使った有効な検証と改ざん検証。この非公開フィクスチャで透明性を省略したことは、本番環境のレジストリ/OIDC検証を示すものではありません。
+- Kyverno 1.19.1: init/ephemeralコンテナを含むCELのレジストリ/ダイジェストオブジェクトのケース6件と、固定されたCRDスキーマ2件。実際のAdmissionやネットワーク経由の署名検証は行っていません。
+- Trivy Operator/ConnaisseurのHelmレンダリング、合成したECR APIモデル/JMESPathフィクスチャ、CloudFormationのlint、actionlintを実行しました。AWSリソース、通知、レジストリへのプッシュは実行していません。
 
 <span id="summary"></span>
 <span id="recommendations"></span>
 
 ## 参考資料
 
-- [Trivyリリース](https://github.com/aquasecurity/trivy/releases/tag/v0.76.0)
-- [Trivyドキュメント](https://aquasecurity.github.io/trivy/)
-- [Trivy Operatorチャート](https://github.com/aquasecurity/trivy-operator/tree/v0.35.0/deploy/helm)
+- [Trivyのリリース](https://github.com/aquasecurity/trivy/releases/tag/v0.76.0)
+- [Trivyのドキュメント](https://aquasecurity.github.io/trivy/)
+- [Trivy OperatorのChart](https://github.com/aquasecurity/trivy-operator/tree/v0.37.0/deploy/helm)
 - [ECRスキャン](https://docs.aws.amazon.com/AmazonECR/latest/userguide/image-scanning.html)
-- [Inspectorイベントschema](https://docs.aws.amazon.com/inspector/latest/user/eventbridge-integration.html)
-- [EventBridge target認可](https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-use-resource-based.html)
-- [SNS KMS互換性](https://docs.aws.amazon.com/sns/latest/dg/sns-key-management.html)
+- [Inspectorのイベントスキーマ](https://docs.aws.amazon.com/inspector/latest/user/eventbridge-integration.html)
+- [EventBridgeターゲットの認可](https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-use-resource-based.html)
+- [SNSとKMSの互換性](https://docs.aws.amazon.com/sns/latest/dg/sns-key-management.html)
 - [Cosign 3.1.3](https://github.com/sigstore/cosign/releases/tag/v3.1.3)
-- [Sigstore検証](https://docs.sigstore.dev/cosign/verifying/verify/)
-- [Kyverno CEL移行](https://kyverno.io/docs/guides/migration-to-cel/)
+- [Sigstoreによる検証](https://docs.sigstore.dev/cosign/verifying/verify/)
+- [Kyverno CELへの移行](https://kyverno.io/docs/guides/migration-to-cel/)
 - [Kyverno ImageValidatingPolicy](https://kyverno.io/docs/policy-types/image-validating-policy/)
-- [Connaisseur名前空間検証](https://github.com/sse-secure-systems/connaisseur/blob/v3.13.0/docs/features/namespaced_validation.md)
-- [SLSA要件](https://slsa.dev/spec/v1.2/build-requirements)
-- [GitHub attest action](https://github.com/actions/attest/tree/v4.2.2)
+- [Connaisseurのnamespace単位の検証](https://github.com/sse-secure-systems/connaisseur/blob/v3.13.0/docs/features/namespaced_validation.md)
+- [SLSAの要件](https://slsa.dev/spec/v1.2/build-requirements)
+- [GitHubのattest action](https://github.com/actions/attest/tree/v4.2.2)
 - [Distroless](https://github.com/GoogleContainerTools/distroless)
 - [Chainguard Python](https://images.chainguard.dev/directory/image/python/overview)
