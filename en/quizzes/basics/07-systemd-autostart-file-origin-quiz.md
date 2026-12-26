@@ -176,7 +176,7 @@ The first word of `ExecStart` is only the program that reads the script. You hav
    | `/etc/systemd/system/sync-x.service` | Present, running | Absent |
    | `agent-y` container | Running | Running |
 
-   - A) The configuration that starts `agent-y` is not on the old node's disk.
+   - A) The configuration that starts `agent-y` also exists outside the old node's disk.
    - B) The replacement has not finished, so the old node's container moved over to the new one.
    - C) `agent-y` is a systemd unit too, so look in `/etc/systemd/system` on the new node.
    - D) Both are solved. `agent-y` will disappear soon.
@@ -184,7 +184,7 @@ The first word of `ExecStart` is only the program that reads the script. You hav
 <details>
 <summary>Show Answer</summary>
 
-**Answer: A) The configuration that starts `agent-y` is not on the old node's disk.**
+**Answer: A) The configuration that starts `agent-y` also exists outside the old node's disk.**
 
 **Explanation:**
 A replacement removes whatever was only on the node's disk, such as `sync-x`. A DaemonSet in the cluster's API server creates a Pod on the new node too. Find it with `kubectl get daemonsets -A`. User data or the AMI can also start a container, so look there if the cluster has no answer. The disappearance of `sync-x` is not the end either. If you do not know how it got in, it can come back.

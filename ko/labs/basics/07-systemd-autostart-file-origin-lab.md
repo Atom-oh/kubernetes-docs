@@ -37,7 +37,7 @@ macOS와 Windows의 Docker Desktop에서는 실행해 보지 않았습니다.
 
 ## 단계 0: 준비
 
-제어 노드 하나와 작업 노드 하나로 된 클러스터를 만듭니다. 바꾸는 것은 작업 노드뿐입니다.
+컨트롤 플레인 노드 하나와 워커 노드 하나로 된 클러스터를 만듭니다. 바꾸는 것은 워커 노드뿐입니다.
 
 ```bash
 LAB_DIR=$(mktemp -d "${TMPDIR:-/tmp}/autostart-lab.XXXXXX")
@@ -509,7 +509,7 @@ lab-agent-rfkbt   1/1     Running   0          3s    10.244.1.2   autostart-lab-
 
 이 컨테이너의 PID 1은 systemd가 아니라 `sleep`입니다. 노드에서와 같은 방법으로는 이 Pod를 누가 시작했는지 알 수 없습니다. 시작하게 한 설정은 노드의 파일이 아니라 클러스터의 DaemonSet입니다.
 
-이제 작업 노드를 통째로 버리고 같은 이미지로 새 노드를 만들어 클러스터에 붙입니다. 실제 클러스터에서는 노드 그룹이나 오토스케일러가 하는 일입니다. `docker run`의 옵션은 kind가 노드를 만들 때 쓰는 것을 따랐습니다. kind의 공식 기능은 아니어서 다른 버전에서는 안 될 수 있습니다.
+이제 워커 노드를 통째로 버리고 같은 이미지로 새 노드를 만들어 클러스터에 붙입니다. 실제 클러스터에서는 노드 그룹이나 오토스케일러가 하는 일입니다. `docker run`의 옵션은 kind가 노드를 만들 때 쓰는 것을 따랐습니다. kind의 공식 기능은 아니어서 다른 버전에서는 안 될 수 있습니다.
 
 ```bash
 kubectl delete node "$WORKER"
@@ -530,7 +530,7 @@ kubectl wait --for=condition=Ready "node/$WORKER" --timeout=120s
 kubectl rollout status daemonset/lab-agent --timeout=120s
 ```
 
-예상 출력의 끝부분입니다.
+예상 출력에서 확인할 줄만 옮겼습니다.
 
 ```text
 node/autostart-lab-worker2 condition met

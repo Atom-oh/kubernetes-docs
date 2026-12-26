@@ -13,7 +13,7 @@ Behind every program that starts by itself there is a **configuration file** som
 |---|---|---|
 | Services and `systemctl` | Background programs managed by systemd, and the command that queries and controls systemd | [Linux Basics](./01-linux-basics.md#systemd-and-service-management) |
 | Boot | How control passes to systemd after the kernel is loaded into memory | [Principles of Installed and Running Kernels](../kernel/06-installed-vs-running-kernel.md#_1-the-kernel-is-read-into-memory-at-boot) |
-| Package | A unit of installation that bundles programs and configuration files. `dpkg` keeps the records on Debian-based systems and `rpm` on Amazon Linux 2023 | |
+| Package | A unit of installation that bundles programs and configuration files. `dpkg` keeps the records on Debian-based systems and `rpm` on Amazon Linux 2023 | [Linux Basics](./01-linux-basics.md#package-management) |
 
 ## 1. Everything starts from PID 1
 
@@ -69,7 +69,7 @@ At boot, systemd activates a goal named `default.target`. It starts the units th
 systemd (PID 1) → default.target → multi-user.target → a link in multi-user.target.wants/ → your service
 ```
 
-`systemctl enable` reads the `[Install]` section of the unit creates links, usually in a `.wants/` directory, and makes systemd reload its configuration. It does not start the unit now. In contrast, `start` runs the unit now and creates no link.
+`systemctl enable` reads the `[Install]` section of the unit, creates links, usually in a `.wants/` directory, and makes systemd reload its configuration. It does not start the unit now. In contrast, `start` runs the unit now and creates no link.
 
 | Command | Runs now | Runs at the next boot |
 |---|---|---|
@@ -87,13 +87,13 @@ A **timer** is a unit that holds only the "when". When the time comes, it starts
 name.timer (when) → name.service (what) → executable
 ```
 
-**cron** is the older method. The cron program reads its own configuration files and runs each command when it is due. It reads `/etc/crontab`, `/etc/cron.d/`, and a directory of per-user files (`/var/spool/cron/crontabs/` on Debian, [cron(8)](https://manpages.debian.org/trixie/cron/cron.8.en.html)). Scripts placed in `/etc/cron.hourly`, `cron.daily`, `cron.weekly` and `cron.monthly` also run at those intervals.
+**cron** is the older method. The cron program reads its own configuration files and runs each command when it is due. It reads `/etc/crontab`, `/etc/cron.d/`, and a directory of per-user files (`/var/spool/cron/crontabs/` on Debian, `/var/spool/cron/` on Amazon Linux 2023, [cron(8)](https://manpages.debian.org/trixie/cron/cron.8.en.html)). Scripts placed in `/etc/cron.hourly`, `cron.daily`, `cron.weekly` and `cron.monthly` also run at those intervals.
 
 There is a reason to look at the two separately. systemd knows only **one service called cron**. The jobs inside cron are not units, so they do not appear in `systemctl` lists. Even if every file of the cron service is an unmodified package file, you still have to check what someone put in those directories.
 
 ## 5. User units and linger
 
-You do not have to be an administrator to set up autostart. Users can put units in `~/.config/systemd/user/` in their own home directory (an administrator can provide units for all users in `/etc/systemd/user`), and a separate systemd instance for that user reads them ([user@.service(5)](https://www.freedesktop.org/software/systemd/man/latest/user@.service.html)).
+You do not have to be an administrator to set up autostart. Users can put units in `~/.config/systemd/user/` in their own home directory (an administrator can provide units for all users in `/etc/systemd/user`, [systemd.unit(5)](https://www.freedesktop.org/software/systemd/man/latest/systemd.unit.html)), and a separate systemd instance for that user reads them ([user@.service(5)](https://www.freedesktop.org/software/systemd/man/latest/user@.service.html)).
 
 Normally these start when the user **logs in** and stop when the user's last login ends. **Linger** changes that. With it enabled, the user's systemd instance starts at boot and stays after logout ([loginctl(1)](https://www.freedesktop.org/software/systemd/man/latest/loginctl.html)).
 
@@ -160,7 +160,7 @@ The two parts can come from different places. If you ask about one, you miss the
 The fourth and fifth rows of the figure get the same answer. The package records **cannot tell** the normal kubelet from a file someone added a moment ago. "Not in a package" is not a verdict but a list of things to ask about. Many normal files are outside packages.
 
 - Programs copied in directly when the node image (AMI) was built
-- Services that cloud-init or user data created at first boot
+- Services created at first boot by user data (a script passed to a server when it is launched) or by cloud-init, the program that runs it
 - Programs that a deployment tool or an administrator installed in `/usr/local`
 - Units in `/run/systemd/generator`, which systemd creates at every boot
 
@@ -211,7 +211,7 @@ If you find an unfamiliar container on a node, first see who created its Pod.
 kubectl get pod <pod> -n <namespace> -o jsonpath='{.metadata.ownerReferences[*].kind}'
 ```
 
-For `DaemonSet` or `ReplicaSet`, look at the cluster's configuration. `Node` means a static Pod, so look at the manifest directory on that node. If it is not a Pod at all, it may have been started directly with Docker or containerd, so go back to the node's units and scripts.
+For `DaemonSet` or `ReplicaSet`, look at the cluster's configuration. `Node` means a static Pod, so look at the manifest directory on that node. Empty output means someone created the Pod directly. If it is not a Pod at all, it may have been started directly with Docker or containerd, so go back to the node's units and scripts.
 
 Watching the **behavior** of running processes is a job for other tools, covered in [Runtime Security](../security/08-runtime-security.md). The list of what is configured to start by itself is needed separately from that monitoring.
 
@@ -228,7 +228,7 @@ This is the order for following one unfamiliar program to the end.
 | 5 | Who put the files from 3 and 4 there, and are they unchanged? | For each file, the owner (`-S`, `-qf`) and the content (`-V`) |
 | 6 | If it is not in a package, where did it come from? | The image, user data, deployment records, the person in charge |
 
-If step 1 leads to `cron` instead of the service itself, go to cron's configuration. If it is under `user@….service`, go to that user's home directory. If it is a container, go to [whatever created its Pod](#why-a-daemonset-comes-back-after-a-node-is-replaced).
+If step 1 leads to the cron service instead of the program's own service, go to cron's configuration. On Amazon Linux 2023, a cron job can also appear as `session-<number>.scope`. That name is used for programs run by someone who logged in too, so check cron's configuration before concluding that a person ran it. If it is under `user@….service`, go to that user's home directory. If it is a container, go to [whatever created its Pod](#why-a-daemonset-comes-back-after-a-node-is-replaced).
 
 These steps do not find everything. There are more autostart locations that this document does not cover: `rc.local`, cloud-init `per-boot` scripts that run at every boot, `at` jobs, shell startup files (`/etc/profile.d`, `.bashrc`), udev rules and others. If you trace a `per-boot` script backwards, for example, you arrive at cloud-init, a normal service from a package. **Even when the unit is normal, look at the directories its program reads.** The [blog post](https://blog.atomai.click/unpackaged-autostart-services/#check) (in Korean) has a script that checks many locations at once, and describes its limits.
 

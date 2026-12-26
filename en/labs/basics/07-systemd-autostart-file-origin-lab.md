@@ -530,7 +530,7 @@ kubectl wait --for=condition=Ready "node/$WORKER" --timeout=120s
 kubectl rollout status daemonset/lab-agent --timeout=120s
 ```
 
-This is the end of the expected output.
+These are the lines to check in the expected output.
 
 ```text
 node/autostart-lab-worker2 condition met
