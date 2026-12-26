@@ -1,8 +1,8 @@
 # systemd Autostart and File Origin Lab
 
-> **Difficulty**: Beginner (step 6 is intermediate)
-> **Estimated Time**: 25 minutes, plus the first image downloads
-> **Verified With**: Docker Engine 25.0.16, kind v0.33.0 (Kubernetes v1.37.0, Debian 13, systemd 257, dpkg 1.22.22), an Amazon Linux 2023 container (rpm 4.16), kubectl v1.36.2, Linux arm64
+> **Difficulty**: Beginner (step 6 is intermediate)\
+> **Estimated Time**: 25 minutes, plus the first image downloads\
+> **Verified With**: Docker Engine 25.0.16, kind v0.33.0 (Kubernetes v1.37.0, Debian 13, systemd 257, dpkg 1.22.22), an Amazon Linux 2023 container (rpm 4.16), kubectl v1.36.2, Linux arm64\
 > **Last Updated**: December 26, 2026
 
 ## Learning Objectives
@@ -56,6 +56,16 @@ kubectl wait --for=condition=Ready node --all --timeout=120s
 
 # Run a command inside the worker node, never on your own computer.
 node() { docker exec "$WORKER" "$@"; }
+
+# Wait up to 60 seconds for a service in the worker node to become active.
+wait_active() {
+  for _ in $(seq 60); do
+    node systemctl is-active --quiet "$1" 2>/dev/null && return 0
+    sleep 1
+  done
+  echo "$1 is not active. Check: docker logs $WORKER" >&2
+  return 1
+}
 ```
 
 Continue when the last two lines look like this.
@@ -71,19 +81,21 @@ Look at the first program that ran on the node and at what is scheduled to run l
 
 ```bash
 node ps -p 1 -o pid,args
+node realpath /sbin/init
 node systemctl list-timers --all --no-pager
 ```
 
 ```text
     PID COMMAND
       1 /sbin/init
+/usr/lib/systemd/systemd
 NEXT                         LEFT LAST PASSED UNIT                         ACTIVATES
-Sat 2026-12-26 05:52:02 UTC 14min -         - systemd-tmpfiles-clean.timer systemd-tmpfiles-clean.service
+Sat 2026-12-26 06:17:51 UTC 14min -         - systemd-tmpfiles-clean.timer systemd-tmpfiles-clean.service
 
 1 timers listed.
 ```
 
-PID 1 is `/sbin/init`. In this image `/sbin/init` is a link to systemd. When its time comes, the timer `systemd-tmpfiles-clean.timer` starts the service of the same name (`ACTIVATES`).
+PID 1 is `/sbin/init`, and resolving the link shows that the real file is systemd. When its time comes, the timer `systemd-tmpfiles-clean.timer` starts the service of the same name (`ACTIVATES`).
 
 Now ask which files make up a unit.
 
@@ -118,7 +130,28 @@ ExecStart: /usr/bin/kubelet $KUBELET_KUBECONFIG_ARGS $KUBELET_CONFIG_ARGS $KUBEL
 
 - `FragmentPath` is the unit file systemd actually read. The cleanup units are in `/usr/lib`, and the kubelet unit is in `/etc`.
 - `DropInPaths` lists the configuration fragments added to it. The kubelet has two.
-- The `Exec…` lines are the commands it runs. Before its main program, the kubelet unit also runs another script through `/bin/sh`. Those lines are written in a drop-in, not in the unit file.
+- The `Exec…` lines are the commands it runs. Before its main program, the kubelet unit also runs another script through `/bin/sh`.
+
+For a program written without a path, such as `systemd-tmpfiles`, get the full path. Then see which file each `Exec…` line of the kubelet is written in.
+
+```bash
+node sh -c 'command -v systemd-tmpfiles'
+node systemctl cat kubelet.service --no-pager | grep -E '^# /|^Exec'
+```
+
+```text
+/usr/bin/systemd-tmpfiles
+# /etc/systemd/system/kubelet.service
+ExecStart=/usr/bin/kubelet
+# /etc/systemd/system/kubelet.service.d/10-kubeadm.conf
+ExecStart=
+ExecStart=/usr/bin/kubelet $KUBELET_KUBECONFIG_ARGS $KUBELET_CONFIG_ARGS $KUBELET_KUBEADM_ARGS $KUBELET_EXTRA_ARGS
+# /etc/systemd/system/kubelet.service.d/11-kind.conf
+ExecStartPre=/bin/sh -euc "if [ -f /sys/fs/cgroup/cgroup.controllers ]; then /kind/bin/create-kubelet-cgroup-v2.sh; fi"
+ExecStartPre=/bin/sh -euc "if [ ! -f /sys/fs/cgroup/cgroup.controllers ] && [ ! -d /sys/fs/cgroup/systemd/kubelet ]; then mkdir -p /sys/fs/cgroup/systemd/kubelet; fi"
+```
+
+The lines that start with `#` are file paths. `10-kubeadm.conf` cleared the unit file's command with an empty `ExecStart=` and wrote a new one, and `11-kind.conf` added the scripts that run first. Reading only the unit file would have told you neither.
 
 ## Step 2: Which Package Put It There?
 
@@ -195,10 +228,10 @@ disabled
 total 0
 lrwxrwxrwx. 1 root root 38 Aug 20 11:30 containerd.service -> /etc/systemd/system/containerd.service
 lrwxrwxrwx. 1 root root 35 Aug 20 11:30 kubelet.service -> /etc/systemd/system/kubelet.service
-lrwxrwxrwx. 1 root root 37 Dec 26 05:37 lab-clock.service -> /etc/systemd/system/lab-clock.service
+lrwxrwxrwx. 1 root root 37 Dec 26 06:03 lab-clock.service -> /etc/systemd/system/lab-clock.service
 lrwxrwxrwx. 1 root root 44 Aug 20 11:30 undo-mount-hacks.service -> /etc/systemd/system/undo-mount-hacks.service
-2026-12-26T05:37:35Z started by lab-clock
-2026-12-26T05:37:35Z started by lab-manual
+2026-12-26T06:03:25Z started by lab-clock
+2026-12-26T06:03:25Z started by lab-manual
 ```
 
 Both are running now, but only `lab-clock` got a link in the `multi-user.target.wants` directory. Creating that link is what `enable` did.
@@ -212,31 +245,80 @@ boot_info() {
 }
 boot_info
 docker restart "$WORKER"
-until node systemctl is-active lab-clock.service 2>/dev/null; do sleep 1; done
+wait_active lab-clock.service
 boot_info
 node systemctl is-active lab-clock.service lab-manual.service
 node cat /var/log/lab-clock.log
 ```
 
 ```text
-PID 1 started: Sat Dec 26 05:37:01 2026
+PID 1 started: Sat Dec 26 06:02:50 2026
 boot_id:       11111111-2222-4333-8444-555555555555
 autostart-lab-worker
-active
-PID 1 started: Sat Dec 26 05:37:36 2026
+PID 1 started: Sat Dec 26 06:03:26 2026
 boot_id:       11111111-2222-4333-8444-555555555555
 active
 inactive
-2026-12-26T05:37:35Z started by lab-clock
-2026-12-26T05:37:35Z started by lab-manual
-2026-12-26T05:37:37Z started by lab-clock
+2026-12-26T06:03:25Z started by lab-clock
+2026-12-26T06:03:25Z started by lab-manual
+2026-12-26T06:03:27Z started by lab-clock
 ```
 
 Only `lab-clock` ran again. The third line of the log is the evidence. The files of `lab-manual` are still there, but no link calls it, so it is `inactive`.
 
+### Trace back from a running program
+
+So far you already knew the service name. In practice you first see an **unfamiliar program**. Suppose the process list shows `sleep infinity`. What started it? Give `systemctl status` a PID and it tells you which unit the process belongs to.
+
+```bash
+node ps -eo pid,args | grep '[s]leep infinity'
+PID=$(node ps -eo pid,args | awk '/[s]leep infinity/ {print $1; exit}')
+node systemctl status "$PID" --no-pager --lines=0
+echo ---
+node systemctl list-dependencies --reverse --no-pager lab-clock.service
+echo ---
+node systemctl cat lab-clock.service --no-pager
+```
+
+Values such as the PID and memory differ on every run.
+
+```text
+    132 sleep infinity
+● lab-clock.service - Lab: record the start time (lab-clock)
+     Loaded: loaded (/etc/systemd/system/lab-clock.service; enabled; preset: enabled)
+     Active: active (running) since Sat 2026-12-26 06:03:27 UTC; 1s ago
+ Invocation: c7df612c4fc04816b98957059fa2c28f
+   Main PID: 132 (sleep)
+      Tasks: 1 (limit: 22769)
+     Memory: 176K (peak: 1.7M)
+        CPU: 6ms
+     CGroup: /system.slice/lab-clock.service
+             └─132 sleep infinity
+---
+lab-clock.service
+● └─multi-user.target
+●   └─graphical.target
+---
+# /etc/systemd/system/lab-clock.service
+[Unit]
+Description=Lab: record the start time (lab-clock)
+
+[Service]
+ExecStart=/usr/local/bin/lab-clock lab-clock
+
+[Install]
+WantedBy=multi-user.target
+```
+
+1. The process is called `sleep`, but the unit is `lab-clock.service`. The script replaced itself with `exec sleep` at the end, so the name alone does not tell you.
+2. What calls this unit is `multi-user.target`, a goal activated at boot.
+3. Reading the unit file shows that the real executable is `/usr/local/bin/lab-clock`.
+
+You have found both the configuration file and the executable. In step 4 you ask where these two files came from.
+
 ### Restarting a container is not rebooting a server
 
-In the output above, the start time of PID 1 changed but **`boot_id` did not**. Restarting the container runs systemd from the beginning, but the kernel does not start again.
+In the output right after the restart, the start time of PID 1 changed but **`boot_id` did not**. Restarting the container runs systemd from the beginning, but the kernel does not start again.
 
 | | Restarting the node container | Rebooting a server |
 |---|---|---|
@@ -301,7 +383,7 @@ exit code: 0
 ```
 
 - The last `0` is the number of lines that mention `lab-clock`. **Newly added files do not appear in the check at all.**
-- The 5,446 `missing` lines are manuals, translations and similar files that this image leaves out to save space. They are normal.
+- The 5,446 `missing` lines are manuals, translations and similar files that this image leaves out to save space. They are normal for this image, so later steps filter them out. On an ordinary server, `missing` means a file that should be there is gone, so look into it instead of filtering it.
 - The `5` on `journald.conf` means the fingerprint of its content differs from the record, and `c` marks a configuration file. kind edited it when building the image, so this is normal too.
 - There are differences, yet the **exit code is 0**. Do not rely on the exit code of `dpkg -V` in scripts.
 
@@ -359,7 +441,7 @@ DropInPaths=/etc/systemd/system/systemd-tmpfiles-clean.service.d/lab.conf
 ExecStart: systemd-tmpfiles --clean
 ExecStartPost: /bin/sh -c echo "$(date -u +%FT%TZ) started by drop-in" >> /var/log/lab-clock.log
 ---
-2026-12-26T05:37:40Z started by drop-in
+2026-12-26T06:03:30Z started by drop-in
 ??5?????? c /etc/systemd/journald.conf
 ??5??????   /usr/bin/systemd-tmpfiles
 ??5??????   /usr/lib/systemd/system/systemd-tmpfiles-clean.service
@@ -422,7 +504,7 @@ daemon set "lab-agent" successfully rolled out
 PID 1: sleep
 no systemctl
 NAME              READY   STATUS    RESTARTS   AGE   IP           NODE                   NOMINATED NODE   READINESS GATES
-lab-agent-r2rjt   1/1     Running   0          4s    10.244.1.2   autostart-lab-worker   <none>           <none>
+lab-agent-rfkbt   1/1     Running   0          3s    10.244.1.2   autostart-lab-worker   <none>           <none>
 ```
 
 PID 1 of this container is `sleep`, not systemd. The method you used on the node cannot tell you who started this Pod. The configuration that started it is not a file on the node but the DaemonSet in the cluster.
@@ -439,7 +521,7 @@ docker run -d --name "$WORKER" --hostname "$WORKER" \
   --privileged --security-opt seccomp=unconfined --security-opt apparmor=unconfined \
   --cgroupns=private --network kind --tmpfs /tmp --tmpfs /run --volume /var \
   --volume /lib/modules:/lib/modules:ro "$NODE_IMAGE"
-until node systemctl is-active containerd.service 2>/dev/null; do sleep 1; done
+wait_active containerd.service
 
 JOIN=$(docker exec autostart-lab-control-plane kubeadm token create --print-join-command)
 node $JOIN --ignore-preflight-errors=all > "$LAB_DIR/join.log" 2>&1
@@ -466,7 +548,7 @@ node systemctl is-active kubelet.service
 
 ```text
 NAME              READY   STATUS    RESTARTS   AGE   IP           NODE                    NOMINATED NODE   READINESS GATES
-lab-agent-xph2d   1/1     Running   0          3s    10.244.3.2   autostart-lab-worker2   <none>           <none>
+lab-agent-6qdgz   1/1     Running   0          4s    10.244.2.2   autostart-lab-worker2   <none>           <none>
 ls: cannot access '/etc/systemd/system/lab-clock.service': No such file or directory
 ls: cannot access '/usr/local/bin/lab-clock': No such file or directory
 active
@@ -503,7 +585,7 @@ bash-5.2.15-1.amzn2023.0.2.aarch64
 exit code: 0
 ```
 
-rpm answered even for `/bin/bash`. When nothing is wrong, `rpm -V` prints nothing.
+rpm answered for all three paths, including `/bin/bash`. When nothing is wrong, `rpm -V` prints nothing.
 
 Change the content of the unit file, change only the permissions of the executable, and add a new unit.
 
@@ -523,6 +605,8 @@ exit code: 1
 file /usr/lib/systemd/system/lab-clock.service is not owned by any package
 ```
 
+You edited `/usr/lib/systemd/system/crond.service`, but the output says `/lib/systemd/system/crond.service`. `rpm -V` prints **the path recorded in the package**, and here `/lib` is a link to `/usr/lib`. When you search the output for a path, resolve the links on both sides before comparing.
+
 | | dpkg (steps 4 and 5) | rpm (step 7) |
 |---|---|---|
 | A newly added file | Not in the check | Not in the check |
@@ -540,9 +624,10 @@ Delete only the cluster, container and files this lab created. The node you adde
 ```bash
 kind delete cluster --name autostart-lab
 docker rm -f -v autostart-lab-rpm
-rm -f -- "$LAB_DIR"/{kubeconfig,kind.yaml,verify.txt,join.log,dnf.log}
+rm -f -- "${LAB_DIR:?}"/{kubeconfig,kind.yaml,verify.txt,join.log,dnf.log}
 rmdir -- "${LAB_DIR:?}"
-unset KUBECONFIG LAB_DIR NODE_IMAGE WORKER JOIN UNIT
+unset KUBECONFIG LAB_DIR NODE_IMAGE WORKER PID JOIN UNIT
+unset -f node wait_active parts boot_info origin rpm_box
 docker ps -a --filter name=autostart-lab --format '{{.Names}}'
 ```
 
@@ -581,7 +666,7 @@ Fill in the blanks with your results.
 
 ## Verification Scope
 
-On December 26, 2026, we extracted the 18 `bash` blocks of this document, ran them unchanged from start to finish in the environment above, and copied the output. The only replaced value is `boot_id`. We did not run the lab on x86_64, macOS or Windows.
+On December 26, 2026, we extracted the 20 `bash` blocks of this document, ran them unchanged from start to finish in the environment above, and copied the output. The only replaced value is `boot_id`. We did not run the lab on x86_64, macOS or Windows.
 
 User units, linger and cron are not part of this lab, because a kind node does not run the login manager (`systemd-logind`) and has no cron installed. The [measurements in the blog post](https://blog.atomai.click/unpackaged-autostart-services/#survive) (in Korean) cover those and real reboots on servers.
 

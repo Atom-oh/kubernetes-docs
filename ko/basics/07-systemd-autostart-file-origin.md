@@ -22,10 +22,12 @@
 ```ini
 # /etc/systemd/system/lab-clock.service
 [Service]
-ExecStart=/usr/local/bin/lab-clock lab-clock    # 무엇을
+# 무엇을
+ExecStart=/usr/local/bin/lab-clock lab-clock
 
 [Install]
-WantedBy=multi-user.target                      # 언제
+# 언제
+WantedBy=multi-user.target
 ```
 
 자동 실행은 이렇게 **두 조각**입니다. 설정 파일(유닛)과, `ExecStart`가 가리키는 실행 파일입니다. 이 문서 내내 둘을 나눠 봅니다.
@@ -67,15 +69,15 @@ ExecStart=/usr/bin/kubelet $KUBELET_KUBECONFIG_ARGS $KUBELET_CONFIG_ARGS …
 systemd (PID 1) → default.target → multi-user.target → multi-user.target.wants/ 의 링크 → 내 서비스
 ```
 
-`systemctl enable`은 유닛의 `[Install]` 부분을 읽어 `.wants/` 폴더에 링크를 만듭니다. 그게 전부이고 지금 실행하지는 않습니다. 반대로 `start`는 지금 실행할 뿐 링크를 만들지 않습니다.
+`systemctl enable`은 유닛의 `[Install]` 부분을 읽어 `.wants/` 폴더 등에 링크를 만들고 systemd가 설정을 다시 읽게 합니다. 지금 실행하지는 않습니다. 반대로 `start`는 지금 실행할 뿐 링크를 만들지 않습니다.
 
 | 명령 | 지금 실행 | 다음 부팅에 실행 |
 |---|---|---|
-| `start` | 함 | 안 함 |
+| `start` | 함 | 바꾸지 않음 (링크가 없으면 안 함) |
 | `enable` | 안 함 | 함 |
 | `enable --now` | 함 | 함 |
 
-`systemctl is-enabled`의 답도 이 링크를 기준으로 읽습니다. `disabled`는 켜는 링크가 없다는 뜻이고, `static`은 `[Install]`이 없어서 `enable`할 수 없는 유닛입니다. **둘 다 "실행되지 않는다"는 뜻이 아닙니다.** 타이머, 소켓, 다른 유닛이 부르면 실행됩니다. 패키지가 `/usr/lib` 아래에 `.wants/` 링크를 함께 넣기도 합니다. kind 노드의 `systemd-tmpfiles-clean.timer`가 `static`인데도 부팅 때 켜지는 이유입니다.
+`systemctl is-enabled`의 답도 이 링크를 기준으로 읽습니다([systemctl(1)](https://www.freedesktop.org/software/systemd/man/257/systemctl.html)). `disabled`는 켜는 링크가 없다는 뜻이고, `static`은 `[Install]`이 없어서 `enable`할 수 없는 유닛입니다. **둘 다 "실행되지 않는다"는 뜻이 아닙니다.** 타이머, 소켓, 다른 유닛이 부르면 실행됩니다. 패키지가 `/usr/lib` 아래에 `.wants/` 링크를 함께 넣기도 합니다. kind 노드의 `systemd-tmpfiles-clean.timer`가 `static`인데도 부팅 때 켜지는 이유입니다.
 
 ## 4. 정해진 때에 실행하기: 타이머와 cron
 
@@ -85,13 +87,13 @@ systemd (PID 1) → default.target → multi-user.target → multi-user.target.w
 이름.timer (언제) → 이름.service (무엇을) → 실행 파일
 ```
 
-**cron**은 더 오래된 방법입니다. cron 프로그램이 자기 설정 파일을 읽고 때가 된 명령을 실행합니다. 읽는 곳은 `/etc/crontab`, `/etc/cron.d/`, 그리고 사용자별 파일을 모아 둔 폴더입니다(Debian은 `/var/spool/cron/crontabs/`, [cron(8)](https://manpages.debian.org/trixie/cron/cron.8.en.html)).
+**cron**은 더 오래된 방법입니다. cron 프로그램이 자기 설정 파일을 읽고 때가 된 명령을 실행합니다. 읽는 곳은 `/etc/crontab`, `/etc/cron.d/`, 그리고 사용자별 파일을 모아 둔 폴더입니다(Debian은 `/var/spool/cron/crontabs/`, [cron(8)](https://manpages.debian.org/trixie/cron/cron.8.en.html)). `/etc/cron.hourly`, `cron.daily`, `cron.weekly`, `cron.monthly` 폴더에 넣은 스크립트도 정해진 주기로 실행됩니다.
 
-둘을 나눠 봐야 하는 이유가 있습니다. systemd가 아는 것은 **cron이라는 서비스 하나**입니다. cron 안에 적힌 작업은 유닛이 아니어서 `systemctl` 목록에 나오지 않습니다. cron 서비스의 파일이 모두 패키지의 정상 파일이어도, `/etc/cron.d/`에 누가 무엇을 넣었는지는 따로 봐야 합니다.
+둘을 나눠 봐야 하는 이유가 있습니다. systemd가 아는 것은 **cron이라는 서비스 하나**입니다. cron 안에 적힌 작업은 유닛이 아니어서 `systemctl` 목록에 나오지 않습니다. cron 서비스의 파일이 모두 패키지의 정상 파일이어도, 위의 폴더들에 누가 무엇을 넣었는지는 따로 봐야 합니다.
 
 ## 5. 사용자 유닛과 linger
 
-관리자가 아니어도 자동 실행을 만들 수 있습니다. 사용자는 자기 홈의 `~/.config/systemd/user/`에 유닛을 둘 수 있고, 그 사용자 몫의 systemd가 따로 떠서 이것을 읽습니다([user@.service(5)](https://www.freedesktop.org/software/systemd/man/latest/user@.service.html)).
+관리자가 아니어도 자동 실행을 만들 수 있습니다. 사용자는 자기 홈의 `~/.config/systemd/user/`에 유닛을 둘 수 있고(관리자가 모든 사용자에게 주는 유닛은 `/etc/systemd/user`), 그 사용자 몫의 systemd가 따로 떠서 이것을 읽습니다([user@.service(5)](https://www.freedesktop.org/software/systemd/man/latest/user@.service.html)).
 
 보통은 그 사용자가 **로그인하면** 시작하고 마지막 로그인이 끝나면 멈춥니다. **linger**를 켜면 달라집니다. 부팅할 때 그 사용자의 systemd가 뜨고 로그아웃한 뒤에도 남습니다([loginctl(1)](https://www.freedesktop.org/software/systemd/man/latest/loginctl.html)).
 
@@ -102,7 +104,7 @@ systemd (PID 1) → default.target → multi-user.target → multi-user.target.w
 
 [블로그의 실측](https://blog.atomai.click/unpackaged-autostart-services/#survive)에서도 서버 5대(Amazon Linux 2023.12.20261219, systemd 252, 2026년 12월 26일)를 재부팅하자 linger를 켠 사용자의 서비스는 로그인 없이 실행됐고, 끈 사용자의 서비스는 로그인한 뒤에 실행됐습니다.
 
-`systemctl`은 따로 말하지 않으면 **시스템 유닛만** 답합니다. root로 실행해도 다른 사용자의 유닛은 목록에 없습니다. 홈 폴더의 유닛 파일과 `/var/lib/systemd/linger`(linger를 켠 사용자 이름)를 직접 봐야 합니다.
+`systemctl`은 따로 말하지 않으면 **시스템 유닛만** 답합니다. root로 실행해도 다른 사용자의 유닛은 목록에 없습니다. 홈 폴더의 유닛 파일과 `/var/lib/systemd/linger`(linger를 켠 사용자 이름)를 직접 봐야 합니다. 이때 다른 사용자의 systemd에 상태를 묻기보다 **파일을 읽으세요.** 블로그의 실험에서는 linger를 끄고 로그아웃한 사용자에게 `systemctl --user -M 사용자@ status …`로 묻기만 했는데도 멈춰 있던 서비스가 실행됐습니다([Amazon Linux 2023 서버 5대 모두](https://blog.atomai.click/unpackaged-autostart-services/#found)).
 
 ## 6. 패키지 기록이 아는 것과 모르는 것
 
@@ -132,10 +134,11 @@ systemd (PID 1) → default.target → multi-user.target → multi-user.target.w
 
 | | dpkg | rpm |
 |---|---|---|
-| 견주는 것 | 지금은 내용의 md5 지문뿐([dpkg(1)](https://manpages.debian.org/trixie/dpkg/dpkg.1.en.html)) | 크기, 지문, 권한, 소유자, 수정 시각 등([rpm(8)](https://rpm.org/docs/4.20.x/man/rpm.8.html)) |
+| 견주는 것 | 지금은 내용의 md5 지문뿐([dpkg(1)](https://manpages.debian.org/trixie/dpkg/dpkg.1.en.html)) | 크기, 지문, 권한, 소유자, 수정 시각 등([rpm(8)](https://rpm.org/docs/4.20.x/man/rpm.8.html), 문서는 4.20 기준) |
 | 권한만 바뀐 파일 | 알려 주지 않음 | `M`으로 알려 줌 |
 | 다른 점이 있을 때의 종료 코드 | 0 | 1 |
-| 링크를 거친 경로(`/bin/bash`) | 찾지 못함. `realpath`로 푼 경로로 물어야 함 | 찾음 |
+| 링크를 거친 경로(`/bin/bash`)로 소속 묻기 | 찾지 못함. `realpath`로 푼 경로로 물어야 함 | 찾음 |
+| 내용 검사가 출력하는 경로 | 기록된 경로 | 기록된 경로. `/usr/lib/…`를 고쳐도 `/lib/…`로 나올 수 있어, 견줄 때는 링크를 풀어야 함 |
 
 ### 기록 자체의 한계
 
@@ -194,10 +197,21 @@ Pod를 시작하게 한 설정은 노드의 디스크가 아니라 **클러스�
 | 설정이 있는 곳 | 노드 재부팅 | 새 노드로 교체 |
 |---|---|---|
 | 노드의 디스크 (`/etc`의 유닛, cron) | 다시 실행 | 사라짐 |
-| 노드 이미지(AMI), user data | 다시 실행 | 다시 생김 |
+| 노드의 디스크 (static Pod의 매니페스트) | 다시 뜸 | 사라짐 |
+| 노드 이미지(AMI)에 든 서비스, user data가 만든 서비스 | 다시 실행 | 다시 생김 |
 | 클러스터 (DaemonSet, Deployment) | 다시 뜸 | DaemonSet은 새 노드에도 뜸 |
 
-앞의 두 줄은 디스크에 쓸 수 있는 일반 Linux 노드의 경우이고, [블로그에서 Amazon Linux 2023으로 쟀습니다](https://blog.atomai.click/unpackaged-autostart-services/#survive). 마지막 줄의 교체는 실습에서 확인합니다. 노드에서 모르는 컨테이너를 찾았는데 systemd에서 부르는 설정을 찾을 수 없다면 `kubectl get daemonsets -A`부터 보세요.
+디스크에 쓸 수 있는 일반 Linux 노드의 경우입니다. 첫 줄과 셋째 줄은 [블로그에서 Amazon Linux 2023으로 쟀고](https://blog.atomai.click/unpackaged-autostart-services/#survive), 마지막 줄의 교체는 실습에서 확인합니다. user data 스크립트 자체는 기본으로 [첫 부팅에만 실행됩니다](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/user-data.html). 재부팅 뒤에 다시 실행되는 것은 그 스크립트가 만들어 둔 서비스입니다.
+
+둘째 줄의 **static Pod**는 예외적인 Pod입니다. kubelet이 API 서버를 거치지 않고 노드의 폴더(kubeadm은 `/etc/kubernetes/manifests`)에 있는 매니페스트를 [직접 읽어 띄웁니다](https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/). 그래서 kubelet의 설정이 가리키는 이 폴더도 자동 실행 폴더입니다.
+
+노드에서 모르는 컨테이너를 찾았다면 먼저 그 Pod를 누가 만들었는지 봅니다.
+
+```bash
+kubectl get pod <Pod> -n <네임스페이스> -o jsonpath='{.metadata.ownerReferences[*].kind}'
+```
+
+`DaemonSet`이나 `ReplicaSet`이면 클러스터의 설정을, `Node`면 static Pod이므로 그 노드의 매니페스트 폴더를 봅니다. Pod가 아니라면 Docker나 containerd로 직접 띄운 컨테이너일 수 있으니 노드의 유닛과 스크립트로 돌아갑니다.
 
 실행 중인 프로세스의 **행동**을 감시하는 일은 다른 도구의 몫입니다. [런타임 보안](../security/08-runtime-security.md)에서 다룹니다. 여기서 본 "무엇이 저절로 실행되도록 설정되어 있나"라는 목록은 그 감시와 별개로 필요합니다.
 
@@ -214,7 +228,9 @@ Pod를 시작하게 한 설정은 노드의 디스크가 아니라 **클러스�
 | 5 | 3과 4의 파일을 누가 넣었고 그대로인가 | 파일마다 소속(`-S`, `-qf`)과 내용(`-V`) |
 | 6 | 패키지 밖이면 어디서 왔나 | 이미지, user data, 배포 기록, 담당자 |
 
-1번에서 서비스가 아니라 `cron`이 나오면 cron의 설정으로, `user@….service` 아래면 그 사용자의 홈 폴더로, 컨테이너면 클러스터의 설정으로 갈라집니다.
+1번에서 서비스가 아니라 `cron`이 나오면 cron의 설정으로, `user@….service` 아래면 그 사용자의 홈 폴더로, 컨테이너면 [Pod를 만든 쪽](#노드를-바꿔도-daemonset이-다시-뜨는-이유)으로 갈라집니다.
+
+이 순서로 다 찾을 수 있는 것은 아닙니다. 이 문서에서 다루지 않은 자동 실행 자리가 더 있습니다. `rc.local`, 부팅할 때마다 도는 cloud-init의 `per-boot` 스크립트, `at` 예약, 셸 시작 파일(`/etc/profile.d`, `.bashrc`), udev 규칙 등입니다. 예를 들어 `per-boot` 스크립트를 거꾸로 따라가면 패키지의 정상 서비스인 cloud-init이 나옵니다. **유닛이 정상이어도 그 프로그램이 읽는 폴더까지** 봐야 합니다. 여러 자리를 한꺼번에 보는 스크립트와 그 한계는 [블로그](https://blog.atomai.click/unpackaged-autostart-services/#check)에 있습니다.
 
 ## 확인 질문
 

@@ -22,10 +22,12 @@ When the kernel finishes booting, it runs one program. That first program has pr
 ```ini
 # /etc/systemd/system/lab-clock.service
 [Service]
-ExecStart=/usr/local/bin/lab-clock lab-clock    # what
+# what
+ExecStart=/usr/local/bin/lab-clock lab-clock
 
 [Install]
-WantedBy=multi-user.target                      # when
+# when
+WantedBy=multi-user.target
 ```
 
 So autostart always has **two parts**: the configuration file (the unit) and the executable that `ExecStart` points to. This document looks at them separately throughout.
@@ -67,15 +69,15 @@ At boot, systemd activates a goal named `default.target`. It starts the units th
 systemd (PID 1) → default.target → multi-user.target → a link in multi-user.target.wants/ → your service
 ```
 
-`systemctl enable` reads the `[Install]` section of the unit and creates a link in a `.wants/` directory. That is all it does; it does not start the unit now. In contrast, `start` runs the unit now and creates no link.
+`systemctl enable` reads the `[Install]` section of the unit creates links, usually in a `.wants/` directory, and makes systemd reload its configuration. It does not start the unit now. In contrast, `start` runs the unit now and creates no link.
 
 | Command | Runs now | Runs at the next boot |
 |---|---|---|
-| `start` | Yes | No |
+| `start` | Yes | Unchanged (no, if there is no link) |
 | `enable` | No | Yes |
 | `enable --now` | Yes | Yes |
 
-Read the answer of `systemctl is-enabled` in terms of this link. `disabled` means there is no enabling link. `static` means the unit has no `[Install]` section, so it cannot be enabled. **Neither means "does not run".** A timer, a socket or another unit can still start it. Packages may also ship `.wants/` links under `/usr/lib`. That is why `systemd-tmpfiles-clean.timer` on a kind node is `static` and still becomes active at boot.
+Read the answer of `systemctl is-enabled` in terms of this link ([systemctl(1)](https://www.freedesktop.org/software/systemd/man/257/systemctl.html)). `disabled` means there is no enabling link. `static` means the unit has no `[Install]` section, so it cannot be enabled. **Neither means "does not run".** A timer, a socket or another unit can still start it. Packages may also ship `.wants/` links under `/usr/lib`. That is why `systemd-tmpfiles-clean.timer` on a kind node is `static` and still becomes active at boot.
 
 ## 4. Running on a schedule: timers and cron
 
@@ -85,13 +87,13 @@ A **timer** is a unit that holds only the "when". When the time comes, it starts
 name.timer (when) → name.service (what) → executable
 ```
 
-**cron** is the older method. The cron program reads its own configuration files and runs each command when it is due. It reads `/etc/crontab`, `/etc/cron.d/`, and a directory of per-user files (`/var/spool/cron/crontabs/` on Debian, [cron(8)](https://manpages.debian.org/trixie/cron/cron.8.en.html)).
+**cron** is the older method. The cron program reads its own configuration files and runs each command when it is due. It reads `/etc/crontab`, `/etc/cron.d/`, and a directory of per-user files (`/var/spool/cron/crontabs/` on Debian, [cron(8)](https://manpages.debian.org/trixie/cron/cron.8.en.html)). Scripts placed in `/etc/cron.hourly`, `cron.daily`, `cron.weekly` and `cron.monthly` also run at those intervals.
 
-There is a reason to look at the two separately. systemd knows only **one service called cron**. The jobs inside cron are not units, so they do not appear in `systemctl` lists. Even if every file of the cron service is an unmodified package file, you still have to check what someone put in `/etc/cron.d/`.
+There is a reason to look at the two separately. systemd knows only **one service called cron**. The jobs inside cron are not units, so they do not appear in `systemctl` lists. Even if every file of the cron service is an unmodified package file, you still have to check what someone put in those directories.
 
 ## 5. User units and linger
 
-You do not have to be an administrator to set up autostart. Users can put units in `~/.config/systemd/user/` in their own home directory, and a separate systemd instance for that user reads them ([user@.service(5)](https://www.freedesktop.org/software/systemd/man/latest/user@.service.html)).
+You do not have to be an administrator to set up autostart. Users can put units in `~/.config/systemd/user/` in their own home directory (an administrator can provide units for all users in `/etc/systemd/user`), and a separate systemd instance for that user reads them ([user@.service(5)](https://www.freedesktop.org/software/systemd/man/latest/user@.service.html)).
 
 Normally these start when the user **logs in** and stop when the user's last login ends. **Linger** changes that. With it enabled, the user's systemd instance starts at boot and stays after logout ([loginctl(1)](https://www.freedesktop.org/software/systemd/man/latest/loginctl.html)).
 
@@ -102,7 +104,7 @@ Normally these start when the user **logs in** and stop when the user's last log
 
 The [measurements in the blog post](https://blog.atomai.click/unpackaged-autostart-services/#survive) (in Korean) agree. After a reboot of five servers (Amazon Linux 2023.12.20261219, systemd 252, December 26, 2026), the service of the user with linger on ran without a login, and the service of the user with linger off ran only after that user logged in.
 
-Unless told otherwise, `systemctl` answers about **system units only**. Even as root, other users' units are not in the list. Look directly at the unit files in home directories and at `/var/lib/systemd/linger`, which holds the names of users with linger on.
+Unless told otherwise, `systemctl` answers about **system units only**. Even as root, other users' units are not in the list. Look directly at the unit files in home directories and at `/var/lib/systemd/linger`, which holds the names of users with linger on. **Read the files** rather than asking another user's systemd for the status. In the blog's experiment, just asking with `systemctl --user -M user@ status …` about a user who had linger off and was logged out started a stopped service ([on all five Amazon Linux 2023 servers](https://blog.atomai.click/unpackaged-autostart-services/#found), in Korean).
 
 ## 6. What package records know and do not know
 
@@ -132,10 +134,11 @@ The [lab](../labs/basics/07-systemd-autostart-file-origin-lab.md) confirms these
 
 | | dpkg | rpm |
 |---|---|---|
-| What it compares | Currently only the md5 fingerprint of the content ([dpkg(1)](https://manpages.debian.org/trixie/dpkg/dpkg.1.en.html)) | Size, fingerprint, permissions, owner, modification time and more ([rpm(8)](https://rpm.org/docs/4.20.x/man/rpm.8.html)) |
+| What it compares | Currently only the md5 fingerprint of the content ([dpkg(1)](https://manpages.debian.org/trixie/dpkg/dpkg.1.en.html)) | Size, fingerprint, permissions, owner, modification time and more ([rpm(8)](https://rpm.org/docs/4.20.x/man/rpm.8.html), documentation for 4.20) |
 | A file with only its permissions changed | Not reported | Reported as `M` |
 | Exit code when there are differences | 0 | 1 |
-| A path that goes through a link (`/bin/bash`) | Not found. Ask with the path resolved by `realpath` | Found |
+| Asking for the owner through a link (`/bin/bash`) | Not found. Ask with the path resolved by `realpath` | Found |
+| The path printed by the content check | As recorded | As recorded. A change to `/usr/lib/…` can appear as `/lib/…`, so resolve links before comparing |
 
 ### Limits of the records themselves
 
@@ -194,10 +197,21 @@ The configuration that started the Pod is not on the node's disk but in the **cl
 | Where the configuration is | Node reboot | Replacement with a new node |
 |---|---|---|
 | The node's disk (units in `/etc`, cron) | Runs again | Gone |
-| The node image (AMI), user data | Runs again | Created again |
+| The node's disk (static Pod manifests) | Starts again | Gone |
+| A service in the node image (AMI), or a service created by user data | Runs again | Created again |
 | The cluster (DaemonSet, Deployment) | Starts again | A DaemonSet also starts on the new node |
 
-The first two rows are for ordinary Linux nodes with a writable disk, and the blog post [measured them on Amazon Linux 2023](https://blog.atomai.click/unpackaged-autostart-services/#survive) (in Korean). The lab shows the replacement in the last row. If you find an unfamiliar container on a node and no systemd configuration that calls it, start with `kubectl get daemonsets -A`.
+This is for ordinary Linux nodes with a writable disk. The blog post [measured the first and third rows on Amazon Linux 2023](https://blog.atomai.click/unpackaged-autostart-services/#survive) (in Korean), and the lab shows the replacement in the last row. A user data script itself [runs only at the first boot by default](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/user-data.html). What runs again after a reboot is the service that the script created.
+
+The **static Pod** in the second row is an exceptional kind of Pod. The kubelet [reads its manifest directly](https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/) from a directory on the node (`/etc/kubernetes/manifests` with kubeadm), without going through the API server. That directory, named in the kubelet's configuration, is therefore an autostart directory too.
+
+If you find an unfamiliar container on a node, first see who created its Pod.
+
+```bash
+kubectl get pod <pod> -n <namespace> -o jsonpath='{.metadata.ownerReferences[*].kind}'
+```
+
+For `DaemonSet` or `ReplicaSet`, look at the cluster's configuration. `Node` means a static Pod, so look at the manifest directory on that node. If it is not a Pod at all, it may have been started directly with Docker or containerd, so go back to the node's units and scripts.
 
 Watching the **behavior** of running processes is a job for other tools, covered in [Runtime Security](../security/08-runtime-security.md). The list of what is configured to start by itself is needed separately from that monitoring.
 
@@ -214,7 +228,9 @@ This is the order for following one unfamiliar program to the end.
 | 5 | Who put the files from 3 and 4 there, and are they unchanged? | For each file, the owner (`-S`, `-qf`) and the content (`-V`) |
 | 6 | If it is not in a package, where did it come from? | The image, user data, deployment records, the person in charge |
 
-If step 1 leads to `cron` instead of the service itself, go to cron's configuration. If it is under `user@….service`, go to that user's home directory. If it is a container, go to the cluster's configuration.
+If step 1 leads to `cron` instead of the service itself, go to cron's configuration. If it is under `user@….service`, go to that user's home directory. If it is a container, go to [whatever created its Pod](#why-a-daemonset-comes-back-after-a-node-is-replaced).
+
+These steps do not find everything. There are more autostart locations that this document does not cover: `rc.local`, cloud-init `per-boot` scripts that run at every boot, `at` jobs, shell startup files (`/etc/profile.d`, `.bashrc`), udev rules and others. If you trace a `per-boot` script backwards, for example, you arrive at cloud-init, a normal service from a package. **Even when the unit is normal, look at the directories its program reads.** The [blog post](https://blog.atomai.click/unpackaged-autostart-services/#check) (in Korean) has a script that checks many locations at once, and describes its limits.
 
 ## Check Your Understanding
 
