@@ -89,7 +89,7 @@ dpkg looks for the path as it was recorded. On this distribution the `bash` pack
 **Answer: B) Not correct. Newly added files do not appear in `rpm -Va`.**
 
 **Explanation:**
-The content check asks whether the files a package installed are unchanged. A file that no package installed is not part of the question, so it passes silently. `dpkg -V` has the same limit. Configuration files are checked and marked with `c`.
+The content check asks whether the files a package installed are unchanged. A file that no package installed is not part of the question, so it passes silently. `dpkg -V` has the same limit. Unit files installed by a package are checked too. The `c` mark appears only on files the package registers as configuration files (mostly in `/etc`) and usually not on units, so do not look only at lines with `c`.
 
 </details>
 
@@ -176,7 +176,7 @@ The first word of `ExecStart` is only the program that reads the script. You hav
    | `/etc/systemd/system/sync-x.service` | Present, running | Absent |
    | `agent-y` container | Running | Running |
 
-   - A) The configuration that starts `agent-y` also exists outside the old node's disk.
+   - A) The configuration that starts `agent-y` exists somewhere outside the old node's disk.
    - B) The replacement has not finished, so the old node's container moved over to the new one.
    - C) `agent-y` is a systemd unit too, so look in `/etc/systemd/system` on the new node.
    - D) Both are solved. `agent-y` will disappear soon.
@@ -184,7 +184,7 @@ The first word of `ExecStart` is only the program that reads the script. You hav
 <details>
 <summary>Show Answer</summary>
 
-**Answer: A) The configuration that starts `agent-y` also exists outside the old node's disk.**
+**Answer: A) The configuration that starts `agent-y` exists somewhere outside the old node's disk.**
 
 **Explanation:**
 A replacement removes whatever was only on the node's disk, such as `sync-x`. A DaemonSet in the cluster's API server creates a Pod on the new node too. Find it with `kubectl get daemonsets -A`. User data or the AMI can also start a container, so look there if the cluster has no answer. The disappearance of `sync-x` is not the end either. If you do not know how it got in, it can come back.

@@ -87,7 +87,7 @@ systemd (PID 1) → default.target → multi-user.target → multi-user.target.w
 이름.timer (언제) → 이름.service (무엇을) → 실행 파일
 ```
 
-**cron**은 더 오래된 방법입니다. cron 프로그램이 자기 설정 파일을 읽고 때가 된 명령을 실행합니다. 읽는 곳은 `/etc/crontab`, `/etc/cron.d/`, 그리고 사용자별 파일을 모아 둔 폴더입니다(Debian은 `/var/spool/cron/crontabs/`, Amazon Linux 2023은 `/var/spool/cron/`, [cron(8)](https://manpages.debian.org/trixie/cron/cron.8.en.html)). `/etc/cron.hourly`, `cron.daily`, `cron.weekly`, `cron.monthly` 폴더에 넣은 스크립트도 정해진 주기로 실행됩니다.
+**cron**은 더 오래된 방법입니다. cron 프로그램이 자기 설정 파일을 읽고 때가 된 명령을 실행합니다. 읽는 곳은 `/etc/crontab`, `/etc/cron.d/`, 그리고 사용자별 파일을 모아 둔 폴더입니다(Debian은 `/var/spool/cron/crontabs/`, [cron(8)](https://manpages.debian.org/trixie/cron/cron.8.en.html). Amazon Linux 2023은 `/var/spool/cron/`). `/etc/cron.hourly`, `cron.daily`, `cron.weekly`, `cron.monthly` 폴더에 넣은 스크립트도 정해진 주기로 실행됩니다.
 
 둘을 나눠 봐야 하는 이유가 있습니다. systemd가 아는 것은 **cron이라는 서비스 하나**입니다. cron 안에 적힌 작업은 유닛이 아니어서 `systemctl` 목록에 나오지 않습니다. cron 서비스의 파일이 모두 패키지의 정상 파일이어도, 위의 폴더들에 누가 무엇을 넣었는지는 따로 봐야 합니다.
 
@@ -211,7 +211,7 @@ Pod를 시작하게 한 설정은 노드의 디스크가 아니라 **클러스�
 kubectl get pod <Pod> -n <네임스페이스> -o jsonpath='{.metadata.ownerReferences[*].kind}'
 ```
 
-`DaemonSet`이나 `ReplicaSet`이면 클러스터의 설정을, `Node`면 static Pod이므로 그 노드의 매니페스트 폴더를 봅니다. 출력이 비어 있으면 누군가 직접 만든 Pod입니다. Pod가 아니라면 Docker나 containerd로 직접 띄운 컨테이너일 수 있으니 노드의 유닛과 스크립트로 돌아갑니다.
+`DaemonSet`이나 `ReplicaSet`이면 클러스터의 설정을, `Node`면 static Pod이므로 그 노드의 매니페스트 폴더를 봅니다. 출력이 비어 있으면 지금 관리하는 컨트롤러가 없는 Pod입니다. 누군가 직접 만든 경우가 많습니다. Pod가 아니라면 Docker나 containerd로 직접 띄운 컨테이너일 수 있으니 노드의 유닛과 스크립트로 돌아갑니다.
 
 실행 중인 프로세스의 **행동**을 감시하는 일은 다른 도구의 몫입니다. [런타임 보안](../security/08-runtime-security.md)에서 다룹니다. 여기서 본 "무엇이 저절로 실행되도록 설정되어 있나"라는 목록은 그 감시와 별개로 필요합니다.
 
@@ -222,13 +222,13 @@ kubectl get pod <Pod> -n <네임스페이스> -o jsonpath='{.metadata.ownerRefer
 | 순서 | 질문 | 보는 곳 |
 |---|---|---|
 | 1 | 어느 유닛이 시작했나 | `systemctl status <PID>` |
-| 2 | 그 유닛은 무엇이 부르나 | `systemctl list-dependencies --reverse <유닛>`, `systemctl list-timers --all` |
+| 2 | 그 유닛은 무엇이 부르나 | `systemctl list-dependencies --reverse <유닛>`, `systemctl list-timers --all`, 1번 출력의 `TriggeredBy:` 줄(타이머, 소켓) |
 | 3 | 실제로 읽은 설정은 어느 파일인가 | `systemctl cat <유닛>`. 유닛 파일과 drop-in 모두 |
 | 4 | 실제로 실행되는 파일은 무엇인가 | `Exec…` 줄 전부. 셸을 부르면 넘겨받는 스크립트까지 |
 | 5 | 3과 4의 파일을 누가 넣었고 그대로인가 | 파일마다 소속(`-S`, `-qf`)과 내용(`-V`) |
 | 6 | 패키지 밖이면 어디서 왔나 | 이미지, user data, 배포 기록, 담당자 |
 
-1번에서 그 프로그램의 서비스가 아니라 cron 서비스가 나오면 cron의 설정으로, `user@….service` 아래면 그 사용자의 홈 폴더로, 컨테이너면 [Pod를 만든 쪽](#노드를-바꿔도-daemonset이-다시-뜨는-이유)으로 갈라집니다. Amazon Linux 2023에서는 cron 작업이 `session-번호.scope`로 나올 수도 있습니다. 사람이 로그인해서 실행한 프로그램도 같은 이름을 쓰므로, 사람이 실행했다고 단정하기 전에 cron의 설정을 확인하세요.
+1번에서 그 프로그램의 서비스가 아니라 cron 서비스가 나오면 cron의 설정으로, `user@….service` 아래면 그 사용자의 홈 폴더로, 컨테이너면 [Pod를 만든 쪽](#노드를-바꿔도-daemonset이-다시-뜨는-이유)으로 갈라집니다. Amazon Linux 2023에서는 cron 작업이 `session-번호.scope`로 나올 수도 있습니다([pam_systemd(8)](https://www.freedesktop.org/software/systemd/man/latest/pam_systemd.html)). 사람이 로그인해서 실행한 프로그램도 같은 이름을 쓰므로, 사람이 실행했다고 단정하기 전에 cron의 설정을 확인하세요.
 
 이 순서로 다 찾을 수 있는 것은 아닙니다. 이 문서에서 다루지 않은 자동 실행 자리가 더 있습니다. `rc.local`, 부팅할 때마다 도는 cloud-init의 `per-boot` 스크립트, `at` 예약, 셸 시작 파일(`/etc/profile.d`, `.bashrc`), udev 규칙 등입니다. 예를 들어 `per-boot` 스크립트를 거꾸로 따라가면 패키지의 정상 서비스인 cloud-init이 나옵니다. **유닛이 정상이어도 그 프로그램이 읽는 폴더까지** 봐야 합니다. 여러 자리를 한꺼번에 보는 스크립트와 그 한계는 [블로그](https://blog.atomai.click/unpackaged-autostart-services/#check)에 있습니다.
 

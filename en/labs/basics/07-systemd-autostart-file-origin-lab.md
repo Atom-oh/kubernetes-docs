@@ -384,7 +384,7 @@ exit code: 0
 
 - The last `0` is the number of lines that mention `lab-clock`. **Newly added files do not appear in the check at all.**
 - The 5,446 `missing` lines are manuals, translations and similar files that this image leaves out to save space. They are normal for this image, so later steps filter them out. On an ordinary server, `missing` means a file that should be there is gone, so look into it instead of filtering it.
-- The `5` on `journald.conf` means the fingerprint of its content differs from the record, and `c` marks a configuration file. kind edited it when building the image, so this is normal too.
+- The `5` on `journald.conf` means the fingerprint of its content differs from the record, and `c` marks a file that the package registered as a configuration file. kind edited it when building the image, so this is normal too.
 - There are differences, yet the **exit code is 0**. Do not rely on the exit code of `dpkg -V` in scripts.
 
 ## Step 5: What If You Modify a Package File?

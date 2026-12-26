@@ -87,7 +87,7 @@ A **timer** is a unit that holds only the "when". When the time comes, it starts
 name.timer (when) → name.service (what) → executable
 ```
 
-**cron** is the older method. The cron program reads its own configuration files and runs each command when it is due. It reads `/etc/crontab`, `/etc/cron.d/`, and a directory of per-user files (`/var/spool/cron/crontabs/` on Debian, `/var/spool/cron/` on Amazon Linux 2023, [cron(8)](https://manpages.debian.org/trixie/cron/cron.8.en.html)). Scripts placed in `/etc/cron.hourly`, `cron.daily`, `cron.weekly` and `cron.monthly` also run at those intervals.
+**cron** is the older method. The cron program reads its own configuration files and runs each command when it is due. It reads `/etc/crontab`, `/etc/cron.d/`, and a directory of per-user files (`/var/spool/cron/crontabs/` on Debian, [cron(8)](https://manpages.debian.org/trixie/cron/cron.8.en.html); `/var/spool/cron/` on Amazon Linux 2023). Scripts placed in `/etc/cron.hourly`, `cron.daily`, `cron.weekly` and `cron.monthly` also run at those intervals.
 
 There is a reason to look at the two separately. systemd knows only **one service called cron**. The jobs inside cron are not units, so they do not appear in `systemctl` lists. Even if every file of the cron service is an unmodified package file, you still have to check what someone put in those directories.
 
@@ -211,7 +211,7 @@ If you find an unfamiliar container on a node, first see who created its Pod.
 kubectl get pod <pod> -n <namespace> -o jsonpath='{.metadata.ownerReferences[*].kind}'
 ```
 
-For `DaemonSet` or `ReplicaSet`, look at the cluster's configuration. `Node` means a static Pod, so look at the manifest directory on that node. Empty output means someone created the Pod directly. If it is not a Pod at all, it may have been started directly with Docker or containerd, so go back to the node's units and scripts.
+For `DaemonSet` or `ReplicaSet`, look at the cluster's configuration. `Node` means a static Pod, so look at the manifest directory on that node. Empty output means no controller manages the Pod now, often because someone created it directly. If it is not a Pod at all, it may have been started directly with Docker or containerd, so go back to the node's units and scripts.
 
 Watching the **behavior** of running processes is a job for other tools, covered in [Runtime Security](../security/08-runtime-security.md). The list of what is configured to start by itself is needed separately from that monitoring.
 
@@ -222,13 +222,13 @@ This is the order for following one unfamiliar program to the end.
 | Step | Question | Where to look |
 |---|---|---|
 | 1 | Which unit started it? | `systemctl status <PID>` |
-| 2 | What calls that unit? | `systemctl list-dependencies --reverse <unit>`, `systemctl list-timers --all` |
+| 2 | What calls that unit? | `systemctl list-dependencies --reverse <unit>`, `systemctl list-timers --all`, and the `TriggeredBy:` line from step 1 (timers, sockets) |
 | 3 | Which configuration files were actually read? | `systemctl cat <unit>`: the unit file and every drop-in |
 | 4 | Which files actually run? | Every `Exec…` line. If it calls a shell, the script passed to it as well |
 | 5 | Who put the files from 3 and 4 there, and are they unchanged? | For each file, the owner (`-S`, `-qf`) and the content (`-V`) |
 | 6 | If it is not in a package, where did it come from? | The image, user data, deployment records, the person in charge |
 
-If step 1 leads to the cron service instead of the program's own service, go to cron's configuration. On Amazon Linux 2023, a cron job can also appear as `session-<number>.scope`. That name is used for programs run by someone who logged in too, so check cron's configuration before concluding that a person ran it. If it is under `user@….service`, go to that user's home directory. If it is a container, go to [whatever created its Pod](#why-a-daemonset-comes-back-after-a-node-is-replaced).
+If step 1 leads to the cron service instead of the program's own service, go to cron's configuration. If it is under `user@….service`, go to that user's home directory. If it is a container, go to [whatever created its Pod](#why-a-daemonset-comes-back-after-a-node-is-replaced). On Amazon Linux 2023, a cron job can also appear as `session-<number>.scope` ([pam_systemd(8)](https://www.freedesktop.org/software/systemd/man/latest/pam_systemd.html)). That name is used for programs run by someone who logged in too, so check cron's configuration before concluding that a person ran it.
 
 These steps do not find everything. There are more autostart locations that this document does not cover: `rc.local`, cloud-init `per-boot` scripts that run at every boot, `at` jobs, shell startup files (`/etc/profile.d`, `.bashrc`), udev rules and others. If you trace a `per-boot` script backwards, for example, you arrive at cloud-init, a normal service from a package. **Even when the unit is normal, look at the directories its program reads.** The [blog post](https://blog.atomai.click/unpackaged-autostart-services/#check) (in Korean) has a script that checks many locations at once, and describes its limits.
 
