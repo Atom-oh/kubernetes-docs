@@ -216,22 +216,22 @@ A replacement removes whatever was only on the node's disk, such as `sync-x`. A 
 
 10. On a server, an unfamiliar program called `backup-x` runs every five minutes. While it was running, you asked by PID. Where do you look next?
 
-   ```text
-   $ systemctl status 2417
-   ● cron.service - Regular background program processing daemon
-        CGroup: /system.slice/cron.service
-                ├─ 611 /usr/sbin/cron -f
-                ├─2415 /usr/sbin/CRON -f
-                └─2417 /opt/backup-x/run
-   $ dpkg -S /usr/lib/systemd/system/cron.service /usr/sbin/cron
-   cron: /usr/lib/systemd/system/cron.service
-   cron: /usr/sbin/cron
-   ```
+    ```text
+    $ systemctl status 2417
+    ● cron.service - Regular background program processing daemon
+         CGroup: /system.slice/cron.service
+                 ├─ 611 /usr/sbin/cron -f
+                 ├─2415 /usr/sbin/CRON -f
+                 └─2417 /opt/backup-x/run
+    $ dpkg -S /usr/lib/systemd/system/cron.service /usr/sbin/cron
+    cron: /usr/lib/systemd/system/cron.service
+    cron: /usr/sbin/cron
+    ```
 
-   - A) `systemctl list-timers`. It runs every five minutes, so there must be a timer.
-   - B) Nowhere. The unit and the executable both belong to a package, so this is normal.
-   - C) `/etc/crontab`, `/etc/cron.d/` and the per-user crontabs.
-   - D) `ExecStart` in `systemctl cat cron.service`. `backup-x` is written there.
+    - A) `systemctl list-timers`. It runs every five minutes, so there must be a timer.
+    - B) Nowhere. The unit and the executable both belong to a package, so this is normal.
+    - C) `/etc/crontab`, `/etc/cron.d/` and the per-user crontabs.
+    - D) `ExecStart` in `systemctl cat cron.service`. `backup-x` is written there.
 
 <details>
 <summary>Show Answer</summary>

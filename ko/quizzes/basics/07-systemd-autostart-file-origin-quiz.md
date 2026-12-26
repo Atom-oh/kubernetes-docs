@@ -216,22 +216,22 @@ dpkg는 기록된 경로의 글자를 찾습니다. 이 배포판의 `bash` 패�
 
 10. 서버에서 `backup-x`라는 모르는 프로그램이 5분마다 실행됩니다. 도는 동안 PID로 물었습니다. 다음에 볼 곳은 어디일까요?
 
-   ```text
-   $ systemctl status 2417
-   ● cron.service - Regular background program processing daemon
-        CGroup: /system.slice/cron.service
-                ├─ 611 /usr/sbin/cron -f
-                ├─2415 /usr/sbin/CRON -f
-                └─2417 /opt/backup-x/run
-   $ dpkg -S /usr/lib/systemd/system/cron.service /usr/sbin/cron
-   cron: /usr/lib/systemd/system/cron.service
-   cron: /usr/sbin/cron
-   ```
+    ```text
+    $ systemctl status 2417
+    ● cron.service - Regular background program processing daemon
+         CGroup: /system.slice/cron.service
+                 ├─ 611 /usr/sbin/cron -f
+                 ├─2415 /usr/sbin/CRON -f
+                 └─2417 /opt/backup-x/run
+    $ dpkg -S /usr/lib/systemd/system/cron.service /usr/sbin/cron
+    cron: /usr/lib/systemd/system/cron.service
+    cron: /usr/sbin/cron
+    ```
 
-   - A) `systemctl list-timers`. 5분마다 실행되므로 타이머가 있을 것이다.
-   - B) 볼 곳이 없다. 유닛과 실행 파일이 모두 패키지의 것이므로 정상이다.
-   - C) `/etc/crontab`, `/etc/cron.d/`, 사용자별 crontab.
-   - D) `systemctl cat cron.service`의 `ExecStart`. `backup-x`가 거기 적혀 있다.
+    - A) `systemctl list-timers`. 5분마다 실행되므로 타이머가 있을 것이다.
+    - B) 볼 곳이 없다. 유닛과 실행 파일이 모두 패키지의 것이므로 정상이다.
+    - C) `/etc/crontab`, `/etc/cron.d/`, 사용자별 crontab.
+    - D) `systemctl cat cron.service`의 `ExecStart`. `backup-x`가 거기 적혀 있다.
 
 <details>
 <summary>정답 보기</summary>

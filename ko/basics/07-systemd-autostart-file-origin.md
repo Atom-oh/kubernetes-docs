@@ -104,7 +104,7 @@ DropInPaths=
 
 유닛 파일이 폴더에 있다고 부팅할 때 실행되지는 않습니다. **부르는 쪽**이 있어야 합니다.
 
-부팅할 때 systemd는 `default.target`이라는 목표를 켭니다. 이것은 `multi-user.target`이나 `graphical.target`을 가리키는 별칭이고, `graphical.target`이면 그것이 다시 `multi-user.target`을 부릅니다. 목표가 필요로 하는 유닛을 켜고, 그 유닛이 필요로 하는 유닛도 켭니다([bootup(7)](https://www.freedesktop.org/software/systemd/man/latest/bootup.html)). 서버에서 흔한 길은 이렇습니다.
+부팅할 때 systemd는 `default.target`이라는 목표를 켭니다. 이것은 보통 `multi-user.target`이나 `graphical.target`을 가리키는 별칭이고, `graphical.target`이면 그것이 다시 `multi-user.target`을 부릅니다. systemd는 목표가 필요로 하는 유닛을 켜고, 그 유닛이 필요로 하는 유닛도 켭니다([bootup(7)](https://www.freedesktop.org/software/systemd/man/latest/bootup.html)). 서버에서 흔한 길은 이렇습니다.
 
 ![부팅에서 실행 파일까지 위에서 아래로 이어지는 길. PID 1인 systemd가 부팅 목표의 별칭인 default.target을 켠다. 그 길에 multi-user.target이 있고, 직접 또는 graphical.target을 거쳐 켜진다. multi-user.target.wants 폴더에는 lab-clock.service의 링크가 있고 lab-manual.service의 링크는 없다. 링크가 가리키는 lab-clock.service 유닛 파일을 읽어 ExecStart에 적힌 /usr/local/bin/lab-clock을 실행한다. lab-manual.service는 유닛 파일이 있어도 부르는 쪽이 없어 실행되지 않는다.](../.gitbook/assets/ko-basics-07-systemd-autostart-file-origin-1.svg)
 

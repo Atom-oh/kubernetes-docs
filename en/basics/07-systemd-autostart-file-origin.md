@@ -104,7 +104,7 @@ DropInPaths=
 
 A unit file in one of these directories does not run at boot just by being there. **Something has to call it.**
 
-At boot, systemd activates a goal named `default.target`. This is an alias for `multi-user.target` or `graphical.target`, and `graphical.target` in turn calls `multi-user.target`. systemd starts the units that the goal needs, then the units those need ([bootup(7)](https://www.freedesktop.org/software/systemd/man/latest/bootup.html)). This is a common path on a server.
+At boot, systemd activates a goal named `default.target`. This is usually an alias for `multi-user.target` or `graphical.target`, and `graphical.target` in turn calls `multi-user.target`. systemd starts the units that the goal needs, then the units those need ([bootup(7)](https://www.freedesktop.org/software/systemd/man/latest/bootup.html)). This is a common path on a server.
 
 ![The path from boot to the executable, from top to bottom. systemd, which is PID 1, activates default.target, an alias for the boot goal. multi-user.target is on that path and is activated directly or through graphical.target. The multi-user.target.wants directory has a link for lab-clock.service and none for lab-manual.service. systemd reads the lab-clock.service unit file that the link points to and runs /usr/local/bin/lab-clock from its ExecStart. lab-manual.service has a unit file, but nothing calls it, so it does not run.](../.gitbook/assets/en-basics-07-systemd-autostart-file-origin-1.svg)
 
