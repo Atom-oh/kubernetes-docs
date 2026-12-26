@@ -1,68 +1,68 @@
-# Kubernetes の拡張
+# Kubernetesの拡張
 
-> **レビュー済みのアップストリーム Kubernetes バージョン**: Kubernetes 1.35, 1.36, 1.37
-> **最終更新**: 2026年10月12日
+> **確認済みの上流Kubernetesバージョン**: Kubernetes 1.35、1.36、1.37
+> **最終更新日**: 2026年12月19日
 
-Kubernetes は拡張性を念頭に設計されたプラットフォームであり、さまざまな方法で機能を拡張できます。この章では、Kubernetes を拡張する各種方法と、Amazon EKS で拡張機能を活用する方法を説明します。
+Kubernetesは拡張性を念頭に設計されたプラットフォームであり、さまざまな方法で機能を拡張できます。この章では、Kubernetesを拡張するさまざまな方法と、Amazon EKSで拡張機能を活用する方法を見ていきます。
 
 ## 目次
-1. [Kubernetes 拡張の概要](#kubernetes-extension-overview)
-2. [Custom Resources](#custom-resources)
-3. [Operator パターン](#operator-pattern)
+1. [Kubernetesの拡張の概要](#kubernetes-extension-overview)
+2. [カスタムリソース](#custom-resources)
+3. [Operatorパターン](#operator-pattern)
 4. [Admission Controller](#admission-controllers)
-5. [API Server の拡張](#api-server-extensions)
-6. [Scheduler の拡張](#scheduler-extensions)
+5. [APIサーバーの拡張](#api-server-extensions)
+6. [Schedulerの拡張](#scheduler-extensions)
 7. [Cloud Controller Manager](#cloud-controller-manager)
-8. [CSI (Container Storage Interface)](#csi-container-storage-interface)
-9. [CNI (Container Network Interface)](#cni-container-network-interface)
-10. [Device Plugin](#device-plugins)
-11. [Amazon EKS の拡張機能](#extension-features-in-amazon-eks)
+8. [CSI（Container Storage Interface）](#csi-container-storage-interface)
+9. [CNI（Container Network Interface）](#cni-container-network-interface)
+10. [デバイスプラグイン](#device-plugins)
+11. [Amazon EKSの拡張機能](#extension-features-in-amazon-eks)
 12. [ベストプラクティス](#best-practices)
 13. [まとめ](#conclusion)
 
-## Kubernetes 拡張の概要 {#kubernetes-extension-overview}
+## Kubernetesの拡張の概要
 
-Kubernetes には、基本機能を拡張およびカスタマイズするための多様な拡張ポイントがあります。主な拡張ポイントは次のとおりです。
+Kubernetesには、基本機能を拡張、カスタマイズするための拡張ポイントがいくつも用意されています。主な拡張ポイントは次のとおりです。
 
-1. **Custom Resources**: 新しい API オブジェクトタイプを定義する
-2. **Operators**: Custom Resources と Controller を組み合わせ、複雑なアプリケーションを管理する
-3. **Admission Controllers**: API リクエストをインターセプト、変更、または検証する
-4. **API Server Extensions**: API Server に新しいエンドポイントを追加する
-5. **Scheduler Extensions**: Pod のスケジューリングロジックをカスタマイズする
+1. **カスタムリソース**: 新しいAPIオブジェクトの種類を定義する
+2. **Operator**: カスタムリソースとコントローラーを組み合わせ、複雑なアプリケーションを管理する
+3. **Admission Controller**: APIリクエストを傍受、変更、または検証する
+4. **APIサーバーの拡張**: APIサーバーに新しいエンドポイントを追加する
+5. **Schedulerの拡張**: Podのスケジューリングロジックをカスタマイズする
 6. **Cloud Controller Manager**: クラウドプロバイダー固有の機能を統合する
-7. **CSI (Container Storage Interface)**: ストレージシステムを統合する
-8. **CNI (Container Network Interface)**: ネットワーキングソリューションを統合する
-9. **Device Plugins**: 特殊なハードウェアを統合する
+7. **CSI（Container Storage Interface）**: ストレージシステムを統合する
+8. **CNI（Container Network Interface）**: ネットワークソリューションを統合する
+9. **デバイスプラグイン**: 特殊なハードウェアを統合する
 
-次の図は、Kubernetes の主な拡張ポイントを示しています。
+次の図は、Kubernetesの主な拡張ポイントを示しています。
 
-![API Server を Custom Resources、Admission Controller、API Server 拡張、Operator、Cloud Controller Manager、および Scheduler 拡張のハブとして示し、ノードを CSI Driver、CNI Plugin、および Device Plugin で拡張したアーキテクチャ図。](../.gitbook/assets/en-core-11-extending-kubernetes-0.png)
+![APIサーバーを中心に、カスタムリソース、Admission Controller、APIサーバーの拡張、Operator、Cloud Controller Manager、Schedulerの拡張が配置され、ノードはCSIドライバー、CNIプラグイン、デバイスプラグインによって拡張される構成図。](../.gitbook/assets/en-core-11-extending-kubernetes-0.png)
 
-[🔍 インタラクティブ図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-core-11-extending-kubernetes-0.html)
+[🔍 インタラクティブな図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-core-11-extending-kubernetes-0.html)
 
 ### 拡張方法の選択
 
-適切な拡張方法を選択する際の考慮事項は次のとおりです。
+適切な拡張方法を選ぶ際には、次の点を考慮してください。
 
 1. **ユースケース**: 拡張したい機能の種類
-2. **複雑さ**: 実装および保守の複雑さ
-3. **パフォーマンスへの影響**: 拡張がクラスターのパフォーマンスに与える影響
-4. **アップグレード互換性**: Kubernetes バージョンアップグレードとの互換性
-5. **コミュニティサポート**: 拡張方法に対するコミュニティサポートの水準
+2. **複雑さ**: 実装と保守の複雑さ
+3. **パフォーマンスへの影響**: 拡張によるクラスターのパフォーマンスへの影響
+4. **アップグレードとの互換性**: Kubernetesのバージョンアップグレードとの互換性
+5. **コミュニティのサポート**: その拡張方法に対するコミュニティのサポート状況
 
-## Custom Resources
+## カスタムリソース
 
-Custom Resources は、Kubernetes API を拡張して新しいオブジェクトタイプを定義するための方法です。
+カスタムリソースは、新しいオブジェクトの種類を定義してKubernetes APIを拡張する方法です。
 
-次の図は、Custom Resources の動作を示しています。
+次の図は、カスタムリソースの動作を示しています。
 
-![ユーザーが CustomResourceDefinition と Custom Resource インスタンスを作成し、CRD がスキーマを定義・登録した後、API Server が生成されたインスタンスを検証して etcd に保存するアーキテクチャ図。](../.gitbook/assets/en-core-11-extending-kubernetes-1.png)
+![ユーザーがCustomResourceDefinitionとカスタムリソースのインスタンスを作成し、CRDがスキーマを定義して登録する構成図。APIサーバーは作成されたインスタンスを検証し、etcdに保存する。](../.gitbook/assets/en-core-11-extending-kubernetes-1.png)
 
-[🔍 インタラクティブ図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-core-11-extending-kubernetes-1.html)
+[🔍 インタラクティブな図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-core-11-extending-kubernetes-1.html)
 
-### Custom Resource Definitions (CRD)
+### Custom Resource Definition（CRD）
 
-CRD は新しいリソースタイプを定義する最も簡単な方法です。
+CRDは、新しいリソースの種類を定義する最も簡単な方法です。
 
 ```yaml
 apiVersion: apiextensions.k8s.io/v1
@@ -118,11 +118,11 @@ spec:
       jsonPath: .metadata.creationTimestamp
 ```
 
-上記の例では、`Backup` という新しいリソースタイプを定義し、リソースのスキーマと追加の表示列を指定しています。
+上記の例では、`Backup`という新しいリソースの種類を定義し、そのリソースのスキーマと追加の表示列を指定しています。
 
-### Custom Resource インスタンスの作成
+### カスタムリソースインスタンスの作成
 
-CRD の Established 条件が true になった後に、インスタンスを作成します。CRD はデータを保存・検証しますが、Controller なしにバックアップを実行することはありません。
+CRDのEstablished条件がtrueになったら、インスタンスを作成します。CRDはデータを保存、検証しますが、コントローラーがなければバックアップを実行しません。
 
 ```yaml
 apiVersion: example.com/v1
@@ -135,9 +135,9 @@ spec:
   schedule: "0 0 * * *"
 ```
 
-### Custom Resource の検証
+### カスタムリソースの検証
 
-CRD の OpenAPI v3 スキーマを使用して Custom Resources を検証できます。
+CRDのOpenAPI v3スキーマを使って、カスタムリソースを検証できます。
 
 ```yaml
 openAPIV3Schema:
@@ -158,11 +158,11 @@ openAPIV3Schema:
       - image
 ```
 
-上記の例では、`replicas` フィールドは 1 から 10 の整数である必要があり、`image` フィールドは空であってはなりません。イメージの可用性および署名チェックには、別途ポリシーが必要です。
+上記の例では、`replicas`フィールドは1以上10以下の整数でなければならず、`image`フィールドは空であってはなりません。イメージの可用性や署名の検証には、別途ポリシーが必要です。
 
 ### バージョン管理
 
-CRD は API の進化を可能にするため、複数のバージョンをサポートします。
+CRDは、APIの進化に対応するために複数のバージョンをサポートします。
 
 ```yaml
 versions:
@@ -177,11 +177,11 @@ versions:
   storage: true
 ```
 
-上記の例では、`v1alpha1`、`v1beta1`、`v1` の 3 バージョンが提供されますが、新規の書き込みには `v1` が使用されます。これは versions のコード断片です。各バージョンに構造化スキーマを含めてください。既存オブジェクトは自動的に書き換えられないため、古い storedVersions エントリを削除する前にストレージを移行してください。
+上記の例では、`v1alpha1`、`v1beta1`、`v1`の3つのバージョンが提供されますが、新しい書き込みには`v1`が使われます。これはversionsの断片です。各バージョンに構造化スキーマを含めてください。既存のオブジェクトは自動的に書き換えられません。古いstoredVersionsエントリーを削除する前に、ストレージを移行してください。
 
-### Conversion Webhook
+### 変換Webhook
 
-Conversion Webhook を使用して、異なるバージョン間の変換を処理できます。
+異なるバージョン間の変換には、変換Webhookを使用できます。
 
 ```yaml
 # Merge this spec fragment into the complete CRD above.
@@ -199,27 +199,27 @@ spec:
       - v1
 ```
 
-## Operator パターン {#operator-pattern}
+## Operatorパターン
 
-Operator パターンは、Custom Resources と Controller を組み合わせて、複雑なアプリケーションの運用知識を自動化する方法です。
+Operatorパターンは、カスタムリソースとコントローラーを組み合わせ、複雑なアプリケーションの運用知識を自動化する方法です。
 
-次の図は、Operator パターンの動作を示しています。
+次の図は、Operatorパターンの動作を示しています。
 
-![Operator パターンのアーキテクチャ図。ユーザーが Kubernetes API Server を介して etcd に保存される Custom Resource を作成し、Operator の Controller がそれを監視してステータスを確認し、アクションを決定して Kubernetes リソースに対して実行し、Custom Resource のステータスを更新します。](../.gitbook/assets/en-core-11-extending-kubernetes-2.png)
+![Operatorパターンの構成図。ユーザーがカスタムリソースを作成し、それがKubernetes APIサーバー経由でetcdに保存される。Operatorのコントローラーがそれを監視して状態を確認し、実行する処理を決定し、Kubernetesリソースに対して処理を実行して、カスタムリソースのステータスを更新する。](../.gitbook/assets/en-core-11-extending-kubernetes-2.png)
 
-[🔍 インタラクティブ図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-core-11-extending-kubernetes-2.html)
+[🔍 インタラクティブな図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-core-11-extending-kubernetes-2.html)
 
-### Operator の概念
+### Operatorの概念
 
-Operator は次のコンポーネントで構成されます。
+Operatorは、次のコンポーネントで構成されます。
 
-1. **Custom Resource Definition (CRD)**: 管理対象リソースのスキーマを定義する
-2. **Controller**: Custom Resources を監視し、望ましい状態に調整するロジック
-3. **Kubernetes API Client**: Kubernetes API とやり取りするためのクライアント
+1. **Custom Resource Definition（CRD）**: 管理対象リソースのスキーマを定義する
+2. **Controller**: カスタムリソースを監視し、望ましい状態に調整するロジック
+3. **Kubernetes APIクライアント**: Kubernetes APIとやり取りするクライアント
 
-### Operator の例
+### Operatorの例
 
-データベース Operator の例です。
+データベースOperatorの例:
 
 ```yaml
 # Custom Resource Definition
@@ -288,18 +288,18 @@ spec:
   replicas: 3
 ```
 
-### Operator 開発ツール
+### Operator開発ツール
 
-Operator 開発用のツールは次のとおりです。
+Operatorの開発に使うツール:
 
-1. **Operator SDK**: Go、Ansible、または Helm を使用して Operator を開発する
-2. **KUDO (Kubernetes Universal Declarative Operator)**: 宣言的に Operator を開発する
-3. **Kubebuilder**: Go ベースの Operator 開発フレームワーク
-4. **Metacontroller**: Webhook ベースの Operator 開発
+1. **Operator SDK**: Go、Ansible、またはHelmを使ってOperatorを開発する
+2. **KUDO（Kubernetes Universal Declarative Operator）**: 宣言的にOperatorを開発する
+3. **Kubebuilder**: GoベースのOperator開発フレームワーク
+4. **Metacontroller**: WebhookベースのOperator開発ツール
 
-#### Operator SDK の例
+#### Operator SDKの例
 
-Operator SDK を使用して Operator を作成します。
+Operator SDKを使ったOperatorの作成:
 
 ```bash
 : "${OPERATOR_IMAGE:?Set a registry image tag or digest you control}"
@@ -318,49 +318,50 @@ make docker-build docker-push IMG="$OPERATOR_IMAGE"
 make deploy IMG="$OPERATOR_IMAGE"
 ```
 
-### 一般的な Operator
+### よく使われるOperator
 
-一般的なオープンソース Operator は次のとおりです。
+よく使われるオープンソースOperator:
 
-1. **Prometheus Operator**: Prometheus モニタリングスタックを管理する
-2. **Elasticsearch Operator**: Elasticsearch クラスターを管理する
-3. **CoreOS etcd Operator (archived)**: 過去の etcd 自動化の例であり、現在のインストール推奨ではありません。
-4. **PostgreSQL Operator**: PostgreSQL データベースを管理する
-5. **OpenTelemetry Operator**: Jaeger v2 をデプロイします。旧 Jaeger Operator は廃止された Jaeger v1 のみをサポートします。
-6. **Strimzi Kafka Operator**: Apache Kafka クラスターを管理する
-7. **Istio in-cluster Operator (removed in 1.24)**: 過去の例です。サポートされている Helm/istioctl のインストールワークフローを使用してください。
-## Admission Controller {#admission-controllers}
+1. **Prometheus Operator**: Prometheus監視スタックを管理する
+2. **Elasticsearch Operator**: Elasticsearchクラスターを管理する
+3. **CoreOS etcd Operator（アーカイブ済み）**: etcd自動化の歴史的な例。現在のインストール推奨ではありません。
+4. **PostgreSQL Operator**: PostgreSQLデータベースを管理する
+5. **OpenTelemetry Operator**: Jaeger v2をデプロイする。以前のJaeger Operatorがサポートするのは、サポート終了済みのJaeger v1のみです。
+6. **Strimzi Kafka Operator**: Apache Kafkaクラスターを管理する
+7. **Istioのクラスター内Operator（1.24で削除）**: 歴史的な例です。サポート対象のHelm/istioctlによるインストール手順を使用してください。
 
-Admission Controller は、Kubernetes API Server へのリクエストをインターセプトし、変更または検証する Plugin です。
+## Admission Controller
 
-次の図は、Admission Controller の動作を示しています。
+Admission Controllerは、Kubernetes APIサーバーへのリクエストを傍受し、変更または検証するプラグインです。
 
-![API リクエストが、API Server が検証済みリクエストを etcd に永続化する前に、認証、認可、Mutating Webhook、Validating Webhook を通過することを示すシーケンス図。](../.gitbook/assets/en-core-11-extending-kubernetes-3.png)
+次の図は、Admission Controllerの動作を示しています。
 
-[🔍 インタラクティブ図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-core-11-extending-kubernetes-3.html)
+![APIリクエストが認証と認可、変更Webhook、検証Webhookを通過した後、検証済みリクエストがAPIサーバーによってetcdに保存されるシーケンス図。](../.gitbook/assets/en-core-11-extending-kubernetes-3.png)
 
-### Admission Controller の種類
+[🔍 インタラクティブな図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-core-11-extending-kubernetes-3.html)
 
-Kubernetes には 2 種類の Admission Controller があります。
+### Admission Controllerの種類
 
-1. **Mutating Admission Controllers**: リソースを変更できる
-2. **Validating Admission Controllers**: リソースを検証のみできる
+KubernetesのAdmission Controllerは、次の2種類です。
 
-### 組み込み Admission Controller
+1. **変更Admission Controller**: リソースを変更できる
+2. **検証Admission Controller**: リソースの検証のみを行える
 
-Kubernetes には複数の組み込み Admission Controller があります。
+### 組み込みAdmission Controller
 
-1. **NamespaceLifecycle**: 削除中の Namespace でのリソース作成を防止する
-2. **LimitRanger**: Pod および Container のデフォルトリソース制限を設定する
-3. **ServiceAccount**: Pod の ServiceAccount をデフォルト設定・検証し、automount が無効でない限り Projected Token Volume を注入します。デフォルト Account は別の Controller が作成します。
-4. **DefaultStorageClass**: PVC にデフォルト Storage Class を割り当てる
-5. **ResourceQuota**: Namespace ごとのリソース使用量を制限する
-6. **PodSecurity**: Namespace の Pod Security Standards を適用します。PodSecurityPolicy は 1.25 で削除されました。
-7. **NodeRestriction**: Node が変更できるリソースを制限する
+Kubernetesには、次のような組み込みAdmission Controllerがあります。
+
+1. **NamespaceLifecycle**: 削除中のNamespaceでのリソース作成を防止する
+2. **LimitRanger**: Podやコンテナにデフォルトのリソース制限を設定する
+3. **ServiceAccount**: Podのサービスアカウントをデフォルト設定、検証し、automountが無効でない限り投影トークンボリュームを注入する。デフォルトアカウントの作成は別のコントローラーが行う。
+4. **DefaultStorageClass**: PVCにデフォルトのストレージクラスを割り当てる
+5. **ResourceQuota**: Namespaceごとのリソース使用量を制限する
+6. **PodSecurity**: Namespaceに対してPod Security Standardsを適用する。PodSecurityPolicyは1.25で削除されました。
+7. **NodeRestriction**: ノードが変更できるリソースを制限する
 
 ### Webhook Admission Controller
 
-Webhook Admission Controller を使用してカスタムロジックを実装できます。
+Webhook Admission Controllerを使って、独自のロジックを実装できます。
 
 ```yaml
 # Mutating Webhook Configuration
@@ -412,9 +413,9 @@ webhooks:
   timeoutSeconds: 5
 ```
 
-### Webhook Server の実装
+### Webhookサーバーの実装
 
-これらの Go スニペットは 1 つのファイルに属し、v1 AdmissionReview Handler を実装しています。/mutate と /validate を、Service に一致する証明書および CA Bundle を持つ HTTPS に接続してください。外部副作用を実行しないため dry-run に安全です。Webhook 設定は意図した Namespace に限定してください。タグチェックはポリシー例であり、完全なイメージ参照または署名検証ではありません。
+次のGoコードは1つのファイルに記述するもので、v1 AdmissionReviewハンドラーを実装しています。/mutateと/validateを、Serviceと一致する証明書およびCAバンドルを使ってHTTPSに接続してください。外部への副作用はなく、ドライランでも安全です。Webhook設定のスコープは、対象のNamespaceに限定してください。タグの確認はポリシーの一例であり、イメージ参照や署名の完全な検証ではありません。
 
 ```go
 package main
@@ -524,20 +525,20 @@ func validateHandler(w http.ResponseWriter, r *http.Request) {
 }
 ```
 
-### 一般的な Admission Controller プロジェクト
+### よく使われるAdmission Controllerプロジェクト
 
-1. **OPA Gatekeeper**: Open Policy Agent を使用したポリシー適用
-2. **Kyverno**: YAML ベースのポリシーエンジン
-3. **Istio**: Service Mesh の Sidecar 注入
-4. **cert-manager**: TLS 証明書管理
+1. **OPA Gatekeeper**: Open Policy Agentを使ったポリシー適用
+2. **Kyverno**: YAMLベースのポリシーエンジン
+3. **Istio**: サービスメッシュのサイドカー注入
+4. **cert-manager**: TLS証明書管理
 
-## API Server の拡張 {#api-server-extensions}
+## APIサーバーの拡張
 
-API Server 拡張は、Kubernetes API Server に新しいエンドポイントを追加する方法です。
+APIサーバーの拡張は、Kubernetes APIサーバーに新しいエンドポイントを追加する方法です。
 
-### Extension API Server
+### 拡張APIサーバー
 
-Extension API Server は、Kubernetes API Server とは別に実行され、カスタム API を提供する Server です。
+拡張APIサーバーは、Kubernetes APIサーバーとは別に実行され、カスタムAPIを提供するサーバーです。
 
 ```yaml
 # APIService Definition
@@ -556,15 +557,15 @@ spec:
   caBundle: <base64-encoded-ca-cert>
 ```
 
-### Extension API Server の実装
+### 拡張APIサーバーの実装
 
-Extension API Server は次のコンポーネントで構成されます。
+拡張APIサーバーは、次のコンポーネントで構成されます。
 
-1. **API Server**: Kubernetes API Server に似たインターフェイスを提供する
-2. **Resource Handler**: 特定のリソースタイプへのリクエストを処理する
-3. **Storage Backend**: リソースデータを保存する
+1. **APIサーバー**: Kubernetes APIサーバーに似たインターフェースを提供する
+2. **リソースハンドラー**: 特定のリソースの種類に対するリクエストを処理する
+3. **ストレージバックエンド**: リソースデータを保存する
 
-これは実装の概要であり、スタンドアロンプログラムではありません。k8s.io 依存関係に一致するバージョンの公式 sample-apiserver から開始してください。セキュアな serving、委任認証・認可、実際の example.com/v1 タイプ、ストレージ、および shutdown context を設定します。APIService の group/version は Server と一致させる必要があります。
+これは実装の概要であり、単独で動作するプログラムではありません。k8s.io依存関係と一致する公式sample-apiserverのバージョンを基にし、安全なサービング、委譲認証・認可、実際のexample.com/v1型、ストレージ、シャットダウンコンテキストを設定してください。APIServiceのgroup/versionはサーバーと一致させる必要があります。
 
 ```go
 // Extension API Server Example
@@ -609,9 +610,9 @@ func main() {
 }
 ```
 
-### Aggregation Layer
+### Aggregationレイヤー
 
-Aggregation Layer により、複数の API Server が単一の API Server として表示されます。
+Aggregationレイヤーを使うと、複数のAPIサーバーを1つのAPIサーバーのように見せることができます。
 
 ```
                                    +-----------------+
@@ -631,30 +632,30 @@ Aggregation Layer により、複数の API Server が単一の API Server と�
           +-----------------------+               +-------------------------+
 ```
 
-## Scheduler の拡張 {#scheduler-extensions}
+## Schedulerの拡張
 
-Scheduler 拡張は、Kubernetes Scheduler の動作をカスタマイズする方法です。
+Schedulerの拡張は、Kubernetes Schedulerの動作をカスタマイズする方法です。
 
 ### Scheduler Framework
 
-Kubernetes 1.15 で導入された Scheduler Framework は、Plugin を介してスケジューリングパイプラインのさまざまなステージを拡張できます。
+Kubernetes 1.15で導入されたScheduler Frameworkでは、プラグインを通じてスケジューリングパイプラインのさまざまな段階を拡張できます。
 
-1. **Queue Sort**: スケジューリングキューの Pod をソートする
-2. **Pre-filter**: フィルタリング前に Pod とクラスターの状態を確認する
-3. **Filter**: Pod を実行できない Node を除外する
-4. **Post-filter**: フィルタリング後にアクションを実行する
-5. **Pre-score**: スコア計算前にアクションを実行する
-6. **Score**: Node にスコアを割り当てる
+1. **Queue Sort**: スケジューリングキュー内のPodを並べ替える
+2. **Pre-filter**: フィルタリングの前にPodとクラスターの状態を確認する
+3. **Filter**: Podを実行できないノードを除外する
+4. **Post-filter**: フィルタリング後に処理を行う
+5. **Pre-score**: スコア計算の前に処理を行う
+6. **Score**: ノードにスコアを割り当てる
 7. **Normalize Score**: スコアを正規化する
-8. **Reserve**: Pod 用にリソースを予約する
-9. **Permit**: Pod のスケジューリングを許可、拒否、または遅延する
-10. **Pre-bind**: バインド前にアクションを実行する
-11. **Bind**: Pod を Node にバインドする
-12. **Post-bind**: バインド後にアクションを実行する
+8. **Reserve**: Podのリソースを予約する
+9. **Permit**: Podのスケジューリングを許可、拒否、または遅延させる
+10. **Pre-bind**: バインド前に処理を行う
+11. **Bind**: Podをノードにバインドする
+12. **Post-bind**: バインド後に処理を行う
 
-### Scheduler 設定
+### Schedulerの設定
 
-Scheduler 設定例です。
+Schedulerの設定例:
 
 ```yaml
 apiVersion: kubescheduler.config.k8s.io/v1
@@ -675,9 +676,9 @@ profiles:
           weight: 1
 ```
 
-### Custom Scheduler
+### カスタムScheduler
 
-次の Deployment には、ビルド済みの custom-scheduler イメージ、前述の config.yaml を含む custom-scheduler-config という ConfigMap、およびレビュー済みの scheduling/Lease RBAC を持つ ServiceAccount が必要です。クラスター内認証を使用してください。worker はマネージド Control Plane の scheduler.conf をマウントできません。schedulerName は Pod と一致させる必要があります。
+次のDeploymentを使うには、ビルド済みのcustom-schedulerイメージ、上記のconfig.yamlを含むcustom-scheduler-configという名前のConfigMap、および内容を確認済みのスケジューリング/Lease RBACを持つServiceAccountが必要です。クラスター内認証を使用してください。ワーカーノードから、マネージドコントロールプレーンのscheduler.confをマウントすることはできません。schedulerNameはPodと一致させてください。
 
 ```yaml
 apiVersion: apps/v1
@@ -712,7 +713,7 @@ spec:
           name: custom-scheduler-config
 ```
 
-Pod に Custom Scheduler を指定します。
+PodにカスタムSchedulerを指定する例:
 
 ```yaml
 apiVersion: v1
@@ -728,39 +729,39 @@ spec:
 
 ## Cloud Controller Manager
 
-Cloud Controller Manager は、Kubernetes とクラウドプロバイダーの間のインターフェイスを提供します。
+Cloud Controller Managerは、Kubernetesとクラウドプロバイダーの間のインターフェースを提供します。
 
-### Cloud Controller Manager のコンポーネント
+### Cloud Controller Managerのコンポーネント
 
-Cloud Controller Manager は次の Controller で構成されます。
+Cloud Controller Managerは、次のコントローラーで構成されます。
 
-1. **Node Controller**: クラウドプロバイダー API を通じて Node 情報を更新する
-2. **Route Controller**: クラウドネットワークに Route を設定する
-3. **Service Controller**: クラウド Load Balancer を作成、更新、削除する
+1. **Node Controller**: クラウドプロバイダーAPIを通じてノード情報を更新する
+2. **Route Controller**: クラウドネットワーク内のルートを設定する
+3. **Service Controller**: クラウドロードバランサーを作成、更新、削除する
 
 ### AWS Cloud Controller Manager
 
-外部 AWS CCM は、**AWS 上のセルフマネージド Kubernetes** 向けです。Kubernetes と互換性のある cloud-provider-aws リリースを選択し、ServiceAccount/RBAC、IAM、クラスタータグ、Node 命名、および `--cloud-provider=external` 移行の前提条件について、その既存クラスター手順に従ってください。イメージリポジトリは `registry.k8s.io/provider-aws/cloud-controller-manager` です。任意の cloud.conf エントリで VPC/Subnet のタグ付けを置き換えることはできません。
+外部AWS CCMは、**AWS上のセルフマネージドKubernetes**向けです。Kubernetesと互換性のあるcloud-provider-awsリリースを選び、既存クラスター向けの手順に従って、ServiceAccount/RBAC、IAM、クラスタータグ、ノード名、`--cloud-provider=external`への移行に関する前提条件を満たしてください。イメージリポジトリは`registry.k8s.io/provider-aws/cloud-controller-manager`です。任意のcloud.confエントリーでVPC/サブネットのタグ付けを代替することはできません。
 
-この DaemonSet を AWS 管理の EKS Control Plane にインストールしたり、その scheduler.conf をマウントしたりすることはできません。EKS では、サービス管理のクラウド統合と、サポートされる AWS Load Balancer Controller または Auto Mode 機能を使用し、リソースごとに Controller の所有者を 1 つにしてください。
+このDaemonSetをAWS管理のEKSコントロールプレーンにインストールしたり、そのscheduler.confをマウントしたりすることはできません。EKSでは、サービス管理のクラウド統合と、サポート対象のAWS Load Balancer ControllerまたはAuto Modeの機能を使用し、各リソースのコントローラー所有者が1つになるようにしてください。
 
-## CSI (Container Storage Interface)
+## CSI（Container Storage Interface）
 
-CSI は、Kubernetes とストレージシステムの間に標準インターフェイスを提供します。
+CSIは、Kubernetesとストレージシステムの間の標準インターフェースを提供します。
 
-次の図は、CSI のアーキテクチャと動作を示しています。
+次の図は、CSIのアーキテクチャと動作を示しています。
 
-![StorageClass と CSI external provisioner を参照するユーザー作成の PersistentVolumeClaim が、CSI Driver にボリュームを要求し、その Controller と Node Service がストレージシステム上でボリュームを作成・マウントして PersistentVolume としてバインドし、Pod にマウントすることを示すアーキテクチャ図。](../.gitbook/assets/en-core-11-extending-kubernetes-4.png)
+![ユーザーが作成したPersistentVolumeClaimがStorageClassとCSI外部プロビジョナーを参照する構成図。外部プロビジョナーはCSIドライバーにボリュームを要求し、そのコントローラーサービスとノードサービスがストレージシステム上にボリュームを作成してマウントする。ボリュームはPersistentVolumeとしてバインドされ、Podにマウントされる。](../.gitbook/assets/en-core-11-extending-kubernetes-4.png)
 
-[🔍 インタラクティブ図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-core-11-extending-kubernetes-4.html)
+[🔍 インタラクティブな図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-core-11-extending-kubernetes-4.html)
 
-### CSI アーキテクチャ
+### CSIのアーキテクチャ
 
-CSI は次のコンポーネントで構成されます。
+CSIは、次のコンポーネントで構成されます。
 
-1. **CSI Controller Plugin**: ボリューム作成、削除、Snapshot などを処理する
-2. **CSI Node Plugin**: ボリュームのマウント、アンマウントなどを処理する
-3. **CSI Driver**: 特定のストレージシステムと統合する実装
+1. **CSI Controllerプラグイン**: ボリュームの作成、削除、スナップショットなどを処理する
+2. **CSI Nodeプラグイン**: ボリュームのマウント、アンマウントなどを処理する
+3. **CSIドライバー**: 特定のストレージシステムと統合する実装
 
 ```
 +-------------------+
@@ -788,9 +789,9 @@ CSI は次のコンポーネントで構成されます。
 +-------------------+
 ```
 
-### CSI Driver のデプロイ
+### CSIドライバーのデプロイ
 
-以下は Driver 作成者向けのテンプレートであり、完全なインストールではありません。Driver イメージ・引数、互換性のある Sidecar リリース、ServiceAccount/RBAC、および Vendor の CSIDriver 登録を用意してください。NodePlugin は Linux 上で実行され、文書化された host path と権限を必要とします。
+次の内容はドライバー作成者向けのテンプレートであり、完全なインストール手順ではありません。ベンダーが提供するドライバーイメージ/引数、互換性のあるサイドカーのリリース、ServiceAccount/RBAC、CSIDriver登録を用意してください。NodePluginはLinux上で実行し、文書化されたホストパスと権限が必要です。
 
 ```yaml
 # CSI Controller Service
@@ -924,9 +925,9 @@ spec:
           type: Directory
 ```
 
-### Storage Class と PVC
+### StorageClassとPVC
 
-CSI Driver を使用する Storage Class と PVC の例です。
+CSIドライバーを使用するStorageClassとPVCの例:
 
 ```yaml
 # Storage Class
@@ -957,32 +958,32 @@ spec:
   storageClassName: example-csi
 ```
 
-### 一般的な CSI Driver
+### よく使われるCSIドライバー
 
-1. **AWS EBS CSI Driver**: AWS EBS ボリューム管理
-2. **AWS EFS CSI Driver**: AWS EFS ファイルシステム管理
-3. **GCE PD CSI Driver**: Google Compute Engine 永続ディスク管理
-4. **Azure Disk CSI Driver**: Azure ディスク管理
-5. **Ceph RBD CSI Driver**: Ceph RBD ボリューム管理
-6. **NFS CSI Driver**: NFS ボリューム管理
+1. **AWS EBS CSI Driver**: AWS EBSボリューム管理
+2. **AWS EFS CSI Driver**: AWS EFSファイルシステム管理
+3. **GCE PD CSI Driver**: Google Compute Engineの永続ディスク管理
+4. **Azure Disk CSI Driver**: Azureディスク管理
+5. **Ceph RBD CSI Driver**: Ceph RBDボリューム管理
+6. **NFS CSI Driver**: NFSボリューム管理
 
-## CNI (Container Network Interface)
+## CNI（Container Network Interface）
 
-CNI は、Kubernetes とネットワーキングソリューションの間に標準インターフェイスを提供します。
+CNIは、Kubernetesとネットワークソリューションの間の標準インターフェースを提供します。
 
-次の図は、CNI のアーキテクチャと動作を示しています。
+次の図は、CNIのアーキテクチャと動作を示しています。
 
-![kubelet が Container Runtime に Container 作成を要求し、Runtime が CNI Plugin にネットワーク設定を要求し、Plugin が IPAM Plugin のプールから IP を割り当て、Pod ネットワークにネットワーク設定を適用することを示すアーキテクチャ図。](../.gitbook/assets/en-core-11-extending-kubernetes-5.png)
+![kubeletがコンテナランタイムにコンテナの作成を依頼し、ランタイムがCNIプラグインにネットワークの設定を要求する構成図。CNIプラグインはIPAMプラグインのプールからIPを割り当て、Podネットワークにネットワーク設定を適用する。](../.gitbook/assets/en-core-11-extending-kubernetes-5.png)
 
-[🔍 インタラクティブ図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-core-11-extending-kubernetes-5.html)
+[🔍 インタラクティブな図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-core-11-extending-kubernetes-5.html)
 
-### CNI アーキテクチャ
+### CNIのアーキテクチャ
 
-CNI は次のコンポーネントで構成されます。
+CNIは、次のコンポーネントで構成されます。
 
-1. **CNI Plugin**: Container ネットワークインターフェイスを設定する
-2. **IPAM Plugin**: IP アドレスの割り当てと管理
-3. **Meta Plugin**: 複数の Plugin を組み合わせる
+1. **CNIプラグイン**: コンテナのネットワークインターフェースを設定する
+2. **IPAMプラグイン**: IPアドレスを割り当て、管理する
+3. **メタプラグイン**: 複数のプラグインを組み合わせる
 
 ```
 +-------------------+
@@ -1009,9 +1010,9 @@ CNI は次のコンポーネントで構成されます。
 +-------------------+
 ```
 
-### CNI Plugin 設定
+### CNIプラグインの設定
 
-この単一 Node の bridge/host-local の例は CNI 契約を示すものです。クラスターには Node ごとに一意の Subnet と Node 間ルーティングが必要です。CNI は、現在の kubelet から直接ではなく、CRI Runtime によって呼び出されます。
+この単一ノード向けbridge/host-localの例は、CNIの仕様を示すものです。クラスターでは、ノードごとに重複しないサブネットとノード間ルーティングが必要です。現在のkubeletがCNIを直接呼び出すのではなく、CRIランタイムが呼び出します。
 
 ```json
 {
@@ -1031,19 +1032,19 @@ CNI は次のコンポーネントで構成されます。
 }
 ```
 
-### 一般的な CNI Plugin
+### よく使われるCNIプラグイン
 
-1. **Calico**: 強化された Network Policy およびセキュリティ機能を備える CNI
-2. **Flannel**: シンプルな Overlay Networking を提供する
-3. **Cilium**: eBPF ベースのネットワーキングおよびセキュリティソリューション
-4. **Weave Net (archived)**: 過去のマルチホストネットワーキングプロジェクトです。保守されている代替手段を評価してください。
-5. **AWS VPC CNI**: AWS VPC と統合された CNI
-6. **Azure CNI**: Azure Virtual Network と統合された CNI
-7. **Antrea**: Open vSwitch ベースのネットワーキングソリューション
+1. **Calico**: 高度なネットワークポリシーとセキュリティ機能を備えたCNI
+2. **Flannel**: シンプルなオーバーレイネットワークを提供する
+3. **Cilium**: eBPFベースのネットワークおよびセキュリティソリューション
+4. **Weave Net（アーカイブ済み）**: 複数ホスト間ネットワークの歴史的なプロジェクト。保守されている代替製品を検討してください。
+5. **AWS VPC CNI**: AWS VPCと統合されたCNI
+6. **Azure CNI**: Azure仮想ネットワークと統合されたCNI
+7. **Antrea**: Open vSwitchベースのネットワークソリューション
 
-### CNI Plugin のインストール
+### CNIプラグインのインストール
 
-Calico CNI Plugin のインストール例です。
+Calico CNIプラグインのインストール例:
 
 ```bash
 # Use the official Calico installation guide for your distribution.
@@ -1053,16 +1054,16 @@ kubectl get nodes -o wide
 kubectl -n kube-system get daemonsets
 ```
 
-## Device Plugin {#device-plugins}
+## デバイスプラグイン
 
-Device Plugin は、Kubernetes と特殊なハードウェアの間にインターフェイスを提供します。
+デバイスプラグインは、Kubernetesと特殊なハードウェアの間のインターフェースを提供します。
 
-### Device Plugin アーキテクチャ
+### デバイスプラグインのアーキテクチャ
 
-Device Plugin は次のコンポーネントで構成されます。
+デバイスプラグインは、次のコンポーネントで構成されます。
 
-1. **Device Plugin Server**: デバイスの検出、割り当て、初期化などを処理する
-2. **kubelet**: Device Plugin と通信して Pod にデバイスを割り当てる
+1. **デバイスプラグインサーバー**: デバイスの検出、割り当て、初期化などを処理する
+2. **kubelet**: デバイスプラグインと通信して、Podにデバイスを割り当てる
 
 ```
 +-------------------+
@@ -1089,15 +1090,15 @@ Device Plugin は次のコンポーネントで構成されます。
 +-------------------+
 ```
 
-### NVIDIA GPU Device Plugin
+### NVIDIA GPUデバイスプラグイン
 
-NVIDIA GPU Device Plugin のデプロイ例です。
+NVIDIA GPUデバイスプラグインのデプロイ例:
 
-まず、互換性のある NVIDIA Driver、Container Toolkit、および Container Runtime を設定してください。テスト済みの公式 NVIDIA Device Plugin Helm Chart リリースを固定し、Linux GPU Node を選択します。GPU Operator または Auto Mode がすでに Plugin を所有している場合は、重複インストールを避けてください。
+まず、互換性のあるNVIDIAドライバー、Container Toolkit、コンテナランタイムを設定してください。検証済みの公式NVIDIA device-plugin Helm Chartリリースを固定し、Linux GPUノードを選択してください。GPU OperatorまたはAuto Modeがすでにプラグインを管理している場合は、重複してインストールしないでください。
 
-### GPU リクエスト Pod
+### GPUを要求するPod
 
-GPU をリクエストする Pod の例です。
+GPUを要求するPodの例:
 
 ```yaml
 apiVersion: v1
@@ -1117,35 +1118,35 @@ spec:
         nvidia.com/gpu: 1
 ```
 
-### 一般的な Device Plugin
+### よく使われるデバイスプラグイン
 
-1. **NVIDIA GPU Device Plugin**: NVIDIA GPU 管理
-2. **AMD GPU Device Plugin**: AMD GPU 管理
-3. **FPGA Device Plugin**: FPGA デバイス管理
-4. **InfiniBand Device Plugin**: InfiniBand デバイス管理
-5. **SR-IOV Network Device Plugin**: SR-IOV ネットワークデバイス管理
+1. **NVIDIA GPU Device Plugin**: NVIDIA GPU管理
+2. **AMD GPU Device Plugin**: AMD GPU管理
+3. **FPGA Device Plugin**: FPGAデバイス管理
+4. **InfiniBand Device Plugin**: InfiniBandデバイス管理
+5. **SR-IOV Network Device Plugin**: SR-IOVネットワークデバイス管理
 
-## Amazon EKS の拡張機能 {#extension-features-in-amazon-eks}
+## Amazon EKSの拡張機能
 
-EKS のバージョンサポートはアップストリームと異なります。2026-10-12 時点で、EKS の標準サポートは 1.34～1.37 を対象としています。各 Add-on/Controller の互換性マトリクスも確認してください。
+EKSのバージョンサポートは上流のKubernetesとは異なります。2026年12月19日時点では、EKSの標準サポート対象は1.35～1.37です（1.34は2026年12月2日に延長サポートへ移行）。各アドオン/コントローラーの互換性マトリックスも確認してください。
 
-Amazon EKS は、Kubernetes クラスターの機能を拡張するための各種拡張機能をサポートしています。
+Amazon EKSは、Kubernetesクラスターの機能を拡張するためのさまざまな拡張機能をサポートしています。
 
-次の図は、Amazon EKS の拡張機能アーキテクチャを示しています。
+次の図は、Amazon EKSの拡張機能のアーキテクチャを示しています。
 
-![EKS は Control Plane を管理し、Add-on Workload は互換性のある Worker Compute 上で実行されます。IRSA は ServiceAccount を使用する Pod に権限を付与しますが、Node IAM Role は別です。ACK は AWS API を通じて AWS リソースを調整します。](../.gitbook/assets/en-core-11-extending-kubernetes-6.png)
+![EKSがコントロールプレーンを管理し、アドオンのワークロードは互換性のあるワーカーコンピューティング上で実行される。IRSAはServiceAccountを使うPodに権限を付与し、ノードIAMロールはそれとは別に設定される。ACKはAWS APIを通じてAWSリソースを調整する。](../.gitbook/assets/en-core-11-extending-kubernetes-6.png)
 
-[🔍 インタラクティブ図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-core-11-extending-kubernetes-6.html)
+[🔍 インタラクティブな図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-core-11-extending-kubernetes-6.html)
 
-### EKS Add-on
+### EKSアドオン
 
-Amazon EKS は次の Add-on を提供します。
+Amazon EKSは、次のアドオンを提供しています。
 
-1. **Amazon VPC CNI**: AWS VPC と統合されたネットワーキング
-2. **CoreDNS**: クラスター内の DNS Service
-3. **kube-proxy**: Network Proxy
-4. **Amazon EBS CSI Driver**: EBS ボリューム管理
-5. **AWS Load Balancer Controller**: サポートされる Helm/Manifest を使用して別途インストールします。すべての拡張機能が EKS マネージド Add-on であると想定しないでください。
+1. **Amazon VPC CNI**: AWS VPCと統合されたネットワーク機能
+2. **CoreDNS**: クラスター内のDNSサービス
+3. **kube-proxy**: ネットワークプロキシ
+4. **Amazon EBS CSI Driver**: EBSボリューム管理
+5. **AWS Load Balancer Controller**: サポート対象のHelm/manifestsを使って別途インストールします。すべての拡張機能がEKSマネージドアドオンであるとは限りません。
 
 ```bash
 set -euo pipefail
@@ -1163,9 +1164,9 @@ aws eks create-addon --cluster-name "$CLUSTER_NAME" --addon-name amazon-ebs-csi-
 # aws eks delete-addon --cluster-name "$CLUSTER_NAME" --addon-name amazon-ebs-csi-driver --preserve
 ```
 
-### AWS Controllers for Kubernetes (ACK)
+### Kubernetes向けAWS Controllers（ACK）
 
-ACK は、Kubernetes から AWS リソースを管理できるようにする Operator のコレクションです。
+ACKは、KubernetesからAWSリソースを管理できるOperatorのコレクションです。
 
 ```bash
 set -euo pipefail
@@ -1179,7 +1180,7 @@ helm upgrade --install ack-s3-controller oci://public.ecr.aws/aws-controllers-k8
 # Creating a Bucket CR provisions a real AWS resource: review IAM, naming and retention first.
 ```
 
-次の Bucket 例は、Controller と IAM 権限が設定されている場合、実際の AWS リソースをプロビジョニングします。名前をグローバルに一意な値に置き換え、ライフサイクルおよび保持設定を確認してください。Kubernetes オブジェクトを削除すると Bucket が削除される場合があります。データ保持要件に合わせて Controller の削除ポリシーを設定してください。
+次のBucketの例では、コントローラーとIAM権限が設定されている場合、実際のAWSリソースがプロビジョニングされます。名前はグローバルに一意な値に置き換え、ライフサイクル/保持設定を確認してください。Kubernetesオブジェクトを削除するとバケットも削除される場合があります。データ保持要件に合わせて、コントローラーの削除ポリシーを設定してください。
 
 ```yaml
 apiVersion: s3.services.k8s.aws/v1alpha1
@@ -1192,7 +1193,7 @@ spec:
 
 ### AWS Load Balancer Controller
 
-AWS Load Balancer Controller は、Kubernetes Service および Ingress を AWS Load Balancer と統合します。
+AWS Load Balancer Controllerは、KubernetesのServiceとIngressをAWSロードバランサーに統合します。
 
 ```yaml
 # ALB Ingress example
@@ -1218,9 +1219,9 @@ spec:
               number: 80
 ```
 
-### IAM Roles for Service Accounts (IRSA)
+### ServiceAccount向けIAMロール（IRSA）
 
-IRSA は、AWS IAM Role を Kubernetes Service Account に関連付けることで、Pod が AWS Service に安全にアクセスできるようにします。
+IRSAを使うと、AWS IAMロールをKubernetesのサービスアカウントに関連付けて、PodからAWSサービスへ安全にアクセスできます。
 
 ```bash
 # Create OIDC provider
@@ -1254,61 +1255,61 @@ spec:
 EOF
 ```
 
-## ベストプラクティス {#best-practices}
+## ベストプラクティス
 
-Kubernetes 拡張機能の実装時に考慮すべきベストプラクティスを見ていきましょう。
+Kubernetesの拡張機能を実装する際に考慮すべきベストプラクティスを見ていきましょう。
 
 ### 設計のベストプラクティス
 
-1. **標準インターフェイスを使用する**: 可能な限り CSI、CNI などの標準インターフェイスを使用する
-2. **宣言的 API 設計**: 命令型ではなく宣言的 API を設計する
-3. **Kubernetes 設計原則に従う**: Controller パターン、レベル駆動などの原則に従う
-4. **バージョン管理**: API バージョンを管理し、互換性を維持する
+1. **標準インターフェースを使う**: 可能な限りCSIやCNIなどの標準インターフェースを使用する
+2. **宣言型APIの設計**: 命令型ではなく宣言型のAPIを設計する
+3. **Kubernetesの設計原則に従う**: コントローラーパターンやレベル駆動などの原則に従う
+4. **バージョン管理**: APIバージョンを管理し、互換性を維持する
 5. **最小権限の原則**: 必要最小限の権限のみを付与する
 
 ### 実装のベストプラクティス
 
-1. **再利用可能なライブラリを活用する**: client-go、controller-runtime などのライブラリを活用する
-2. **適切なエラー処理**: エラー発生時に適切な処理とログ記録を行う
-3. **指数バックオフ**: リトライに指数バックオフを使用する
-4. **リソース制限を設定する**: メモリおよび CPU 制限を設定する
-5. **Status の報告**: リソース Status を正確に報告する
+1. **再利用可能なライブラリを活用する**: client-goやcontroller-runtimeなどのライブラリを活用する
+2. **適切なエラー処理**: エラー状況を適切に処理し、ログに記録する
+3. **指数バックオフ**: 再試行には指数バックオフを使用する
+4. **リソース制限を設定する**: メモリとCPUの制限を設定する
+5. **ステータスを報告する**: リソースの状態を正確に報告する
 
 ### デプロイのベストプラクティス
 
-1. **段階的ロールアウト**: すべてを一度に変更するのではなく、段階的にロールアウトする
-2. **バージョン管理**: イメージに latest タグを使用しない
-3. **ヘルスチェック**: 適切な liveness および readiness Probe を設定する
-4. **ログとモニタリング**: 包括的なログとモニタリングを設定する
-5. **ドキュメント化**: API と使用方法を文書化する
+1. **段階的にロールアウトする**: 一度にすべてを変更せず、段階的にロールアウトする
+2. **バージョン管理**: イメージにlatestタグを使わない
+3. **ヘルスチェック**: 適切なliveness probeとreadiness probeを設定する
+4. **ログと監視**: 包括的なログ記録と監視を設定する
+5. **ドキュメント**: APIと使用方法を文書化する
 
 ### セキュリティのベストプラクティス
 
 1. **最小権限の原則**: 必要最小限の権限のみを付与する
-2. **RBAC を使用する**: 適切な RBAC ポリシーを設定する
-3. **Network Policy**: 適切な Network Policy を設定する
-4. **イメージスキャン**: Container Image の脆弱性をスキャンする
-5. **Secret 管理**: Secret を安全に管理する
+2. **RBACを使う**: 適切なRBACポリシーを設定する
+3. **ネットワークポリシー**: 適切なネットワークポリシーを設定する
+4. **イメージスキャン**: コンテナイメージに脆弱性がないかスキャンする
+5. **シークレット管理**: シークレットを安全に管理する
 
-### EKS 固有のベストプラクティス
+### EKS固有のベストプラクティス
 
-1. **Managed Add-on を使用する**: 可能な場合は EKS Managed Add-on を使用する
-2. **IRSA を使用する**: Pod ごとの IAM 権限管理に IRSA を使用する
-3. **VPC CNI 設定**: ネットワーク要件に応じて VPC CNI を設定する
-4. **Security Group**: 適切な Security Group を設定する
+1. **マネージドアドオンを使う**: 可能な限りEKSマネージドアドオンを使用する
+2. **IRSAを使う**: PodごとのIAM権限管理にIRSAを使用する
+3. **VPC CNIの設定**: ネットワーク要件に合わせてVPC CNIを設定する
+4. **セキュリティグループ**: 適切なセキュリティグループを設定する
 5. **コスト最適化**: 適切なインスタンスタイプとサイズを選択する
 
-## まとめ {#conclusion}
+## まとめ
 
-Kubernetes には、基本機能を拡張およびカスタマイズするためのさまざまな拡張ポイントがあります。Custom Resources、Operator、Admission Controller、API Server 拡張、Scheduler 拡張、CSI、CNI、および Device Plugin により、Kubernetes をさまざまな環境や要件に適応させることができます。
+Kubernetesには、基本機能を拡張、カスタマイズするための拡張ポイントがいくつも用意されています。カスタムリソース、Operator、Admission Controller、APIサーバーの拡張、Schedulerの拡張、CSI、CNI、デバイスプラグインを利用すると、さまざまな環境や要件に合わせてKubernetesを適応させることができます。
 
-Amazon EKS はこれらの拡張機能をサポートし、さらに EKS Add-on、ACK、AWS Load Balancer Controller、IRSA などの AWS 固有の機能を提供することで、Kubernetes と AWS Service の統合を簡素化します。
+Amazon EKSはこれらの拡張機能をサポートしており、さらにEKSアドオン、ACK、AWS Load Balancer Controller、IRSAなどのAWS固有の機能を提供して、KubernetesとAWSサービスの統合を簡素化します。
 
-Kubernetes 拡張機能を実装する際は、標準インターフェイスの使用、宣言的 API 設計、最小権限の原則などのベストプラクティスに従うことが重要です。これにより、安定性とスケーラビリティに優れた Kubernetes 環境を構築できます。
+Kubernetesの拡張機能を実装する際は、標準インターフェースの使用、宣言型APIの設計、最小権限の原則といったベストプラクティスに従うことが重要です。これにより、安定性とスケーラビリティに優れたKubernetes環境を構築できます。
 
 ## クイズ
 
-この章で学んだ内容を確認するには、[Kubernetes 拡張クイズ](../quizzes/core/11-extending-kubernetes-quiz.md)に挑戦してください。
+この章で学んだ内容を確認するには、[Kubernetesの拡張に関するクイズ](../quizzes/core/11-extending-kubernetes-quiz.md)に挑戦してください。
 
 ## 検証用リファレンス
 

@@ -1,6 +1,6 @@
 # トラフィック分割
 
-トラフィック分割は、コードを変更せずにカナリアデプロイ、A/B テスト、Blue/Green デプロイを実現できる、Istio の強力な機能の 1 つです。
+トラフィック分割は Istio の最も強力な機能のひとつで、コードを変更せずにカナリアデプロイ、A/B テスト、Blue/Green デプロイを実現できます。
 
 ## 目次
 
@@ -11,20 +11,20 @@
 5. [段階的ロールアウト](#progressive-rollout)
 6. [トラフィックミラーリングとの併用](#using-with-traffic-mirroring)
 7. [実践例](#practical-examples)
-8. [監視とロールバック](#monitoring-and-rollback)
+8. [モニタリングとロールバック](#monitoring-and-rollback)
 9. [トラブルシューティング](#troubleshooting)
 
-## トラフィック分割の概要 {#traffic-splitting-overview}
+## トラフィック分割の概要
 
-Istio 1.31.0 と Argo Rollouts 1.10.1 を基準に確認しています。以下は破棄可能なテスト用 Namespace で使う代替例です。同じ selector を持つ複数の Rollout を同時に実行したり、手動スクリプトや GitOps で Rollout が管理する weight や subset hash を上書きしたりしないでください。ロールアウト前に、参照先の Service、DestinationRule、AnalysisTemplate、Gateway、Prometheus をインストールします。最初のデプロイで stable ReplicaSet を作成し、後続の更新でカナリアの各ステップと分析を実行します。weight が制御するのはリクエストの分配であり、ユーザーの一定割合ではありません。
+Istio 1.31.0 および Argo Rollouts 1.10.1 に照らしてレビュー済みです。コマンドは 2026-12-19 に 1.11.0 向けに更新しました（再実行はしていません）。以下は破棄可能なテスト用 Namespace で使う代替例です。同じ Selector を使う複数の Rollout を実行したり、手動スクリプトや GitOps によって Rollout が管理する重みや subset ハッシュを上書きしたりしないでください。ロールアウトの前に、参照されている Service、DestinationRule、AnalysisTemplate、Gateway、Prometheus をインストールしてください。最初のデプロイで安定した ReplicaSet を作成し、その後の更新でカナリアのステップや分析を実行します。重みが制御するのはリクエストの分配であり、ユーザーの安定した割合ではありません。
 
-トラフィック分割では、VirtualService の `weight` フィールドを使い、複数の Service バージョンに比率でトラフィックを分配します。
+トラフィック分割では、VirtualService の `weight` フィールドを使い、複数のサービスバージョン間でトラフィックを比率に応じて分配します。
 
-![VirtualService が weight に応じてユーザーリクエストを分割し、Version 1 に 90%、Version 2 に 10% を送る構成。](../../../.gitbook/assets/en-service-mesh-istio-traffic-management-04-traffic-splitting-0.png)
+![VirtualService は受信したユーザーリクエストを重みに応じて分割し、90 パーセントをバージョン 1 に、10 パーセントをバージョン 2 に送ります。](../../../.gitbook/assets/en-service-mesh-istio-traffic-management-04-traffic-splitting-0.png)
 
-[🔍 インタラクティブ図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-service-mesh-istio-traffic-management-04-traffic-splitting-0.html)
+[🔍 インタラクティブな図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-service-mesh-istio-traffic-management-04-traffic-splitting-0.html)
 
-### 基本構成
+### 基本構造
 
 ```yaml
 apiVersion: networking.istio.io/v1
@@ -46,31 +46,31 @@ spec:
       weight: 10  # 10% of traffic
 ```
 
-## カナリアデプロイ {#canary-deployment}
+## カナリアデプロイ
 
-カナリアデプロイは、まず一部のユーザーだけに新バージョンを提供して安全に検証する戦略です。Istio と Argo Rollouts を組み合わせると、段階的なデプロイとメトリクスに基づく自動ロールバックを実行できます。
+カナリアデプロイは、新しいバージョンをまず少数のユーザーにだけデプロイし、安全に検証するための戦略です。Argo Rollouts を Istio と併用すると、段階的デプロイを自動化し、メトリクスに基づく自動ロールバックを実現できます。
 
-### Argo Rollouts と Istio のアーキテクチャ
+### Argo Rollouts + Istio のアーキテクチャ
 
-![Argo Rollouts が VirtualService、DestinationRule、Pod のバージョンを管理し、AnalysisTemplate が Prometheus メトリクスを照会してカナリアロールアウトを承認または却下する構成。](../../../.gitbook/assets/en-service-mesh-istio-traffic-management-04-traffic-splitting-1.png)
+![Argo Rollouts が VirtualService、DestinationRule、Pod のバージョンを管理し、AnalysisTemplate が Prometheus メトリクスをクエリしてカナリアのロールアウトを承認または拒否します。](../../../.gitbook/assets/en-service-mesh-istio-traffic-management-04-traffic-splitting-1.png)
 
-[🔍 インタラクティブ図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-service-mesh-istio-traffic-management-04-traffic-splitting-1.html)
+[🔍 インタラクティブな図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-service-mesh-istio-traffic-management-04-traffic-splitting-1.html)
 
-### カナリアデプロイの流れ
+### カナリアデプロイのフロー
 
-![カナリアロールアウトでは、新バージョンへのトラフィックを 10% から 75% まで段階的に増やし、エラー率、レイテンシー、メトリクスのいずれかの確認に失敗すると、stable バージョンへ 100% 自動でロールバックする。](../../../.gitbook/assets/en-service-mesh-istio-traffic-management-04-traffic-splitting-2.png)
+![カナリアロールアウトでは、新バージョンへのトラフィックを 10 から 75 パーセントまで段階的に増やします。エラー率、レイテンシ、メトリクスのいずれかのチェックに失敗した段階では、自動的に安定バージョンへのトラフィックを 100 パーセントに戻します。](../../../.gitbook/assets/en-service-mesh-istio-traffic-management-04-traffic-splitting-2.png)
 
-[🔍 インタラクティブ図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-service-mesh-istio-traffic-management-04-traffic-splitting-2.html)
+[🔍 インタラクティブな図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-service-mesh-istio-traffic-management-04-traffic-splitting-2.html)
 
-### ステップ 1: Argo Rollouts のインストール
+### ステップ 1: Argo Rollouts をインストールする
 
 ```bash
 # Install Argo Rollouts
 kubectl create namespace argo-rollouts
-kubectl apply -n argo-rollouts -f https://github.com/argoproj/argo-rollouts/releases/download/v1.10.1/install.yaml
+kubectl apply -n argo-rollouts -f https://github.com/argoproj/argo-rollouts/releases/download/v1.11.0/install.yaml
 
 # Install Argo Rollouts CLI (optional)
-curl -LO https://github.com/argoproj/argo-rollouts/releases/download/v1.10.1/kubectl-argo-rollouts-linux-amd64
+curl -LO https://github.com/argoproj/argo-rollouts/releases/download/v1.11.0/kubectl-argo-rollouts-linux-amd64
 chmod +x kubectl-argo-rollouts-linux-amd64
 sudo mv kubectl-argo-rollouts-linux-amd64 /usr/local/bin/kubectl-argo-rollouts
 
@@ -78,7 +78,7 @@ sudo mv kubectl-argo-rollouts-linux-amd64 /usr/local/bin/kubectl-argo-rollouts
 kubectl argo rollouts dashboard
 ```
 
-### ステップ 2: Rollout リソースの定義
+### ステップ 2: Rollout リソースを定義する
 
 ```yaml
 apiVersion: argoproj.io/v1alpha1
@@ -190,7 +190,7 @@ spec:
 
 ```
 
-### ステップ 3: Service の作成
+### ステップ 3: Service を作成する
 
 まず、Kubernetes Service を作成します。
 
@@ -208,9 +208,9 @@ spec:
     app: reviews  # Select all Pods from Rollout
 ```
 
-### ステップ 4: VirtualService の定義
+### ステップ 4: VirtualService を定義する
 
-**重要**: Argo Rollouts は、参照先 VirtualService の route の weight を更新します。VirtualService 自体は作成しないため、先に作成してください。
+**重要**: Argo Rollouts は、参照先の VirtualService の Route の重みを更新します。VirtualService 自体は作成しないため、先に作成してください。
 
 ```yaml
 apiVersion: networking.istio.io/v1
@@ -234,14 +234,14 @@ spec:
       weight: 0
 ```
 
-**要点**:
-- Rollout で明示的に指定する route には、一致する `http[].name` が必要です。route が 1 つだけの場合は routes の一覧を省略できます。
-- Rollout がこの VirtualService で自動更新するのは `weight` の値だけです。
-- stable と canary の 2 つの宛先が必要です。
+**重要なポイント**:
+- Rollout で明示的に指定した Route には、対応する `http[].name` の値が必要です。Route がひとつだけの場合は `routes` リストを省略できます
+- Rollout が自動更新するのは、この VirtualService の `weight` の値だけです
+- stable と canary の 2 つの Destination が必要です
 
-### ステップ 5: DestinationRule の定義
+### ステップ 5: DestinationRule を定義する
 
-**重要**: Argo Rollouts は DestinationRule を自動作成**しません**。あらかじめ作成しておく必要があります。
+**重要**: Argo Rollouts は DestinationRule を自動作成**しません**。事前に作成しておく必要があります。
 
 ```yaml
 apiVersion: networking.istio.io/v1
@@ -260,15 +260,15 @@ spec:
       app: reviews
 ```
 
-**要点**:
-- subset 名（`stable`、`canary`）は、Rollout の `stableSubsetName` および `canarySubsetName` と一致させます。
-- Rollout は Pod に `rollouts-pod-template-hash` ラベルを自動で追加します。
-- DestinationRule の subset は、このラベルを使って Pod を選択します。
-- 必要な場合はアプリケーションの stable ラベルを残してください。Rollout は各 subset の Pod template hash を追加・更新します。トラフィックを送る前に、その selector が反映されるのを待ちます。
+**重要なポイント**:
+- Subset 名（`stable`、`canary`）は、Rollout の `stableSubsetName` および `canarySubsetName` と一致させる必要があります
+- Rollout は Pod に `rollouts-pod-template-hash` ラベルを自動的に追加します
+- DestinationRule の Subset は、このラベルに基づいて Pod を選択します
+- 必要に応じてアプリケーションの stable ラベルを維持してください。Rollout は各 Subset に Pod テンプレートのハッシュを追加・更新します。トラフィックを送る前に、これらの Selector が反映されるまで待ってください
 
-### ステップ 6: AnalysisTemplate の定義
+### ステップ 6: AnalysisTemplate を定義する
 
-このカナリア判定を使う前に、Prometheus で **ワークロードの Istio メトリクスを収集する Pod scrape job** に次の relabeling rule を追加します。scrape した系列に `rollout_hash` と `reporter="destination"` が含まれることを確認してください。これにより `podTemplateHashValue: Latest` が渡す実際のカナリア ReplicaSet を特定できます。Service 全体の平均では、小規模なカナリアの障害が隠れる可能性があります。実態を反映したリクエストトラフィックを用意し、測定値が欠落または NaN の場合はリリースを進めないでください。
+これらのカナリアゲートを使う前に、**ワークロードの Istio メトリクスを収集する Prometheus の Pod スクレイプジョブ**に、次のラベル付けルールを追加してください。スクレイプされた時系列に `rollout_hash` と `reporter="destination"` が現れることを確認します。これにより、`podTemplateHashValue: Latest` で渡された実際のカナリア ReplicaSet を特定できます。サービス全体の平均値では、小規模なカナリアの失敗が見えなくなります。代表的なリクエストトラフィックを流してください。測定値がない場合や NaN の場合は、リリースを進めてはいけません。
 
 ```yaml
 # Add to the existing pod scrape job's relabel_configs
@@ -319,7 +319,7 @@ spec:
           ))
 ```
 
-#### レイテンシーの分析
+#### レイテンシの分析
 
 ```yaml
 apiVersion: argoproj.io/v1alpha1
@@ -354,9 +354,9 @@ spec:
           )
 ```
 
-### デプロイの実行と監視
+### デプロイの実行とモニタリング
 
-#### 新バージョンのデプロイ
+#### 新バージョンをデプロイする
 
 ```bash
 # Start Canary deployment with image update
@@ -370,7 +370,7 @@ kubectl argo rollouts get rollout reviews --watch
 kubectl argo rollouts dashboard
 ```
 
-#### 手動での承認または却下
+#### 手動で承認／拒否する
 
 ```bash
 # Manual approval to proceed to next step
@@ -401,7 +401,7 @@ kubectl get pods -l app=reviews --show-labels
 
 ### 高度な設定: メトリクスに基づく自動進行
 
-この設定は、上記の完全な Rollout にマージし、selector と template を維持してください。以下の短縮 Rollout 例も上書き用の差分であり、単独で使う Manifest ではありません。
+この戦略を上記の完全な Rollout に統合し、その Selector とテンプレートは維持してください。以下に示す短縮版の Rollout 例も、単独で使うマニフェストではなく、既存の設定に重ねるものです。
 
 ```yaml
 apiVersion: argoproj.io/v1alpha1
@@ -488,7 +488,7 @@ spec:
 
 ### 重要な考慮事項
 
-#### 1. VirtualService と DestinationRule は事前に作成する
+#### 1. VirtualService と DestinationRule は事前に作成しておく必要がある
 
 Argo Rollouts はこれらのリソースを作成しません。Rollout をデプロイする前に作成してください。
 
@@ -503,18 +503,18 @@ kubectl apply -f rollout.yaml
 
 #### 2. Rollout が管理するラベル
 
-Argo Rollouts は次のラベルを自動で追加・管理します。
+Argo Rollouts は次のラベルを自動的に追加・管理します。
 
 ```yaml
 # Labels automatically added by Rollout
 rollouts-pod-template-hash: <hash>  # For ReplicaSet identification
 ```
 
-これらのラベルは、DestinationRule で subset を選択するために使います。
+これらのラベルは、DestinationRule で Subset を選択するために使われます。
 
-#### 3. HTTP route 名が必要
+#### 3. HTTP Route 名が必要
 
-参照名が必要なのは、明示的に選択する route だけです。Rollout が管理しない header route に名前は不要です。この例では `primary` を選択します。
+参照する名前が必要なのは、明示的に選択した Route だけです。管理対象外のヘッダー Route に名前を付ける必要はありません。この例では `primary` を選択しています。
 
 ```yaml
 # Wrong example
@@ -533,9 +533,9 @@ http:
       host: reviews
 ```
 
-#### 4. Istio Injection を有効にする
+#### 4. Istio インジェクションを有効にする
 
-Rollout の Pod に Istio sidecar を Injection する必要があります。
+Rollout の Pod に Istio サイドカーをインジェクトする必要があります。
 
 ```bash
 # Method 1: Namespace level
@@ -550,13 +550,13 @@ template:
       sidecar.istio.io/inject: "true"
 ```
 
-### VirtualService の match 条件との併用
+### VirtualService の Match との併用
 
-テスター、リージョン、ユーザー階層を示す header が特権アクセスを制御する場合は、信頼できるレイヤーから付与してください。常に `canary` を選択する未管理 route は、weight のロールバックでは変更されず、縮小された canary を参照し続けることがあります。中止やクリーンアップ時に削除または調整してください。
+テスター、リージョン、ティアを示すヘッダーで特権アクセスを制御する場合は、信頼できるレイヤーから渡す必要があります。常に `canary` を選択する管理対象外の Route は、重みのロールバックでは変更されず、スケールダウン後のカナリアを引き続き参照する可能性があります。中止やクリーンアップの一環として、削除するか調整してください。
 
-Argo Rollouts は VirtualService の match 条件と併用できます。これにより、特定の条件を満たすトラフィックだけを Canary にルーティングできます。
+Argo Rollouts は VirtualService の Match 条件と併用できます。これにより、特定の条件を満たすトラフィックだけを Canary にルーティングできます。
 
-#### 例 1: header ベースの Canary（社内テスター向け）
+#### 例 1: ヘッダーベースのカナリア（社内テスター向け）
 
 ```yaml
 apiVersion: networking.istio.io/v1
@@ -590,7 +590,7 @@ spec:
       weight: 0
 ```
 
-**利用シナリオ**:
+**使用例**:
 ```bash
 # Internal testers always access Canary version
 curl -H "x-canary-tester: true" http://reviews:9080/
@@ -671,7 +671,7 @@ spec:
       - pause: {duration: 2m}
 ```
 
-#### 例 3: ユーザー階層別のデプロイ
+#### 例 3: ユーザーのティア別デプロイ
 
 ```yaml
 apiVersion: networking.istio.io/v1
@@ -753,7 +753,7 @@ spec:
 
 ### デプロイ全体の例
 
-新しいラボ環境を構築する場合の、リソースをまとめた参考 Manifest です。既存環境では変更の順序と反映状況を確認してください。この apply は原子的ではありません。
+新しいラボ環境のインストール用に、複数のリソースをまとめた参考マニフェストです。既存のデプロイでは、順序に沿った変更と反映確認が必要です。この apply はアトミックではありません。
 
 ```yaml
 ---
@@ -850,11 +850,11 @@ spec:
       - pause: {duration: 1m}
 ```
 
-### match 条件を使う場合の考慮事項
+### Match と併用する際の考慮事項
 
-#### 1. route の順序が重要
+#### 1. Route の順序が重要
 
-VirtualService の HTTP route は**記載順に評価されます**。match 条件付き route は、Rollout が管理する route より前に配置してください。
+VirtualService の HTTP Route は**記述順に評価されます**。Match を含む Route は、Rollout が管理する Route より前に配置してください。
 
 ```yaml
 # Correct example
@@ -883,9 +883,9 @@ http:
   route: [...]
 ```
 
-#### 2. Rollout は指定した route だけを管理する
+#### 2. Rollout が管理するのは指定された Route だけ
 
-Rollout が weight を変更するのは、`routes` フィールドで指定した route だけです。
+Rollout が重みを変更するのは、`routes` フィールドで指定された Route だけです。
 
 ```yaml
 strategy:
@@ -899,9 +899,9 @@ strategy:
           # Other routes with match are not modified
 ```
 
-#### 3. 複数の route を同時に管理する
+#### 3. 複数の Route を同時に管理する
 
-必要に応じて、複数の route を同時に管理できます。
+必要に応じて、複数の Route を同時に管理できます。
 
 ```yaml
 apiVersion: networking.istio.io/v1
@@ -955,9 +955,9 @@ spec:
       - pause: {duration: 2m}
 ```
 
-### トラブルシューティング {#troubleshooting}
+### トラブルシューティング
 
-#### Rollout が Progressing 状態で停止する
+#### Rollout が Progressing 状態のまま進まない
 
 ```bash
 # Check Rollout status
@@ -1053,25 +1053,25 @@ spec:
 
 ## Blue/Green デプロイ
 
-Blue/Green デプロイでは、同一構成の本番環境を 2 つ維持し、トラフィックを即時に切り替えます。Istio と Argo Rollouts を組み合わせることで、安全な切り替えと自動ロールバックを実行できます。
+Blue/Green デプロイでは、本番環境と同一の環境を 2 つ維持し、トラフィックを即座に切り替えます。Argo Rollouts を Istio と併用すると、安全な切り替えと自動ロールバックを実現できます。
 
-Service selector の変更は非同期に反映されるため、既存の接続は古い ReplicaSet に残ることがあります。手動 Pause は承認失敗を意味しません。Promotion 前に失敗した場合は旧バージョンが本番環境に残ります。Promotion 後の分析で問題が判明した場合は、旧 ReplicaSet が保持されている間に切り戻せます。
+Service の Selector の変更は非同期に反映され、既存の接続は古い ReplicaSet を使い続ける場合があります。手動での一時停止は、承認失敗を意味しません。昇格前の分析に失敗した場合、本番環境は古いバージョンのままです。昇格後の分析で失敗した場合は、古い ReplicaSet を保持したまま切り戻せます。
 
-### Argo Rollouts による Blue/Green アーキテクチャ
+### Argo Rollouts の Blue/Green アーキテクチャ
 
-![Argo Rollouts が Active Service と Preview Service を管理し、本番トラフィックの 100% を Blue Pod に、テストトラフィックだけを Green Pod に送り、PrePromotion と PostPromotion の分析でそれぞれを検証する構成。](../../../.gitbook/assets/en-service-mesh-istio-traffic-management-04-traffic-splitting-3.png)
+![Argo Rollouts は Active と Preview の Service を管理し、本番トラフィックの 100% を Blue Pod に、テスト専用トラフィックを Green Pod に送り、PrePromotion と PostPromotion の分析でそれぞれを検証します。](../../../.gitbook/assets/en-service-mesh-istio-traffic-management-04-traffic-splitting-3.png)
 
-[🔍 インタラクティブ図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-service-mesh-istio-traffic-management-04-traffic-splitting-3.html)
+[🔍 インタラクティブな図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-service-mesh-istio-traffic-management-04-traffic-splitting-3.html)
 
-### Blue/Green デプロイの流れ
+### Blue/Green デプロイのフロー
 
-![Blue/Green デプロイでは Green バージョンをデプロイして Preview Service で事前テストし、本番トラフィックを切り替える前に承認を求める。事前テスト、承認、事後検証のいずれかが失敗すると Blue に自動でロールバックする。](../../../.gitbook/assets/en-service-mesh-istio-traffic-management-04-traffic-splitting-4.png)
+![Blue/Green デプロイでは、まず Green バージョンをデプロイして Preview Service で事前テストを行い、本番トラフィックの切り替え前に承認を求めます。事前テスト、承認、切り替え後の検証のいずれかに失敗すると、Blue に自動でロールバックします。](../../../.gitbook/assets/en-service-mesh-istio-traffic-management-04-traffic-splitting-4.png)
 
-[🔍 インタラクティブ図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-service-mesh-istio-traffic-management-04-traffic-splitting-4.html)
+[🔍 インタラクティブな図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-service-mesh-istio-traffic-management-04-traffic-splitting-4.html)
 
-### ステップ 1: Service の定義
+### ステップ 1: Service を定義する
 
-Blue/Green デプロイには 2 つの Service が必要です。
+Blue/Green デプロイには、2 つの Service が必要です。
 
 ```yaml
 ---
@@ -1161,7 +1161,7 @@ spec:
           number: 9080
 ```
 
-### ステップ 3: Rollout リソースの定義
+### ステップ 3: Rollout リソースを定義する
 
 ```yaml
 apiVersion: argoproj.io/v1alpha1
@@ -1226,11 +1226,11 @@ spec:
         requiredDuringSchedulingIgnoredDuringExecution: {}
 ```
 
-### ステップ 4: AnalysisTemplate の定義
+### ステップ 4: AnalysisTemplate を定義する
 
 #### 事前テスト（スモークテスト）
 
-Job provider が成功と判定するのは、Job が終了コード 0 で完了した場合です。出力された HTTP status を `result` として解析するわけではありません。このテストでは Bookinfo の `/health` と `/reviews/0` endpoint を使用します。明示的な native-sidecar annotation によって mesh の mTLS を維持したまま Job を終了できますが、Kubernetes と Istio の native sidecar 対応が必要です。選択した EKS バージョンで動作を確認してください。
+Job Provider は、Job が終了コード 0 で完了すると成功と判定します。出力された HTTP ステータスを `result` として解析するわけではありません。これらのテストでは、Bookinfo の `/health` と `/reviews/0` エンドポイントを使います。ネイティブサイドカーの明示的なアノテーションを付けると、メッシュの mTLS を維持したまま Job を完了できますが、対応する Kubernetes／Istio のネイティブサイドカーの動作が必要です。選択した EKS バージョンでテストしてください。
 
 ```yaml
 apiVersion: argoproj.io/v1alpha1
@@ -1297,7 +1297,7 @@ spec:
           backoffLimit: 1
 ```
 
-#### 事後検証テスト
+#### 切り替え後の検証テスト
 
 ```yaml
 apiVersion: argoproj.io/v1alpha1
@@ -1357,7 +1357,7 @@ spec:
 
 ### デプロイの実行と管理
 
-#### 新バージョンのデプロイ
+#### 新バージョンをデプロイする
 
 ```bash
 # Start Blue/Green deployment with image update
@@ -1371,7 +1371,7 @@ kubectl argo rollouts get rollout reviews --watch
 curl http://reviews-preview.example.com/
 ```
 
-#### 手動承認（Promotion）
+#### 手動承認（昇格）
 
 ```bash
 # Manually approve after pre-tests succeed
@@ -1381,7 +1381,7 @@ kubectl argo rollouts promote reviews
 kubectl argo rollouts dashboard
 ```
 
-#### ステータスの確認
+#### 状態を確認する
 
 ```bash
 # Rollout status
@@ -1414,11 +1414,11 @@ kubectl argo rollouts undo reviews --to-revision=3
 
 ## A/B テスト
 
-A/B テストでは、2 つのバージョンを同時に稼働させ、特定の条件でユーザーを分類して効果を測定します。
+A/B テストでは、2 つのバージョンを同時に実行し、特定の基準に基づいてユーザーを分類して効果を測定します。
 
-![ユーザーを Version A と Version B に均等に分け、エンゲージメント指標を共通の分析に取り込み、結果の良いバージョンを選定して継続または採用する。](../../../.gitbook/assets/en-service-mesh-istio-traffic-management-04-traffic-splitting-5.png)
+![ユーザーをバージョン A とバージョン B に均等に分け、エンゲージメント指標を共通の分析に渡し、勝者となったバージョンを決定して維持または採用します。](../../../.gitbook/assets/en-service-mesh-istio-traffic-management-04-traffic-splitting-5.png)
 
-[🔍 インタラクティブ図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-service-mesh-istio-traffic-management-04-traffic-splitting-5.html)
+[🔍 インタラクティブな図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-service-mesh-istio-traffic-management-04-traffic-splitting-5.html)
 
 ### Cookie ベースの A/B テスト
 
@@ -1471,7 +1471,7 @@ spec:
             set-cookie: "ab_test=b; Max-Age=2592000; Path=/; SameSite=Lax"
 ```
 
-### header ベースの A/B テスト
+### ヘッダーベースの A/B テスト
 
 ```yaml
 apiVersion: networking.istio.io/v1
@@ -1542,13 +1542,13 @@ spec:
         subset: version-a
 ```
 
-## 段階的ロールアウト {#progressive-rollout}
+## 段階的ロールアウト
 
-段階的ロールアウトでは、時間の経過に合わせてトラフィックの割合を自動で引き上げます。Argo Rollouts の Canary 戦略を使うと、段階的なデプロイを自動化できます。
+段階的ロールアウトでは、時間の経過に合わせてトラフィックの比率を自動的に引き上げます。Argo Rollouts の Canary 戦略を使うと、段階的デプロイを自動化できます。
 
-### 手動による段階的ロールアウト
+### 手動での段階的ロールアウト
 
-手動運用では Pause を明示的に設定し、AnalysisRun と実際のトラフィックを確認してから次の段階へ進めてください。タイマーと counter の単純な grep だけでは、エラー率の判定にはなりません。この Controller 管理の例では、次の設定を使います。
+手動で運用する場合は、一時停止を明示的に設定し、AnalysisRun と実際のトラフィックを確認してから次の段階に進めてください。タイマーと生のカウンターに対する grep だけでは、エラー率のゲートにはなりません。このコントローラー管理の例では、次のコマンドを使います。
 
 ```bash
 kubectl argo rollouts get rollout reviews
@@ -1558,9 +1558,9 @@ kubectl argo rollouts promote reviews
 kubectl argo rollouts abort reviews
 ```
 
-## トラフィックミラーリングとの併用 {#using-with-traffic-mirroring}
+## トラフィックミラーリングとの併用
 
-トラフィック分割とミラーリングを組み合わせると、より安全にデプロイできます。
+トラフィック分割とミラーリングを組み合わせることで、より安全なデプロイができます。
 
 ```yaml
 apiVersion: networking.istio.io/v1
@@ -1589,9 +1589,9 @@ spec:
       value: 100
 ```
 
-## 実践例 {#practical-examples}
+## 実践例
 
-### 例 1: ユーザーセグメント別のデプロイ
+### 例 1: ユーザーセグメント別デプロイ
 
 ```yaml
 apiVersion: networking.istio.io/v1
@@ -1649,7 +1649,7 @@ spec:
       weight: 10
 ```
 
-### 例 2: 時刻別のデプロイ
+### 例 2: 時間帯別デプロイ
 
 ```yaml
 apiVersion: networking.istio.io/v1
@@ -1694,7 +1694,7 @@ spec:
         subset: v1
 ```
 
-### 例 3: マイクロサービス連鎖の Canary
+### 例 3: マイクロサービス連鎖のカナリア
 
 ```yaml
 # Frontend Canary
@@ -1742,7 +1742,7 @@ spec:
         subset: v1
 ```
 
-## 監視とロールバック {#monitoring-and-rollback}
+## モニタリングとロールバック
 
 ### Prometheus クエリ
 
@@ -1766,7 +1766,7 @@ scalar(sum(rate(istio_requests_total{reporter="destination",destination_service=
 
 ### 自動ロールバック
 
-上記の AnalysisTemplate をロールアウトの判定条件として使います。Prometheus の counter 合計値は rate ではなく、クエリ結果が空または失敗したことは正常性の証明になりません。最新 ReplicaSet の測定値、最低限のトラフィック量、AnalysisRun の phase を確認してください。ルーティング変更は Argo Rollouts に任せ、競合する VirtualService を適用しないでください。また、`abort` によって希望するイメージが旧版に戻ると考えてはいけません。`undo` は希望する template を元に戻しますが、`abort` は実行中のロールアウトを停止し、戦略上の stable 状態に応じてトラフィックを振り分けます。完全に Promotion した後は、適切な undo または再デプロイの手順を検証してください。
+上記の AnalysisTemplate をロールアウトのゲートとして使ってください。Prometheus のカウンターの合計値はレートではなく、クエリ結果が空または失敗していることは正常性の証明にはなりません。最新の ReplicaSet の測定値、最小トラフィック量、AnalysisRun のフェーズを確認してください。ルーティングの変更は Argo Rollouts に任せてください。競合する VirtualService を適用したり、`abort` によって期待するイメージに戻ると見なしたりしないでください。`undo` は期待するテンプレートを元に戻します。一方、`abort` は実行中のロールアウトを停止し、戦略上の安定状態に従ってトラフィックを誘導します。昇格が完了した後は、適切な undo／再デプロイの方法を検証してください。
 
 ```bash
 kubectl get analysisruns
@@ -1793,7 +1793,7 @@ istioctl proxy-config routes <pod-name> -n <namespace> -o json
 istioctl proxy-config routes <pod-name> -n <namespace> -o json
 ```
 
-### Weight が想定どおりに動作しない
+### 重みが期待どおりに動作しない
 
 ```bash
 # Check Envoy cluster weights
@@ -1842,15 +1842,15 @@ EOF
 kubectl apply -f rollback-v1.yaml
 ```
 
-### 3. 監視を徹底する
+### 3. モニタリングは不可欠
 
-- **Golden Signals** を監視する: レイテンシー、トラフィック、エラー、飽和度
-- **SLO に基づく判断**: 目標 SLO を満たさない場合は自動ロールバックする
-- **リアルタイムアラート**: Slack、PagerDuty などへの通知を設定する
+- **ゴールデンシグナル**のモニタリング: レイテンシ、トラフィック、エラー、飽和度
+- **SLO に基づく判断**: 目標 SLO を達成できない場合は自動ロールバック
+- **リアルタイムアラート**: Slack、PagerDuty などを通じた通知を設定
 
 ### 4. テストを自動化する
 
-Argo Rollouts の AnalysisTemplate を使い、テストと検証を自動化します。
+Argo Rollouts の AnalysisTemplate を使って、自動テストと検証を実装します。
 
 ```yaml
 # AnalysisTemplate for automated testing and verification
@@ -1911,7 +1911,7 @@ spec:
               podTemplateHashValue: Latest
 ```
 
-### 5. ドキュメントを整備する
+### 5. ドキュメント
 
 ```yaml
 # Annotation excerpt to merge into an existing VirtualService
@@ -1928,8 +1928,8 @@ metadata:
 ## 参考資料
 
 ### Istio 関連
-- [Istio のトラフィックシフト](https://istio.io/latest/docs/tasks/traffic-management/traffic-shifting/)
-- [カナリアデプロイ](https://istio.io/latest/blog/2017/0.1-canary/)
+- [Istio Traffic Shifting](https://istio.io/latest/docs/tasks/traffic-management/traffic-shifting/)
+- [Canary Deployments](https://istio.io/latest/blog/2017/0.1-canary/)
 
 ### Argo Rollouts 関連
 - [Argo Rollouts 公式ドキュメント](https://argo-rollouts.readthedocs.io/)
@@ -1937,17 +1937,17 @@ metadata:
 - [Argo Rollouts GitHub](https://github.com/argoproj/argo-rollouts)
 - [Argo Rollouts の例](https://github.com/argoproj/argo-rollouts/tree/master/examples)
 
-### プログレッシブデリバリー
-- [プログレッシブデリバリー](https://www.weave.works/blog/what-is-progressive-delivery-all-about)
-- [Argo Rollouts のプログレッシブデリバリーの概念](https://github.com/argoproj/argo-rollouts/blob/v1.10.1/docs/concepts.md)
+### 段階的デリバリー
+- [Progressive Delivery](https://www.weave.works/blog/what-is-progressive-delivery-all-about)
+- [Argo Rollouts の段階的デリバリーの概念](https://github.com/argoproj/argo-rollouts/blob/v1.11.0/docs/concepts.md)
 
-- [一次資料 1](https://raw.githubusercontent.com/argoproj/argo-rollouts/v1.10.1/docs/features/traffic-management/istio.md)
-- [一次資料 2](https://raw.githubusercontent.com/argoproj/argo-rollouts/v1.10.1/docs/analysis/prometheus.md)
-- [一次資料 3](https://raw.githubusercontent.com/argoproj/argo-rollouts/v1.10.1/docs/analysis/job.md)
-- [一次資料 4](https://raw.githubusercontent.com/argoproj/argo-rollouts/v1.10.1/docs/features/analysis.md)
-- [一次資料 5](https://raw.githubusercontent.com/argoproj/argo-rollouts/v1.10.1/docs/features/bluegreen.md)
-- [一次資料 6](https://raw.githubusercontent.com/istio/istio/1.31.0/samples/bookinfo/platform/kube/bookinfo.yaml)
-- [一次資料 7](https://raw.githubusercontent.com/istio/istio/1.31.0/samples/curl/curl.yaml)
-- [一次資料 8](https://istio.io/latest/docs/reference/config/annotations/)
-- [一次資料 9](https://istio.io/latest/docs/reference/config/networking/virtual-service/)
-- [一次資料 10](https://prometheus.io/docs/prometheus/latest/configuration/configuration/)
+- [主要な参考資料 1](https://raw.githubusercontent.com/argoproj/argo-rollouts/v1.11.0/docs/features/traffic-management/istio.md)
+- [主要な参考資料 2](https://raw.githubusercontent.com/argoproj/argo-rollouts/v1.11.0/docs/analysis/prometheus.md)
+- [主要な参考資料 3](https://raw.githubusercontent.com/argoproj/argo-rollouts/v1.11.0/docs/analysis/job.md)
+- [主要な参考資料 4](https://raw.githubusercontent.com/argoproj/argo-rollouts/v1.11.0/docs/features/analysis.md)
+- [主要な参考資料 5](https://raw.githubusercontent.com/argoproj/argo-rollouts/v1.11.0/docs/features/bluegreen.md)
+- [主要な参考資料 6](https://raw.githubusercontent.com/istio/istio/1.31.0/samples/bookinfo/platform/kube/bookinfo.yaml)
+- [主要な参考資料 7](https://raw.githubusercontent.com/istio/istio/1.31.0/samples/curl/curl.yaml)
+- [主要な参考資料 8](https://istio.io/latest/docs/reference/config/annotations/)
+- [主要な参考資料 9](https://istio.io/latest/docs/reference/config/networking/virtual-service/)
+- [主要な参考資料 10](https://prometheus.io/docs/prometheus/latest/configuration/configuration/)

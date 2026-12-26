@@ -1,68 +1,68 @@
-# Argo Rollouts Experiment の詳細
+# Argo Rollouts Experiments 詳細解説
 
-> **対応バージョン**: Argo Rollouts 1.10.0（過去の1.8.3／Kubernetes 1.33 の報告は別途区別）
-> **最終更新**: 2026年9月11日
+> **サポート対象バージョン**: Argo Rollouts 1.10.2（過去の 1.8.3/Kubernetes 1.33 のレポートは別途記載）
+> **最終更新日**: 2026年12月19日
 
 ## 目次
 
-- [Experiment とは](#what-is-an-experiment)
-- [リソース階層と生成の流れ](#resource-hierarchy-and-creation-chain)
+- [Experiment とは？](#what-is-an-experiment)
+- [リソース階層と作成チェーン](#resource-hierarchy-and-creation-chain)
 - [名前の生成規則](#name-generation-rules)
 - [トラフィックルーティングの動作](#traffic-routing-behavior)
 - [測定と判定: AnalysisRun](#measurement-and-verdict-analysisrun)
 - [結果の伝播と Rollout の状態遷移](#result-propagation-and-rollout-state-transitions)
-- [動作例](#working-example)
-- [kubectl plugin で観測する](#observing-with-the-kubectl-plugin)
+- [実例](#working-example)
+- [kubectl プラグインでの確認](#observing-with-the-kubectl-plugin)
 - [検証結果](#verification-results)
 - [次のステップ](#next-steps)
 - [参考資料](#references)
 - [クイズ](#quiz)
 
-## Experiment とは {#what-is-an-experiment}
+## Experiment とは？
 
-Experiment は Argo Rollouts の CRD で、一時的な ReplicaSet を作成して分析を実行します。Baseline と canary の比較、デプロイ前の確認、実トラフィックを使った実験に利用できます。**ReplicaSet を分けるだけでは、本番トラフィックは隔離されません。** Service の selector、ルーター、テストトラフィックを明示的に設計してください。
+Experiment は、エフェメラルな ReplicaSet を作成して分析を実行する Argo Rollouts の CRD です。baseline/canary の比較、デプロイ前のチェック、実トラフィックを使った実験に対応しています。**ReplicaSet を別々に作成するだけでは、本番トラフィックは分離されません。** Service のセレクター、ルーター、テストトラフィックを明示的に設計してください。
 
-| 観点 | Canary step | Experiment step |
+| 項目 | Canary ステップ | Experiment ステップ |
 |---|---|---|
 | Pod | Rollout の canary ReplicaSet | 一時的な Experiment ReplicaSet |
-| トラフィック | 基本的な canary では Pod 数の比率で近似。設定時は重み付けルーティング | Service／ルーターの設定に応じた隔離トラフィックまたは実トラフィック |
-| 完了 | 新しい stable version になる可能性がある | cleanup delay policy に従って replica 数をゼロに縮小 |
-| 分析 | バージョン固有の品質指標 | Baseline／canary 別の指標とテストトラフィック |
+| トラフィック | 基本的な canary では Pod の比率による近似。設定されている場合は重み付きルーティング | Service/ルーターの設定に応じた分離トラフィックまたは実トラフィック |
+| 完了 | 新しい stable バージョンになり得る | クリーンアップ遅延ポリシーに従ってレプリカ数が 0 になる |
+| 分析 | バージョン固有の品質指標 | baseline/canary 別の指標とテストトラフィック |
 
-単独の Experiment と Rollout の Experiment step の両方を使用できます。`specRef` と `weight` は **Rollout step template** のフィールドです。単独の Experiment では selector と Pod template を直接定義します。
+スタンドアロンの Experiment と Rollout の Experiment ステップの両方に対応しています。`specRef` と `weight` は **Rollout ステップテンプレート**に属します。スタンドアロンの Experiment では、セレクターと Pod テンプレートを直接定義します。
 
-## リソース階層と生成の流れ {#resource-hierarchy-and-creation-chain}
+## リソース階層と作成チェーン
 
-Rollout が Experiment step に到達すると、次の順序でリソースが作成されます。
+Rollout が Experiment ステップに到達すると、次のチェーンに沿ってリソースが作成されます。
 
-![Rollout が Experiment を作成し、Experiment が spec.templates から baseline／canary ReplicaSet を起動し、spec.analyses から AnalysisRun を作成する。templateName が参照する AnalysisTemplate は AnalysisRun のメトリクス定義を提供する。](../../.gitbook/assets/en-gitops-argocd-10-rollouts-experiment-0.png)
+![Rollout は Experiment を作成し、Experiment は spec.templates から baseline と canary の ReplicaSet を起動します。また、spec.analyses から AnalysisRun を作成し、templateName で参照される AnalysisTemplate が AnalysisRun の指標定義を提供します。](../../.gitbook/assets/en-gitops-argocd-10-rollouts-experiment-0.png)
 
-[🔍 インタラクティブ図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-gitops-argocd-10-rollouts-experiment-0.html)
+[🔍 インタラクティブな図を見る](https://www.atomai.click/kubernetes-docs/archmaps/en-gitops-argocd-10-rollouts-experiment-0.html)
 
-1. Experiment step に到達する更新で Experiment が作成されます。初回作成時に stable が確立され、通常の canary step は省略されます。**その後に Pod template を変更したとき**の Experiment の動作を確認してください。
-2. Controller は template ごとに ReplicaSet を作成し、要求された replica 数が利用可能になるまで待ちます。Readiness と `minReadySeconds` が影響します。Progress deadline を超えると Experiment は失敗します。
-3. すべての replica が利用可能になると `status.availableAt` を記録し、分析を開始します。設定した `duration` はこの時点から測定されます。
-4. 完了結果が伝播します。Successful は次へ進み、Failed／Error は中断し、**Inconclusive は一時停止**します。ReplicaSet／Service の削除は別の reconciliation 処理で行われます。
+1. 更新が Experiment ステップに到達すると、Experiment が作成されます。初回作成では stable が確立され、通常の canary ステップはスキップされます。Experiment の動作を確認するには、**その後に Pod テンプレートを変更**してください。
+2. コントローラーはテンプレートごとに ReplicaSet を作成し、要求されたレプリカが利用可能になるまで待ちます。Readiness と minReadySeconds が重要です。進行期限を超えると Experiment は失敗します。
+3. すべてのレプリカが利用可能になると、`status.availableAt` が記録され、分析が開始されます。設定した `duration` はこの時点から計測されます。
+4. 完了結果が伝播します。Successful の場合は次に進み、Failed/Error の場合は中止され、**Inconclusive の場合は一時停止**します。ReplicaSet/Service のクリーンアップは別の調整プロセスで行われます。
 
-## 名前の生成規則 {#name-generation-rules}
+## 名前の生成規則
 
-Experiment 関連リソースには規則に沿った名前が付き、名前だけで親の Rollout、revision、step を追跡できます。
+Experiment 関連リソースには体系的に名前が付けられるため、名前だけで所有する Rollout、リビジョン、ステップを特定できます。
 
 | リソース | 規則 | 実測例 |
-|---|---|---|
+|----------|------|------------------|
 | Experiment | `<rollout-name>-<new-version PodTemplateHash>-<revision>-<step-index>` | `demo-app-74d8d8b4fb-2-0` |
-| ReplicaSet | `<experiment-name>-<template-name>` | `demo-app-74d8d8b4fb-2-0-baseline`、`demo-app-74d8d8b4fb-2-0-canary` |
+| ReplicaSet | `<experiment-name>-<template-name>` | `demo-app-74d8d8b4fb-2-0-baseline`, `demo-app-74d8d8b4fb-2-0-canary` |
 | AnalysisRun | `<experiment-name>-<analysis-name>` | `demo-app-74d8d8b4fb-2-0-success-rate` |
 
-上記は `demo-app` Rollout の revision 2 の更新で、step index 0 に作成された Experiment の例です。[検証結果](#verification-results)のツリー出力で実際の階層を確認できます。
+上記の例は、`demo-app` Rollout のリビジョン 2 の更新における、ステップインデックス 0 の Experiment に由来します。[検証結果](#verification-results)のツリー出力に実際の階層が示されています。
 
-これらは基本名です。Experiment／AnalysisRun の名前が衝突すると、数字の suffix が付くことがあります。実際のリソースは ownerReferences と status で特定してください。
+これらはベース名です。Experiment/AnalysisRun の名前が重複した場合は、数値のサフィックスが追加されることがあります。実際のリソースを特定するには、ownerReferences と status を確認してください。
 
-## トラフィックルーティングの動作 {#traffic-routing-behavior}
+## トラフィックルーティングの動作
 
-`app: demo-app` のみを選択する本番 Service は、Experiment の Pod も選択する可能性があります。ハッシュ固有の selector も確認してください。ハッシュが異なるだけで十分に分離されると仮定しないでください。この例では本番 Service に `traffic-class: production`、Experiment template に `traffic-class: experiment` を設定します。ほかの Service とメッシュルートも確認してください。
+`app: demo-app` だけを選択する本番 Service は、Experiment の Pod も選択する可能性があります。ハッシュ固有のセレクターも実際に確認し、ハッシュが別であれば十分に分離されると思い込まないでください。この例では、本番 Service に `traffic-class: production` を設定し、Experiment テンプレートではこれを `experiment` に上書きする必要があります。他の Service やメッシュルートも確認してください。
 
-以下は Rollout `spec.strategy.canary.steps` のエントリに使う**2つの代替案**です。Service を作成しても、外部トラフィックが自動的に接続されるわけではありません。
+以下は、Rollout の `spec.strategy.canary.steps` に記述する項目の**2つの代替例**です。Service を作成しても、外部トラフィックが自動的にその Service に接続されるわけではありません。
 
 ```yaml
 - experiment:
@@ -88,13 +88,13 @@ Experiment 関連リソースには規則に沿った名前が付き、名前だ
       weight: 5
 ```
 
-- `service: {}` は template 用の Service を作成します。既定名は ReplicaSet 名と同じで、`service.name` で上書きできます。宣言するコンテナーポートはアプリケーションが実際に listen するポートと一致させてください。
-- `weight` は template ごとに設定します。合計 weight の既定値が100なら、5は5%です。独自の `maxTrafficWeight` を使う場合は単位を確認してください。`weight` を設定すると Service も作成されます。
-- 重み付けを使う Experiment には、対応するルーターが必要です。Version 1.10 のドキュメントでは ALB／Istio／SMI が挙げられています。通常の canary の重み付けに対応していても、NGINX やすべての plugin が Experiment のトラフィック分割に対応するとは限りません。
+- `service: {}` は、そのテンプレート用の Service を作成します。デフォルトでは ReplicaSet と同じ名前が使われますが、`service.name` で上書きできます。宣言したコンテナーポートは、アプリケーションが実際にリッスンしているポートと一致させてください。
+- `weight` はテンプレートごとに指定します。デフォルトの合計重みが 100 の場合、5 は 5% を意味します。カスタムの `maxTrafficWeight` を使う場合は、単位を確認してください。重みを設定すると Service も作成されます。
+- 重み付き Experiment には対応するルーターが必要です。バージョン 1.10 のドキュメントでは ALB/Istio/SMI が列挙されています。通常の canary の重み付けに対応しているからといって、NGINX やすべてのプラグインが Experiment のトラフィック分割に対応しているとは限りません。
 
-## 測定と判定: AnalysisRun {#measurement-and-verdict-analysisrun}
+## 測定と判定: AnalysisRun
 
-AnalysisRun は条件に基づいて provider の結果を評価します。以下は **AnalysisTemplate spec の一部**で、provider 全体は後の例にあります。成功率が欠損または許容範囲外の場合、両条件が false となり Inconclusive になります。不正な型、HTTP リクエスト/collection の失敗、式の評価エラーは Error 経路をたどります。
+AnalysisRun は条件に基づいてプロバイダーの結果を評価します。以下は **AnalysisTemplate の spec の一部**で、プロバイダー全体は下の例に示します。成功率が欠落している場合や範囲外の場合は、両方の条件が false になり、Inconclusive となります。型が無効な場合、HTTP/収集エラーが発生した場合、または式エラーがある場合は、Error の経路に進みます。
 
 ```yaml
 metrics:
@@ -112,40 +112,40 @@ metrics:
 
 | 条件 | 測定結果 |
 |---|---|
-| `failureCondition=true` | Failed。Success より優先 |
-| `successCondition=true`、`failureCondition=false` | Successful |
-| 両方 false | Inconclusive |
-| Provider または expression error | Error |
+| failureCondition=true | Failed。success より優先される |
+| successCondition=true、failureCondition=false | Successful |
+| どちらも false | Inconclusive |
+| プロバイダーまたは式のエラー | Error |
 
-成功条件だけの場合、false は Failed です。失敗条件だけの場合、false は Successful です。どちらの条件もなければ、collection error のない測定は Successful になります。
+success 条件のみを指定した場合、false は Failed を意味します。failure 条件のみを指定した場合、false は Successful を意味します。どちらの条件も指定しない場合、収集エラーのない測定は Successful となります。
 
-| フィールド | 意味 | 上限超過時の結果 |
+| フィールド | 意味 | 上限を超えた場合の結果 |
 |---|---|---|
-| `failureLimit` | 許容する Failed の測定回数 | Failed |
-| `inconclusiveLimit` | 許容する Inconclusive の測定回数 | Inconclusive |
-| `consecutiveErrorLimit` | 連続 Error の許容回数。既定値は4 | Error |
+| failureLimit | 許容される Failed の測定数 | Failed |
+| inconclusiveLimit | 許容される Inconclusive の測定数 | Inconclusive |
+| consecutiveErrorLimit | 連続する Error の許容数。デフォルトは 4 | Error |
 
-`failureLimit: 1` は、2回目の失敗測定で上限を超えます。`count` が数えるのは HTTP リクエストではなく測定回数です。`count` なしで `interval` を設定すると無期限に繰り返します。`count` と `interval` の両方を省略すると、1回だけ測定します。重複する3つのメトリクスウィンドウは、独立した3つのサンプルではありません。
+`failureLimit: 1` の場合、2回目の失敗した測定で上限を超えます。`count` が数えるのは測定回数であり、HTTP リクエスト数ではありません。`count` なしで `interval` を指定すると無期限に繰り返されます。両方を省略すると、測定は1回だけ行われます。3つの測定期間が重なっていても、独立したサンプルが3つあることにはなりません。
 
-## 結果の伝播と Rollout の状態遷移 {#result-propagation-and-rollout-state-transitions}
+## 結果の伝播と Rollout の状態遷移
 
-![Experiment が Successful なら次へ進み、Failed／Error なら中断し、Inconclusive なら一時停止する。cleanup は delay policy に従って行われる。](../../.gitbook/assets/en-gitops-argocd-10-rollouts-experiment-1.png)
+![Experiment が Successful の場合は次に進み、Failed/Error の場合は中止され、Inconclusive の場合は一時停止します。クリーンアップは遅延ポリシーに従って行われます。](../../.gitbook/assets/en-gitops-argocd-10-rollouts-experiment-1.png)
 
-[🔍 インタラクティブ図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-gitops-argocd-10-rollouts-experiment-1.html)
+[🔍 インタラクティブな図を見る](https://www.atomai.click/kubernetes-docs/archmaps/en-gitops-argocd-10-rollouts-experiment-1.html)
 
 | Experiment の結果 | Rollout の動作 |
 |---|---|
-| Successful | 次の step に進む |
-| Failed／Error | Abort／Degraded。設定済みのルーティング/replica policy に従って stable に戻す |
-| Inconclusive | `InconclusiveExperiment` で一時停止。調査してオペレーターが判断する |
+| Successful | 次のステップに進む |
+| Failed / Error | 中止/Degraded。設定されたルーティング/レプリカのポリシーに従って stable を復元する |
+| Inconclusive | `InconclusiveExperiment` で一時停止する。調査して、運用担当者が判断する |
 
-Version 1.10 では、duration **と**分析の両方が終わるまで常に待つわけではありません。必須分析がすべて成功すると、duration 経過前に Experiment が完了する場合があります。未完了の必須分析があると、duration 経過後も実行が続く場合があります。必須でない分析は duration 終了時に停止されることがあります。duration も必須分析もなければ、明示的に終了するまで実行されます。この例では duration を省略し、回数を指定した必須分析で完了させます。
+バージョン 1.10 では、duration **と** analysis の両方が無条件に完了するまで待つわけではありません。必要な分析がすべて成功すれば、duration の経過前に Experiment が終了することがあります。未完了の必須分析が残っている場合は、duration 経過後も実行が続くことがあります。必須ではない分析は、duration が終了した時点で停止される場合があります。duration も必須分析も指定しない場合は、明示的に終了するまで実行されます。この例では duration を省略し、完了条件として有限回数の必須分析を使っています。
 
-`scaleDownDelaySeconds` の既定値は30秒です。終端 status、Pod 数がゼロになること、Service の削除が同時に起きる保証はありません。Controller は delay 後に scale down し、利用可能な replica 数がゼロになると生成した Service を削除します。ReplicaSet／AnalysisRun オブジェクトは履歴/GC policy に応じて残ることがあります。Abort してもデータベースへの変更や外部への副作用は取り消されません。
+`scaleDownDelaySeconds` のデフォルトは 30 秒です。終端状態、Pod 数が 0 になること、Service が削除されることが同時に保証されるわけではありません。コントローラーは遅延後にスケールダウンし、利用可能なレプリカ数が 0 になった後で生成された Service を削除します。ReplicaSet/AnalysisRun オブジェクトは、履歴/GC ポリシーに従って残る場合があります。中止しても、データベースの変更や外部への副作用は取り消されません。
 
-## 動作例 {#working-example}
+## 実例
 
-これは**制御フローを学ぶための例**です。Rollouts 1.10.0/CRD と plugin をインストールし、namespace `demo` に以下の JSON を返す `metrics-mock` という HTTP Service を別途用意してください。サーバーの実装は含まれないため、これらのマニフェストだけを適用しても成功は保証されません。固定の mock 値では、baseline／canary の品質や実トラフィック比率は測定できません。
+これは**制御フローを学ぶための例**です。Rollouts 1.10.2/CRD とプラグインをインストールし、さらに `demo` namespace に以下の JSON を返す `metrics-mock` という名前の HTTP Service を別途用意してください。サーバーの実装は含まれていないため、これらのマニフェストを適用するだけでは成功が保証されません。固定値を返すモックでは、baseline/canary の品質や実トラフィックの比率は測定できません。
 
 ```json
 {"status":"ok","success_rate":0.99}
@@ -261,7 +261,7 @@ spec:
             memory: 128Mi
 ```
 
-専用の lab cluster でファイルを適用し、最初の stable revision を確立してから Pod template の annotation を変更して Experiment step を実行します。これは controller の流れを示すもので、新しい image の品質確認ではありません。Argo CD 管理下のリソースは live patch せず、Git で変更してください。mock rate が0.99なら成功、0.50なら `failureLimit` を超えて中断し、rate が欠けていれば Inconclusive で一時停止する動作を確認できます。最後に lab リソースの削除範囲を確認してください。
+ファイルを適用し、専用のラボクラスターで最初の stable リビジョンを確立した後、Pod テンプレートのアノテーションを変更して Experiment ステップを実行します。これはコントローラーのフローを示すものであり、新しいイメージの品質を示すものではありません。Argo CD が管理するリソースの場合は、稼働中の状態にパッチを適用するのではなく、Git で変更してください。モックの成功率が 0.99 の場合は成功を確認でき、0.50 の場合は failureLimit を超えて中止され、成功率が欠落している場合は Inconclusive による一時停止を確認できます。その後、ラボリソースのクリーンアップ範囲を確認してください。
 
 ```bash
 kubectl argo rollouts status demo-app -n demo --timeout=180s
@@ -271,7 +271,7 @@ kubectl patch rollout demo-app -n demo --type merge \
 kubectl argo rollouts get rollout demo-app -n demo --watch
 ```
 
-`setWeight: 20` は `trafficRouting` がない場合の Pod 数の比率による近似です。replica が3つでは、ユーザーリクエストを正確に20%へ振り分けられません。実際に比較するには、テストトラフィック、計測/スクレイピング、十分なサンプル、以下の **Experiment ReplicaSet** のハッシュ引数が必要です。これらは `podTemplateHashValue: Baseline/Canary` フィールドではありません。
+`setWeight: 20` は、trafficRouting を使わない場合の Pod 比率による近似です。レプリカが3つでは、ユーザーリクエストのちょうど 20% になることは保証できません。実際の比較には、テストトラフィック、計装/スクレイピング、十分なサンプル数に加えて、以下の **Experiment ReplicaSet** のハッシュ引数が必要です。これらは `podTemplateHashValue: Baseline/Canary` フィールドではありません。
 
 ```yaml
 args:
@@ -281,11 +281,11 @@ args:
   value: '{{templates.canary.podTemplateHash}}'
 ```
 
-[Metric 比較の例](05-traffic-management.md#experiments)を参照してください。
+[指標の比較例](05-traffic-management.md#experiments)を参照してください。
 
-## kubectl plugin で観測する {#observing-with-the-kubectl-plugin}
+## kubectl プラグインでの確認
 
-`kubectl argo rollouts get rollout <name> --watch` は Experiment の階層全体（Experiment → ReplicaSet → Pod、および AnalysisRun）をリアルタイムで表示します。以下の出力は元文書に記録された過去の1.8.3のもので、現行例を新たに実行した結果ではありません。名前、時刻、cleanup のタイミングを1.10.0での新しい結果として解釈しないでください。
+`kubectl argo rollouts get rollout <name> --watch` を実行すると、Experiment 全体の階層（Experiment → ReplicaSet → Pod、および AnalysisRun）をリアルタイムで確認できます。以下の出力は、現在の例を新たに実行した結果ではなく、元の文書に記録された過去の 1.8.3 の結果です。そこに示された名前、時刻、クリーンアップのタイミングを、新しい 1.10.2 の結果として解釈しないでください。
 
 ```
 $ kubectl argo rollouts get rollout demo-app -n demo
@@ -311,7 +311,7 @@ NAME                                                  KIND         STATUS       
    └──⧉ demo-app-779c8779bf                           ReplicaSet   ✔ Healthy      51s  stable
 ```
 
-過去のトレースでは revision 2 の main ReplicaSet が scale down しています。ただし、step の順序や Service／ルーターの設定が異なる場合にも、本番トラフィックに露出しないことを証明するものではありません。AnalysisRun は事後分析に使えるよう、測定履歴を status に保持します。
+この過去のトレースでは、リビジョン 2 のメイン ReplicaSet がスケールダウンされています。これは、他のステップ順序や Service/ルーターの設定でも本番トラフィックへの露出がないことを証明するものではありません。AnalysisRun の status には、事後分析に使える測定履歴が保持されます。
 
 ```
 $ kubectl get analysisrun demo-app-74d8d8b4fb-2-0-success-rate -n demo \
@@ -333,34 +333,36 @@ $ kubectl get analysisrun demo-app-74d8d8b4fb-2-0-success-rate -n demo \
 }
 ```
 
-## 検証結果 {#verification-results}
+## 検証結果
 
-元文書では、1.8.3 のソースをビルドし、Kubernetes 1.33/kwok（実際の control plane バイナリを使用し、Pod/ノードのライフサイクルをシミュレーション）で得た結果を報告しています。実行したマニフェスト一式、生の API dump、ログが添付されていないため、このレビューでは報告を再現できません。以下は過去の観測結果であり、現行の1.10.0で新たに得た結果でも、実トラフィック、Pod の Ready 状態、アプリケーション品質の証拠でもありません。
+元の文書では、1.8.3 のソースビルドと Kubernetes 1.33/kwok（実際のコントロールプレーンバイナリを使用し、ノード/Pod のライフサイクルをシミュレーション）で得られた以下の結果が報告されています。実行したマニフェスト一式、未加工の API ダンプ、ログは添付されていないため、このレビューでは報告内容を再現できません。これらは過去の観察結果であり、新しい 1.10.2 の結果でも、実トラフィック、Pod の Readiness、アプリケーション品質を示す証拠でもありません。
 
-| 過去の項目 | 元文書の報告 |
-|---|---|
-| Experiment step で Experiment を自動作成。名前 = `<rollout>-<PodHash>-<revision>-<step>` | 報告値: `demo-app-74d8d8b4fb-2-0`（revision 2、step 0） |
-| template から ReplicaSet を作成。名前 = `<experiment>-<template>` | 報告値: `...-2-0-baseline`、`...-2-0-canary`、各1 replica |
-| `service: {}` を指定した template 用の Experiment 専用 Service を作成して削除 | 報告値: `...-2-0-canary` Service を作成し、Experiment 後の削除を確認 |
-| すべての template が正常になった後に AnalysisRun を作成。`interval: 15s`/`count: 3` で繰り返し測定 | 報告値: 15秒間隔で3回測定し、`successCondition` は Successful と判定 |
-| 成功経路: 60秒の duration 経過 → Experiment Successful → Experiment の ReplicaSet を0に縮小 → 次の step（`setWeight 20`）→ Rollout Healthy | 報告値: 動作を確認 |
-| 失敗経路: メトリクス悪化 → `failed (2) > failureLimit (1)` で AnalysisRun Failed → Experiment Failed → Rollout を中断（Degraded）、stable は維持 | 報告値: 動作を確認（中断メッセージに該当するメトリクス名がそのまま表示） |
+| 過去の項目 | 元のレポート |
+|---------------|--------|
+| Experiment ステップで Experiment が自動作成され、名前は `<rollout>-<PodHash>-<revision>-<step>` | 報告内容: `demo-app-74d8d8b4fb-2-0`（リビジョン 2、ステップ 0） |
+| テンプレートから ReplicaSet が作成され、名前は `<experiment>-<template>` | 報告内容: `...-2-0-baseline`、`...-2-0-canary`、各1レプリカ |
+| `service: {}` を指定したテンプレート用の Experiment 専用 Service が作成され、クリーンアップされた | 報告内容: `...-2-0-canary` Service の作成を確認し、Experiment 終了後に削除されたことを確認 |
+| すべてのテンプレートが Healthy になった後に AnalysisRun が作成され、`interval: 15s`/`count: 3` で測定が繰り返された | 報告内容: 15秒間隔で3回測定され、`successCondition` の評価結果は Successful |
+| 成功経路: 60秒の duration 経過 → Experiment Successful → Experiment の ReplicaSet が 0 にスケールダウン → 次のステップ（setWeight 20） → Rollout Healthy | 報告内容: 動作した |
+| 失敗経路: 指標の悪化 → `failed (2) > failureLimit (1)` で AnalysisRun が Failed → Experiment Failed → Rollout が中止（Degraded）され、stable は維持された | 報告内容: 動作した（中止メッセージには問題の指標名がそのまま表示される） |
 
-## 次のステップ {#next-steps}
+## 次のステップ
 
-1. **[トラフィック管理](05-traffic-management.md)**: Experiment step を canary／blue-green 戦略や Ingress 連携と組み合わせます。
-2. **[ベストプラクティス](09-best-practices.md)**: 段階的デリバリーの運用上のベストプラクティスを学びます。
+1. **[トラフィック管理](05-traffic-management.md)**: Experiment ステップを canary/blue-green 戦略や ingress 連携と組み合わせます。
 
-## 参考資料 {#references}
+2. **[ベストプラクティス](09-best-practices.md)**: Progressive Delivery の運用に関するベストプラクティスを学びます。
+
+## 参考資料
 
 - [Experiment の公式ドキュメント](https://argoproj.github.io/argo-rollouts/features/experiment/)
 - [Analysis の公式ドキュメント](https://argoproj.github.io/argo-rollouts/features/analysis/)
-- [Experiment CRD 仕様](https://argoproj.github.io/argo-rollouts/features/specification/)
+- [Experiment CRD の仕様](https://argoproj.github.io/argo-rollouts/features/specification/)
 
-- [1.10.0 Experiment の状態遷移](https://github.com/argoproj/argo-rollouts/blob/v1.10.0/experiments/experiment.go)
-- [1.10.0 Rollout の一時停止/中断処理](https://github.com/argoproj/argo-rollouts/blob/v1.10.0/rollout/experiment.go)
-- [1.10.0 ReplicaSet の削除](https://github.com/argoproj/argo-rollouts/blob/v1.10.0/experiments/replicaset.go)
 
-## クイズ {#quiz}
+- [1.10.2 Experiment の状態遷移](https://github.com/argoproj/argo-rollouts/blob/v1.10.2/experiments/experiment.go)
+- [1.10.2 Rollout の一時停止/中止処理](https://github.com/argoproj/argo-rollouts/blob/v1.10.2/rollout/experiment.go)
+- [1.10.2 ReplicaSet のクリーンアップ](https://github.com/argoproj/argo-rollouts/blob/v1.10.2/experiments/replicaset.go)
 
-この章の理解を確認するには、[Rollouts Experiment のクイズ](../../quizzes/gitops/argocd/10-rollouts-experiment-quiz.md)を解いてください。
+## クイズ
+
+[Rollouts Experiments クイズ](../../quizzes/gitops/argocd/10-rollouts-experiment-quiz.md)で、この章で学んだ内容を確認しましょう。

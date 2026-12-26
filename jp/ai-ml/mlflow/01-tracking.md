@@ -1,24 +1,24 @@
-# パート1: MLflow Tracking
+# Part 1: MLflow Tracking
 
-> **レビュー基準**: MLflow 3.16.0; 最新リリース 3.17.1 を確認済み · 2026-10-16
+> **レビュー時の基準**: MLflow 3.16.0、最新リリースの3.18.2を確認 · 2026年12月19日
 
 ## ラボ環境のセットアップ
 
-Python 3.10 以降で `mlflow==3.16.0` をインストールします。以下の例は Python 3.12、SQLite、ローカル artifact store で確認されています。GPU、トレーニング済みモデル、リモートサーバーは必要ありません。
+Python 3.10以降で`mlflow==3.16.0`をインストールしてください。以下の例はPython 3.12、SQLite、ローカルのArtifact Storeで確認済みです。GPU、学習済みモデル、リモートサーバーは必要ありません。
 
-パッチ 3.16.1 と、それ以降の 3.17.x 系列 (最新 3.17.1) が利用可能ですが、この例は 3.16.0 より後のバージョンでは再実行されていません。[パート3](03-eks-deployment.md) ではチーム向け HTTP サーバーと EKS の運用を扱います。
+3.16.1のパッチリリースと、それ以降の3.17.xおよび3.18.x系列（最新は3.18.2）が利用できますが、この例は3.16.0より後のバージョンでは再実行していません。[Part 3](03-eks-deployment.md)では、チーム向けHTTPサーバーとEKSの運用を扱います。
 
-## MLflow Tracking とは？
+## MLflow Trackingとは？
 
-Tracking は、experiment、run、parameter、metric、artifact、記録済みモデル、trace 向けの API と UI を提供します。SDK は HTTP tracking server に接続することも、ローカルのファイル/SQL backend に直接接続することもできます。すべての用途で別個の server process が必要になるわけではありません。
+Trackingは、実験、Run、パラメーター、メトリクス、Artifact、記録されたモデル、トレースのためのAPIとUIを提供します。SDKはHTTP Tracking Serverに接続することも、ローカルのファイル／SQLバックエンドに直接接続することもできます。利用のたびに別個のサーバープロセスが必要なわけではありません。
 
-リモートサーバーを使用する場合でも、metadata と artifact の転送は異なる経路をたどる可能性があります。metadata は tracking API を経由します。artifact はサーバーによってプロキシされるか、client と S3 などの store の間で直接転送されます。これらの構成は以下で区別します。
+リモートサーバーを使用する場合でも、メタデータとArtifactの転送経路は異なることがあります。メタデータはTracking APIを経由します。Artifactはサーバー経由でプロキシされることも、クライアントとS3などのストア間で直接転送されることもあります。以下では、これらの構成を区別します。
 
-## 基本概念: Experiment と Run
+## 基本概念：ExperimentとRun
 
-**Experiment** は Run と関連する結果をグループ化します。**Run** はトレーニングだけでなく、評価、前処理、比較を表すこともできます。1 つの Run 内では、parameter key を異なる値に変更できません。metric には step を伴う複数のタイムスタンプ付き観測値を設定できます。現在の要約と完全な履歴を区別してください。
+**Experiment**は、Runと関連する結果をまとめます。**Run**は、学習だけでなく、評価、前処理、比較を表すこともできます。1つのRun内では、パラメーターキーの値を別の値に変更できません。メトリクスには、ステップを伴うタイムスタンプ付きの観測値を複数記録できます。現在のサマリーと全履歴を区別してください。
 
-以下の値は**測定されたモデル精度ではなく、Tracking API fixture** です。この例では、未定義の image file に依存せず、JSON artifact を作成します。
+以下の値は**Tracking APIのテスト用データであり、測定されたモデル精度ではありません**。この例では、定義されていない画像ファイルに依存せず、JSON Artifactを作成します。
 
 ```python
 from pathlib import Path
@@ -49,21 +49,21 @@ assert client.get_run(run_id).info.status == "FINISHED"
 assert len(client.get_metric_history(run_id, "demo_score")) == 2
 ```
 
-通常の context exit では Run は `FINISHED` で終了します。ブロック内で例外が発生すると `FAILED` で終了します。Run の終了は artifact のバックアップや、トレーニング process 全体の成功の検証を行いません。この例を繰り返すと、同じ Experiment に Run が追加されます。この条件分岐は既存の Experiment の artifact location を変更しません。
+コンテキストを通常どおり抜けるとRunは`FINISHED`になり、ブロック内で例外が発生すると`FAILED`になります。Runの終了は、Artifactをバックアップしたり、学習プロセス全体の成功を検証したりするものではありません。この例を繰り返すと、同じExperimentにRunが追加されます。この条件分岐によって、既存ExperimentのArtifactの保存先が変更されることはありません。
 
-### Autologging
+### 自動ログ記録
 
-`mlflow.autolog()` はサポート対象の integration を構成します。キャプチャされる値、サポートされる framework version、モデル logging、input-example の収集は integration ごとに異なります。通常の PyTorch loop と Lightning workflow が同一の自動 instrumentation を受けると仮定しないでください。framework 固有の API と version support を確認し、追加の metric は手動で記録してください。
+`mlflow.autolog()`は、対応する連携機能を設定します。取得される値、対応するフレームワークのバージョン、モデルの記録、入力例の収集内容は、連携機能によって異なります。一般的なPyTorchループとLightningのワークフローで、同一の自動計測が行われるとは限りません。フレームワーク固有のAPIとバージョン対応状況を確認し、追加のメトリクスは手動で記録してください。
 
-Autologging を有効にする前に、input、output、model、data sample が保存される場所を確認してください。この機能を有効にしても、PII が削除されるわけでも、すべての custom code path が instrumentation されるわけでもありません。
+自動ログ記録を有効にする前に、入力、出力、モデル、データサンプルの保存先を確認してください。この機能を有効にしても、PIIが除去されたり、すべてのカスタムコード経路が計測されたりするわけではありません。
 
-## MLflow 3 の変化: ファーストクラスエンティティとしての Model
+## MLflow 3での変化：第一級エンティティとしてのモデル
 
-`LoggedModel` には、独自の `model_id`、status、artifact location、metadata があります。`source_run_id` を通じてトレーニング Run を参照でき、ほかの評価 Run、metric、trace と関係を持つことができます。これは Registered Models や Model Versions とは異なります。
+`LoggedModel`は独自の`model_id`、ステータス、Artifactの保存先、メタデータを持ちます。`source_run_id`を通じて学習Runを参照し、他の評価Run、メトリクス、トレースとの関連付けを持つこともできます。これはRegistered ModelやModel Versionとは別のものです。
 
-**明示的な `start_run()` ブロックなしで `log_model()` を呼び出すこと自体は、3.x の新機能ではありません。** 2.22.0 の `Model.log()` は必要に応じてすでに `_get_or_start_run()` を使用しており、3.16.0 の model-logging path でもこの挙動は継続しています。重要な変更は、独立したモデル ID と関係 tracking です。
+**明示的な`start_run()`ブロックなしで`log_model()`を呼び出すこと自体は、3.xで新たに可能になったことではありません。** 2.22.0の`Model.log()`は、必要に応じてすでに`_get_or_start_run()`を使用していました。3.16.0のモデル記録処理にも、この動作が引き継がれています。重要な変化は、モデルの識別と関連付けの追跡が独立して行われることです。
 
-上記の tracking setup の後、これにより active run なしで model metadata が作成されます。
+上記のTracking設定の後、アクティブなRunがない状態で次を実行すると、モデルのメタデータが作成されます。
 
 ```python
 model = mlflow.initialize_logged_model(
@@ -74,49 +74,49 @@ assert model.source_run_id is None
 print(model.model_id, model.status)  # PENDING
 ```
 
-この時点では、使用可能なモデル weights や model flavor はまだ含まれていません。使用前に、実際の model logging、artifact retention、finalization を完了してください。`READY` は deployment の承認、品質、または security review の証拠ではありません。
+この時点では、使用可能なモデル重みやモデルFlavorは含まれていません。実際にモデルを使う前に、モデルの記録、Artifactの保持、最終化を完了してください。`READY`であることは、デプロイの承認、品質、安全性のレビューを意味するものではありません。
 
-## GenAI と LLM の Observability: Tracing
+## GenAIとLLMの可観測性：トレース
 
-MLflow Tracing は **2024-06-17 の 2.14.0** で導入されました。バージョン 3.x では model、evaluation、GenAI UI の integration が拡張され、3.16.0 では span link と再設計された trace UI が追加されました。Tracing が初めて可能になったのはバージョン 3 ではありません。
+MLflow Tracingは**2024年6月17日の2.14.0**で導入されました。3.xでは、モデル、評価、GenAIのUIとの連携が拡張され、3.16.0ではスパンリンクと再設計されたトレースUIが追加されました。Tracingが初めて可能になったのはバージョン3ではありません。
 
-trace は、retrieval、tool execution、LLM call などの request step を span として表します。parent/child structure と span link を区別してください。token の収集は integration と provider response に依存します。retrieval または tool span に LLM token や cost field があるとは限りません。cost estimation には model identity、usage、price information が必要であり、照合済みの請求合計ではありません。
+トレースは、検索、ツール実行、LLM呼び出しなどのリクエスト処理を、スパンで表します。親子構造とスパンリンクを区別してください。トークンの取得は連携機能とプロバイダーのレスポンスによって異なります。検索やツールのスパンに、LLMのトークン数やコストのフィールドが必ず含まれるわけではありません。コストの推定にはモデルの識別情報、使用量、価格情報が必要であり、照合済みの請求総額ではありません。
 
-適切な場合は、自動 instrumentation と手動 span を組み合わせてください。input、output、exception、tool argument、reasoning には機密情報が含まれる可能性があります。収集範囲、access、マスキング、retention を定義してください。integration をインストールしても、完全な path coverage や cost accounting が保証されるわけではありません。
+適切な場合は、自動計測と手動スパンを組み合わせてください。入力、出力、例外、ツール引数、推論には機密情報が含まれる可能性があります。収集範囲、アクセス権、マスキング、保持期間を定めてください。連携機能をインストールしても、処理経路がすべて網羅されたり、コストが完全に記録されたりするとは限りません。
 
-## Backend Store と Artifact Store
+## Backend StoreとArtifact Store
 
-| Store またはデフォルト | 意味 |
+| ストアまたはデフォルト | 意味 |
 |---|---|
-| Backend | experiment/run/parameter/metric/model metadata; SQLite、PostgreSQL、MySQL、およびその他のサポートされる SQL store |
-| Artifact | model file、plot、JSON、およびその他の file; local path、S3、およびその他の store |
-| Default | 新しい 3.16.0 environment では `sqlite:///mlflow.db` を使用します。`./mlruns` がすでに存在する場合は互換性の挙動を確認してください |
-| Legacy file backend | maintenance mode。新しい運用では明示的な SQL backend と migration plan を選択してください |
+| Backend | Experiment／Run／パラメーター／メトリクス／モデルのメタデータ。SQLite、PostgreSQL、MySQL、その他の対応SQLストア |
+| Artifact | モデルファイル、プロット、JSON、その他のファイル。ローカルパス、S3、その他のストア |
+| デフォルト | 新規の3.16.0環境では`sqlite:///mlflow.db`を使用します。既存の`./mlruns`がある場合は、互換性のある動作を確認してください |
+| レガシーのファイルバックエンド | メンテナンスモードです。新規運用では、明示的なSQLバックエンドと移行計画を選択してください |
 
-SQLite も relational database です。小規模なローカル演習には適しています。concurrent writer、複数の server replica、backup、高可用性には別途評価が必要です。metadata database の backup には artifact file が自動的に含まれません。
+SQLiteもリレーショナルデータベースです。小規模なローカル演習には適していますが、同時書き込み、複数のサーバーレプリカ、バックアップ、高可用性については、別途評価が必要です。メタデータデータベースのバックアップには、Artifactファイルが自動的に含まれるわけではありません。
 
-### リモートサーバーでの 2 つの Artifact Path
+### リモートサーバー使用時の2つのArtifact経路
 
-- **Proxy mode:** client は `mlflow-artifacts:` location を使用し、artifact-store permission を保持する server を介して file を送信します。client 自身には S3 access が不要な場合があり、tracking-server の authentication と authorization が重要になります。
-- **Direct mode:** `--no-serve-artifacts` と直接の `s3://...` artifact root を使用すると、client は storage に直接 access します。関連する AWS permission、network access、library が必要です。
+- **プロキシモード**：クライアントは`mlflow-artifacts:`の保存先を使用し、ファイルをサーバー経由で送信します。Artifact Storeの権限はサーバーが保持します。クライアントに独自のS3アクセス権限が不要な場合があるため、Tracking Serverの認証と認可が重要です。
+- **直接モード：**`--no-serve-artifacts`と直接指定した`s3://...`のArtifactルートを使う場合、クライアント自身がストレージにアクセスします。クライアントには、必要なAWS権限、ネットワークアクセス、ライブラリが必要です。
 
-server flag を変更しても、既存の Experiment artifact URI が遡って書き換えられることはありません。実際の experiment/run URI を確認してください。browser UI は server HTTP API を query します。PostgreSQL に直接接続するわけではありません。
+サーバーフラグを変更しても、既存ExperimentのArtifact URIが遡って書き換えられることはありません。実際のExperiment／RunのURIを確認してください。ブラウザーUIはサーバーのHTTP APIに問い合わせるものであり、PostgreSQLに直接接続するものではありません。
 
-![Client と web UI は Tracking server API に接続し、これが SQL metadata と artifact storage にアクセスします。direct artifact mode では、認可された client が別個の file-transfer path を使用して storage にアクセスします。](../../.gitbook/assets/en-ai-ml-mlflow-01-tracking-0.png)
+![クライアントとWeb UIはTracking Server APIに接続し、APIはSQLメタデータとArtifactストレージにアクセスします。Artifactを直接転送するモードでは、認可されたクライアントが別のファイル転送経路でストレージを利用します。](../../.gitbook/assets/en-ai-ml-mlflow-01-tracking-0.png)
 
-[インタラクティブ図](https://www.atomai.click/kubernetes-docs/archmaps/en-ai-ml-mlflow-01-tracking-0.html)
+[インタラクティブな図](https://www.atomai.click/kubernetes-docs/archmaps/en-ai-ml-mlflow-01-tracking-0.html)
 
 ## 次のステップ
 
-[パート2](02-model-registry.md) では registration、version、alias を扱います。[パート3](03-eks-deployment.md) では EKS storage と access control を扱います。alias の変更だけでは、すべての serving process が自動的に redeploy されるわけではありません。
+[Part 2](02-model-registry.md)では、登録、バージョン、エイリアスを扱います。[Part 3](03-eks-deployment.md)では、EKSのストレージとアクセス制御を扱います。エイリアスを変更しただけでは、すべてのサービングプロセスが自動的に再デプロイされるわけではありません。
 
 ## 主な情報源
 
-- [MLflow 3.16.0 リリース](https://github.com/mlflow/mlflow/releases/tag/v3.16.0)
-- [Backend store](https://mlflow.org/docs/3.16.0/self-hosting/architecture/backend-store/)
-- [Artifact store](https://mlflow.org/docs/3.16.0/self-hosting/architecture/artifact-store/)
-- [2.22.0 model logging 実装](https://github.com/mlflow/mlflow/blob/v2.22.0/mlflow/models/model.py)
-- [3.16.0 Tracking API 実装](https://github.com/mlflow/mlflow/blob/v3.16.0/mlflow/tracking/fluent.py)
-- [2.14.0 で導入された Tracing](https://github.com/mlflow/mlflow/releases/tag/v2.14.0)
+- [MLflow 3.16.0リリース](https://github.com/mlflow/mlflow/releases/tag/v3.16.0)
+- [Backend Store](https://mlflow.org/docs/3.16.0/self-hosting/architecture/backend-store/)
+- [Artifact Store](https://mlflow.org/docs/3.16.0/self-hosting/architecture/artifact-store/)
+- [2.22.0のモデル記録の実装](https://github.com/mlflow/mlflow/blob/v2.22.0/mlflow/models/model.py)
+- [3.16.0のTracking API実装](https://github.com/mlflow/mlflow/blob/v3.16.0/mlflow/tracking/fluent.py)
+- [2.14.0でのTracingの導入](https://github.com/mlflow/mlflow/releases/tag/v2.14.0)
 
 [メインページに戻る](README.md) · [クイズ](../../quizzes/ai-ml/mlflow/01-tracking-quiz.md)

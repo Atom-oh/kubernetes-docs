@@ -1,151 +1,151 @@
 # Introducción a EKS
 
-> **Versiones compatibles**: soporte estándar de Amazon EKS 1.34–1.37; soporte extendido 1.31–1.33 (verificado el 12 de octubre de 2026)
-> **Última actualización**: 12 de octubre de 2026
+> **Versiones compatibles**: soporte estándar de Amazon EKS para 1.35–1.37; soporte extendido para 1.32–1.34 (comprobado el 19 de diciembre de 2026)
+> **Última actualización**: 19 de diciembre de 2026
 
-Amazon Elastic Kubernetes Service (EKS) es un servicio administrado para ejecutar Kubernetes en AWS. En este capítulo, exploraremos los conceptos básicos de EKS, su arquitectura y las diferencias con Kubernetes estándar.
+Amazon Elastic Kubernetes Service (EKS) es un servicio administrado para ejecutar Kubernetes en AWS. En este capítulo exploraremos los conceptos básicos de EKS, su arquitectura y las diferencias con Kubernetes estándar.
 
 ## EKS y Kubernetes
 
-EKS es un servicio administrado que proporciona API estándar de Kubernetes. Para obtener información detallada sobre los conceptos básicos y el funcionamiento de Kubernetes, consulte el documento [Introducción a Kubernetes](../basics/04-kubernetes-introduction.md).
+EKS es un servicio administrado que proporciona las API estándar de Kubernetes. Para obtener información detallada sobre los conceptos básicos y el funcionamiento de Kubernetes, consulta el documento [Introducción a Kubernetes](../basics/04-kubernetes-introduction.md).
 
-### Beneficios clave de EKS
+### Ventajas principales de EKS
 
-1. **Control Plane administrado**: AWS administra la disponibilidad y la escalabilidad del Control Plane de Kubernetes
-2. **Seguridad mejorada**: Autenticación y autorización mediante la integración con AWS IAM
-3. **Integración con servicios de AWS**: Integración fluida con otros servicios de AWS (ELB, ECR, IAM, etc.)
-4. **Diversas opciones de cómputo**: Nodos basados en EC2, EKS Auto Mode, Fargate y Hybrid Nodes. Bottlerocket es un sistema operativo de nodo, no un servicio de cómputo independiente
-5. **Auto Scaling**: Compatibilidad con escalado automático mediante Cluster Autoscaler, Karpenter, etc.
-6. **Managed Node Groups**: Administración automatizada del ciclo de vida de los nodos
+1. **Plano de control administrado**: AWS administra la disponibilidad y la escalabilidad del plano de control de Kubernetes.
+2. **Seguridad mejorada**: autenticación y autorización mediante la integración con AWS IAM.
+3. **Integración con los servicios de AWS**: integración fluida con otros servicios de AWS (ELB, ECR, IAM, etc.).
+4. **Diversas opciones de cómputo**: nodos basados en EC2, EKS Auto Mode, Fargate y Hybrid Nodes. Bottlerocket es un sistema operativo para nodos, no un servicio de cómputo independiente.
+5. **Escalado automático**: compatibilidad con el escalado automático mediante Cluster Autoscaler, Karpenter, etc.
+6. **Grupos de nodos administrados**: administración automatizada del ciclo de vida de los nodos.
 
 ## Arquitectura y componentes de EKS
 
 La arquitectura general de Amazon EKS es la siguiente:
 
-### Control Plane
+### Plano de control
 
-EKS proporciona un Control Plane de alta disponibilidad. El Control Plane se ejecuta en varias zonas de disponibilidad y consta de los siguientes componentes:
+EKS proporciona un plano de control de alta disponibilidad. El plano de control se ejecuta en varias zonas de disponibilidad y consta de los siguientes componentes:
 
-* **API Server**: Expone la API de Kubernetes y gestiona la interacción con el clúster.
-* **etcd**: Un almacén distribuido de clave-valor que guarda el estado del clúster.
-* **Controller Manager**: Ejecuta controladores que administran el estado del clúster.
-* **Scheduler**: Asigna Pods a nodos.
+* **API Server**: expone la API de Kubernetes y gestiona la interacción con el clúster.
+* **etcd**: almacén distribuido de clave-valor que almacena el estado del clúster.
+* **Controller Manager**: ejecuta controladores que administran el estado del clúster.
+* **Scheduler**: asigna los Pods a los nodos.
 
-En EKS, estos componentes del Control Plane son administrados por AWS, por lo que los usuarios no necesitan administrarlos directamente.
+En EKS, AWS administra estos componentes del plano de control, por lo que los usuarios no necesitan administrarlos directamente.
 
-### Data Plane
+### Plano de datos
 
-El Data Plane de EKS se puede configurar con las siguientes opciones:
+El plano de datos de EKS se puede configurar con las siguientes opciones:
 
-1. **Managed Node Groups**: Grupos de nodos EC2 cuyo flujo de trabajo de aprovisionamiento y reemplazo administra AWS. Los operadores seleccionan e inician las actualizaciones de versión/AMI de los nodos; una actualización del Control Plane no actualiza automáticamente estos nodos.
-2. **Self-Managed Nodes**: Instancias EC2 administradas directamente por el usuario.
-3. **AWS Fargate**: Cómputo por Pod seleccionado mediante perfiles de Fargate. Los operadores aún administran la configuración de las cargas de trabajo y las solicitudes de recursos.
-4. **EKS Auto Mode**: AWS administra el aprovisionamiento, el escalado y las actualizaciones de nodos EC2, además de las funcionalidades compatibles de redes, balanceo de carga y almacenamiento en bloques.
-5. **Hybrid Nodes**: Máquinas on-premises/perimetrales administradas por el cliente se conectan a un Control Plane de EKS alojado en AWS; se requiere conectividad confiable.
+1. **Grupos de nodos administrados**: grupos de nodos EC2 cuyo aprovisionamiento y flujo de trabajo de sustitución administra AWS. Los operadores seleccionan e inician las actualizaciones de la versión de los nodos o de la AMI; una actualización del plano de control no actualiza estos nodos automáticamente.
+2. **Nodos autoadministrados**: instancias EC2 administradas directamente por el usuario.
+3. **AWS Fargate**: cómputo por Pod seleccionado mediante perfiles de Fargate. Los operadores siguen administrando la configuración de las cargas de trabajo y las solicitudes de recursos.
+4. **EKS Auto Mode**: AWS administra el aprovisionamiento, el escalado y las actualizaciones de los nodos EC2, además de las capacidades compatibles de redes, balanceo de carga y almacenamiento en bloques.
+5. **Hybrid Nodes**: máquinas locales o perimetrales administradas por el cliente se conectan a un plano de control de EKS alojado en AWS; se requiere una conectividad confiable.
 
 ### Redes
 
-En los nodos EKS convencionales basados en EC2, Amazon VPC CNI es el predeterminado y asigna direcciones de VPC a los Pods comunes. Los Pods con `hostNetwork` comparten las redes del nodo. Auto Mode administra su propia funcionalidad de redes, mientras que Hybrid Nodes usan un CNI on-premises compatible en lugar de Amazon VPC CNI.
+En los nodos EKS convencionales basados en EC2, Amazon VPC CNI es la opción predeterminada y asigna direcciones de VPC a los Pods normales. Los Pods con `hostNetwork` comparten las redes del nodo. Auto Mode administra su propia capacidad de redes, mientras que Hybrid Nodes utiliza un CNI local compatible en lugar de Amazon VPC CNI.
 
 ## Diferencias entre Kubernetes estándar y EKS
 
-### Responsabilidad de administración
+### Responsabilidad de la administración
 
-* **Kubernetes autoadministrado**: Los operadores administran el Control Plane y el Data Plane; otras distribuciones administradas pueden dividir la responsabilidad de manera diferente.
-* **EKS**: AWS administra el Control Plane. La responsabilidad del Data Plane depende de la opción de cómputo. La seguridad, la identidad, la configuración, la disponibilidad y la protección de datos de las cargas de trabajo siguen siendo responsabilidades del cliente.
+* **Kubernetes autoadministrado**: los operadores administran el plano de control y el plano de datos; otras distribuciones administradas pueden dividir las responsabilidades de otra manera.
+* **EKS**: AWS administra el plano de control. La responsabilidad sobre el plano de datos depende de la opción de cómputo. La seguridad, la identidad, la configuración, la disponibilidad y la protección de datos de las cargas de trabajo siguen siendo responsabilidad del cliente.
 
 ### Redes
 
-* **Kubernetes estándar**: Puede elegir entre varios plugins de CNI.
-* **EKS**: Los clústeres convencionales basados en EC2 usan Amazon VPC CNI de forma predeterminada. Los CNI alternativos y Auto Mode/Hybrid Nodes tienen distintas restricciones de funcionalidades y soporte.
+* **Kubernetes estándar**: puedes elegir entre varios complementos CNI.
+* **EKS**: los clústeres convencionales basados en EC2 utilizan Amazon VPC CNI de forma predeterminada. Los CNI alternativos y Auto Mode/Hybrid Nodes tienen distintas limitaciones de funcionalidades y compatibilidad.
 
 ### Balanceo de carga
 
-* **Kubernetes estándar**: Se debe instalar un controlador independiente para usar servicios de tipo `LoadBalancer`.
-* **EKS**: En un clúster convencional, instale y autorice AWS Load Balancer Controller para Services NLB e Ingresses ALB; el controlador heredado puede crear Classic Load Balancers. Auto Mode proporciona integración administrada con NLB/ALB con sus propias clases y configuración compatible. Un tipo de Service por sí solo no identifica el controlador. Fargate admite objetivos IP de ALB/NLB.
+* **Kubernetes estándar**: hay que instalar un controlador independiente para utilizar servicios de tipo `LoadBalancer`.
+* **EKS**: en un clúster convencional, instala y autoriza AWS Load Balancer Controller para los Services NLB y los Ingresses ALB; el controlador heredado puede crear Classic Load Balancers. Auto Mode proporciona una integración administrada con NLB/ALB mediante sus propias clases y configuraciones compatibles. El tipo de un Service, por sí solo, no identifica el controlador. Fargate es compatible con destinos IP de ALB/NLB.
 
 ### Almacenamiento
 
-* **Kubernetes estándar**: Se deben instalar y configurar manualmente varios controladores de almacenamiento.
-* **EKS**: En un clúster convencional, instale el controlador/add-on de EBS CSI y conceda sus permisos de IAM. Auto Mode tiene compatibilidad administrada con EBS con el provisionador `ebs.csi.eks.amazonaws.com`, distinto de `ebs.csi.aws.com`. Las integraciones de EFS y FSx tienen requisitos previos independientes; los volúmenes EBS no se pueden montar mediante Fargate o Hybrid Nodes.
+* **Kubernetes estándar**: hay que instalar y configurar manualmente distintos controladores de almacenamiento.
+* **EKS**: en un clúster convencional, instala el controlador o complemento EBS CSI y concede sus permisos de IAM. Auto Mode cuenta con compatibilidad administrada con EBS mediante el aprovisionador `ebs.csi.eks.amazonaws.com`, que es distinto de `ebs.csi.aws.com`. Las integraciones con EFS y FSx tienen requisitos previos independientes; los volúmenes EBS no se pueden montar desde Fargate ni desde Hybrid Nodes.
 
 ## Estructura de costos de EKS
 
-Los costos generados al operar un clúster EKS son los siguientes:
+Los costos de operación de un clúster de EKS son los siguientes:
 
-1. **Costo del Control Plane de EKS**: Se cobra una tarifa por hora por clúster, con precios diferentes para soporte estándar/extendido y cargos adicionales por niveles opcionales de Control Plane aprovisionado.
+1. **Costo del plano de control de EKS**: se cobra una tarifa por hora por clúster, con distintos precios para el soporte estándar y el extendido, además de cargos adicionales por los niveles opcionales de plano de control aprovisionado.
 2. **Costos de cómputo**:
    * Instancias EC2 (nodos administrados o autoadministrados)
-   * Fargate (se cobra según el tiempo de ejecución del Pod y el uso de recursos)
-3. **Costos de almacenamiento**: Costos de servicios de almacenamiento como EBS, EFS y FSx
-4. **Costos de red**: Costos de transferencia de datos, gateways NAT, direcciones IPv4 públicas y uso de balanceadores de carga
-5. **Costos de funcionalidades administradas**: Auto Mode, EKS Capabilities y Hybrid Nodes tienen sus propios cargos además de los costos pertinentes de clúster/infraestructura.
+   * Fargate (el costo se calcula según el tiempo de ejecución de los Pods y el uso de recursos)
+3. **Costos de almacenamiento**: costos de servicios de almacenamiento como EBS, EFS y FSx.
+4. **Costos de red**: costos de transferencia de datos, puertas de enlace NAT, direcciones IPv4 públicas y uso de balanceadores de carga.
+5. **Costos de capacidades administradas**: Auto Mode, EKS Capabilities y Hybrid Nodes tienen sus propios cargos, además de los costos correspondientes al clúster y la infraestructura.
 
 ### Estrategias de optimización de costos
 
-1. **Use instancias Spot**: Compare los precios actuales de Spot y la tolerancia a interrupciones; los ahorros anunciados no son una garantía para una carga de trabajo.
-2. **Evalúe Fargate**: Compare los tamaños de Pod aprovisionados, el tiempo de ejecución, los límites de funcionalidades y el esfuerzo operativo con EC2. La baja utilización de la aplicación por sí sola no garantiza ahorros.
-3. **Configure Auto Scaling**: Escale los nodos automáticamente hacia arriba y abajo según sea necesario.
-4. **Enrutamiento de localidad**: Cuando sea compatible, prefiera el tráfico dentro de la misma zona mientras mantiene una capacidad y conmutación por error adecuadas. La configuración de enrutamiento y del balanceador de carga determina cualquier ahorro de transferencia.
-5. **EKS Auto Mode**: Evalúe los ahorros del escalado y la consolidación automáticos junto con el cargo de administración de Auto Mode.
-6. **Hybrid Nodes**: Evalúe la capacidad on-premises existente junto con los cargos por vCPU de Hybrid Nodes y los costos de conectividad/operaciones. Esta funcionalidad no es sinónimo de mezclar tipos de instancias EC2.
+1. **Usar instancias Spot**: compara los precios Spot actuales y la tolerancia a las interrupciones; los ahorros anunciados no son una garantía para cada carga de trabajo.
+2. **Evaluar Fargate**: compara los tamaños de Pod aprovisionados, el tiempo de ejecución, los límites de funcionalidades y el esfuerzo operativo con EC2. Un uso reducido de la aplicación, por sí solo, no garantiza ahorros.
+3. **Configurar el escalado automático**: escala automáticamente los nodos según sea necesario.
+4. **Enrutamiento por localidad**: cuando sea compatible, prioriza el tráfico dentro de la misma zona y mantén suficiente capacidad y conmutación por error. Los ajustes de enrutamiento y del balanceador de carga determinan los posibles ahorros en transferencia.
+5. **EKS Auto Mode**: evalúa los ahorros derivados del escalado automático y la consolidación junto con el cargo de administración de Auto Mode.
+6. **Hybrid Nodes**: evalúa la capacidad local existente junto con los cargos de Hybrid Nodes por vCPU y los costos de conectividad y operación. Esta función no es sinónimo de combinar tipos de instancias EC2.
 
-## Integración con servicios de AWS
+## Integración con los servicios de AWS
 
 EKS se integra con los siguientes servicios de AWS:
 
-![Diagrama de la integración de servicios de AWS alrededor de Amazon EKS: IAM, VPC, almacenamiento, CloudWatch, ECR y SageMaker/Bedrock.](../.gitbook/assets/en-eks-01-eks-introduction-0.png)
+![Diagrama de la integración de servicios de AWS en torno a Amazon EKS: IAM, VPC, almacenamiento, CloudWatch, ECR y SageMaker/Bedrock.](../.gitbook/assets/en-eks-01-eks-introduction-0.png)
 
 [🔍 Ver diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-eks-01-eks-introduction-0.html)
 
-1. **IAM**: Las identidades de IAM se autentican en el clúster; las entradas de acceso de EKS autorizan mediante políticas de acceso y/o grupos RBAC de Kubernetes. Pod Identity e IRSA conceden por separado permisos de AWS a las cargas de trabajo.
-2. **VPC**: Proporciona infraestructura de redes.
-3. **CloudWatch**: Proporciona monitoreo y registro.
-4. **ALB/NLB**: Proporciona balanceo de carga.
-5. **ECR**: Proporciona un registro de imágenes de contenedor.
-6. **EBS/EFS/FSx**: Proporciona almacenamiento persistente.
-7. **AWS App Mesh**: AWS finalizó el soporte el 30 de septiembre de 2026, y la consola y los recursos de App Mesh ya no son accesibles. Las integraciones existentes deben migrar; no lo seleccione para una implementación nueva.
-8. **AWS Certificate Manager**: Administra certificados SSL/TLS.
-9. **AWS Secrets Manager**: Almacena y administra de forma segura información confidencial.
-10. **AWS SageMaker**: Ejecuta cargas de trabajo de machine learning.
-11. **AWS Bedrock**: Aprovecha modelos de IA generativa.
+1. **IAM**: las identidades de IAM se autentican en el clúster; las entradas de acceso de EKS autorizan mediante políticas de acceso y/o grupos de Kubernetes RBAC. Pod Identity e IRSA conceden por separado permisos de AWS a las cargas de trabajo.
+2. **VPC**: proporciona infraestructura de red.
+3. **CloudWatch**: proporciona supervisión y registro.
+4. **ALB/NLB**: proporciona balanceo de carga.
+5. **ECR**: proporciona un registro de imágenes de contenedor.
+6. **EBS/EFS/FSx**: proporciona almacenamiento persistente.
+7. **AWS App Mesh**: AWS finalizó el soporte el 30 de septiembre de 2026, y la consola y los recursos de App Mesh ya no son accesibles. Las integraciones existentes deben migrarse; no lo selecciones para un nuevo despliegue.
+8. **AWS Certificate Manager**: administra certificados SSL/TLS.
+9. **AWS Secrets Manager**: almacena y administra de forma segura información confidencial.
+10. **AWS SageMaker**: ejecuta cargas de trabajo de aprendizaje automático.
+11. **AWS Bedrock**: aprovecha modelos de IA generativa.
 
-## Prácticas recomendadas de EKS
+## Prácticas recomendadas para EKS
 
 1. **Diseño del clúster**:
-   * Implemente nodos en varias zonas de disponibilidad
-   * Seleccione tipos de instancias adecuados
-   * Establezca una estrategia de grupos de nodos
+   * Distribuye los nodos en varias zonas de disponibilidad.
+   * Selecciona los tipos de instancia adecuados.
+   * Define una estrategia para los grupos de nodos.
 2. **Seguridad**:
-   * Aplique el principio de privilegio mínimo
-   * Implemente políticas de red
-   * Aplique Pod Security Standards mediante Pod Security Admission y/o políticas de admisión; la API PodSecurityPolicy se eliminó en Kubernetes 1.25
-   * Escaneo de imágenes y administración de vulnerabilidades
+   * Aplica el principio de privilegio mínimo.
+   * Implementa políticas de red.
+   * Aplica los Pod Security Standards mediante Pod Security Admission y/o políticas de admisión; la API PodSecurityPolicy se eliminó en Kubernetes 1.25.
+   * Analiza las imágenes y administra las vulnerabilidades.
 3. **Redes**:
-   * Diseño de subred adecuado
-   * Configuración de grupos de seguridad
-   * Aproveche Locality Routing
-4. **Monitoreo y registro**:
-   * Habilite CloudWatch Container Insights
-   * Configure el registro del Control Plane
-   * Aproveche Prometheus y Grafana
+   * Diseña adecuadamente las subredes.
+   * Configura los grupos de seguridad.
+   * Aprovecha el enrutamiento por localidad.
+4. **Supervisión y registro**:
+   * Habilita CloudWatch Container Insights.
+   * Configura el registro del plano de control.
+   * Aprovecha Prometheus y Grafana.
 5. **Estrategia de actualización**:
-   * Planifique actualizaciones periódicas
-   * Considere la estrategia de implementación azul/verde
-   * Realice pruebas antes de las actualizaciones
+   * Planifica actualizaciones periódicas.
+   * Considera una estrategia de despliegue blue/green.
+   * Realiza pruebas antes de las actualizaciones.
 
 ## Referencias oficiales
 
-- [Ciclo de vida de versiones de EKS](https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions.html)
+- [Ciclo de vida de las versiones de EKS](https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions.html)
 - [Cómputo y responsabilidades compartidas](https://docs.aws.amazon.com/eks/latest/userguide/what-is-eks.html)
 - [AWS Load Balancer Controller](https://docs.aws.amazon.com/eks/latest/userguide/aws-load-balancer-controller.html)
 - [EBS CSI y Auto Mode](https://docs.aws.amazon.com/eks/latest/userguide/ebs-csi.html)
 - [Hybrid Nodes](https://docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-overview.html)
-- [Consideraciones de Fargate](https://docs.aws.amazon.com/eks/latest/userguide/fargate.html)
+- [Consideraciones sobre Fargate](https://docs.aws.amazon.com/eks/latest/userguide/fargate.html)
 - [Aviso de soporte de App Mesh](https://docs.aws.amazon.com/app-mesh/latest/userguide/what-is-app-mesh.html)
 - [Precios de EKS](https://aws.amazon.com/eks/pricing/)
 - [Pod Security Admission](https://kubernetes.io/docs/concepts/security/pod-security-admission/)
 
 ## Cuestionario
 
-Para comprobar lo que aprendió en este capítulo, pruebe el [Cuestionario de introducción a Amazon EKS](../quizzes/eks/01-eks-introduction-quiz.md).
+Para poner a prueba lo que aprendiste en este capítulo, intenta responder el [Cuestionario de introducción a Amazon EKS](../quizzes/eks/01-eks-introduction-quiz.md).

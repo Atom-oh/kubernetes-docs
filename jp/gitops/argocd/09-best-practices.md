@@ -1,25 +1,25 @@
-# ArgoCD ベストプラクティス
+# ArgoCD のベストプラクティス
 
-> **レビューのベースライン**: Argo CD 3.5.2 / Helm Chart 10.8.4 / Kustomize 5.8.1。リリースノートを確認したうえで、マニフェスト例をパッチ 3.5.5 向けに更新しました（引き続き Kustomize 5.8.1 をバンドル）。例は再実行していません。
-> **最終更新**: 2026年10月16日
+> **レビュー済みベースライン**: Argo CD 3.5.2 / Helm Chart 10.8.4 / Kustomize 5.8.1。マニフェストの例はパッチバージョン 3.5.13 に更新済み（3.5.13 には Kustomize 5.8.3 がバンドルされています。例は再実行していません）
+> **最終更新日**: 2026年12月19日
 
 ## 目次
 
-- [リポジトリ構造](#repository-structure)
-- [環境プロモーション](#environment-promotion)
+- [リポジトリ構成](#repository-structure)
+- [環境への昇格](#environment-promotion)
 - [リソース管理](#resource-management)
-- [パフォーマンスチューニング](#performance-tuning)
-- [障害復旧](#disaster-recovery)
+- [パフォーマンス調整](#performance-tuning)
+- [ディザスタリカバリ](#disaster-recovery)
 - [アップグレード戦略](#upgrade-strategies)
 - [トラブルシューティング](#troubleshooting)
 - [EKS のベストプラクティス](#eks-best-practices)
 - [本番環境チェックリスト](#production-checklist)
 
-## リポジトリ構造 {#repository-structure}
+## リポジトリ構成
 
 ### モノレポパターン
 
-すべてのアプリケーションと環境を単一のリポジトリで管理します。
+すべてのアプリケーションと環境を1つのリポジトリで管理します。
 
 ```
 gitops-repo/
@@ -51,24 +51,24 @@ gitops-repo/
     └── production/
 ```
 
-**長所:**
-- 信頼できる唯一の情報源
-- アプリケーション横断の変更が容易
-- CI/CD を簡素化
-- 1 つの原子的な Git コミットで複数アプリを記述できる。ただし、それらのクラスターへのデプロイは単一の原子的トランザクションではない
+**利点:**
+- 信頼できる唯一の情報源を1つにできる
+- 複数アプリケーションにまたがる変更が容易
+- CI/CD を簡素化できる
+- 1つのアトミックな Git コミットで複数のアプリを記述できる。ただし、それらのクラスターへのデプロイは1つのアトミックなトランザクションではない
 
-**短所:**
-- 大規模になり得る
-- アクセス制御が複雑
-- 単一障害点
+**欠点:**
+- リポジトリが大きくなる可能性がある
+- アクセス制御が複雑になる
+- 単一障害点になる
 
-![1 つの Git リポジトリに app-a、app-b、infra ディレクトリを保持するモノレポと、同じコンポーネントを app-a-repo、app-b-repo、infra-repo という 3 つの独立した Git リポジトリに分割するポリレポを比較した図。](../../.gitbook/assets/en-gitops-argocd-09-best-practices-0.png)
+![モノレポとポリレポを比較する図。モノレポでは1つの Git リポジトリに app-a、app-b、infra の各ディレクトリが含まれ、ポリレポでは同じコンポーネントが app-a-repo、app-b-repo、infra-repo の3つの独立した Git リポジトリに分割されています。](../../.gitbook/assets/en-gitops-argocd-09-best-practices-0.png)
 
-[🔍 インタラクティブな図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-gitops-argocd-09-best-practices-0.html)
+[🔍 インタラクティブな図を見る](https://www.atomai.click/kubernetes-docs/archmaps/en-gitops-argocd-09-best-practices-0.html)
 
 ### ポリレポパターン
 
-アプリケーションまたはチームごとにリポジトリを分離します。
+アプリケーションまたはチームごとにリポジトリを分けます。
 
 ```
 Organization:
@@ -87,18 +87,18 @@ Organization:
     └── clusters/
 ```
 
-**長所:**
-- 明確なオーナーシップ
-- 独立したデプロイ
-- きめ細かなアクセス制御
-- リポジトリサイズが小さい
+**利点:**
+- 所有者が明確
+- 独立してデプロイできる
+- きめ細かなアクセス制御が可能
+- リポジトリのサイズを小さくできる
 
-**短所:**
-- 変更の調整がより困難
-- 管理すべきリポジトリが増える
-- 乖離が発生する可能性
+**欠点:**
+- 変更の調整が難しくなる
+- 管理するリポジトリが増える
+- 構成のずれが生じる可能性がある
 
-### App of Apps のリポジトリ構造
+### App of Apps のリポジトリ構成
 
 ```
 gitops-root/
@@ -119,24 +119,24 @@ gitops-root/
     └── root-app.yaml
 ```
 
-### 推奨される命名規則
+### 推奨する命名規則
 
 | 種類 | パターン | 例 |
 |------|---------|---------|
 | Application | `{app}-{env}` | `frontend-production` |
 | Project | `{team}` または `{env}` | `platform`, `production` |
 | Namespace | `{app}` または `{app}-{env}` | `frontend`, `frontend-prod` |
-| リポジトリ | `gitops-{scope}` | `gitops-platform` |
+| Repository | `gitops-{scope}` | `gitops-platform` |
 
-## 環境プロモーション {#environment-promotion}
+## 環境への昇格
 
 ### Git ブランチ戦略
 
-長期間存続する環境ブランチも選択肢の 1 つですが、共有の main ブランチ上のディレクトリベースのオーバーレイは、ブランチの乖離を抑えられる場合がよくあります。App of Apps は管理機能です。ルートリポジトリへのアクセスと子 Application の作成を制限してください。手動の本番同期は、レビュー済みの Git 変更とは別のゲートです。
+環境ごとに長期間維持するブランチを使う方法もありますが、共有の main ブランチ上でディレクトリベースのオーバーレイを使うと、ブランチ間の乖離を抑えられることがよくあります。App of Apps は管理機能です。root リポジトリへのアクセスと子 Application の作成を制限してください。本番環境での手動同期は、レビュー済みの Git 変更とは別のゲートです。
 
-### ディレクトリベースのプロモーション
+### ディレクトリベースの昇格
 
-環境ごとに再ビルドせず、同じテスト済みアーティファクトをプロモートします。これらの例は既存の base と、レジストリによって強制されるイミュータブルなタグを前提としています。タグのイミュータビリティが保証されない場合は digest を優先してください。可変タグの内容を変更しても、Git や Deployment の Pod template 自体は更新されません。base のイメージ名は `my-app` です。オーバーレイでは name/tag の変換を一緒に適用してください。以前の名前に一致するオーバーレイでは、base によってすでに名前変更されたイメージは更新されません。
+環境ごとに再ビルドせず、同じテスト済みアーティファクトを昇格させます。以下の例では、既存の base と、レジストリ側で不変タグが強制されていることを前提としています。タグの不変性が保証されない場合は、ダイジェストを優先してください。可変タグの内容を変更しても、それだけで Git や Deployment の Pod テンプレートが更新されることはありません。base イメージ名は `my-app` です。オーバーレイでは名前とタグをまとめて変換してください。古い名前に一致するオーバーレイでは、base によってすでに名前が変更されたイメージは更新されません。
 
 ```yaml
 # overlays/dev/kustomization.yaml
@@ -172,9 +172,9 @@ images:
     newTag: v1.2.3
 ```
 
-### 自動プロモーションパイプライン
+### 自動昇格パイプライン
 
-このワークフローは、**すでにテスト済みの digest** に対する PR を作成します。例のレジストリとオーバーレイパスは適宜変更してください。対象リポジトリへの contents/pull requests の書き込み権限をスコープしたトークン、または GitHub App トークンを使用して `GITOPS_PR_TOKEN` を指定します。デフォルトの GITHUB_TOKEN による変更には、後続ワークフローのトリガー制限があります。必要なチェックを実行できることを確認してください。リポジトリの ruleset/branch protection を通じて、レビュー、テスト、アーティファクトポリシーを強制します。
+このワークフローは、**すでにテスト済みのダイジェスト**に対する PR を作成します。レジストリとオーバーレイのパスは、使用環境に合わせて変更してください。対象リポジトリへの contents/pull requests の書き込み権限を持つ GitHub App トークンまたはスコープを限定したトークンを使って、`GITOPS_PR_TOKEN` を設定してください。デフォルトの GITHUB_TOKEN で行った変更には、後続ワークフローのトリガーに関する制限があります。必要なチェックを実行できることを確認してください。リポジトリのルールセットやブランチ保護を使って、レビュー、テスト、アーティファクトのポリシーを適用してください。
 
 ```yaml
 name: Promote tested image to production
@@ -205,8 +205,8 @@ jobs:
           mkdir -p "$tool_dir"
           cd "$tool_dir"
           curl -fsSL -o kustomize.tar.gz \
-            https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize/v5.8.1/kustomize_v5.8.1_linux_amd64.tar.gz
-          echo "029a7f0f4e1932c52a0476cf02a0fd855c0bb85694b82c338fc648dcb53a819d  kustomize.tar.gz" | sha256sum -c -
+            https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize/v5.8.3/kustomize_v5.8.3_linux_amd64.tar.gz
+          echo "cb9e31198d3f63b44848bd0afc4c8efc56e6cfef9c93a4a39a211940e6decd61  kustomize.tar.gz" | sha256sum -c -
           tar -xzf kustomize.tar.gz kustomize
           echo "$tool_dir" >> "$GITHUB_PATH"
       - name: Update production overlay
@@ -220,7 +220,7 @@ jobs:
           kustomize edit set image "my-app=my-registry/my-app@${IMAGE_DIGEST}"
           kustomize build . > /dev/null
       - name: Create reviewed promotion PR
-        uses: peter-evans/create-pull-request@5f6978faf089d4d20b00c7766989d076bb2fc7f1 # v8.1.1
+        uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
         with:
           token: ${{ secrets.GITOPS_PR_TOKEN }}
           branch: promote-production
@@ -232,11 +232,11 @@ jobs:
             Require the repository's validation and approval checks before merging.
 ```
 
-## リソース管理 {#resource-management}
+## リソース管理
 
-### コンポーネントリソース
+### コンポーネントのリソース
 
-これらの Chart 10.8.4 の値は、保証されたサイジング表ではなく、**測定の出発点**です。既存の values にマージし、デプロイのオーナーを 1 つに維持してください。Chart は正しいコンテナ名とワークロードタイプを提供します。意図せずコンテナを追加してしまう不完全な Deployment patch は避けてください。
+Chart 10.8.4 の以下の値は、**測定を始めるための目安**であり、サイズを保証する表ではありません。既存の values にマージし、デプロイを管理する主体は1つにしてください。Chart は正しいコンテナ名とワークロードの種類を設定します。不完全な Deployment パッチによって、誤ってコンテナが追加されないようにしてください。
 
 ```yaml
 fullnameOverride: argocd
@@ -269,18 +269,18 @@ repoServer:
       memory: 2Gi
 ```
 
-| 測定項目 | チューニングの方向性 |
+| 測定項目 | 調整の方向性 |
 |---|---|
-| マニフェスト時間、同時リクエスト、リポジトリサイズ | repo-server の CPU/メモリ、並列度、ディスク |
-| クラスターあたりのリソース数と watch/cache メモリ | Controller のメモリとクラスター分散 |
-| reconciliation/sync キューの遅延と API スロットリング | ターゲット API 容量と併せた processor の同時実行数 |
-| CPU スロットリング、OOM、再起動 | 同時実行と併せた requests/limits |
+| マニフェスト生成時間、同時リクエスト数、リポジトリサイズ | repo-server の CPU/メモリ、並列度、ディスク |
+| クラスターごとのリソース数と watch/cache に使われるメモリ | Controller のメモリとクラスターの分散 |
+| Reconciliation/同期キューの遅延と API スロットリング | プロセッサーの並行数と対象 API の処理能力 |
+| CPU スロットリング、OOM、再起動 | 並行実行と合わせた requests/limits |
 
-Application 数だけでは、100/500 Application での sharding 閾値は決まりません。Redis は再構築可能なキャッシュですが、キャッシュの喪失により再計算の負荷とレイテンシーが生じることがあります。[HA インストールのセクション](01-installation.md#high-availability-setup)にある node/anti-affinity/PDB の前提条件を適用してください。すべてのコンポーネントを無条件にレプリケートしないでください。
+Application 数だけでは、100個または500個でシャーディングが必要になるとは判断できません。Redis は再構築可能なキャッシュですが、キャッシュが失われると再計算の負荷と遅延が発生する可能性があります。[HA インストールのセクション](01-installation.md#high-availability-setup)に記載されている、ノード、アンチアフィニティ、PDB の前提条件を適用してください。すべてのコンポーネントを無条件に複製しないでください。
 
-### 任意の repo-server HPA
+### オプションの repo-server HPA
 
-これには Metrics Server と CPU requests が必要です。HPA を有効にすると、レプリカ数は HPA が管理します。CPU スケーリングでは、すべてのマニフェスト生成のボトルネックを説明できません。持続的なキャッシュメモリだけに基づくスケーリングは、不要なレプリカを実行し続ける可能性があります。
+これには Metrics Server と CPU requests が必要です。HPA を有効にすると、HPA がレプリカ数を管理します。CPU によるスケーリングだけでは、マニフェスト生成のボトルネックをすべて説明できません。キャッシュメモリが継続しているという理由だけでスケーリングすると、不要なレプリカが稼働し続ける可能性があります。
 
 ```yaml
 repoServer:
@@ -295,11 +295,11 @@ repoServer:
         stabilizationWindowSeconds: 300
 ```
 
-## パフォーマンスチューニング {#performance-tuning}
+## パフォーマンス調整
 
-### 設定の配置場所と意味
+### 設定場所と意味
 
-これらを同じ Helm values にマージしてください。`configs.params` は `argocd-cmd-params-cm` を、`configs.cm` は `argocd-cm` を生成します。コマンドライン/環境設定を通じて利用される値には、影響を受ける controller/repo-server/server の rollout が必要です。レンダリングされた Pod と起動ログを確認してください。
+以下の設定は同じ Helm values にマージしてください。`configs.params` は `argocd-cmd-params-cm` を生成し、`configs.cm` は `argocd-cm` を生成します。コマンドラインまたは環境変数の設定で値を受け取る場合は、影響を受ける controller/repo-server/server のロールアウトが必要です。レンダリングされた Pod と起動ログを確認してください。
 
 ```yaml
 configs:
@@ -322,15 +322,15 @@ repoServer:
     value: 2m
 ```
 
-- Status/operation processor はポーリング頻度ではなく同時実行数を制御します。20/10 はデフォルトの同時実行値です。
-- 180 秒の repo-server RPC timeout、2 分間のツール実行 timeout、30 秒の Git request timeout は異なる制限です。これらを増やす前に、遅いステージとキャンセルの動作を特定してください。
-- `reposerver.parallelism.limit` はキャッシュ TTL ではなく、同時マニフェスト生成数を制限します。メモリ/process 制限に対して負荷テストしてください。
-- デフォルトの定期 reconciliation は 120 秒に最大 60 秒の jitter を加えたものです。この例では 300 + 60 秒（5～6 分）を使用しています。webhook やその他の refresh 要因は別です。
-- `application.resourceTrackingMethod` は refresh 頻度ではなくリソース追跡を設定します。既存の追跡方式を変更する前に、移行の影響を確認してください。
+- Status/operation プロセッサーが制御するのは並行数であり、ポーリング頻度ではありません。20/10 はデフォルトの並行数です。
+- repo-server の RPC タイムアウト180秒、ツール実行タイムアウト2分、Git リクエストタイムアウト30秒は、それぞれ異なる制限です。制限を延長する前に、処理の遅い段階とキャンセル時の動作を特定してください。
+- `reposerver.parallelism.limit` が制限するのは、同時に実行できるマニフェスト生成数であり、キャッシュ TTL ではありません。メモリやプロセスの制限を考慮して負荷テストしてください。
+- 定期的な reconciliation のデフォルトは120秒に最大60秒のジッターを加えた値です。この例では300秒に60秒を加えた5～6分を使っています。Webhook など、他の更新要因は別です。
+- `application.resourceTrackingMethod` が設定するのはリソース追跡方式であり、更新頻度ではありません。既存の追跡方式を変更する前に、移行による影響を確認してください。
 
-### 複数の宛先クラスターのシャーディング
+### 複数の接続先クラスターのシャーディング
 
-デフォルトの sharding 単位は宛先 **cluster** です。レプリカ数を増やしても、1 つの cluster を対象とするすべての Application が均等に分散されるわけではありません。Chart は StatefulSet のレプリカを `ARGOCD_CONTROLLER_REPLICAS` と連携させます。このバージョンでは round-robin/consistent-hashing と動的クラスター分散は experimental です。これらを普遍的な本番デフォルトとして示さないでください。
+デフォルトのシャーディング単位は接続先の**クラスター**です。レプリカを増やしても、1つのクラスターを対象とするすべての Application が均等に分散されるわけではありません。Chart は StatefulSet のレプリカ数と `ARGOCD_CONTROLLER_REPLICAS` を連動させます。このバージョンのラウンドロビン/一貫性ハッシュと動的クラスター分散は実験的な機能です。あらゆる環境に適用できる本番環境のデフォルトとして扱わないでください。
 
 ```yaml
 controller:
@@ -342,9 +342,9 @@ configs:
 
 ### Application の境界と HPA
 
-大規模な Application は、オーナーシップとライフサイクルの境界に沿って分割してください。任意のリソース種別で分割すると、Secret/Service/Deployment の依存関係と削除順序が複雑になります。App of Apps の子 Application は、単一の原子的なデプロイではありません。
+所有権とライフサイクルの境界に沿って、大規模な Application を分割してください。リソースの種類だけで任意に分割すると、Secret/Service/Deployment の依存関係や削除順序が複雑になります。App of Apps の子 Application は、単一のアトミックなデプロイではありません。
 
-この例は既存の `workloads` Project、宛先 Namespace、および Deployment `my-app` を制御する HPA を前提としています。Git から replicas を省略することを推奨します。必要な場合は、diff/apply の除外対象をそのリソースに限定してください。`ignoreDifferences.name` は Kustomize の prefix/suffix 適用後の最終名に一致させます。`ApplyOutOfSyncOnly` は apply 対象を最適化しますが、sync 頻度は変えません。
+この例では、`workloads` プロジェクト、接続先の namespace、および Deployment `my-app` を制御する HPA がすでに存在することを前提としています。replicas は Git から省略するのが望ましいです。必要な場合は、そのリソースに対象を限定して diff/apply の除外を設定してください。`ignoreDifferences.name` は、Kustomize の prefix/suffix を適用した後の最終的な名前に合わせてください。`ApplyOutOfSyncOnly` は apply 対象を最適化しますが、同期頻度は変更しません。
 
 ```yaml
 apiVersion: argoproj.io/v1alpha1
@@ -378,13 +378,13 @@ spec:
     - /spec/replicas
 ```
 
-## 障害復旧 {#disaster-recovery}
+## ディザスタリカバリ
 
-### バックアップ範囲
+### バックアップの対象範囲
 
-`argocd admin export` は Applications/AppProjects/ApplicationSets、4 つのコア ConfigMaps、および選択された Argo CD Secrets をエクスポートします。これは**完全な Namespace バックアップではありません**。cmd-params、Notifications/CMP 設定、個別に管理される TLS/notification Secrets のすべてが含まれると想定しないでください。設定済みの追加 Application/ApplicationSet Namespace も確認してください。
+`argocd admin export` は、Applications/AppProjects/ApplicationSets、4つのコア ConfigMap、および選択された Argo CD Secret をエクスポートします。**namespace 全体のバックアップではありません**。cmd-params、Notifications/CMP の設定、個別に管理されている TLS/通知用 Secret がすべて含まれるとは限りません。追加で設定されている Application/ApplicationSet の namespace も確認してください。
 
-一致する CLI バージョン、検証済みの kubecontext、`age` ツール、承認済みの公開 recipient を使用してください。秘密の identity は別に保管し、復号と復旧をテストしてください。補足スナップショットは、Helm release Secrets を含む可能性のある Namespace 内の全 ConfigMaps/Secrets を暗号化します。復旧時に必要なオブジェクトを選択してください。補足スナップショット全体を無条件に apply しないでください。
+一致するバージョンの CLI、検証済みの kubecontext、`age` ツール、承認済みの公開鍵を使用してください。秘密鍵は別途保管し、復号と復旧をテストしてください。補助スナップショットは namespace 内のすべての ConfigMap/Secret を暗号化するため、Helm のリリース Secret が含まれる可能性があります。復旧時には必要なオブジェクトを選択し、補助スナップショット全体を無条件に適用しないでください。
 
 ```bash
 #!/usr/bin/env bash
@@ -406,11 +406,11 @@ kubectl get configmaps,secrets -n argocd -o yaml |
 mv "$ARGO_BACKUP_DIR/namespace-config.yaml.age.tmp" "$ARGO_BACKUP_DIR/namespace-config.yaml.age"
 ```
 
-pin されたインストールマニフェスト/Helm values、CRD と extension controller、外部 secrets/KMS、SSO、DNS、証明書の復旧手順も保持してください。Application のデータベース/PV には別途バックアップが必要です。RPO/RTO とアクセスポリシーに基づいて、バックアップ頻度と保持期間を選択してください。
+ピン留めしたインストールマニフェスト/Helm values、CRD と拡張コントローラー、外部 Secret/KMS、SSO、DNS、証明書の復旧手順も保持してください。Application のデータベース/PV は別途バックアップが必要です。RPO/RTO とアクセス制御ポリシーに基づいて、バックアップ頻度と保持期間を決めてください。
 
-### Velero 設定バックアップの代替手段
+### Velero による設定バックアップの代替方法
 
-この Schedule は Velero がインストール済みで、`aws-s3` BackupStorageLocation が利用可能であることを前提としています。スケジュールのタイムゾーン、暗号化、アクセス制御を確認してください。part-of ラベルセレクターではユーザー作成の Applications が除外される可能性があるため、この例にはそのようなフィルターを設定していません。CRD/インストール/PV の復旧は引き続き DR の別の部分です。
+この Schedule では、Velero がインストール済みで、`aws-s3` BackupStorageLocation が利用可能であることを前提としています。スケジュールのタイムゾーン、暗号化、アクセス制御を確認してください。part-of ラベルによるセレクターではユーザーが作成した Application が除外される可能性があるため、この例ではそのようなフィルターを設定していません。CRD/インストール/PV の復旧は、引き続き DR の別の作業です。
 
 ```yaml
 apiVersion: velero.io/v1
@@ -436,7 +436,7 @@ spec:
 
 ### 段階的な復旧
 
-まず、元のバージョンとインストール方法で**隔離された復旧用インストール**を準備します。プライマリと復旧インスタンスが同じワークロードを同時に変更しないよう、アクティブな manager を 1 つにしてください。デフォルトの StatefulSet レイアウトでは、import の変更を検査する間は Application と ApplicationSet controller を停止します。動的分散の場合は、ワークロードタイプを適合させてください。
+最初に、元のバージョンとインストール方法を使って**隔離された復旧用インストール環境**を準備します。本番環境と復旧環境の両方が同じワークロードを同時に変更しないよう、稼働中の管理インスタンスを1つにします。デフォルトの StatefulSet 構成では、インポートによる変更を調査する間、Application と ApplicationSet のコントローラーを停止してください。動的分散を使う場合は、ワークロードの種類を適宜変更してください。
 
 ```bash
 set -euo pipefail
@@ -457,26 +457,26 @@ argocd admin import -n argocd --dry-run "$ARGO_RESTORE_DIR/data.yaml"
 # Keep controllers stopped while reviewing the recovery copy and destinations.
 ```
 
-同じ shell で保護された復旧ファイルをレビューしてください。宛先 cluster/Namespace、リポジトリ/cluster 認証情報、削除 finalizer、自動 sync ポリシー、保存された `operation` フィールドを確認します。自動 sync を保留するには、Applications と ApplicationSet templates の両方を更新し、復旧コピーから保留中の operation を削除してください。controller を再起動する前に、Git/Helm source がこれらの保留を元に戻さないか確認してください。
+同じシェルで、保護されている復旧ファイルを確認してください。対象クラスター/namespace、リポジトリ/クラスターの認証情報、削除 finalizer、自動同期ポリシー、保存済みの `operation` フィールドを確認します。自動同期を保留するには、Application と ApplicationSet の両方のテンプレートを更新し、復旧用コピーから保留中の操作を削除してください。コントローラーを再起動する前に、Git/Helm のソースによって保留設定が元に戻らないか確認してください。
 
 ```bash
 argocd admin import -n argocd "$ARGO_RESTORE_DIR/data.yaml"
 ```
 
-必要な補足 ConfigMaps/Secrets と外部依存関係を復旧した後、レビュー済みのインストール設定から controller のレプリカを復元します。個別にデプロイを再開する前に、代表的な Application の diff/health を検査してください。全 Application の sync、import の `--prune`、または Namespace の削除は、デフォルトの復旧手順ではありません。
+必要な補助 ConfigMap/Secret と外部依存関係を復旧した後、レビュー済みのインストール設定に従ってコントローラーのレプリカ数を戻します。デプロイを個別に再開する前に、代表的な Application の差分とヘルス状態を確認してください。すべてのアプリの同期、`--prune` を指定したインポート、namespace の削除は、デフォルトの復旧手順ではありません。
 
-## アップグレード戦略 {#upgrade-strategies}
+## アップグレード戦略
 
-### バージョンとインストールのオーナーシップ
+### バージョンとインストール管理の所有者
 
-この例は、2.x または古い minor からの無条件な移行ではなく、レビュー済みの 3.5.x パッチを 3.5.5 へアップデートすることを対象としています。非本番環境で、間にあるすべての minor/major の移行ノート、テスト済み Kubernetes の組み合わせ、CRD/RBAC/SSO/CMP の変更を確認してください。既存の manifest/Helm/GitOps オーナーを維持してください。この自己管理手順を、EKS managed Argo CD capability に適用しないでください。
+この例の対象は、レビュー済みの 3.5.x パッチ更新である 3.5.13 であり、2.x やそれ以前のマイナーバージョンから無条件にアップグレードする手順ではありません。本番以外の環境で、間にあるすべてのマイナー/メジャー移行に関する注意事項、テスト済みの Kubernetes バージョンの組み合わせ、CRD/RBAC/SSO/CMP の変更を確認してください。既存のマニフェスト/Helm/GitOps の管理主体を維持してください。このセルフマネージド手順を、EKS のマネージド Argo CD 機能に適用しないでください。
 
 ```bash
-# Example: reviewed 3.5.x patch upgrade to 3.5.5, manifest-managed non-HA install.
+# Example: reviewed 3.5.x patch upgrade to 3.5.13, manifest-managed non-HA install.
 kubectl config current-context
 argocd version
 kubectl apply --server-side -n argocd \
-  -f https://raw.githubusercontent.com/argoproj/argo-cd/v3.5.5/manifests/install.yaml
+  -f https://raw.githubusercontent.com/argoproj/argo-cd/v3.5.13/manifests/install.yaml
 kubectl rollout status deployment/argocd-server -n argocd --timeout=5m
 kubectl rollout status deployment/argocd-repo-server -n argocd --timeout=5m
 kubectl rollout status statefulset/argocd-application-controller -n argocd --timeout=5m
@@ -486,11 +486,11 @@ argocd version
 argocd app list
 ```
 
-HA manifest インストールには `manifests/ha/install.yaml` を使用します。カスタムオーバーレイでは、pin された base を更新してレンダリングしてください。server-side apply は大きな CRD を処理します。まず field-ownership の競合を検査してください。意図したオーナーシップ移譲に対してのみ、公式ガイドの `--force-conflicts` を使用します。Pod rollout の成功だけでは、移行、SSO、diff、sync の検証は完了しません。
+HA マニフェストによるインストールでは `manifests/ha/install.yaml` を使います。カスタムオーバーレイを使っている場合は、ピン留めした base を更新してレンダリングしてください。Server-side apply は大きな CRD を処理できます。まずフィールド所有権の競合を調べてください。所有権を意図的に移転する場合に限り、公式ガイドにある `--force-conflicts` を使ってください。Pod のロールアウトが成功しても、移行、SSO、差分、同期の検証が完了したことにはなりません。
 
-### Helm 管理インストールの代替手段
+### Helm で管理するインストール環境の代替手順
 
-レビュー済みの Chart 10.8.4 は Argo CD v3.5.2 をデプロイするため、この Helm パスでは上記で使用した 3.5.5 パッチには到達しません。Argo CD 3.5.5 は Chart 10.10.3 で初めて提供されますが、これはここではレビューしていない Chart minor アップデートです。
+レビュー済みの Chart 10.8.4 は Argo CD v3.5.2 をデプロイするため、この Helm 手順では上記のパッチバージョン 3.5.13 には到達しません。3.5.13 を同梱する argo-cd Chart はありません。最後の 3.5.x Chart は 10.11.7（v3.5.7）で、10.12 以降は Argo CD 3.6 をデプロイするため、レビュー済みのマイナーアップグレードなしでは Helm 手順でこのパッチバージョンに到達できません。
 
 ```bash
 helm repo add argo https://argoproj.github.io/argo-helm
@@ -502,15 +502,15 @@ helm upgrade argocd argo/argo-cd --version 10.8.4 \
   --namespace argocd -f reviewed-values.yaml --wait --timeout 10m
 ```
 
-`--hide-secret` は dry-run 出力の Secret manifests を抑制します。ほかの場所に埋め込まれた機密値についても確認してください。CRD、永続データ、統合の変更はイメージのロールバックで元に戻らない可能性があるため、テスト済みのバックアップ/復旧計画を保持してください。
+`--hide-secret` は dry-run の出力に Secret マニフェストを表示しないようにします。ほかの場所に機密性の高い値が埋め込まれていないかも確認してください。CRD、永続化されたデータ、連携機能への変更は、イメージをロールバックしても元に戻らない可能性があります。テスト済みのバックアップ/復旧計画を維持してください。
 
-### 並行検証の制約
+### 並行環境での検証の限界
 
-1 つの cluster 上の 2 つの Namespace は、依然として CRD とその他の cluster スコープのリソースを共有します。インストール Namespace だけを変更しても、ClusterRoleBinding の subject は書き換えられません。Kubernetes には `kubectl rename namespace` コマンドはありません。別の cluster で検証し、認証情報、tracking/instance ID、アクティブな controller、トラフィック切り替えを明示的に計画することを推奨します。古い Namespace を削除すると、Application finalizer を介して管理対象ワークロードにカスケードする可能性があります。
+1つのクラスター内に2つの namespace を用意しても、CRD やその他のクラスター範囲のリソースは共有されます。インストール先の namespace だけを変えても、ClusterRoleBinding の subject は書き換えられません。Kubernetes には `kubectl rename namespace` コマンドはありません。別のクラスターで検証し、認証情報、追跡/インスタンス ID、稼働中のコントローラー、トラフィック切り替えを明示的に計画してください。古い namespace を削除すると、Application の finalizer を介して管理対象ワークロードまで連鎖的に削除される可能性があります。
 
-## トラブルシューティング {#troubleshooting}
+## トラブルシューティング
 
-### Sync と差分の検査
+### 同期状態と差分の確認
 
 ```bash
 argocd app get my-app
@@ -526,7 +526,7 @@ argocd app get my-app --refresh
 argocd app get my-app --hard-refresh
 ```
 
-`--force` は汎用的なトラブルシューティングオプションではなく、リソースを再作成する可能性があります。hard refresh はワークロードを apply またはロールバックしませんが、マニフェストを再生成します。すべての app に対して繰り返し実行することは避けてください。
+`--force` は汎用的なトラブルシューティング用オプションではなく、リソースを再作成する可能性があります。Hard refresh はワークロードを適用したりロールバックしたりせず、マニフェストを再生成します。すべてのアプリに対して繰り返し実行しないでください。
 
 ### リポジトリと Webhook
 
@@ -538,9 +538,9 @@ kubectl get secrets -n argocd -l argocd.argoproj.io/secret-type=repository
 kubectl logs -n argocd deployment/argocd-server --tail=100 | grep -i webhook
 ```
 
-TLS/SSH の信頼、認証情報のスコープ、DNS/egress、プロバイダーの webhook signature、URL、配信ログを確認してください。Secret 名の一覧取得に、認証情報の値を出力する必要はありません。`argocd repo update --repo-cache-expiration` は有効な cache 設定コマンドではありません。
+TLS/SSH の信頼設定、認証情報のスコープ、DNS/外向き通信、プロバイダーの Webhook 署名、URL、配信ログを確認してください。Secret 名の一覧表示に認証情報の値を出力する必要はありません。`argocd repo update --repo-cache-expiration` は有効なキャッシュ設定コマンドではありません。
 
-### OOM と処理遅延
+### OOM と処理の遅延
 
 ```bash
 kubectl top pods -n argocd
@@ -550,9 +550,9 @@ argocd app get my-app -o json |
   jq '.status.operationState | {phase, startedAt, finishedAt}'
 ```
 
-OOMKilled を CPU throttling、clone-disk pressure、大規模な manifests、Git timeout、API throttling と区別してください。Helm/Git のオーナーを通じて resources/concurrency を調整します。すべての repo-server Pod を削除しても Redis manifest cache はクリアされず、中断/clone の負荷が増えます。
+OOMKilled、CPU スロットリング、clone 用ディスクの逼迫、大きなマニフェスト、Git タイムアウト、API スロットリングを区別してください。Helm/Git の管理主体を通じて、リソースや並行数を調整してください。repo-server の Pod をすべて削除しても Redis のマニフェストキャッシュは消去されず、中断や clone の負荷が増加します。
 
-### 追加の確認
+### その他の確認項目
 
 ```bash
 argocd app manifests my-app
@@ -564,17 +564,17 @@ kubectl logs -n argocd deployment/argocd-server --tail=100
 kubectl logs -n argocd deployment/argocd-repo-server --tail=100
 ```
 
-レンダリングされた manifests には生成された Secrets が含まれる可能性があります。共有ログに含めないでください。デフォルトの controller は StatefulSet です。動的分散が有効な場合は、実際の Deployment を検査してください。一時的な debug logging は影響を受けるコンポーネントに限定し、その rollout と削除を管理してください。
+レンダリングされたマニフェストに、生成された Secret が含まれる場合があります。共有ログに含めないでください。デフォルトの controller は StatefulSet です。動的分散が有効な場合は、実際の Deployment を確認してください。一時的なデバッグログは影響を受けるコンポーネントだけに限定し、ロールアウトと設定の削除も管理してください。
 
-## EKS のベストプラクティス {#eks-best-practices}
+## EKS のベストプラクティス
 
 ### AWS 認証情報
 
-ServiceAccount の role ARN だけでは、対象 EKS へのアクセスは完了しません。controller/server の EKS authentication、assume-role permissions、対象 EKS の access entries または legacy auth mapping、Kubernetes RBAC を設定してください。S3/OCI/CMP アクセスで必要な場合にのみ、repo-server には別の最小権限 role を付与してください。IRSA OIDC trust または Pod Identity association も必要です。これは image-pull authorization と同じものではありません。実際の宛先と service accounts については、[EKS インストールのセクション](01-installation.md#argocd-on-amazon-eks)に従ってください。
+ServiceAccount にロール ARN を指定するだけでは、接続先 EKS へのアクセスは完了しません。controller/server の EKS 認証、ロール引き受けの権限、接続先 EKS の access entry または従来の認証マッピング、Kubernetes RBAC を設定してください。repo-server に別の最小権限ロールを付与するのは、S3/OCI/CMP へのアクセスが必要な場合に限ります。IRSA の OIDC 信頼設定または Pod Identity の関連付けも必要です。これはイメージの pull 認証とは異なります。実際の接続先と ServiceAccount については、[EKS インストールのセクション](01-installation.md#argocd-on-amazon-eks)を参照してください。
 
-### HTTPS を使用する内部 ALB
+### HTTPS を使用した内部 ALB
 
-これには AWS Load Balancer Controller、VPC への管理者接続、一致する DNS/ACM certificate、制限された security groups、SSO が必要です。certificate ARN と hostname を置き換えてください。backend は `server.insecure=false` で HTTPS のままです。この単一 HTTP target group を介した CLI アクセスでは、`--grpc-web` を使用します。
+この構成には、AWS Load Balancer Controller、VPC への管理者接続、DNS と ACM 証明書の一致、制限されたセキュリティグループ、SSO が必要です。証明書 ARN とホスト名を置き換えてください。バックエンドは `server.insecure=false` の HTTPS のままです。この単一の HTTP ターゲットグループを通じて CLI からアクセスする場合は `--grpc-web` を使います。
 
 ```yaml
 apiVersion: networking.k8s.io/v1
@@ -606,35 +606,35 @@ spec:
               number: 443
 ```
 
-レビュー済みのリージョン WAF Web ACL を、同じリージョンの別の annotation を通じてアタッチしてください。ALB access-log bucket policy とリージョンを確認してください。Shield Advanced のようなサブスクリプション/コスト発生オプションを、デフォルトで有効にしないでください。
+同じリージョンにある、レビュー済みのリージョン別 WAF Web ACL を、別途指定するアノテーションを使って関連付けてください。ALB のアクセスログ用バケットポリシーとリージョンを確認してください。Shield Advanced など、サブスクリプションや費用が発生するオプションはデフォルトで有効にしないでください。
 
-### EKS バージョンアップグレード
+### EKS のバージョンアップグレード
 
-テスト済みの現在/対象 EKS と Argo CD の組み合わせ、add-on/CRD/node/kubelet の互換性、削除された API を確認してください。EKS control plane は一度に 1 minor ずつアップグレードします。node/add-on の更新は別です。インプレースのバージョンアップデートでは、既存の API endpoint を変更する必要はありません。置換 cluster では endpoint/CA/access の更新が必要です。
+テスト済みの現在/移行先 EKS と Argo CD のバージョンの組み合わせ、アドオン/CRD/ノード/kubelet の互換性、削除される API を確認してください。EKS コントロールプレーンはマイナーバージョンを一度に1つずつアップグレードします。ノードやアドオンの更新は別途行います。既存の API エンドポイントは、インプレースのバージョン更新では変更する必要がありません。クラスターを置き換える場合は、エンドポイント/CA/アクセス設定の更新が必要です。
 
-自動 sync を保留する場合は、元の設定を記録し、その Git/ApplicationSet オーナーを変更してください。CLI のみで子 Application を変更しても、親によって元に戻される可能性があります。connectivity、diff、sample-sync の検証後は、無条件に automation を有効にするのではなく、元の prune/selfHeal/automated ポリシーを復元してください。
+自動同期を保留する場合は、元の設定を記録し、その設定を管理する Git/ApplicationSet 側を変更してください。CLI だけで変更した子 Application の設定は、親によって元に戻される可能性があります。接続、差分、サンプル同期の検証後は、自動化を無条件に有効にするのではなく、**元の** prune/selfHeal/自動同期ポリシーに戻してください。
 
-## 本番環境チェックリスト {#production-checklist}
+## 本番環境チェックリスト
 
-- [ ] デフォルト admin を無効にする前に、SSO/RBAC/TLS と復旧アクセスを確認する
-- [ ] secrets を暗号化/外部化し、リポジトリ/cluster 認証情報をスコープする
-- [ ] resources、concurrency、cluster sharding が必要かどうかを測定する
-- [ ] HA node/anti-affinity/PDB とコンポーネント固有の replicas/leader election を確認する
-- [ ] metrics/ServiceMonitor の選択と alert 配信を検証し、JSON logs と Kubernetes audit/events を収集する
-- [ ] AppProject の source/destination、sync windows、レビュー済みの promotion PR を強制する
-- [ ] 暗号化バックアップの復号、補足設定の復旧、single-manager DR をテストする
-- [ ] バージョン固有のアップグレード、トラブルシューティング、設定復元の runbook を維持する
+- [ ] デフォルトの admin を無効にする前に、SSO/RBAC/TLS と復旧用アクセスを確認する
+- [ ] Secret を暗号化または外部管理し、リポジトリ/クラスターの認証情報のスコープを限定する
+- [ ] リソース、並行数、クラスターのシャーディングが必要かどうかを測定する
+- [ ] HA のノード/アンチアフィニティ/PDB と、コンポーネントごとのレプリカ/リーダー選出を確認する
+- [ ] メトリクス/ServiceMonitor の選択とアラート配信を検証する。JSON ログと Kubernetes の監査ログ/イベントを収集する
+- [ ] AppProject のソース/接続先、同期ウィンドウ、レビュー済み昇格 PR を適用する
+- [ ] 暗号化バックアップの復号、補助設定の復旧、単一管理インスタンスによる DR をテストする
+- [ ] バージョン固有のアップグレード、トラブルシューティング、設定復元の手順書を維持する
 
 ## 参考資料
 
 - [ベストプラクティス](https://argo-cd.readthedocs.io/en/release-3.5/user-guide/best_practices/)
 - [高可用性とスケーリング](https://argo-cd.readthedocs.io/en/release-3.5/operator-manual/high_availability/)
-- [バックアップの実装と範囲](https://github.com/argoproj/argo-cd/blob/v3.5.5/cmd/argocd/commands/admin/backup.go)
+- [バックアップの実装と対象範囲](https://github.com/argoproj/argo-cd/blob/v3.5.13/cmd/argocd/commands/admin/backup.go)
 - [アップグレードガイド](https://argo-cd.readthedocs.io/en/release-3.5/operator-manual/upgrading/overview/)
 - [Chart 10.8.4 の values](https://github.com/argoproj/argo-helm/blob/argo-cd-10.8.4/charts/argo-cd/values.yaml)
-- [Kustomize のバンドルバージョン](https://github.com/argoproj/argo-cd/blob/v3.5.5/hack/tool-versions.sh)
-- [Velero スケジュール](https://velero.io/docs/main/backup-reference/#schedule-a-backup)
+- [バンドルされている Kustomize のバージョン](https://github.com/argoproj/argo-cd/blob/v3.5.13/hack/tool-versions.sh)
+- [Velero のスケジュール](https://velero.io/docs/main/backup-reference/#schedule-a-backup)
 
 ## クイズ
 
-[ベストプラクティスのクイズ](../../quizzes/gitops/argocd/09-best-practices-quiz.md)を試してください。
+[ベストプラクティスのクイズ](../../quizzes/gitops/argocd/09-best-practices-quiz.md)に挑戦してください。

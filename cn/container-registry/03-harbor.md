@@ -1,29 +1,29 @@
 # Harbor
 
-> **最后更新**：2026 年 10 月 16 日
+> **最后更新**：2026年12月19日
 
 ## 概述
 
-Harbor 是开源、云原生的容器镜像仓库，提供企业级镜像存储、签名和扫描功能。作为 CNCF 毕业项目，Harbor 已证明其成熟度、安全性和业界采用情况。
+Harbor 是一个开源、云原生的容器镜像仓库，提供企业级功能，用于存储、签名和扫描容器镜像。作为 CNCF 毕业项目，Harbor 已证明其成熟度、安全性，并在业内得到广泛采用。
 
 ### 主要功能
 
-| 功能 | 说明 |
+| 功能 | 描述 |
 |---------|-------------|
-| **多租户** | 基于项目隔离，并支持 RBAC |
+| **多租户** | 基于项目的隔离和 RBAC |
 | **漏洞扫描** | 内置 Trivy 扫描器 |
 | **镜像签名** | 支持 Cosign 和 Notation |
-| **复制** | 仓库之间的推送/拉取复制 |
+| **复制** | 在镜像仓库之间推送/拉取复制 |
 | **垃圾回收** | 自动清理未使用的层 |
-| **代理缓存** | 缓存远程仓库（如 Docker Hub） |
+| **代理缓存** | 缓存远程镜像仓库（Docker Hub 等） |
 | **审计日志** | 完整的操作历史 |
 | **OIDC/LDAP** | 企业身份集成 |
-| **配额管理** | 按项目设置存储限制 |
+| **配额管理** | 为每个项目设置存储限制 |
 | **机器人账户** | 用于自动化的服务账户 |
 
 ### 架构
 
-![Harbor 内部结构：Portal 面向用户提供入口，连接 Core API；Core API 再连接 Registry、Job Service、PostgreSQL 和 Redis，而 Job Service 会驱动 Trivy 扫描器。](../.gitbook/assets/en-container-registry-03-harbor-0.png)
+![Harbor 的内部结构：Portal 位于 Core API 前端；Core API 将请求分发到 Registry、Job Service、PostgreSQL 和 Redis，而 Job Service 则驱动 Trivy 扫描器。](../.gitbook/assets/en-container-registry-03-harbor-0.png)
 
 [🔍 查看交互式图表](https://www.atomai.click/kubernetes-docs/archmaps/en-container-registry-03-harbor-0.html)
 
@@ -31,25 +31,25 @@ Harbor 是开源、云原生的容器镜像仓库，提供企业级镜像存储�
 
 | 组件 | 用途 |
 |-----------|---------|
-| **Core** | API 服务器、身份验证、授权和项目管理 |
-| **Registry** | Docker Distribution v2 API 实现及镜像存储 |
-| **Job Service** | 执行异步任务（复制、扫描、GC） |
+| **Core** | API 服务器、身份验证、授权、项目管理 |
+| **Registry** | Docker Distribution v2 API 实现、镜像存储 |
+| **Job Service** | 异步任务执行（复制、扫描、GC） |
 | **Trivy** | 漏洞扫描引擎 |
-| **Portal** | 管理 Web UI |
-| **PostgreSQL** | 元数据、用户数据和审计日志 |
-| **Redis** | 作业队列、会话缓存和 Registry 缓存 |
+| **Portal** | 用于管理的 Web UI |
+| **PostgreSQL** | 元数据、用户数据、审计日志 |
+| **Redis** | 任务队列、会话缓存、镜像仓库缓存 |
 
 ## Helm 安装
 
-截至 2026-10-16，已审核的基线版本为 **Harbor 2.15.4 / Helm chart 1.19.2**。应用版本与 chart 版本不同：最新 chart 1.19.2 仍默认使用 appVersion 2.15.2，因此默认 Helm 安装不包含 2.15.3 的安全修复（例如 GHSA-2phj-cp9f-qq6w）。本示例假设外部 HA PostgreSQL、Redis 和共享存储已经就绪；values 文件不会创建这些服务。
+截至 2026年10月16日，审查过的基准版本为 **Harbor 2.15.4 / Helm Chart 1.19.2**。应用版本和 Chart 版本不同：Chart 1.19.2 仍默认使用 appVersion 2.15.2，因此默认 Helm 安装不会包含 2.15.3 的安全修复（例如 GHSA-2phj-cp9f-qq6w）。Harbor 2.16.0（于 2026年11月10日发布；Chart 1.20.0 于 2026年12月1日发布）更新一些，并以 Valkey 替代 Redis 作为缓存后端，因此本页中的 Redis 准备步骤尚未针对该版本进行验证。此示例假定外部 HA PostgreSQL、Redis 和共享存储已就绪；values 文件不会为其配置资源。
 
-### 前置条件
+### 先决条件
 
-- 准备受支持的 Kubernetes/Helm 版本、DNS、受维护的 Ingress 控制器及其 `IngressClass`。为该控制器配置上传限制、超时和 TLS。
-- 在 `harbor` 命名空间中创建 `harbor-tls` 证书/密钥 Secret。证书必须匹配主机名；客户端和节点必须信任其 CA。
-- 两个 Registry 副本若放在不同节点上，必须使用**共享 RWX PVC 或对象存储**。在多个节点间共享一个 EBS `gp3` RWO PVC 并不是高可用配置。
-- 准备 PostgreSQL 数据库 `registry`、数据库用户以及 `harbor-database` Secret 中的 `password` 键。`sslmode: require` 只要求加密；需要证书与主机名验证时，还要验证 CA 信任并使用 `verify-full`。
-- Redis 必须支持 Harbor 使用的多个逻辑数据库。不要使用仅限 DB 0 的 Redis Cluster 模式。将 `REDIS_PASSWORD` 放入 `harbor-redis` Secret，并验证 TLS 连接。私有 CA 应通过 chart 的 `caBundleSecretName` 提供。
+- 准备受支持的 Kubernetes/Helm 版本、DNS、维护中的 Ingress 控制器及其 `IngressClass`。为该控制器配置上传限制、超时和 TLS。
+- 在命名空间 `harbor` 中创建 `harbor-tls` 证书/密钥 Secret。证书必须与主机名匹配；客户端和节点必须信任其 CA。
+- 在不同节点上运行两个 Registry 副本需要**共享的 RWX PVC 或对象存储**。在多个节点之间共享一个 EBS `gp3` RWO PVC 并不构成 HA 配置。
+- 准备 PostgreSQL 数据库 `registry`、其用户，以及 Secret `harbor-database` 中的 `password` 键。`sslmode: require` 只要求加密；需要验证 CA 信任以及证书和主机名时，请使用 `verify-full`。
+- Redis 必须支持 Harbor 使用的多个逻辑数据库。不要使用仅支持 DB 0 的 Redis Cluster 模式。将 `REDIS_PASSWORD` 准备在 Secret `harbor-redis` 中，并验证 TLS 连接。使用 Chart 的 `caBundleSecretName` 配置私有 CA。
 
 ```bash
 helm repo add harbor https://helm.goharbor.io
@@ -84,7 +84,7 @@ rm -rf -- "$HARBOR_SETUP_DIR"
 
 ### 生产环境 values.yaml
 
-保存为 `harbor-values.yaml`，并替换所有示例主机名和 StorageClass。根据测得的负载和可用节点添加资源请求/限制并配置 Pod 分散。只有安装 Prometheus Operator CRD 后，才启用 `serviceMonitor.enabled`。
+保存为 `harbor-values.yaml`，并替换所有示例主机名和 StorageClass。根据测得的负载和可用节点添加资源请求/限制及 Pod 分散配置。仅在安装 Prometheus Operator CRD 后启用 `serviceMonitor.enabled`。
 
 ```yaml
 expose:
@@ -163,13 +163,13 @@ docker login harbor.example.com --username admin
 
 ### 升级 Harbor
 
-升级前，请在发行说明中检查受支持的升级路径。在同一个一致的恢复时间点备份元数据、Registry 数据、配置和加密密钥，并测试恢复流程。比较新旧 chart 值，在预发布环境中测试渲染结果和迁移。`helm upgrade` 时固定目标 chart 版本；单独执行 Helm 回滚可能无法撤销数据库迁移。
+升级前，请在发行说明中检查受支持的升级路径。在一致的恢复时间点备份元数据、镜像仓库数据、配置和加密密钥，并测试恢复过程。对比新旧 Chart 值，并在预发布环境中测试渲染和迁移。在 `helm upgrade` 中固定目标 Chart；仅执行 Helm 回滚可能无法撤销数据库迁移。
 
-Harbor 2.9 已移除 Notary v1。Cosign 和 Notation 是外部签名工具；其签名作为 OCI artifact 保存在 Registry 中。
+Notary v1 已在 Harbor 2.9 中移除。Cosign 和 Notation 是外部签名工具；其签名以 OCI 制品的形式存储在镜像仓库中。
 
-## 项目与 RBAC
+## 项目和 RBAC
 
-API 示例假设存在一个可通过 HTTPS 访问的测试 Harbor 实例，并已准备 `curl` 和 `jq`。将 `HARBOR_USER` 设置为具有所需权限的用户。`curl --user "$HARBOR_USER"` 会提示输入密码。自动化时，应通过密钥管理器提供范围受限的机器人凭据，且不要记录这些凭据。
+API 示例假定可通过 HTTPS 访问一个测试 Harbor 实例，并已安装 `curl` 和 `jq`。将 `HARBOR_USER` 设置为具有所需权限的用户。`curl --user "$HARBOR_USER"` 会提示输入密码。用于自动化时，请通过密钥管理器提供受限范围的机器人凭据，并确保不会记录这些凭据。
 
 ```bash
 export HARBOR_USER=admin
@@ -177,7 +177,7 @@ export HARBOR_USER=admin
 
 ### 项目类型
 
-| 类型 | 说明 | 使用场景 |
+| 类型 | 描述 | 使用场景 |
 |------|-------------|----------|
 | **公开** | 任何人都可以拉取镜像 | 开源项目、共享基础镜像 |
 | **私有** | 只有成员可以访问 | 应用镜像、内部工具 |
@@ -205,11 +205,11 @@ curl --fail-with-body -X POST "https://harbor.example.com/api/v2.0/projects" \
 
 | 角色 | 权限 |
 |------|-------------|
-| **Project Admin** | 完全控制：管理成员、策略和镜像 |
-| **Maintainer** | 推送/拉取镜像、扫描、删除标签 |
-| **Developer** | 推送/拉取镜像；不包括成员管理 |
-| **Guest** | 仅拉取镜像 |
-| **Limited Guest** | 拉取/读取 artifact；不能查看项目成员或日志列表 |
+| **项目管理员** | 完全控制：管理成员、策略和镜像 |
+| **维护者** | 推送/拉取镜像、扫描、删除标签 |
+| **开发者** | 推送/拉取镜像；不包含成员管理 |
+| **访客** | 只能拉取镜像 |
+| **受限访客** | 拉取/读取制品；不能查看项目成员或日志列表 |
 
 ### 添加成员
 
@@ -230,7 +230,7 @@ curl --fail-with-body -X POST "https://harbor.example.com/api/v2.0/projects/myap
 
 ### 机器人账户
 
-机器人账户是供 CI/CD 自动化使用的服务账户：
+机器人账户是用于 CI/CD 自动化的服务账户：
 
 ```bash
 # Create robot account
@@ -279,20 +279,20 @@ docker push harbor.example.com/myapp/app:v1.0.0
 
 ## 镜像复制
 
-![Harbor 支持两个复制方向：从外部仓库拉取镜像并在本地建立镜像副本，以及从源 Harbor 推送镜像到远端仓库进行分发。](../.gitbook/assets/en-container-registry-03-harbor-1.png)
+![Harbor 支持两个复制方向：从外部镜像仓库拉取镜像并在本地镜像仓库中保存副本，以及从源 Harbor 推送镜像到远程镜像仓库进行分发。](../.gitbook/assets/en-container-registry-03-harbor-1.png)
 
 [🔍 查看交互式图表](https://www.atomai.click/kubernetes-docs/archmaps/en-container-registry-03-harbor-1.html)
 
-Harbor 支持仓库之间的双向复制。
+Harbor 支持镜像仓库之间的双向复制。
 
-下文的端点 ID `1` 和 `3` 仅为示例：请从创建响应的 `Location` 或端点列表中取得实际 ID。定时 cron 表达式包含秒在内的六个字段（`0 0 0 * * *`）；请检查 Job Service 时区。拉取复制需要连接上游，因此不能导入到完全断网的环境中。事件复制会响应本地 Harbor 的推送/重新打标签/删除事件，不会响应远程 Registry 中的任意更改。
+以下的端点 ID `1` 和 `3` 仅为示例：请从创建响应中的 `Location` 或端点列表获取实际 ID。计划任务的 cron 表达式包含六个字段（含秒），例如 `0 0 0 * * *`；请检查 Job Service 的时区。拉取复制需要连接到上游，无法将内容导入完全断网的环境。事件复制会响应本地 Harbor 的推送/重新标记/删除事件，而不会响应远程镜像仓库中的任意更改。
 
 ### 复制模式
 
-| 模式 | 说明 | 使用场景 |
+| 模式 | 描述 | 使用场景 |
 |------|-------------|----------|
-| **推送** | Harbor 推送到远端 | 分发到边缘位置 |
-| **拉取** | Harbor 从远端拉取 | 镜像 Docker Hub、从 ECR 同步 |
+| **推送** | Harbor 推送到远程端 | 分发到边缘位置 |
+| **拉取** | Harbor 从远程端拉取 | 镜像 Docker Hub、与 ECR 同步 |
 
 ### 设置复制端点
 
@@ -391,23 +391,24 @@ curl --fail-with-body -X POST "https://harbor.example.com/api/v2.0/replication/p
   }'
 ```
 
-### 复制过滤器
+### 复制筛选条件
 
-| 过滤器类型 | 说明 | 示例 |
+| 筛选类型 | 描述 | 示例 |
 |-------------|-------------|---------|
-| `name` | 仓库名称模式 | `library/**`、`myapp/*` |
-| `tag` | 标签模式 | `v*`、`latest` |
-| `label` | Harbor 标签 | `production`、`approved` |
-| `resource` | 资源类型 | `image`、`chart` |
+| `name` | 仓库名称模式 | `library/**`, `myapp/*` |
+| `tag` | 标签模式 | `v*`, `latest` |
+| `label` | Harbor 标签 | `production`, `approved` |
+| `resource` | 资源类型 | `image`, `chart` |
 
 ## 漏洞扫描
 
 ### Trivy 集成
 
-Harbor 默认使用 Trivy 作为漏洞扫描器。Trivy 可以扫描：
+Harbor 使用 Trivy 作为默认漏洞扫描器。Trivy 会扫描：
 
-- 操作系统软件包漏洞（Alpine、Debian、Ubuntu、RHEL 等）
-- 应用依赖项（npm、pip、gem、maven、go modules）
+- OS 软件包漏洞（Alpine、Debian、Ubuntu、RHEL 等）
+- 应用程序依赖项（npm、pip、gem、maven、go modules）
+
 
 ### 推送时扫描配置
 
@@ -434,11 +435,11 @@ curl --fail-with-body --user "$HARBOR_USER" \
   "https://harbor.example.com/api/v2.0/projects/myapp/repositories/app/artifacts/${HARBOR_DIGEST}?with_scan_overview=true"
 ```
 
-扫描为异步操作。请检查扫描是否完成以及数据库是否新鲜；报告为空/不完整不代表扫描结果干净。与单组件 `app` 示例不同，嵌套仓库名（如 `team/app`）需要对 Harbor API URL 进行双重编码。
+扫描是异步的。请检查扫描是否完成以及数据库是否为最新；空报告或不完整报告并不代表扫描结果干净。与单组件的 `app` 示例不同，嵌套仓库名称（如 `team/app`）需要对 Harbor API 执行双重 URL 编码。
 
 ### CVE 允许列表
 
-只对已批准的 CVE 设置例外，并记录负责人、理由和到期时间。下面的 PUT 会替换项目允许列表，因此必须先合并现有条目。该设置会禁用系统列表复用，并要求提供已批准的标识符和未来的到期时间。
+仅针对经过批准的 CVE 设置例外，并指定负责人、理由和到期时间。以下 PUT 请求会替换项目允许列表，因此请先合并现有条目。此操作会停用系统列表复用，并要求提供经批准的标识符和未来的到期时间。
 
 ```bash
 # Review the existing project allowlist before replacing it.
@@ -453,7 +454,7 @@ curl --fail-with-body --user "$HARBOR_USER" -X PUT \
   'https://harbor.example.com/api/v2.0/projects/myapp'
 ```
 
-### 防止部署有漏洞的镜像
+### 防止部署存在漏洞的镜像
 
 配置 Harbor 阻止拉取存在漏洞的镜像：
 
@@ -472,11 +473,11 @@ curl --fail-with-body -X PUT "https://harbor.example.com/api/v2.0/projects/myapp
 # Severity options: none, low, medium, high, critical
 ```
 
-此策略会限制 Registry 拉取操作；不会检查或停止已经运行或使用缓存镜像的容器。仅启用自动扫描并不会阻止镜像拉取。
+此策略会限制从镜像仓库拉取镜像；它不会检查或停止已经运行或正在使用缓存镜像的容器。仅启用自动扫描并不会启用拉取防护。
 
 ## 镜像签名
 
-签名用于验证 artifact 完整性和签名者是否可信。它不会修补漏洞，也不会检查运行中的 Pod。请依据官方指南安装 Cosign/Notation，并验证其签名格式与 Harbor 及策略引擎兼容。
+签名用于验证制品完整性和签名者是否可信。它们不会修补漏洞，也不会检查正在运行的 Pod。请按照 Cosign/Notation 官方指南进行安装，并验证签名格式与 Harbor 及策略引擎的兼容性。
 
 ### Cosign 集成
 
@@ -489,11 +490,11 @@ cosign sign --key cosign.key "$HARBOR_IMAGE"
 cosign verify --key cosign.pub "$HARBOR_IMAGE"
 ```
 
-无密钥签名使用 OIDC 身份和透明日志；验证时必须限制可信的签发者和身份。基于密钥的示例中，应保护私钥及其密码。完全断网的环境无法直接使用依赖公共 Sigstore 服务的工作流。
+无密钥签名使用 OIDC 身份和透明度日志；验证时必须限制可信的签发者和身份。在基于密钥的示例中，请保护私钥及其密码。完全断网的环境无法直接使用依赖公共 Sigstore 服务的工作流。
 
 ### Notation（Notary v2）集成
 
-本例使用仅供测试的自签名证书。验证之前，请先为 `generate-test` 创建的信任存储导入信任策略。生产策略应使用组织的 CA/密钥管理，并明确限制签名者身份。
+此处使用仅供测试的自签名证书。验证前，请为 `generate-test` 创建的信任存储导入信任策略。生产环境策略应使用组织的 CA/密钥管理，并明确限制签名者身份。
 
 ```bash
 notation version
@@ -518,15 +519,15 @@ notation verify "$HARBOR_IMAGE"
 
 ### 在 Harbor 中配置 Cosign
 
-在项目 Configuration 中选择 Cosign 或 Notation 策略。两者都启用时需要两种签名类型。chart 没有用于公钥验证的 `core.cosignKeyFile` 选项。要区分 Registry 的签名 accessory 检查与使用组织可信密钥和身份进行验证。
+在项目的 Configuration 中选择 Cosign 或 Notation 策略。若同时启用两者，则需要两种签名类型。Chart 没有用于公钥验证的 `core.cosignKeyFile` 选项。请区分镜像仓库的签名附属项检查，以及针对组织可信密钥和身份进行的验证。
 
 ### Kubernetes 策略强制执行
 
-如需在部署时强制执行策略，请按[镜像安全](../security/07-image-security.md)中的说明配置 Kyverno 等准入策略。提供有效密钥或可信 OIDC 签发者/身份、精确镜像范围及私有 Registry 凭据；并覆盖 init/ephemeral 容器。在 Audit 模式中先验证，再切换到 Enforce；测试错误密钥、未签名镜像和标签重新指向等失败情况。
+若要在部署时强制执行策略，请按照[镜像安全](../security/07-image-security.md)中的说明配置 Kyverno 等准入策略。提供有效密钥或可信的 OIDC 签发者/身份、精确的镜像范围和私有镜像仓库凭据；同时涵盖 init/ephemeral 容器。先在 Audit 模式下验证，再切换到 Enforce 模式，并测试错误密钥、未签名镜像和标签重新指向等失败场景。
 
-## 隔离网络场景
+## 气隙环境
 
-Docker Compose 离线安装程序与 Kubernetes Helm 部署是两条不同的安装路径。离线安装程序会打包 Harbor 镜像，但不会打包所有 Docker/Compose 软件包、Kubernetes chart、CNI、应用镜像或 Trivy 数据库。
+Docker Compose 离线安装程序和 Kubernetes Helm 部署是两种独立的安装路径。离线安装程序会打包 Harbor 镜像，但不会包含所有 Docker/Compose 软件包、Kubernetes Chart、CNI、应用镜像或 Trivy 数据库。
 
 ### 离线安装程序
 
@@ -539,7 +540,7 @@ sha256sum "harbor-offline-installer-v${HARBOR_VERSION}.tgz" > harbor-bundle.sha2
 # Transfer both files through the approved offline transport.
 ```
 
-在断网主机上运行以下命令。本地生成的 SHA-256 用于验证传输完整性，不能替代对发布者发行签名的验证。
+在断网主机上运行以下命令。本地生成的 SHA-256 校验和只能验证传输完整性，不能替代对发布者签名的验证。
 
 ```bash
 sha256sum -c harbor-bundle.sha256
@@ -552,9 +553,9 @@ cp harbor.yml.tmpl harbor.yml
 ./install.sh --with-trivy
 ```
 
-### 为隔离网络中的 Kubernetes 预加载镜像
+### 为气隙 Kubernetes 预载镜像
 
-使用与目标支持的 Kubernetes 确切版本匹配的 kubeadm 二进制文件，列出控制平面镜像。CNI、CSI、Ingress、监控镜像以及 chart/CRD 需要另外添加。对于非 kubeadm 管理的集群，请使用该发行版自己的镜像清单。
+使用匹配的 kubeadm 二进制文件，列出与确切受支持 Kubernetes 版本对应的控制平面镜像。请另行添加 CNI、CSI、Ingress 和监控镜像以及 Chart/CRD。对于非 kubeadm 管理的集群，请使用该发行版自身的镜像清单。
 
 ```bash
 : "${K8S_VERSION:?Set the exact supported Kubernetes patch version}"
@@ -563,14 +564,14 @@ kubeadm config images list --kubernetes-version "$K8S_VERSION" > kubeadm-images.
 
 ### 自动化镜像同步脚本
 
-使用 TSV 文件显式映射源端和目标端镜像引用。只按 basename 重新打标签可能导致跨仓库/命名空间冲突。以下 Bash/Skopeo 示例通过 OCI archive 传输所有平台。签名/SBOM referrer 需要依据工具支持情况单独传输和验证。
+在 TSV 文件中明确映射源和目标镜像引用。仅根据基本名称重新标记镜像可能导致不同镜像仓库/命名空间之间发生冲突。以下 Bash/Skopeo 示例通过 OCI 归档传输所有平台。签名/SBOM referrer 需要根据工具支持情况单独传输和验证。
 
 ```text
 # images.tsv: two columns separated by a TAB; replace the internal hostname.
 docker.io/library/nginx:1.30.6	harbor.airgap.local/k8s-system/dockerhub/library/nginx:1.30.6
 ```
 
-在有连接的环境中：
+在联网环境中运行：
 
 ```bash
 #!/usr/bin/env bash
@@ -589,7 +590,7 @@ done < images.tsv
 (cd image-bundle && sha256sum image-*.tar import.tsv > SHA256SUMS)
 ```
 
-传输 `image-bundle` 后，在断网环境中：
+传输 `image-bundle` 后，在断网环境中运行：
 
 ```bash
 #!/usr/bin/env bash
@@ -603,9 +604,9 @@ while IFS=$'\t' read -r file target; do
 done < import.tsv
 ```
 
-将映射后的内部镜像 URI 应用到 Pod/Helm/kubeadm 配置，并验证 digest、平台和拉取结果。`--all` 请求获取所有平台清单；表示形式转换可能改变 digest，因此要比较源端和目标端结果。
+将映射后的内部镜像 URI 应用到 Pod/Helm/kubeadm 配置中，并验证摘要、平台和拉取操作。`--all` 会请求所有平台的 manifest；表示方式转换可能会改变摘要，因此请对比源端和目标端的结果。
 
-### 隔离环境中的 Trivy 数据库更新
+### 气隙环境中的 Trivy 数据库更新
 
 ```bash
 # Use a Trivy version compatible with the deployed Harbor scanner adapter.
@@ -614,7 +615,7 @@ trivy image --cache-dir ./trivy-cache --download-java-db-only
 tar -C trivy-cache -czf trivy-db-bundle.tgz db java-db
 ```
 
-将压缩包解压到每个 Trivy 副本的持久缓存根目录 `/home/scanner/.cache/trivy`，并为 `db/trivy.db`、`db/metadata.json`、`java-db/trivy-java.db` 及其元数据设置正确的所有权。请先停止扫描器，或改用新的 PVC/init job；不要覆盖正在打开的数据库。上面的 `tar -C` 形式可以避免误将 home 目录路径嵌套在缓存目录内。
+将归档解压到每个 Trivy 副本的持久缓存根目录 `/home/scanner/.cache/trivy` 中，并确保 `db/trivy.db`、`db/metadata.json`、`java-db/trivy-java.db` 及其元数据的所有权正确。请停止扫描器，或使用替换用 PVC/init job，而不要覆盖正在打开的数据库。上述 `tar -C` 写法可避免意外将 home 目录路径嵌套到缓存目录中。
 
 ```yaml
 trivy:
@@ -623,11 +624,11 @@ trivy:
   offlineScan: true
 ```
 
-仅设置 `offlineScan` 既不会禁用所有数据库更新，也不会创建缺失的数据库。应建立数据库导入/新鲜度维护计划，并在更新后重新扫描。Compose `harbor.yml` 中对应的键为 `skip_update`、`skip_java_db_update` 和 `offline_scan`。
+仅设置 `offlineScan` 既不会禁用所有数据库更新，也不会创建缺失的数据库。请制定数据库导入/新鲜度计划，并在更新后重新扫描。Compose `harbor.yml` 中对应的键为 `skip_update`、`skip_java_db_update` 和 `offline_scan`。
 
 ### Containerd 信任配置
 
-在离线清单中使用明确的内部 Harbor 镜像引用。将任意外部 Registry 重定向到 `/v2/<project>`，并不会自动重写仓库路径或凭据。在每个节点上安装 CA，并根据运行时版本采用相应配置。
+在离线 manifest 中使用明确的内部 Harbor 镜像引用。将任意外部镜像仓库重定向到 `/v2/<project>` 并不会自动重写仓库路径或凭据。在每个节点上安装 CA，并使用适合其运行时版本的配置。
 
 ```toml
 # containerd 2.x: /etc/containerd/config.toml
@@ -644,9 +645,9 @@ server = "https://harbor.airgap.local"
   ca = "/etc/containerd/certs.d/harbor.airgap.local/ca.crt"
 ```
 
-更改 `config_path` 后，应按照节点维护流程重启 containerd，再验证一次实际 CRI 拉取。通过 `imagePullSecrets` 提供限定命名空间且只有拉取权限的凭据。
+更改 `config_path` 时，请按照节点维护流程重启 containerd，然后验证实际 CRI 拉取操作。通过命名空间范围内仅具有拉取权限的 `imagePullSecrets` 提供凭据。
 
-## Harbor + Kubernetes 集成
+## Harbor 与 Kubernetes 集成
 
 ### 创建 imagePullSecrets
 
@@ -709,11 +710,11 @@ spec:
 
 ### 代理缓存配置
 
-![客户端的拉取请求到达 Harbor 代理缓存；缓存命中时直接返回缓存镜像，未命中时则从上游 Registry 获取镜像、存入 Harbor，再返回给客户端。](../.gitbook/assets/en-container-registry-03-harbor-2.png)
+![客户端的拉取请求会到达 Harbor 代理缓存；命中缓存时，缓存的镜像会直接返回给客户端；未命中时，Harbor 会从上游镜像仓库获取镜像、将其存储在 Harbor 中，然后返回给客户端。](../.gitbook/assets/en-container-registry-03-harbor-2.png)
 
 [🔍 查看交互式图表](https://www.atomai.click/kubernetes-docs/archmaps/en-container-registry-03-harbor-2.html)
 
-将 Harbor 配置为外部 Registry 的代理缓存：
+将 Harbor 配置为外部镜像仓库的代理缓存：
 
 ```bash
 # Create proxy cache project via API
@@ -729,11 +730,11 @@ curl --fail-with-body -X POST "https://harbor.example.com/api/v2.0/projects" \
   }'
 ```
 
-拉取明确的代理路径，例如 `harbor.example.com/dockerhub-proxy/library/nginx:1.30.6`。缓存未命中时需要访问上游。缓存内容的新鲜度、上游删除行为和身份验证均取决于代理项目配置；这不保证离线场景所需内容齐全。
+拉取明确指定的代理路径，例如 `harbor.example.com/dockerhub-proxy/library/nginx:1.30.6`。缓存未命中时需要访问上游。缓存内容的新鲜度、上游删除行为和身份验证方式取决于代理项目配置；这并不保证离线环境中所需内容完整无缺。
 
 ### 垃圾回收
 
-GC 会回收未被引用的 blob。`delete_untagged` 还会删除未标记 artifact，而这些 artifact 仍可能按 digest 部署。请先保护正在部署/用于回滚的镜像。下面的示例只执行 dry run，不会删除数据。
+GC 会回收不再被引用的 Blob。`delete_untagged` 还会删除无标签制品，但这些制品仍可能通过摘要部署。请先保护已部署/用于回滚的镜像。以下示例会执行试运行，不会删除内容。
 
 ```bash
 curl --fail-with-body --user "$HARBOR_USER" -X POST \
@@ -744,13 +745,13 @@ curl --fail-with-body --user "$HARBOR_USER" -X POST \
 curl --fail-with-body --user "$HARBOR_USER"   'https://harbor.example.com/api/v2.0/system/gc'
 ```
 
-在 UI 中配置实际运行/计划任务前，请先检查结果。Harbor 支持 GC 期间进行推送/拉取，但 I/O 负载和近期上传保护窗口可能会延迟空间回收。
+请先检查结果，再在 UI 中配置实际运行或计划任务。Harbor 支持在 GC 期间进行推送/拉取，但 I/O 负载和近期上传保护时间窗口可能会延迟空间回收。
 
 ### 标签保留策略
 
-在项目的 Policy → Tag Retention 视图中定义要**保留**的内容。将最近 10 次推送与最近 30 天组合，会保留两者的**并集（OR）**，artifact 数量可能超过 10 个。使用 Dry Run 检查将排除的标签/artifact、签名关联以及已部署/用于回滚的 digest。
+在项目的 Policy → Tag Retention 视图中，定义要**保留**的内容。将最近 10 次推送与最近 30 天的内容条件组合后，会保留二者的 **OR/并集**，因此制品数量可能超过 10 个。使用 Dry Run 检查排除的标签/制品、签名关系以及已部署/用于回滚的摘要。
 
-创建策略的端点是 `/api/v2.0/retentions`，不是项目级 `/tag-retention` 端点。不要猜测项目 ID 来创建策略；应检查并 dry-run UI 中已配置的策略。
+策略创建端点是 `/api/v2.0/retentions`，而不是项目级 `/tag-retention` 端点。不要使用猜测的项目 ID 创建策略；请检查并试运行在 UI 中配置的现有策略。
 
 ```bash
 curl --fail-with-body --user "$HARBOR_USER" \
@@ -768,56 +769,57 @@ curl --fail-with-body --user "$HARBOR_USER" -X POST \
 
 ### 高可用性
 
-至少将两个 portal/core/jobservice/registry 副本分散部署，并验证 PostgreSQL、Redis 和共享存储本身的故障转移能力。使用 S3 时，设置 `persistence.imageChartStorage.type: s3`、bucket/region，以及明确的 Registry Pod IAM 身份或 `existingSecret`。不要在 values 中嵌入长期密钥。IRSA/Pod Identity 需要 Registry 镜像中的 SDK 兼容支持、正确的 ServiceAccount 和范围受限的 S3 权限；仅省略静态密钥并不会自动配置 IAM 角色。
+至少将两个 Portal/Core/Job Service/Registry 副本分散运行，并验证 PostgreSQL、Redis 和共享存储本身的故障转移能力。对于 S3，设置 `persistence.imageChartStorage.type: s3`、存储桶/区域，以及明确的 Registry Pod IAM 身份或 `existingSecret`。不要在 values 中嵌入长期密钥。IRSA/Pod Identity 需要 Registry 镜像中的 SDK 支持、正确的 ServiceAccount 和范围受限的 S3 权限；仅省略静态密钥并不会配置 IAM 角色。
 
-### 安全加固
+### 加固安全性
 
-使用外部/内部 TLS、OIDC/LDAP、设有过期时间且范围受限的机器人账户、审计日志和补丁管理。根据渲染后的 Pod 标签/容器端口以及所需的 DNS、Core/Registry/Job Service、PostgreSQL/Redis、扫描器 DB 和复制流量来构建 NetworkPolicy。只允许 443 端口的全局策略可能会破坏内部流量和 DNS。密码/MFA 要求应通过身份提供商管理，不要假定 Harbor UI 提供未记载的控制项。
+使用外部/内部 TLS、OIDC/LDAP、设有到期时间且范围受限的机器人账户、审计日志和补丁管理。根据渲染后的 Pod 标签/容器端口以及所需的 DNS、Core/Registry/Job Service、PostgreSQL/Redis、扫描器数据库和复制流量配置 NetworkPolicy。仅允许 443 端口的宽泛策略可能会破坏内部流量和 DNS。请通过身份提供方管理密码/MFA 要求，不要假定 Harbor UI 中存在未记录的控制项。
 
 ### 备份策略
 
-协调写入、复制和 GC，在同一个一致的恢复时间点捕获 PostgreSQL、Registry blob、配置、TLS 证书和加密密钥。Helm values 不会备份数据库/镜像；仅使用 S3 版本控制或 `aws s3 sync` 无法保证一致快照。Secret YAML 只是 Base64 编码，应保存在有访问控制的加密备份中。测试项目/机器人身份验证、按 digest 拉取、签名、策略和扫描结果的恢复。
+协调写入、复制和 GC，在一致的恢复时间点备份 PostgreSQL、镜像仓库 Blob、配置、TLS 和加密密钥。Helm values 不会备份数据库/镜像；仅使用 S3 版本控制或 `aws s3 sync` 也无法保证快照一致性。Secret YAML 只是经过 Base64 编码，因此应将其存储在经过加密且受访问控制的备份中。测试项目/机器人身份验证、摘要拉取、签名、策略和扫描结果的恢复过程。
 
 ### 监控
 
-使用 chart 的 `metrics.enabled`；若存在 Operator CRD，则可启用 `metrics.serviceMonitor.enabled`。不要猜测 `http-metrics` 端口，而应检查生成的 ServiceMonitor/Service 端口。让 Prometheus ServiceMonitor 与命名空间选择器相匹配。监控存储/数据库容量、复制/扫描/GC 失败、队列延迟、Trivy DB 新鲜度，以及证书/机器人账户到期情况。
+使用 Chart 的 `metrics.enabled`，并在 Operator CRD 已就绪时启用 `metrics.serviceMonitor.enabled`。检查生成的 ServiceMonitor/Service 端口，而不要猜测 `http-metrics` 端口。使 Prometheus ServiceMonitor 和命名空间选择器相匹配。监控存储/数据库容量、复制/扫描/GC 失败、队列延迟、Trivy DB 新鲜度以及证书/机器人账户到期情况。
 
 ## 总结
 
-Harbor 提供功能全面的企业级容器 Registry，主要优势包括：
+Harbor 提供全面的企业级容器镜像仓库解决方案，在以下方面表现出色：
 
 - **安全性**：内置漏洞扫描、镜像签名和 RBAC
-- **灵活性**：自行托管，可全面控制数据和基础设施
-- **隔离网络支持**：面向断网环境设计
-- **多租户**：按项目隔离并提供细粒度访问控制
-- **集成能力**：通过受支持的 Registry 适配器和 artifact 格式进行复制
+- **灵活性**：自托管，可完全控制数据和基础设施
+- **气隙支持**：专为断网环境设计
+- **多租户**：基于项目的隔离和细粒度访问控制
+- **集成能力**：通过受支持的镜像仓库适配器和制品格式进行复制
 
 ### 何时选择 Harbor
 
 | 场景 | 建议 |
 |----------|----------------|
-| 隔离网络环境 | Harbor 或其他受支持的自托管 Registry |
+| 气隙环境 | Harbor 或其他受支持的自托管镜像仓库 |
 | 严格的数据主权要求 | Harbor |
 | 多云部署 | Harbor |
-| 采用 EKS 的 AWS 原生部署 | 优先考虑 ECR；需要高级功能时使用 Harbor |
-| 小团队且运维资源有限 | Docker Hub 或 ECR |
+| 采用 EKS 的 AWS 原生环境 | 优先考虑 ECR；需要高级功能时考虑 Harbor |
+| 团队规模小、运维资源有限 | Docker Hub 或 ECR |
 | 有合规要求的企业 | Harbor 或 ECR |
 
-### 关键要点
+### 要点
 
-1. **谨慎规划存储**：生产环境使用 S3 兼容存储
-2. **配置复制**：从第一天起设置灾难恢复复制
-3. **启用扫描**：推送时自动扫描，并配置严重级别阈值
-4. **使用机器人账户**：绝不要在 CI/CD 中使用个人凭据
+1. **谨慎规划存储**：在生产环境中使用兼容 S3 的存储
+2. **配置复制**：从第一天起就设置 DR 复制
+3. **启用扫描**：推送时自动扫描，并设置严重程度阈值
+4. **使用机器人账户**：切勿在 CI/CD 中使用个人凭据
 5. **实施保留策略**：配置垃圾回收和保留策略
 6. **监控并告警**：使用 Prometheus 指标和告警
-7. **定期备份**：数据库备份对灾难恢复至关重要
+7. **定期备份**：数据库备份对于灾难恢复至关重要
 
 ## 参考资料
 
-- [Harbor 2.15.4 发行版](https://github.com/goharbor/harbor/releases/tag/v2.15.4)
-- [Helm chart 1.19.2 values](https://github.com/goharbor/harbor-helm/blob/v1.19.2/values.yaml)
-- [Harbor 2.15.4 API 架构](https://github.com/goharbor/harbor/blob/v2.15.4/api/v2.0/swagger.yaml)
+- [Harbor 2.15.4 发布说明](https://github.com/goharbor/harbor/releases/tag/v2.15.4)
+- [Harbor 2.16.0 发布说明](https://github.com/goharbor/harbor/releases/tag/v2.16.0)（访问日期：2026年12月19日）
+- [Helm Chart 1.19.2 values](https://github.com/goharbor/harbor-helm/blob/v1.19.2/values.yaml)
+- [Harbor 2.15.4 API Schema](https://github.com/goharbor/harbor/blob/v2.15.4/api/v2.0/swagger.yaml)
 - [项目角色权限](https://goharbor.io/docs/main/administration/managing-users/user-permissions-by-role/)
 - [Cosign 和 Notation](https://goharbor.io/docs/main/working-with-projects/working-with-images/sign-images/)
-- [Containerd Registry hosts](https://github.com/containerd/containerd/blob/main/docs/hosts.md)
+- [Containerd 镜像仓库主机配置](https://github.com/containerd/containerd/blob/main/docs/hosts.md)
