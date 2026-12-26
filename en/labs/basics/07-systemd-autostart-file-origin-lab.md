@@ -1,7 +1,7 @@
 # systemd Autostart and File Origin Lab
 
-> **Difficulty**: Beginner (step 6 is intermediate)\
-> **Estimated Time**: 25 minutes, plus the first image downloads\
+> **Difficulty**: Beginner (steps 6 and 8 are intermediate)\
+> **Estimated Time**: 30 minutes, plus the first image downloads\
 > **Verified With**: Docker Engine 25.0.16, kind v0.33.0 (Kubernetes v1.37.0, Debian 13, systemd 257, dpkg 1.22.22), an Amazon Linux 2023 container (rpm 4.16), kubectl v1.36.2, Linux arm64\
 > **Last Updated**: December 26, 2026
 
@@ -12,6 +12,7 @@
 - Add services, restart the node container, and confirm that only the one you `enable`d runs again.
 - Compare what `dpkg` and `rpm` say when you **modify** a package file and when you **add** a new file.
 - See what disappears and what comes back when a node is replaced.
+- (Optional) Confirm that cron jobs and user units are not in the list of system units.
 
 [Principles of systemd Autostart and File Origin](../../basics/07-systemd-autostart-file-origin.md) explains the reason behind each result.
 
@@ -90,7 +91,7 @@ node systemctl list-timers --all --no-pager
       1 /sbin/init
 /usr/lib/systemd/systemd
 NEXT                         LEFT LAST PASSED UNIT                         ACTIVATES
-Sat 2026-12-26 06:17:51 UTC 14min -         - systemd-tmpfiles-clean.timer systemd-tmpfiles-clean.service
+Sat 2026-12-26 09:32:25 UTC 14min -         - systemd-tmpfiles-clean.timer systemd-tmpfiles-clean.service
 
 1 timers listed.
 ```
@@ -228,10 +229,10 @@ disabled
 total 0
 lrwxrwxrwx. 1 root root 38 Aug 20 11:30 containerd.service -> /etc/systemd/system/containerd.service
 lrwxrwxrwx. 1 root root 35 Aug 20 11:30 kubelet.service -> /etc/systemd/system/kubelet.service
-lrwxrwxrwx. 1 root root 37 Dec 26 06:03 lab-clock.service -> /etc/systemd/system/lab-clock.service
+lrwxrwxrwx. 1 root root 37 Dec 26 09:18 lab-clock.service -> /etc/systemd/system/lab-clock.service
 lrwxrwxrwx. 1 root root 44 Aug 20 11:30 undo-mount-hacks.service -> /etc/systemd/system/undo-mount-hacks.service
-2026-12-26T06:03:25Z started by lab-clock
-2026-12-26T06:03:25Z started by lab-manual
+2026-12-26T09:18:01Z started by lab-clock
+2026-12-26T09:18:01Z started by lab-manual
 ```
 
 Both are running now, but only `lab-clock` got a link in the `multi-user.target.wants` directory. Creating that link is what `enable` did.
@@ -252,16 +253,16 @@ node cat /var/log/lab-clock.log
 ```
 
 ```text
-PID 1 started: Sat Dec 26 06:02:50 2026
+PID 1 started: Sat Dec 26 09:17:24 2026
 boot_id:       11111111-2222-4333-8444-555555555555
 autostart-lab-worker
-PID 1 started: Sat Dec 26 06:03:26 2026
+PID 1 started: Sat Dec 26 09:18:02 2026
 boot_id:       11111111-2222-4333-8444-555555555555
 active
 inactive
-2026-12-26T06:03:25Z started by lab-clock
-2026-12-26T06:03:25Z started by lab-manual
-2026-12-26T06:03:27Z started by lab-clock
+2026-12-26T09:18:01Z started by lab-clock
+2026-12-26T09:18:01Z started by lab-manual
+2026-12-26T09:18:03Z started by lab-clock
 ```
 
 Only `lab-clock` ran again. The third line of the log is the evidence. The files of `lab-manual` are still there, but no link calls it, so it is `inactive`.
@@ -271,7 +272,7 @@ Only `lab-clock` ran again. The third line of the log is the evidence. The files
 So far you already knew the service name. In practice you first see an **unfamiliar program**. Suppose the process list shows `sleep infinity`. What started it? Give `systemctl status` a PID and it tells you which unit the process belongs to.
 
 ```bash
-node ps -eo pid,args | grep '[s]leep infinity'
+node ps -eo pid,ppid,lstart,args | grep -E 'PID|[s]leep infinity'
 PID=$(node ps -eo pid,args | awk '/[s]leep infinity/ {print $1; exit}')
 node systemctl status "$PID" --no-pager --lines=0
 echo ---
@@ -283,17 +284,18 @@ node systemctl cat lab-clock.service --no-pager
 Values such as the PID and memory differ on every run.
 
 ```text
-    132 sleep infinity
+    PID    PPID                  STARTED COMMAND
+    131       1 Sat Dec 26 09:18:02 2026 sleep infinity
 ● lab-clock.service - Lab: record the start time (lab-clock)
      Loaded: loaded (/etc/systemd/system/lab-clock.service; enabled; preset: enabled)
-     Active: active (running) since Sat 2026-12-26 06:03:27 UTC; 1s ago
- Invocation: c7df612c4fc04816b98957059fa2c28f
-   Main PID: 132 (sleep)
+     Active: active (running) since Sat 2026-12-26 09:18:03 UTC; 1s ago
+ Invocation: c72a4e1131e94e2f85fb7200f21825f3
+   Main PID: 131 (sleep)
       Tasks: 1 (limit: 22769)
      Memory: 176K (peak: 1.7M)
         CPU: 6ms
      CGroup: /system.slice/lab-clock.service
-             └─132 sleep infinity
+             └─131 sleep infinity
 ---
 lab-clock.service
 ● └─multi-user.target
@@ -441,7 +443,7 @@ DropInPaths=/etc/systemd/system/systemd-tmpfiles-clean.service.d/lab.conf
 ExecStart: systemd-tmpfiles --clean
 ExecStartPost: /bin/sh -c echo "$(date -u +%FT%TZ) started by drop-in" >> /var/log/lab-clock.log
 ---
-2026-12-26T06:03:30Z started by drop-in
+2026-12-26T09:18:08Z started by drop-in
 ??5?????? c /etc/systemd/journald.conf
 ??5??????   /usr/bin/systemd-tmpfiles
 ??5??????   /usr/lib/systemd/system/systemd-tmpfiles-clean.service
@@ -504,7 +506,7 @@ daemon set "lab-agent" successfully rolled out
 PID 1: sleep
 no systemctl
 NAME              READY   STATUS    RESTARTS   AGE   IP           NODE                   NOMINATED NODE   READINESS GATES
-lab-agent-rfkbt   1/1     Running   0          3s    10.244.1.2   autostart-lab-worker   <none>           <none>
+lab-agent-zw6bw   1/1     Running   0          4s    10.244.1.2   autostart-lab-worker   <none>           <none>
 ```
 
 PID 1 of this container is `sleep`, not systemd. The method you used on the node cannot tell you who started this Pod. The configuration that started it is not a file on the node but the DaemonSet in the cluster.
@@ -548,7 +550,7 @@ node systemctl is-active kubelet.service
 
 ```text
 NAME              READY   STATUS    RESTARTS   AGE   IP           NODE                    NOMINATED NODE   READINESS GATES
-lab-agent-6qdgz   1/1     Running   0          4s    10.244.2.2   autostart-lab-worker2   <none>           <none>
+lab-agent-z9d5r   1/1     Running   0          4s    10.244.2.2   autostart-lab-worker2   <none>           <none>
 ls: cannot access '/etc/systemd/system/lab-clock.service': No such file or directory
 ls: cannot access '/usr/local/bin/lab-clock': No such file or directory
 active
@@ -617,6 +619,114 @@ You edited `/usr/lib/systemd/system/crond.service`, but the output says `/lib/sy
 
 The first row is the same for both tools. **`-V` cannot find a file that is not in the records. You have to ask about the owner of each file.**
 
+## Step 8: cron and user units (optional)
+
+Every entry so far was a system unit. Now create two that you miss if you look only at the unit list. A kind node has no cron, and its login manager (`systemd-logind`) is not running, so install and start them on the new node from step 6.
+
+First, cron. Add a job that runs `sleep 45` every minute, then ask for the unit of that process.
+
+```bash
+node sh -c 'apt-get -qq update && DEBIAN_FRONTEND=noninteractive apt-get -qq install -y --no-install-recommends cron libpam-systemd' > "$LAB_DIR/apt.log" 2>&1
+node systemctl start cron.service systemd-logind.service
+echo '* * * * * root exec sleep 45' | docker exec -i "$WORKER" sh -c 'cat > /etc/cron.d/lab-cron'
+# cron runs this job at the start of every minute, so wait up to 90 seconds.
+for _ in $(seq 90); do PID=$(node pgrep -xf 'sleep 45') && break; sleep 1; done
+node systemctl status "$PID" --no-pager --lines=0
+echo ---
+node dpkg -S /usr/sbin/cron
+node dpkg -S /etc/cron.d/lab-cron
+```
+
+```text
+● cron.service - Regular background program processing daemon
+     Loaded: loaded (/usr/lib/systemd/system/cron.service; enabled; preset: enabled)
+     Active: active (running) since Sat 2026-12-26 09:19:00 UTC; 1min 1s ago
+ Invocation: 4128ded07a974543acf079aa30af30cd
+       Docs: man:cron(8)
+   Main PID: 1064 (cron)
+      Tasks: 3 (limit: 22769)
+     Memory: 1M (peak: 1.7M)
+        CPU: 12ms
+     CGroup: /system.slice/cron.service
+             ├─1064 /usr/sbin/cron -f
+             ├─1424 /usr/sbin/CRON -f
+             └─1426 sleep 45
+---
+cron: /usr/sbin/cron
+dpkg-query: no path found matching pattern /etc/cron.d/lab-cron
+```
+
+The unit is `cron.service`, a normal program from the `cron` package. But `sleep 45` is written in **`/etc/cron.d/lab-cron`, which is not in a package**. If you stop at the unit, you do not find it.
+
+Next, a unit that belongs to an ordinary user. Create `labuser` and put a unit and its enabling link in the home directory. This does by hand what `systemctl --user enable` does. Then turn linger on.
+
+```bash
+node useradd -m labuser
+node mkdir -p /home/labuser/.config/systemd/user/default.target.wants
+docker exec -i "$WORKER" sh -c 'cat > /home/labuser/.config/systemd/user/lab-user.service' <<'EOF'
+[Unit]
+Description=Lab: a user service
+
+[Service]
+ExecStart=/usr/bin/sleep infinity
+
+[Install]
+WantedBy=default.target
+EOF
+node ln -s ../lab-user.service /home/labuser/.config/systemd/user/default.target.wants/
+echo "linger off: $(node pgrep -u labuser -xf '/usr/bin/sleep infinity' || echo 'not running')"
+node loginctl enable-linger labuser
+for _ in $(seq 30); do PID=$(node pgrep -u labuser -xf '/usr/bin/sleep infinity') && break; sleep 1; done
+echo "linger on:  running, PID $PID"
+node loginctl list-users --no-pager
+echo ---
+node systemctl status "$PID" --no-pager --lines=0
+echo ---
+node systemctl list-unit-files --no-pager 'lab-*'
+node ls /var/lib/systemd/linger
+node find /home -path '*/systemd/user/*' -name '*.service'
+```
+
+```text
+linger off: not running
+linger on:  running, PID 1506
+ UID USER    LINGER STATE
+1000 labuser yes    lingering
+
+1 users listed.
+---
+● user@1000.service - User Manager for UID 1000
+     Loaded: loaded (/usr/lib/systemd/system/user@.service; static)
+    Drop-In: /usr/lib/systemd/system/user@.service.d
+             └─10-login-barrier.conf
+     Active: active (running) since Sat 2026-12-26 09:20:02 UTC; 1s ago
+ Invocation: dd3e90297176417696158c6bb4ebbedc
+       Docs: man:user@.service(5)
+   Main PID: 1493 (systemd)
+     Status: "Ready."
+      Tasks: 3
+     Memory: 4.5M (peak: 8.5M)
+        CPU: 43ms
+     CGroup: /user.slice/user-1000.slice/user@1000.service
+             ├─app.slice
+             │ └─lab-user.service
+             │   └─1506 /usr/bin/sleep infinity
+             └─init.scope
+               ├─1493 /usr/lib/systemd/systemd --user
+               └─1495 "(sd-pam)"
+---
+UNIT FILE STATE PRESET
+
+0 unit files listed.
+labuser
+/home/labuser/.config/systemd/user/default.target.wants/lab-user.service
+/home/labuser/.config/systemd/user/lab-user.service
+```
+
+- The service started **without a login** when linger was turned on. `lingering` under `STATE` means the user has no login session and is there only because of linger. Turning linger on starts that user's systemd right away, and from the next boot it starts at boot.
+- `systemctl status` goes only as far as `user@1000.service`. `lab-user.service` appears below it, under `CGroup`.
+- You asked as root and still got **0** `lab-*` units. Other users' units are not in the list of system units. You find them by looking at the files in the linger directory and the home directories, as the last two commands do.
+
 ## Cleanup
 
 Delete only the cluster, container and files this lab created. The node you added carries kind's labels, so it is deleted with the cluster.
@@ -624,7 +734,7 @@ Delete only the cluster, container and files this lab created. The node you adde
 ```bash
 kind delete cluster --name autostart-lab
 docker rm -f -v autostart-lab-rpm
-rm -f -- "${LAB_DIR:?}"/{kubeconfig,kind.yaml,verify.txt,join.log,dnf.log}
+rm -f -- "${LAB_DIR:?}"/{kubeconfig,kind.yaml,verify.txt,join.log,dnf.log,apt.log}
 rmdir -- "${LAB_DIR:?}"
 unset KUBECONFIG LAB_DIR NODE_IMAGE WORKER PID JOIN UNIT
 unset -f node wait_active parts boot_info origin rpm_box
@@ -666,9 +776,9 @@ Fill in the blanks with your results.
 
 ## Verification Scope
 
-On December 26, 2026, we extracted the 20 `bash` blocks of this document, ran them unchanged from start to finish in the environment above, and copied the output. The only replaced value is `boot_id`. We did not run the lab on x86_64, macOS or Windows.
+On December 26, 2026, we extracted the 22 `bash` blocks of this document, ran them unchanged from start to finish in the environment above, and copied the output. The only replaced value is `boot_id`. We did not run the lab on x86_64, macOS or Windows.
 
-User units, linger and cron are not part of this lab, because a kind node does not run the login manager (`systemd-logind`) and has no cron installed. The [measurements in the blog post](https://blog.atomai.click/unpackaged-autostart-services/#survive) (in Korean) cover those and real reboots on servers.
+Step 8 shows only the moment linger is turned on. The [measurements in the blog post](https://blog.atomai.click/unpackaged-autostart-services/#survive) (in Korean) cover real reboots, logins and logouts on servers.
 
 ## Next Steps
 

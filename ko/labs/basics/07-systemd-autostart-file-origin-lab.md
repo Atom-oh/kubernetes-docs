@@ -1,7 +1,7 @@
 # systemd 자동 실행과 파일 출처 추적 실습
 
-> **난이도**: 초급 (단계 6은 중급)\
-> **예상 소요 시간**: 25분 (이미지를 처음 내려받는 시간은 별도)\
+> **난이도**: 초급 (단계 6, 8은 중급)\
+> **예상 소요 시간**: 30분 (이미지를 처음 내려받는 시간은 별도)\
 > **검증 환경**: Docker Engine 25.0.16, kind v0.33.0 (Kubernetes v1.37.0, Debian 13, systemd 257, dpkg 1.22.22), Amazon Linux 2023 컨테이너 (rpm 4.16), kubectl v1.36.2, Linux arm64\
 > **마지막 업데이트**: 2026년 12월 26일
 
@@ -12,6 +12,7 @@
 - 서비스를 추가하고 노드 컨테이너를 다시 시작해, `enable`한 것만 다시 실행되는 것을 확인합니다.
 - 패키지 파일을 **고쳤을 때**와 파일을 **새로 추가했을 때** `dpkg`와 `rpm`의 답이 어떻게 다른지 비교합니다.
 - 노드를 교체하면 무엇이 사라지고 무엇이 다시 뜨는지 봅니다.
+- (선택) cron 작업과 사용자 유닛이 시스템 유닛 목록에 나오지 않는 것을 확인합니다.
 
 각 결과의 이유는 [systemd 자동 실행과 파일 출처의 원리](../../basics/07-systemd-autostart-file-origin.md)에서 설명합니다.
 
@@ -90,7 +91,7 @@ node systemctl list-timers --all --no-pager
       1 /sbin/init
 /usr/lib/systemd/systemd
 NEXT                         LEFT LAST PASSED UNIT                         ACTIVATES
-Sat 2026-12-26 06:17:51 UTC 14min -         - systemd-tmpfiles-clean.timer systemd-tmpfiles-clean.service
+Sat 2026-12-26 09:32:25 UTC 14min -         - systemd-tmpfiles-clean.timer systemd-tmpfiles-clean.service
 
 1 timers listed.
 ```
@@ -170,7 +171,7 @@ dpkg-query: no path found matching pattern /etc/systemd/system/kubelet.service
 dpkg-query: no path found matching pattern /usr/bin/kubelet
 ```
 
-청소 서비스는 설정 파일도 실행 파일도 `systemd` 패키지의 것입니다. **kubelet은 둘 다 패키지 기록에 없습니다.** 그래도 이 노드의 핵심 프로그램이고 정상입니다. kind가 이미지를 만들 때 패키지로 설치하지 않고 파일을 직접 넣었기 때문입니다. "패키지 밖"은 악성이라는 뜻이 아니라 **"누가 넣었는지 다른 곳에 물어봐야 한다"**는 뜻입니다.
+청소 서비스는 설정 파일도 실행 파일도 `systemd` 패키지의 것입니다. **kubelet은 둘 다 패키지 기록에 없습니다.** 그래도 이 노드의 핵심 프로그램이고 정상입니다. kind가 이미지를 만들 때 패키지로 설치하지 않고 파일을 직접 넣었기 때문입니다. "패키지 밖"은 악성이라는 뜻이 아니라 **누가 넣었는지 다른 곳에 물어봐야 한다**는 뜻입니다.
 
 ### 경로를 풀어서 묻기
 
@@ -228,10 +229,10 @@ disabled
 total 0
 lrwxrwxrwx. 1 root root 38 Aug 20 11:30 containerd.service -> /etc/systemd/system/containerd.service
 lrwxrwxrwx. 1 root root 35 Aug 20 11:30 kubelet.service -> /etc/systemd/system/kubelet.service
-lrwxrwxrwx. 1 root root 37 Dec 26 06:03 lab-clock.service -> /etc/systemd/system/lab-clock.service
+lrwxrwxrwx. 1 root root 37 Dec 26 09:18 lab-clock.service -> /etc/systemd/system/lab-clock.service
 lrwxrwxrwx. 1 root root 44 Aug 20 11:30 undo-mount-hacks.service -> /etc/systemd/system/undo-mount-hacks.service
-2026-12-26T06:03:25Z started by lab-clock
-2026-12-26T06:03:25Z started by lab-manual
+2026-12-26T09:18:01Z started by lab-clock
+2026-12-26T09:18:01Z started by lab-manual
 ```
 
 둘 다 지금은 실행 중이지만 `multi-user.target.wants` 폴더에는 `lab-clock`의 링크만 생겼습니다. `enable`이 한 일은 이 링크를 만든 것입니다.
@@ -252,16 +253,16 @@ node cat /var/log/lab-clock.log
 ```
 
 ```text
-PID 1 started: Sat Dec 26 06:02:50 2026
+PID 1 started: Sat Dec 26 09:17:24 2026
 boot_id:       11111111-2222-4333-8444-555555555555
 autostart-lab-worker
-PID 1 started: Sat Dec 26 06:03:26 2026
+PID 1 started: Sat Dec 26 09:18:02 2026
 boot_id:       11111111-2222-4333-8444-555555555555
 active
 inactive
-2026-12-26T06:03:25Z started by lab-clock
-2026-12-26T06:03:25Z started by lab-manual
-2026-12-26T06:03:27Z started by lab-clock
+2026-12-26T09:18:01Z started by lab-clock
+2026-12-26T09:18:01Z started by lab-manual
+2026-12-26T09:18:03Z started by lab-clock
 ```
 
 `lab-clock`만 다시 실행됐습니다. 기록의 셋째 줄이 그 증거입니다. `lab-manual`은 파일이 그대로 있지만 부르는 링크가 없어 `inactive`입니다.
@@ -271,7 +272,7 @@ inactive
 방금까지는 서비스 이름을 이미 알고 있었습니다. 실제로는 **모르는 프로그램**을 먼저 보게 됩니다. 프로세스 목록에 `sleep infinity`가 보인다고 해 봅시다. 누가 시작했을까요? `systemctl status`에 PID를 주면 그 프로세스가 속한 유닛을 알려 줍니다.
 
 ```bash
-node ps -eo pid,args | grep '[s]leep infinity'
+node ps -eo pid,ppid,lstart,args | grep -E 'PID|[s]leep infinity'
 PID=$(node ps -eo pid,args | awk '/[s]leep infinity/ {print $1; exit}')
 node systemctl status "$PID" --no-pager --lines=0
 echo ---
@@ -283,17 +284,18 @@ node systemctl cat lab-clock.service --no-pager
 PID와 메모리 같은 값은 실행할 때마다 다릅니다.
 
 ```text
-    132 sleep infinity
+    PID    PPID                  STARTED COMMAND
+    131       1 Sat Dec 26 09:18:02 2026 sleep infinity
 ● lab-clock.service - Lab: record the start time (lab-clock)
      Loaded: loaded (/etc/systemd/system/lab-clock.service; enabled; preset: enabled)
-     Active: active (running) since Sat 2026-12-26 06:03:27 UTC; 1s ago
- Invocation: c7df612c4fc04816b98957059fa2c28f
-   Main PID: 132 (sleep)
+     Active: active (running) since Sat 2026-12-26 09:18:03 UTC; 1s ago
+ Invocation: c72a4e1131e94e2f85fb7200f21825f3
+   Main PID: 131 (sleep)
       Tasks: 1 (limit: 22769)
      Memory: 176K (peak: 1.7M)
         CPU: 6ms
      CGroup: /system.slice/lab-clock.service
-             └─132 sleep infinity
+             └─131 sleep infinity
 ---
 lab-clock.service
 ● └─multi-user.target
@@ -441,7 +443,7 @@ DropInPaths=/etc/systemd/system/systemd-tmpfiles-clean.service.d/lab.conf
 ExecStart: systemd-tmpfiles --clean
 ExecStartPost: /bin/sh -c echo "$(date -u +%FT%TZ) started by drop-in" >> /var/log/lab-clock.log
 ---
-2026-12-26T06:03:30Z started by drop-in
+2026-12-26T09:18:08Z started by drop-in
 ??5?????? c /etc/systemd/journald.conf
 ??5??????   /usr/bin/systemd-tmpfiles
 ??5??????   /usr/lib/systemd/system/systemd-tmpfiles-clean.service
@@ -504,7 +506,7 @@ daemon set "lab-agent" successfully rolled out
 PID 1: sleep
 no systemctl
 NAME              READY   STATUS    RESTARTS   AGE   IP           NODE                   NOMINATED NODE   READINESS GATES
-lab-agent-rfkbt   1/1     Running   0          3s    10.244.1.2   autostart-lab-worker   <none>           <none>
+lab-agent-zw6bw   1/1     Running   0          4s    10.244.1.2   autostart-lab-worker   <none>           <none>
 ```
 
 이 컨테이너의 PID 1은 systemd가 아니라 `sleep`입니다. 노드에서와 같은 방법으로는 이 Pod를 누가 시작했는지 알 수 없습니다. 시작하게 한 설정은 노드의 파일이 아니라 클러스터의 DaemonSet입니다.
@@ -548,7 +550,7 @@ node systemctl is-active kubelet.service
 
 ```text
 NAME              READY   STATUS    RESTARTS   AGE   IP           NODE                    NOMINATED NODE   READINESS GATES
-lab-agent-6qdgz   1/1     Running   0          4s    10.244.2.2   autostart-lab-worker2   <none>           <none>
+lab-agent-z9d5r   1/1     Running   0          4s    10.244.2.2   autostart-lab-worker2   <none>           <none>
 ls: cannot access '/etc/systemd/system/lab-clock.service': No such file or directory
 ls: cannot access '/usr/local/bin/lab-clock': No such file or directory
 active
@@ -617,6 +619,114 @@ file /usr/lib/systemd/system/lab-clock.service is not owned by any package
 
 도구가 달라도 첫 줄은 같습니다. **기록에 없는 파일은 `-V`로 찾을 수 없고, 파일마다 소속을 물어야 합니다.**
 
+## 단계 8: cron과 사용자 유닛 (선택)
+
+지금까지의 항목은 모두 시스템 유닛이었습니다. 유닛 목록만 봐서는 놓치는 두 가지를 더 만들어 봅니다. kind 노드에는 cron이 없고 로그인 관리자(`systemd-logind`)도 켜져 있지 않으므로, 단계 6에서 만든 새 노드에 설치하고 켭니다.
+
+먼저 cron입니다. 매분 `sleep 45`를 실행하는 작업을 넣고, 그 프로세스의 유닛을 묻습니다.
+
+```bash
+node sh -c 'apt-get -qq update && DEBIAN_FRONTEND=noninteractive apt-get -qq install -y --no-install-recommends cron libpam-systemd' > "$LAB_DIR/apt.log" 2>&1
+node systemctl start cron.service systemd-logind.service
+echo '* * * * * root exec sleep 45' | docker exec -i "$WORKER" sh -c 'cat > /etc/cron.d/lab-cron'
+# cron runs this job at the start of every minute, so wait up to 90 seconds.
+for _ in $(seq 90); do PID=$(node pgrep -xf 'sleep 45') && break; sleep 1; done
+node systemctl status "$PID" --no-pager --lines=0
+echo ---
+node dpkg -S /usr/sbin/cron
+node dpkg -S /etc/cron.d/lab-cron
+```
+
+```text
+● cron.service - Regular background program processing daemon
+     Loaded: loaded (/usr/lib/systemd/system/cron.service; enabled; preset: enabled)
+     Active: active (running) since Sat 2026-12-26 09:19:00 UTC; 1min 1s ago
+ Invocation: 4128ded07a974543acf079aa30af30cd
+       Docs: man:cron(8)
+   Main PID: 1064 (cron)
+      Tasks: 3 (limit: 22769)
+     Memory: 1M (peak: 1.7M)
+        CPU: 12ms
+     CGroup: /system.slice/cron.service
+             ├─1064 /usr/sbin/cron -f
+             ├─1424 /usr/sbin/CRON -f
+             └─1426 sleep 45
+---
+cron: /usr/sbin/cron
+dpkg-query: no path found matching pattern /etc/cron.d/lab-cron
+```
+
+유닛은 `cron.service`이고 `cron` 패키지의 정상 프로그램입니다. 하지만 `sleep 45`를 적어 둔 곳은 패키지 밖의 `/etc/cron.d/lab-cron`입니다. 유닛에서 멈추면 찾지 못합니다.
+
+이번에는 일반 사용자의 유닛입니다. `labuser`를 만들고 홈 폴더에 유닛과 켜는 링크를 둡니다. `systemctl --user enable`이 하는 일을 손으로 한 것입니다. 그다음 linger를 켭니다.
+
+```bash
+node useradd -m labuser
+node mkdir -p /home/labuser/.config/systemd/user/default.target.wants
+docker exec -i "$WORKER" sh -c 'cat > /home/labuser/.config/systemd/user/lab-user.service' <<'EOF'
+[Unit]
+Description=Lab: a user service
+
+[Service]
+ExecStart=/usr/bin/sleep infinity
+
+[Install]
+WantedBy=default.target
+EOF
+node ln -s ../lab-user.service /home/labuser/.config/systemd/user/default.target.wants/
+echo "linger off: $(node pgrep -u labuser -xf '/usr/bin/sleep infinity' || echo 'not running')"
+node loginctl enable-linger labuser
+for _ in $(seq 30); do PID=$(node pgrep -u labuser -xf '/usr/bin/sleep infinity') && break; sleep 1; done
+echo "linger on:  running, PID $PID"
+node loginctl list-users --no-pager
+echo ---
+node systemctl status "$PID" --no-pager --lines=0
+echo ---
+node systemctl list-unit-files --no-pager 'lab-*'
+node ls /var/lib/systemd/linger
+node find /home -path '*/systemd/user/*' -name '*.service'
+```
+
+```text
+linger off: not running
+linger on:  running, PID 1506
+ UID USER    LINGER STATE
+1000 labuser yes    lingering
+
+1 users listed.
+---
+● user@1000.service - User Manager for UID 1000
+     Loaded: loaded (/usr/lib/systemd/system/user@.service; static)
+    Drop-In: /usr/lib/systemd/system/user@.service.d
+             └─10-login-barrier.conf
+     Active: active (running) since Sat 2026-12-26 09:20:02 UTC; 1s ago
+ Invocation: dd3e90297176417696158c6bb4ebbedc
+       Docs: man:user@.service(5)
+   Main PID: 1493 (systemd)
+     Status: "Ready."
+      Tasks: 3
+     Memory: 4.5M (peak: 8.5M)
+        CPU: 43ms
+     CGroup: /user.slice/user-1000.slice/user@1000.service
+             ├─app.slice
+             │ └─lab-user.service
+             │   └─1506 /usr/bin/sleep infinity
+             └─init.scope
+               ├─1493 /usr/lib/systemd/systemd --user
+               └─1495 "(sd-pam)"
+---
+UNIT FILE STATE PRESET
+
+0 unit files listed.
+labuser
+/home/labuser/.config/systemd/user/default.target.wants/lab-user.service
+/home/labuser/.config/systemd/user/lab-user.service
+```
+
+- linger를 켜자 **로그인 없이** 실행됐습니다. `STATE`의 `lingering`은 로그인한 세션 없이 linger로만 떠 있다는 뜻입니다. linger를 켜면 그 사용자의 systemd가 곧바로 뜨고, 다음 부팅부터는 부팅할 때 뜹니다.
+- `systemctl status`는 `user@1000.service`까지만 알려 줍니다. 그 아래 `CGroup`에 `lab-user.service`가 보입니다.
+- root로 물었는데도 `lab-*` 유닛은 **0개**입니다. 다른 사용자의 유닛은 시스템 유닛 목록에 없습니다. 마지막 두 명령처럼 linger 폴더와 홈 폴더의 파일을 봐야 나옵니다.
+
 ## 정리
 
 실습이 만든 클러스터, 컨테이너, 파일만 지웁니다. 새로 붙인 노드도 kind의 표시(label)를 달아 두었으므로 함께 지워집니다.
@@ -624,7 +734,7 @@ file /usr/lib/systemd/system/lab-clock.service is not owned by any package
 ```bash
 kind delete cluster --name autostart-lab
 docker rm -f -v autostart-lab-rpm
-rm -f -- "${LAB_DIR:?}"/{kubeconfig,kind.yaml,verify.txt,join.log,dnf.log}
+rm -f -- "${LAB_DIR:?}"/{kubeconfig,kind.yaml,verify.txt,join.log,dnf.log,apt.log}
 rmdir -- "${LAB_DIR:?}"
 unset KUBECONFIG LAB_DIR NODE_IMAGE WORKER PID JOIN UNIT
 unset -f node wait_active parts boot_info origin rpm_box
@@ -666,9 +776,9 @@ autostart-lab-rpm
 
 ## 검증 범위
 
-2026년 12월 26일에 이 문서의 `bash` 블록 20개를 뽑아 위 검증 환경에서 처음부터 끝까지 그대로 실행하고 그 출력을 옮겼습니다. 바꾼 값은 `boot_id`뿐입니다. x86_64, macOS, Windows에서는 실행하지 않았습니다.
+2026년 12월 26일에 이 문서의 `bash` 블록 22개를 뽑아 위 검증 환경에서 처음부터 끝까지 그대로 실행하고 그 출력을 옮겼습니다. 바꾼 값은 `boot_id`뿐입니다. x86_64, macOS, Windows에서는 실행하지 않았습니다.
 
-사용자 유닛, linger, cron은 이 실습에 없습니다. kind 노드에는 로그인 관리자(`systemd-logind`)가 돌지 않고 cron도 설치되어 있지 않기 때문입니다. 실제 서버에서 이것들과 재부팅을 시험한 결과는 [블로그의 실측](https://blog.atomai.click/unpackaged-autostart-services/#survive)에 있습니다.
+단계 8은 linger를 켠 순간만 보여 줍니다. 실제 서버를 재부팅하고 로그인과 로그아웃까지 시험한 결과는 [블로그의 실측](https://blog.atomai.click/unpackaged-autostart-services/#survive)에 있습니다.
 
 ## 다음 단계
 

@@ -1,44 +1,70 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 728" width="720" height="728" role="img" aria-labelledby="title desc" font-family="system-ui,-apple-system,'Noto Sans KR','Apple SD Gothic Neo',sans-serif">
-<title id="title">The two parts of autostart and the origin of each</title><desc id="desc">The configuration file is on the left and the file it runs is on the right. Five cases: both belong to a package and are unchanged; only the executable&#x27;s content changed; a configuration outside packages calls a packaged shell; the kubelet, with both parts outside packages but put there by the node image; and lab-clock, with both parts outside packages and added by a person. The package records give the same answer for the last two.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 870" width="420" height="870" role="img" aria-labelledby="title desc" font-family="system-ui,-apple-system,'Noto Sans KR','Apple SD Gothic Neo',sans-serif">
+<title id="title">The two parts of autostart and the origin of each</title><desc id="desc">In each pair, the upper box is the configuration file and the lower box is the file it runs. Five cases: both belong to a package and are unchanged; only the executable&#x27;s content changed; a configuration outside packages calls a packaged shell; the kubelet, with both parts outside packages but put there by the node image; and lab-clock, with both parts outside packages and added by a person. The package records give the same answer for the last two.</desc>
 <style>
   svg{--paper:#f7f1e3;--ink:#2b2724;--soft:#675f56;--accent:#ad3608;--wash:#efe5cf}
   @media (prefers-color-scheme:dark){svg{--paper:#1e2240;--ink:#ece6d6;--soft:#a9afca;--accent:#ff8b5e;--wash:#272c52}}
   .paper{fill:var(--paper)}
   .card{fill:var(--wash);stroke:var(--ink);stroke-width:1.8}
   .card.none{fill:var(--paper);stroke-dasharray:7 5}
-  .card.changed{stroke:var(--accent);stroke-width:2.8}
-  .arrow{fill:none;stroke:var(--ink);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-  .h{fill:var(--ink);font-size:17px;font-weight:700}
+  .card.hot{stroke:var(--accent);stroke-width:2.8}
+  .line{fill:none;stroke:var(--ink);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .line.none{stroke-dasharray:3 6} .line.hot{stroke:var(--accent);stroke-width:2.6}
+  .guide{stroke:var(--soft);stroke-width:1.2;stroke-dasharray:3 5}
+  .bar{fill:var(--accent)}
+  .h{fill:var(--ink);font-size:16px;font-weight:700}
   .t{fill:var(--ink);font-size:14px;font-weight:600} .s{fill:var(--soft);font-size:14px}
-  .changed-t{fill:var(--accent);font-weight:700}
-  .m{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  .hot-t{fill:var(--accent);font-weight:700}
+  .m{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13.5px}
 </style>
-<rect class="paper" width="720" height="728"/>
-<text class="h" x="24" y="32">Configuration file</text><text class="s" x="24" y="54">what to run and when</text>
-<text class="h" x="416" y="32">Executable</text><text class="s" x="416" y="54">what actually runs</text>
-<rect class="card same" x="24" y="84" width="280" height="62" rx="8"/><text class="t m" x="38" y="110">systemd-tmpfiles-clean.service</text><text class="s" x="38" y="132">package systemd, unchanged</text>
-<path class="arrow" d="M316 115.0H404M395 109.0L404 115.0L395 121.0"/>
-<text class="s m" x="360.0" y="103.0" text-anchor="middle">Exec…</text>
-<rect class="card same" x="416" y="84" width="280" height="62" rx="8"/><text class="t m" x="430" y="110">systemd-tmpfiles</text><text class="s" x="430" y="132">package systemd, unchanged</text>
-<text class="s" x="24" y="170">1. Both exactly as the package installed them</text>
-<rect class="card same" x="24" y="206" width="280" height="62" rx="8"/><text class="t m" x="38" y="232">systemd-tmpfiles-clean.service</text><text class="s" x="38" y="254">package systemd, unchanged</text>
-<path class="arrow" d="M316 237.0H404M395 231.0L404 237.0L395 243.0"/>
-<text class="s m" x="360.0" y="225.0" text-anchor="middle">Exec…</text>
-<rect class="card changed" x="416" y="206" width="280" height="62" rx="8"/><text class="t m" x="430" y="232">systemd-tmpfiles</text><text class="s changed-t" x="430" y="254">package systemd, content changed</text>
-<text class="s" x="24" y="292">2. Missed if you ask only about the configuration</text>
-<rect class="card none" x="24" y="328" width="280" height="62" rx="8"/><text class="t m" x="38" y="354">….service.d/lab.conf</text><text class="s" x="38" y="376">not in a package</text>
-<path class="arrow" d="M316 359.0H404M395 353.0L404 359.0L395 365.0"/>
-<text class="s m" x="360.0" y="347.0" text-anchor="middle">Exec…</text>
-<rect class="card same" x="416" y="328" width="280" height="62" rx="8"/><text class="t m" x="430" y="354">/bin/sh</text><text class="s" x="430" y="376">package dash, unchanged</text>
-<text class="s" x="24" y="414">3. Missed if you ask only about the executable</text>
-<rect class="card none" x="24" y="450" width="280" height="62" rx="8"/><text class="t m" x="38" y="476">kubelet.service</text><text class="s" x="38" y="498">not in a package</text>
-<path class="arrow" d="M316 481.0H404M395 475.0L404 481.0L395 487.0"/>
-<text class="s m" x="360.0" y="469.0" text-anchor="middle">Exec…</text>
-<rect class="card none" x="416" y="450" width="280" height="62" rx="8"/><text class="t m" x="430" y="476">/usr/bin/kubelet</text><text class="s" x="430" y="498">not in a package</text>
-<text class="s" x="24" y="536">4. Normal: came with the kind node image</text>
-<rect class="card none" x="24" y="572" width="280" height="62" rx="8"/><text class="t m" x="38" y="598">lab-clock.service</text><text class="s" x="38" y="620">not in a package</text>
-<path class="arrow" d="M316 603.0H404M395 597.0L404 603.0L395 609.0"/>
-<text class="s m" x="360.0" y="591.0" text-anchor="middle">Exec…</text>
-<rect class="card none" x="416" y="572" width="280" height="62" rx="8"/><text class="t m" x="430" y="598">/usr/local/bin/lab-clock</text><text class="s" x="430" y="620">not in a package</text>
-<text class="s" x="24" y="658">5. Added by a person in the lab. Same answer as above, so the records cannot tell them apart</text>
+<rect class="paper" width="420" height="870"/>
+<text class="h" x="16" y="30" text-anchor="start">1. Both as the package installed them</text>
+<rect class="card same" x="16" y="42" width="388" height="54" rx="8"/>
+<text class="t m" x="28" y="65" text-anchor="start">systemd-tmpfiles-clean.service</text>
+<text class="s" x="28" y="85" text-anchor="start">package systemd, unchanged</text>
+<text class="s" x="392" y="65" text-anchor="end">config</text>
+<rect class="card same" x="16" y="112" width="388" height="54" rx="8"/>
+<text class="t m" x="28" y="135" text-anchor="start">systemd-tmpfiles</text>
+<text class="s" x="28" y="155" text-anchor="start">package systemd, unchanged</text>
+<text class="s" x="392" y="135" text-anchor="end">runs</text>
+<path class="line " d="M210.0 98V110"/><path class="line" d="M204.0 101L210.0 110L216.0 101"/>
+<text class="h" x="16" y="202" text-anchor="start">2. Missed if you ask only about the config</text>
+<rect class="card same" x="16" y="214" width="388" height="54" rx="8"/>
+<text class="t m" x="28" y="237" text-anchor="start">systemd-tmpfiles-clean.service</text>
+<text class="s" x="28" y="257" text-anchor="start">package systemd, unchanged</text>
+<text class="s" x="392" y="237" text-anchor="end">config</text>
+<rect class="card hot" x="16" y="284" width="388" height="54" rx="8"/>
+<text class="t m" x="28" y="307" text-anchor="start">systemd-tmpfiles</text>
+<text class="s hot-t" x="28" y="327" text-anchor="start">package systemd, content changed</text>
+<text class="s" x="392" y="307" text-anchor="end">runs</text>
+<path class="line " d="M210.0 270V282"/><path class="line" d="M204.0 273L210.0 282L216.0 273"/>
+<text class="h" x="16" y="374" text-anchor="start">3. Missed if you ask only about the program</text>
+<rect class="card none" x="16" y="386" width="388" height="54" rx="8"/>
+<text class="t m" x="28" y="409" text-anchor="start">….service.d/lab.conf</text>
+<text class="s" x="28" y="429" text-anchor="start">not in a package</text>
+<text class="s" x="392" y="409" text-anchor="end">config</text>
+<rect class="card same" x="16" y="456" width="388" height="54" rx="8"/>
+<text class="t m" x="28" y="479" text-anchor="start">/bin/sh</text>
+<text class="s" x="28" y="499" text-anchor="start">package dash, unchanged</text>
+<text class="s" x="392" y="479" text-anchor="end">runs</text>
+<path class="line " d="M210.0 442V454"/><path class="line" d="M204.0 445L210.0 454L216.0 445"/>
+<text class="h" x="16" y="546" text-anchor="start">4. Normal: came with the kind node image</text>
+<rect class="card none" x="16" y="558" width="388" height="54" rx="8"/>
+<text class="t m" x="28" y="581" text-anchor="start">kubelet.service</text>
+<text class="s" x="28" y="601" text-anchor="start">not in a package</text>
+<text class="s" x="392" y="581" text-anchor="end">config</text>
+<rect class="card none" x="16" y="628" width="388" height="54" rx="8"/>
+<text class="t m" x="28" y="651" text-anchor="start">/usr/bin/kubelet</text>
+<text class="s" x="28" y="671" text-anchor="start">not in a package</text>
+<text class="s" x="392" y="651" text-anchor="end">runs</text>
+<path class="line " d="M210.0 614V626"/><path class="line" d="M204.0 617L210.0 626L216.0 617"/>
+<text class="h" x="16" y="718" text-anchor="start">5. Added in the lab. Same answer as 4</text>
+<rect class="card none" x="16" y="730" width="388" height="54" rx="8"/>
+<text class="t m" x="28" y="753" text-anchor="start">lab-clock.service</text>
+<text class="s" x="28" y="773" text-anchor="start">not in a package</text>
+<text class="s" x="392" y="753" text-anchor="end">config</text>
+<rect class="card none" x="16" y="800" width="388" height="54" rx="8"/>
+<text class="t m" x="28" y="823" text-anchor="start">/usr/local/bin/lab-clock</text>
+<text class="s" x="28" y="843" text-anchor="start">not in a package</text>
+<text class="s" x="392" y="823" text-anchor="end">runs</text>
+<path class="line " d="M210.0 786V798"/><path class="line" d="M204.0 789L210.0 798L216.0 789"/>
 </svg>
