@@ -6,12 +6,14 @@
 You rebooted a server, and a program you never started is running. Nobody has logged in.
 
 ```text
-$ ps -eo pid,ppid,lstart,args | grep -E 'PID|[s]leep infinity'
+$ ps -eo pid,ppid,lstart,args
     PID    PPID                  STARTED COMMAND
+…
     131       1 Sat Dec 26 09:18:02 2026 sleep infinity
+…
 ```
 
-The name is just `sleep`, and its parent process (PPID) is number 1. **What started it?** Each section adds one clue, and the [last section](#the-steps-in-order) gives the answer.
+The name is just `sleep`, and its parent process (PPID) is number 1. **What started it?** We collect four clues along the way, and the [last section](#the-steps-in-order) gives the answer.
 
 Behind every program that starts by itself there is a **configuration file** somewhere that says what to run and when. So the question splits in two: which configuration started it, and **who put** that configuration and the program there. This document follows the path from boot to the configuration file, then explains how to ask the package records where a file came from and what those records cannot tell you.
 
@@ -49,7 +51,7 @@ ExecStart=/usr/local/bin/lab-clock lab-clock
 WantedBy=multi-user.target
 ```
 
-- `ExecStart` says **what** to run, and `WantedBy` says **when**.
+- `ExecStart` says **what** to run, and `WantedBy` says **when**, once the unit is enabled.
 - **Clue 1**: the `sleep` is really `lab-clock.service`. The `lab-clock` script replaces itself with `sleep` at the end, so the name alone did not tell you.
 
 So autostart always has **two parts**: the configuration file (the unit) and the executable that `ExecStart` points to. This document looks at them separately throughout.
@@ -102,9 +104,9 @@ DropInPaths=
 
 A unit file in one of these directories does not run at boot just by being there. **Something has to call it.**
 
-At boot, systemd activates a goal named `default.target`. It starts the units that the goal needs, then the units those need ([bootup(7)](https://www.freedesktop.org/software/systemd/man/latest/bootup.html)). This is a common path on a server.
+At boot, systemd activates a goal named `default.target`. This is an alias for `multi-user.target` or `graphical.target`, and `graphical.target` in turn calls `multi-user.target`. systemd starts the units that the goal needs, then the units those need ([bootup(7)](https://www.freedesktop.org/software/systemd/man/latest/bootup.html)). This is a common path on a server.
 
-![The path from boot to the executable, from top to bottom. systemd, which is PID 1, activates default.target, the goal of the boot, and then multi-user.target is activated. The multi-user.target.wants directory has a link for lab-clock.service and none for lab-manual.service. systemd reads the lab-clock.service unit file that the link points to and runs /usr/local/bin/lab-clock from its ExecStart. lab-manual.service has a unit file, but nothing calls it, so it does not run.](../.gitbook/assets/en-basics-07-systemd-autostart-file-origin-1.svg)
+![The path from boot to the executable, from top to bottom. systemd, which is PID 1, activates default.target, an alias for the boot goal. multi-user.target is on that path and is activated directly or through graphical.target. The multi-user.target.wants directory has a link for lab-clock.service and none for lab-manual.service. systemd reads the lab-clock.service unit file that the link points to and runs /usr/local/bin/lab-clock from its ExecStart. lab-manual.service has a unit file, but nothing calls it, so it does not run.](../.gitbook/assets/en-basics-07-systemd-autostart-file-origin-1.svg)
 
 `systemctl enable` reads the `[Install]` section of the unit, creates links, usually in a `.wants/` directory, and makes systemd reload its configuration. It does not start the unit now. In contrast, `start` runs the unit now and creates no link.
 
@@ -151,13 +153,14 @@ A **timer** is a unit that holds only the "when". When the time comes, it starts
 $ systemctl list-timers --all
 NEXT                         LEFT LAST PASSED UNIT                         ACTIVATES
 Sat 2026-12-26 09:33:03 UTC 14min -         - systemd-tmpfiles-clean.timer systemd-tmpfiles-clean.service
+…
 ```
 
 `UNIT` is the timer that says when. What it runs is in the service under `ACTIVATES`.
 
 **cron** is the older method. The cron program reads its own configuration files and runs each command when it is due. It reads `/etc/crontab`, `/etc/cron.d/`, and a directory of per-user files (`/var/spool/cron/crontabs/` on Debian, [cron(8)](https://manpages.debian.org/trixie/cron/cron.8.en.html); `/var/spool/cron/` on Amazon Linux 2023). Scripts placed in `/etc/cron.hourly`, `cron.daily`, `cron.weekly` and `cron.monthly` also run at those intervals.
 
-systemd knows only **one service called cron**. The jobs inside cron are not units, so they do not appear in `systemctl` lists. We installed cron on the node, put a job that runs `sleep 45` every minute in `/etc/cron.d/lab-cron`, and asked about that process.
+systemd knows only **one service called cron**. The jobs inside cron are not units, so they do not appear in `systemctl` lists. On the **new node** that replaces the old one in the lab, we installed cron, put a job that runs `sleep 45` every minute in `/etc/cron.d/lab-cron`, and asked about that process.
 
 ```text
 $ systemctl status 1426
@@ -181,7 +184,7 @@ Normally these start when the user **logs in** and stop when the user's last log
 
 The [measurements in the blog post](https://blog.atomai.click/unpackaged-autostart-services/#survive) (in Korean) match the figure. After a reboot of five servers (Amazon Linux 2023.12.20261219, systemd 252, December 26, 2026), the service of the user with linger on ran without a login, and the service of the user with linger off ran only after that user logged in.
 
-Unless told otherwise, `systemctl` answers about **system units only**. Even as root, other users' units are not in the list. We created `labuser` on the node, added one unit, turned linger on and asked as root.
+Unless told otherwise, `systemctl` answers about **system units only**. Even as root, other users' units are not in the list. On the same new node, we created `labuser`, added the unit `lab-user.service`, turned linger on and asked as root. This is not the node of our scene, so `lab-clock` is not here.
 
 ```text
 $ loginctl list-users
@@ -199,7 +202,7 @@ $ find /home -path '*/systemd/user/*' -name '*.service'
 /home/labuser/.config/systemd/user/lab-user.service
 ```
 
-`lingering` means the user has no login session and is there only because of linger. The service is running, yet the unit list shows 0. You find it only by looking at the files in the linger directory and the home directories. **Read the files** rather than asking another user's systemd for the status. In the blog's experiment, just asking with `systemctl --user -M user@ status …` about a user who had linger off and was logged out started a stopped service ([on all five Amazon Linux 2023 servers](https://blog.atomai.click/unpackaged-autostart-services/#found), in Korean).
+`lingering` means the user has no login session and is there only because of linger. `lab-user.service` is running, yet the unit list shows 0. You find it only by looking at the files in the linger directory and the home directories. **Read the files** rather than asking another user's systemd for the status. In the blog's experiment, just asking with `systemctl --user -M user@ status …` about a user who had linger off and was logged out started a stopped service ([on all five Amazon Linux 2023 servers](https://blog.atomai.click/unpackaged-autostart-services/#found), in Korean).
 
 ## 6. What package records know and do not know
 
@@ -218,7 +221,7 @@ Each command is blind to something different. Asking for the owner **does not lo
 | A package file was **modified** | Package name (looks fine) | **Reported** |
 | A new file was **added** | **No owner** | Silent (looks fine) |
 
-In the lab, we added a comment to the package's `systemd-tmpfiles-clean.service` and added a new `lab-clock.service`.
+In the lab, we added a comment to the package's unit `systemd-tmpfiles-clean.service` and a blank line to the end of its executable `systemd-tmpfiles`. `lab-clock.service` is a newly added file.
 
 ```text
 $ dpkg -S /usr/lib/systemd/system/systemd-tmpfiles-clean.service
@@ -261,7 +264,7 @@ The two parts can come from different places. If you ask about one, you miss the
 
 ![The two parts of autostart and the origin of each. In each pair, the upper box is the configuration file and the lower box is the file it runs. First, systemd-tmpfiles-clean.service and systemd-tmpfiles both belong to the systemd package and are unchanged. Second, for the same service, the configuration is unchanged but the content of the executable was changed; asking only about the configuration misses it. Third, the drop-in lab.conf, which is not in a package, calls /bin/sh, a normal file of the dash package; asking only about the executable misses it. Fourth, kubelet.service and kubelet are both outside packages but are normal files from the kind node image. Fifth, lab-clock.service and lab-clock are also both outside packages and were added by a person in the lab. The package records give the same answer for the fourth and fifth.](../.gitbook/assets/en-basics-07-systemd-autostart-file-origin-0.svg)
 
-- **A normal configuration calls a changed program** (number 2): if you check only the unit, nothing looks wrong.
+- **A normal configuration calls a changed program** (number 2): if you check only the unit, nothing looks wrong. In the figure, only the executable has changed.
 - **A configuration outside packages calls a normal program** (number 3): the shell is a normal package file, and what really happens is in the command or script that follows.
 
 This is what number 3 looks like.
@@ -310,7 +313,7 @@ This is a normal, working kubelet, yet neither part is in the records. Whether i
 | Node | kubelet unit and executable | Evidence |
 |---|---|---|
 | kind v0.33.0 (Kubernetes v1.37.0) | Both outside packages | Output in the lab |
-| Amazon Linux 2023 AMI for EKS 1.35 | Both outside packages | [Blog measurement](https://blog.atomai.click/unpackaged-autostart-services/#normal) (one server, not joined to a cluster; in Korean) |
+| Amazon Linux 2023 AMI for EKS 1.35 | Both outside packages | [Blog measurement](https://blog.atomai.click/unpackaged-autostart-services/#normal) (one server, not joined to a cluster; version from the [test plan](https://blog.atomai.click/assets/data/unpackaged-autostart-services/plan.md); both in Korean) |
 | A node with DEBs or RPMs installed as kubeadm describes | Expected to belong to a package | Official documentation. Not checked by us |
 
 A rule that says "delete whatever is not in a package" would delete the kubelet on the first two.

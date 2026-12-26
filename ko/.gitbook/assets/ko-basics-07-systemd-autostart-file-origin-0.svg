@@ -12,9 +12,9 @@
   .guide{stroke:var(--soft);stroke-width:1.2;stroke-dasharray:3 5}
   .bar{fill:var(--accent)}
   .h{fill:var(--ink);font-size:16px;font-weight:700}
-  .t{fill:var(--ink);font-size:14px;font-weight:600} .s{fill:var(--soft);font-size:14px}
+  .t{fill:var(--ink);font-size:15px;font-weight:600} .s{fill:var(--soft);font-size:15px}
   .hot-t{fill:var(--accent);font-weight:700}
-  .m{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13.5px}
+  .m{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:14.8px}
 </style>
 <rect class="paper" width="420" height="870"/>
 <text class="h" x="16" y="30" text-anchor="start">1. 둘 다 패키지가 넣은 그대로</text>

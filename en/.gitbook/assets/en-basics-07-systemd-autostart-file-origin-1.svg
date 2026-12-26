@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 556" width="420" height="556" role="img" aria-labelledby="title desc" font-family="system-ui,-apple-system,'Noto Sans KR','Apple SD Gothic Neo',sans-serif">
-<title id="title">The path from boot to the executable</title><desc id="desc">The path runs from top to bottom. systemd, which is PID 1, activates default.target, and multi-user.target on the way is activated. The multi-user.target.wants directory has a link only for lab-clock.service. systemd reads the unit file the link points to and runs /usr/local/bin/lab-clock from its ExecStart. lab-manual.service has a unit file but no link, so boot does not reach it.</desc>
+<title id="title">The path from boot to the executable</title><desc id="desc">The path runs from top to bottom. systemd, which is PID 1, activates default.target, an alias for the boot goal. multi-user.target is activated directly or through graphical.target. The multi-user.target.wants directory has a link only for lab-clock.service. systemd reads the unit file the link points to and runs /usr/local/bin/lab-clock from its ExecStart. lab-manual.service has a unit file but no link, so boot does not reach it.</desc>
 <style>
   svg{--paper:#f7f1e3;--ink:#2b2724;--soft:#675f56;--accent:#ad3608;--wash:#efe5cf}
   @media (prefers-color-scheme:dark){svg{--paper:#1e2240;--ink:#ece6d6;--soft:#a9afca;--accent:#ff8b5e;--wash:#272c52}}
@@ -12,16 +12,16 @@
   .guide{stroke:var(--soft);stroke-width:1.2;stroke-dasharray:3 5}
   .bar{fill:var(--accent)}
   .h{fill:var(--ink);font-size:16px;font-weight:700}
-  .t{fill:var(--ink);font-size:14px;font-weight:600} .s{fill:var(--soft);font-size:14px}
+  .t{fill:var(--ink);font-size:15px;font-weight:600} .s{fill:var(--soft);font-size:15px}
   .hot-t{fill:var(--accent);font-weight:700}
-  .m{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13.5px}
+  .m{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:14.8px}
 </style>
 <rect class="paper" width="420" height="556"/>
 <rect class="card " x="16" y="14" width="388" height="54" rx="8"/><text class="t m" x="28" y="37" text-anchor="start">systemd (PID 1)</text><text class="s" x="28" y="57" text-anchor="start">first program the kernel runs</text>
 <path class="line " d="M210.0 70V90"/><path class="line" d="M204.0 81L210.0 90L216.0 81"/>
-<rect class="card " x="16" y="92" width="388" height="54" rx="8"/><text class="t m" x="28" y="115" text-anchor="start">default.target</text><text class="s" x="28" y="135" text-anchor="start">goal activated at boot</text>
+<rect class="card " x="16" y="92" width="388" height="54" rx="8"/><text class="t m" x="28" y="115" text-anchor="start">default.target</text><text class="s" x="28" y="135" text-anchor="start">alias for the boot goal</text>
 <path class="line " d="M210.0 148V168"/><path class="line" d="M204.0 159L210.0 168L216.0 159"/>
-<rect class="card " x="16" y="170" width="388" height="54" rx="8"/><text class="t m" x="28" y="193" text-anchor="start">multi-user.target</text><text class="s" x="28" y="213" text-anchor="start">goal most servers use</text>
+<rect class="card " x="16" y="170" width="388" height="54" rx="8"/><text class="t m" x="28" y="193" text-anchor="start">multi-user.target</text><text class="s" x="28" y="213" text-anchor="start">directly or via graphical.target</text>
 <path class="line " d="M210.0 226V246"/><path class="line" d="M204.0 237L210.0 246L216.0 237"/>
 <rect class="card " x="16" y="248" width="388" height="106" rx="8"/>
 <text class="t m" x="28" y="271" text-anchor="start">multi-user.target.wants/</text>

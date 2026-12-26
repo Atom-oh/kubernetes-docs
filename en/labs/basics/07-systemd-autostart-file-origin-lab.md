@@ -313,7 +313,7 @@ WantedBy=multi-user.target
 ```
 
 1. The process is called `sleep`, but the unit is `lab-clock.service`. The script replaced itself with `exec sleep` at the end, so the name alone does not tell you.
-2. What calls this unit is `multi-user.target`, a goal activated at boot.
+2. What calls this unit is `multi-user.target`, which in turn is called by `graphical.target`. On this node `default.target` is `graphical.target`, so both are activated at boot.
 3. Reading the unit file shows that the real executable is `/usr/local/bin/lab-clock`.
 
 You have found both the configuration file and the executable. In step 4 you ask where these two files came from.

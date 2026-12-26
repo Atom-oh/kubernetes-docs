@@ -6,12 +6,14 @@
 서버를 재부팅했더니 내가 켠 적 없는 프로그램이 떠 있습니다. 아무도 로그인하지 않았습니다.
 
 ```text
-$ ps -eo pid,ppid,lstart,args | grep -E 'PID|[s]leep infinity'
+$ ps -eo pid,ppid,lstart,args
     PID    PPID                  STARTED COMMAND
+…
     131       1 Sat Dec 26 09:18:02 2026 sleep infinity
+…
 ```
 
-이름은 `sleep`뿐이고 부모 프로세스(PPID)는 1번입니다. **누가 시작했을까요?** 절마다 단서를 하나씩 모아 [마지막](#순서로-정리하기)에 답하겠습니다.
+이름은 `sleep`뿐이고 부모 프로세스(PPID)는 1번입니다. **누가 시작했을까요?** 길을 따라가며 단서 네 개를 모아 [마지막](#순서로-정리하기)에 답하겠습니다.
 
 저절로 실행되는 프로그램에는 "무엇을 언제 실행하라"고 적힌 **설정 파일**이 어딘가에 있습니다. 그래서 질문은 둘로 나뉩니다. 어느 설정이 시작했나, 그리고 그 설정과 프로그램을 **누가 넣었나**입니다. 이 문서는 부팅부터 설정 파일까지 길을 따라가고, 파일의 출처를 패키지 기록에 묻는 방법과 그 기록이 답하지 못하는 것을 설명합니다.
 
@@ -49,7 +51,7 @@ ExecStart=/usr/local/bin/lab-clock lab-clock
 WantedBy=multi-user.target
 ```
 
-- `ExecStart`는 **무엇을** 실행할지, `WantedBy`는 **언제** 실행할지입니다.
+- `ExecStart`는 **무엇을** 실행할지, `WantedBy`는 `enable`했을 때 **언제** 실행할지입니다.
 - **단서 1**: `sleep`의 정체는 `lab-clock.service`입니다. `lab-clock` 스크립트가 마지막에 자신을 `sleep`으로 바꿔서 이름만으로는 알 수 없었습니다.
 
 자동 실행은 이렇게 **두 조각**입니다. 설정 파일(유닛)과, `ExecStart`가 가리키는 실행 파일입니다. 이 문서 내내 둘을 나눠 봅니다.
@@ -102,9 +104,9 @@ DropInPaths=
 
 유닛 파일이 폴더에 있다고 부팅할 때 실행되지는 않습니다. **부르는 쪽**이 있어야 합니다.
 
-부팅할 때 systemd는 `default.target`이라는 목표를 켭니다. 목표가 필요로 하는 유닛을 켜고, 그 유닛이 필요로 하는 유닛도 켭니다([bootup(7)](https://www.freedesktop.org/software/systemd/man/latest/bootup.html)). 서버에서 흔한 길은 이렇습니다.
+부팅할 때 systemd는 `default.target`이라는 목표를 켭니다. 이것은 `multi-user.target`이나 `graphical.target`을 가리키는 별칭이고, `graphical.target`이면 그것이 다시 `multi-user.target`을 부릅니다. 목표가 필요로 하는 유닛을 켜고, 그 유닛이 필요로 하는 유닛도 켭니다([bootup(7)](https://www.freedesktop.org/software/systemd/man/latest/bootup.html)). 서버에서 흔한 길은 이렇습니다.
 
-![부팅에서 실행 파일까지 위에서 아래로 이어지는 길. PID 1인 systemd가 부팅의 목표인 default.target을 켜고, 이어서 multi-user.target이 켜진다. multi-user.target.wants 폴더에는 lab-clock.service의 링크가 있고 lab-manual.service의 링크는 없다. 링크가 가리키는 lab-clock.service 유닛 파일을 읽어 ExecStart에 적힌 /usr/local/bin/lab-clock을 실행한다. lab-manual.service는 유닛 파일이 있어도 부르는 쪽이 없어 실행되지 않는다.](../.gitbook/assets/ko-basics-07-systemd-autostart-file-origin-1.svg)
+![부팅에서 실행 파일까지 위에서 아래로 이어지는 길. PID 1인 systemd가 부팅 목표의 별칭인 default.target을 켠다. 그 길에 multi-user.target이 있고, 직접 또는 graphical.target을 거쳐 켜진다. multi-user.target.wants 폴더에는 lab-clock.service의 링크가 있고 lab-manual.service의 링크는 없다. 링크가 가리키는 lab-clock.service 유닛 파일을 읽어 ExecStart에 적힌 /usr/local/bin/lab-clock을 실행한다. lab-manual.service는 유닛 파일이 있어도 부르는 쪽이 없어 실행되지 않는다.](../.gitbook/assets/ko-basics-07-systemd-autostart-file-origin-1.svg)
 
 `systemctl enable`은 유닛의 `[Install]` 부분을 읽어 `.wants/` 폴더 등에 링크를 만들고 systemd가 설정을 다시 읽게 합니다. 지금 실행하지는 않습니다. 반대로 `start`는 지금 실행할 뿐 링크를 만들지 않습니다.
 
@@ -151,13 +153,14 @@ lrwxrwxrwx. 1 root root 31 Apr 13  2026 systemd-tmpfiles-clean.timer -> ../syste
 $ systemctl list-timers --all
 NEXT                         LEFT LAST PASSED UNIT                         ACTIVATES
 Sat 2026-12-26 09:33:03 UTC 14min -         - systemd-tmpfiles-clean.timer systemd-tmpfiles-clean.service
+…
 ```
 
 `UNIT`은 언제를 적은 타이머이고, 실행할 내용은 `ACTIVATES`의 서비스에 있습니다.
 
 **cron**은 더 오래된 방법입니다. cron 프로그램이 자기 설정 파일을 읽고 때가 된 명령을 실행합니다. 읽는 곳은 `/etc/crontab`, `/etc/cron.d/`, 그리고 사용자별 파일을 모아 둔 폴더입니다(Debian은 `/var/spool/cron/crontabs/`, [cron(8)](https://manpages.debian.org/trixie/cron/cron.8.en.html). Amazon Linux 2023은 `/var/spool/cron/`). `/etc/cron.hourly`, `cron.daily`, `cron.weekly`, `cron.monthly` 폴더에 넣은 스크립트도 정해진 주기로 실행됩니다.
 
-systemd가 아는 것은 **cron이라는 서비스 하나**입니다. cron 안에 적힌 작업은 유닛이 아니어서 `systemctl` 목록에 나오지 않습니다. 노드에 cron을 설치하고 `/etc/cron.d/lab-cron`에 매분 `sleep 45`를 실행하는 작업을 넣은 뒤, 그 프로세스를 물었습니다.
+systemd가 아는 것은 **cron이라는 서비스 하나**입니다. cron 안에 적힌 작업은 유닛이 아니어서 `systemctl` 목록에 나오지 않습니다. 실습에서 교체한 **새 노드**에 cron을 설치하고 `/etc/cron.d/lab-cron`에 매분 `sleep 45`를 실행하는 작업을 넣은 뒤, 그 프로세스를 물었습니다.
 
 ```text
 $ systemctl status 1426
@@ -181,7 +184,7 @@ $ systemctl status 1426
 
 [블로그의 실측](https://blog.atomai.click/unpackaged-autostart-services/#survive)도 그림과 같았습니다. 서버 5대(Amazon Linux 2023.12.20261219, systemd 252, 2026년 12월 26일)를 재부팅하자 linger를 켠 사용자의 서비스는 로그인 없이 실행됐고, 끈 사용자의 서비스는 로그인한 뒤에 실행됐습니다.
 
-`systemctl`은 따로 말하지 않으면 **시스템 유닛만** 답합니다. root로 실행해도 다른 사용자의 유닛은 목록에 없습니다. 노드에 `labuser`를 만들어 유닛을 하나 넣고 linger를 켠 뒤 root로 물었습니다.
+`systemctl`은 따로 말하지 않으면 **시스템 유닛만** 답합니다. root로 실행해도 다른 사용자의 유닛은 목록에 없습니다. 같은 새 노드에 `labuser`를 만들어 유닛 `lab-user.service`를 넣고 linger를 켠 뒤 root로 물었습니다. 장면의 노드가 아니므로 `lab-clock`은 여기 없습니다.
 
 ```text
 $ loginctl list-users
@@ -199,7 +202,7 @@ $ find /home -path '*/systemd/user/*' -name '*.service'
 /home/labuser/.config/systemd/user/lab-user.service
 ```
 
-`lingering`은 로그인한 세션 없이 linger로만 떠 있다는 뜻입니다. 서비스가 돌고 있는데도 유닛 목록은 0개이고, linger 폴더와 홈 폴더의 파일을 봐야 나옵니다. 이때 다른 사용자의 systemd에 상태를 묻기보다 **파일을 읽으세요.** 블로그의 실험에서는 linger를 끄고 로그아웃한 사용자에게 `systemctl --user -M 사용자@ status …`로 묻기만 했는데도 멈춰 있던 서비스가 실행됐습니다([Amazon Linux 2023 서버 5대 모두](https://blog.atomai.click/unpackaged-autostart-services/#found)).
+`lingering`은 로그인한 세션 없이 linger로만 떠 있다는 뜻입니다. `lab-user.service`가 돌고 있는데도 유닛 목록은 0개이고, linger 폴더와 홈 폴더의 파일을 봐야 나옵니다. 이때 다른 사용자의 systemd에 상태를 묻기보다 **파일을 읽으세요.** 블로그의 실험에서는 linger를 끄고 로그아웃한 사용자에게 `systemctl --user -M 사용자@ status …`로 묻기만 했는데도 멈춰 있던 서비스가 실행됐습니다([Amazon Linux 2023 서버 5대 모두](https://blog.atomai.click/unpackaged-autostart-services/#found)).
 
 ## 6. 패키지 기록이 아는 것과 모르는 것
 
@@ -218,7 +221,7 @@ $ find /home -path '*/systemd/user/*' -name '*.service'
 | 패키지 파일을 **고침** | 패키지 이름 (이상해 보이지 않음) | **알려 줌** |
 | 새 파일을 **추가함** | **소속 없음** | 조용함 (이상해 보이지 않음) |
 
-실습에서는 패키지의 `systemd-tmpfiles-clean.service`에 주석을 더하고, `lab-clock.service`를 새로 넣었습니다.
+실습에서는 패키지의 유닛 `systemd-tmpfiles-clean.service`에 주석을, 실행 파일 `systemd-tmpfiles`의 끝에 빈 줄을 더했습니다. `lab-clock.service`는 새로 넣은 파일입니다.
 
 ```text
 $ dpkg -S /usr/lib/systemd/system/systemd-tmpfiles-clean.service
@@ -261,7 +264,7 @@ $ dpkg -V | grep -v '^missing'
 
 ![자동 실행의 두 조각과 각각의 출처. 위 상자는 설정 파일, 아래 상자는 그 설정이 실행하는 파일이다. 첫째, systemd-tmpfiles-clean.service와 systemd-tmpfiles는 둘 다 systemd 패키지의 것이고 내용도 그대로다. 둘째, 같은 서비스에서 설정은 그대로인데 실행 파일의 내용이 바뀐 경우로, 설정만 물으면 놓친다. 셋째, 패키지 밖의 drop-in lab.conf가 dash 패키지의 정상 파일 /bin/sh를 부르는 경우로, 실행 파일만 물으면 놓친다. 넷째, kubelet.service와 kubelet은 둘 다 패키지 밖이지만 kind 노드 이미지가 넣은 정상 파일이다. 다섯째, lab-clock.service와 lab-clock도 둘 다 패키지 밖이고 실습에서 사람이 넣었다. 넷째와 다섯째는 패키지 기록의 답이 같다.](../.gitbook/assets/ko-basics-07-systemd-autostart-file-origin-0.svg)
 
-- **정상 설정이 바뀐 프로그램을 부르는 경우**(2번): 유닛만 확인하면 이상이 없습니다.
+- **정상 설정이 바뀐 프로그램을 부르는 경우**(2번): 유닛만 확인하면 이상이 없습니다. 그림은 실행 파일만 바뀐 경우입니다.
 - **패키지 밖 설정이 정상 프로그램을 부르는 경우**(3번): 셸은 패키지의 정상 파일이고, 실제로 하는 일은 그 뒤에 적힌 명령이나 스크립트에 있습니다.
 
 3번의 실제 모습입니다.
@@ -310,7 +313,7 @@ dpkg-query: no path found matching pattern /usr/bin/kubelet
 | 노드 | kubelet 유닛과 실행 파일 | 근거 |
 |---|---|---|
 | kind v0.33.0 (Kubernetes v1.37.0) | 둘 다 패키지 밖 | 실습의 출력 |
-| EKS 1.35용 Amazon Linux 2023 AMI | 둘 다 패키지 밖 | [블로그의 실측](https://blog.atomai.click/unpackaged-autostart-services/#normal) (1대, 클러스터에 붙이지 않음) |
+| EKS 1.35용 Amazon Linux 2023 AMI | 둘 다 패키지 밖 | [블로그의 실측](https://blog.atomai.click/unpackaged-autostart-services/#normal) (1대, 클러스터에 붙이지 않음. 버전은 [실험 계획](https://blog.atomai.click/assets/data/unpackaged-autostart-services/plan.md)) |
 | kubeadm 안내대로 DEB, RPM을 설치한 노드 | 패키지 소속일 것으로 예상 | 공식 문서. 직접 확인하지 않음 |
 
 "패키지 밖이면 지운다"는 규칙을 앞의 두 노드에 적용하면 kubelet을 지우게 됩니다.

@@ -313,7 +313,7 @@ WantedBy=multi-user.target
 ```
 
 1. 프로세스의 이름은 `sleep`이지만 유닛은 `lab-clock.service`입니다. 스크립트가 마지막에 `exec sleep`으로 자신을 바꿨기 때문에 이름만으로는 알 수 없습니다.
-2. 이 유닛을 부르는 것은 `multi-user.target`입니다. 부팅할 때 켜지는 목표입니다.
+2. 이 유닛을 부르는 것은 `multi-user.target`이고, 그것을 부르는 것은 `graphical.target`입니다. 이 노드의 `default.target`이 `graphical.target`이어서 부팅할 때 둘 다 켜집니다.
 3. 유닛 파일을 읽으면 실제 실행 파일이 `/usr/local/bin/lab-clock`이라는 것을 알 수 있습니다.
 
 설정 파일과 실행 파일을 모두 찾았습니다. 단계 4에서 이 두 파일의 출처를 묻습니다.

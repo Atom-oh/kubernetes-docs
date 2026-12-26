@@ -214,6 +214,35 @@ dpkg는 기록된 경로의 글자를 찾습니다. 이 배포판의 `bash` 패�
 
 </details>
 
+10. 서버에서 `backup-x`라는 모르는 프로그램이 5분마다 실행됩니다. 도는 동안 PID로 물었습니다. 다음에 볼 곳은 어디일까요?
+
+   ```text
+   $ systemctl status 2417
+   ● cron.service - Regular background program processing daemon
+        CGroup: /system.slice/cron.service
+                ├─ 611 /usr/sbin/cron -f
+                ├─2415 /usr/sbin/CRON -f
+                └─2417 /opt/backup-x/run
+   $ dpkg -S /usr/lib/systemd/system/cron.service /usr/sbin/cron
+   cron: /usr/lib/systemd/system/cron.service
+   cron: /usr/sbin/cron
+   ```
+
+   - A) `systemctl list-timers`. 5분마다 실행되므로 타이머가 있을 것이다.
+   - B) 볼 곳이 없다. 유닛과 실행 파일이 모두 패키지의 것이므로 정상이다.
+   - C) `/etc/crontab`, `/etc/cron.d/`, 사용자별 crontab.
+   - D) `systemctl cat cron.service`의 `ExecStart`. `backup-x`가 거기 적혀 있다.
+
+<details>
+<summary>정답 보기</summary>
+
+**정답: C) `/etc/crontab`, `/etc/cron.d/`, 사용자별 crontab.**
+
+**설명:**
+systemd는 cron이라는 서비스까지만 압니다. 5분마다 `backup-x`를 실행하라는 줄은 cron이 읽는 파일에 있습니다. cron 자체가 패키지의 정상 프로그램이어도 그 파일에 누가 무엇을 적었는지는 따로 봐야 합니다. 찾은 줄과 `/opt/backup-x/run`의 출처도 각각 묻습니다.
+
+</details>
+
 ## 관련 문서
 
 - [systemd 자동 실행과 파일 출처의 원리](../../basics/07-systemd-autostart-file-origin.md)

@@ -28,9 +28,9 @@ STYLE = """<style>
   .guide{stroke:var(--soft);stroke-width:1.2;stroke-dasharray:3 5}
   .bar{fill:var(--accent)}
   .h{fill:var(--ink);font-size:16px;font-weight:700}
-  .t{fill:var(--ink);font-size:14px;font-weight:600} .s{fill:var(--soft);font-size:14px}
+  .t{fill:var(--ink);font-size:15px;font-weight:600} .s{fill:var(--soft);font-size:15px}
   .hot-t{fill:var(--accent);font-weight:700}
-  .m{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13.5px}
+  .m{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:14.8px}
 </style>"""
 
 COPY = {
@@ -47,10 +47,10 @@ COPY = {
         },
         "chain": {
             "title": "부팅에서 실행 파일까지 이어지는 길",
-            "desc": ("위에서 아래로 이어진다. PID 1인 systemd가 default.target을 켜고, 그 길에 있는 multi-user.target이 켜진다. "
+            "desc": ("위에서 아래로 이어진다. PID 1인 systemd가 부팅 목표의 별칭인 default.target을 켠다. multi-user.target은 직접 또는 graphical.target을 거쳐 켜진다. "
                      "multi-user.target.wants 폴더에는 lab-clock.service의 링크만 있다. 링크가 가리키는 유닛 파일을 읽고 ExecStart에 적힌 "
                      "/usr/local/bin/lab-clock을 실행한다. lab-manual.service는 유닛 파일이 있어도 링크가 없어 부팅할 때 닿지 않는다."),
-            "pid1": "커널이 처음 실행하는 프로그램", "default": "부팅할 때 켜는 목표", "multi": "서버가 흔히 쓰는 목표",
+            "pid1": "커널이 처음 실행하는 프로그램", "default": "부팅 목표를 가리키는 별칭", "multi": "직접 또는 graphical.target을 거쳐",
             "wants": "enable이 링크를 만드는 폴더", "link": "링크 있음", "nolink": "링크 없음",
             "unit": "유닛 파일", "exec": "실제로 도는 프로그램", "start": "ExecStart=", "never": ["부르는 쪽이", "없어 실행 안 됨"],
         },
@@ -91,11 +91,11 @@ COPY = {
         },
         "chain": {
             "title": "The path from boot to the executable",
-            "desc": ("The path runs from top to bottom. systemd, which is PID 1, activates default.target, and multi-user.target on the way is "
-                     "activated. The multi-user.target.wants directory has a link only for lab-clock.service. systemd reads the unit file the "
+            "desc": ("The path runs from top to bottom. systemd, which is PID 1, activates default.target, an alias for the boot goal. "
+                     "multi-user.target is activated directly or through graphical.target. The multi-user.target.wants directory has a link only for lab-clock.service. systemd reads the unit file the "
                      "link points to and runs /usr/local/bin/lab-clock from its ExecStart. lab-manual.service has a unit file but no link, so "
                      "boot does not reach it."),
-            "pid1": "first program the kernel runs", "default": "goal activated at boot", "multi": "goal most servers use",
+            "pid1": "first program the kernel runs", "default": "alias for the boot goal", "multi": "directly or via graphical.target",
             "wants": "where enable puts links", "link": "link", "nolink": "no link",
             "unit": "unit file", "exec": "the program that runs", "start": "ExecStart=", "never": ["nothing calls it,", "so it does not run"],
         },
