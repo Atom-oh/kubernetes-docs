@@ -289,6 +289,8 @@ cosign verify-attestation --type spdxjson   --certificate-identity 'https://gith
 
 Syft/Trivy 생성 명령은 대안입니다. SBOM은 도구가 발견한 구성요소 inventory이며 완전성이나 안전성을 보장하지 않습니다. `cosign attach sbom`은 deprecated이며 단순 첨부는 서명된 attestation과 다릅니다. Predicate 내용, subject digest, signer, 검증 시점과 policy를 함께 확인합니다.
 
+SBOM 도구가 읽는 패키지 기록이 이미지의 어디에 있고, 왜 빠질 수 있으며, 목록을 실행 중인 Pod와 어떻게 잇는지는 [컨테이너 이미지 속 패키지 목록의 원리](./19-image-package-records.md)를 참고하세요.
+
 ### SLSA provenance
 
 SLSA provenance는 build 입력·builder·artifact 사이의 관계를 기록합니다. 생성 action 하나를 호출했다고 SLSA Build Level3가 자동 충족되지는 않습니다. builder 격리·provenance 위조 저항·source policy 등 해당 수준의 요구사항을 별도로 평가합니다.

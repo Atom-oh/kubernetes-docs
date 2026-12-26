@@ -305,6 +305,7 @@
 - [cert-manager 퀴즈](./security/10-cert-manager-quiz.md)
 - [Kubescape 퀴즈](./security/11-kubescape-quiz.md)
 - [SPIFFE/SPIRE 퀴즈](./security/12-spiffe-spire-quiz.md)
+- [컨테이너 이미지 속 패키지 목록의 원리 퀴즈](./security/19-image-package-records-quiz.md)
 
 ### 서비스 메시
 

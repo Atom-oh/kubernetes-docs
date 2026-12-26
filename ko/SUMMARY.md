@@ -357,6 +357,7 @@
 * [GWLB·GENEVE 검사 경로와 장애 검증](security/16-gwlb-geneve-inspection.md)
 * [EKS 노드 IAM 권한을 IRSA와 Pod Identity로 이전하기](security/17-eks-workload-identity-migration.md)
 * [AWS Continuum: EKS 팀을 위한 검증 기반 노출 관리](security/18-aws-continuum.md)
+* [컨테이너 이미지 속 패키지 목록의 원리](security/19-image-package-records.md)
 
 ## GitOps
 
@@ -475,6 +476,7 @@
   * [설치된 커널과 실행 중인 커널 구분 실습](labs/kernel/06-installed-vs-running-kernel-lab.md)
   * [EKS 클러스터 생성 실습](labs/eks/01-eks-cluster-creation-lab.md)
   * [EKS 워크로드 IAM 이전 실습](labs/security/17-eks-workload-identity-migration-lab.md)
+  * [이미지 속 패키지 목록과 Pod 잇기 실습](labs/security/19-image-package-records-lab.md)
   * [Observability End-to-End 실습](lab-guides/labs/observability-end-to-end/README.md)
     * [실습 시리즈 소개](labs/observability/README.md)
     * [Part 1: 인프라 구성](labs/observability/01-infrastructure-setup-lab.md)
@@ -750,6 +752,7 @@
   * [GWLB·GENEVE 퀴즈](quizzes/security/16-gwlb-geneve-inspection-quiz.md)
   * [EKS 워크로드 IAM 이전 퀴즈](quizzes/security/17-eks-workload-identity-migration-quiz.md)
   * [AWS Continuum 퀴즈](quizzes/security/18-aws-continuum-quiz.md)
+  * [컨테이너 이미지 속 패키지 목록의 원리 퀴즈](quizzes/security/19-image-package-records-quiz.md)
 * Container Registry
   * [Docker Hub 퀴즈](quizzes/container-registry/01-docker-hub-quiz.md)
   * [Amazon ECR 퀴즈](quizzes/container-registry/02-amazon-ecr-quiz.md)

@@ -305,6 +305,7 @@ For exercises, check the guide’s versions, prerequisites and validation scope 
 - [cert-manager Quiz](./security/10-cert-manager-quiz.md)
 - [Kubescape Quiz](./security/11-kubescape-quiz.md)
 - [SPIFFE/SPIRE Quiz](./security/12-spiffe-spire-quiz.md)
+- [Principles of Package Lists in Container Images Quiz](./security/19-image-package-records-quiz.md)
 
 ### Service Mesh
 
