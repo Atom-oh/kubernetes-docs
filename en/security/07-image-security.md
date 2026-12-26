@@ -289,6 +289,8 @@ cosign verify-attestation --type spdxjson   --certificate-identity 'https://gith
 
 The Syft/Trivy generation commands are alternatives. An SBOM inventories what the tool detects; completeness and safety are not guaranteed. cosign attach sbom is deprecated, and a plain attachment differs from a signed attestation. Validate predicate content, subject digest, signer, verification time, and policy together.
 
+For where the package record that SBOM tools read lives in an image, why entries can be missing, and how to connect a list to running Pods, see [Principles of Package Lists in Container Images](./19-image-package-records.md).
+
 ### SLSA provenance
 
 Provenance records relationships among build inputs, builder, and artifact. Invoking a generation action does not automatically satisfy SLSA Build Level 3. Evaluate the relevant isolation, provenance-forgery resistance, and source-policy requirements separately.

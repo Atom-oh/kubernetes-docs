@@ -114,7 +114,7 @@ These Security Hub, Inspector and GuardDuty changes help decide which detection 
 
 NIST SP 800-61r3 connects detection, response and recovery to broader risk management. The following appliance/EKS procedure is this guide’s operational proposal. [S08]
 
-1. **Classify**: Establish affected product, branch, feature, exposure and investigation scope. Distinguish vulnerable assets from assets with compromise evidence.
+1. **Classify**: Establish affected product, branch, feature, exposure and investigation scope. Distinguish vulnerable assets from assets with compromise evidence. To find the Pods that contain a given package, [search by the digest in imageID](./19-image-package-records.md).
 2. **Preserve evidence**: Record UTC times, configuration revisions, administrator/VPN accounts, authentication/system/threat logs and cloud changes. Contain concurrently when delaying containment would increase harm; document the decision.
 3. **Contain**: Restrict affected management paths and workloads while identifying control-plane, DNS, logging and approved recovery dependencies.
 4. **Remove access**: Follow vendor procedures for unauthorized accounts, settings and filesystem changes. Rebuild from verified images and known-clean configuration when required; do not blindly restore suspect settings.

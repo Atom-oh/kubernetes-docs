@@ -221,6 +221,8 @@ Container images are stored and shared in registries. Major registries include:
 * **Tag**: Human-readable mutable reference; it can be reassigned unless registry immutability is enforced (e.g., `nginx:1.30.6`)
 * **Digest**: Content digest of an image manifest or multi-platform index (commonly SHA256); it references config/layer digests (e.g., `nginx@sha256:2834dc507516af02784808c5f48b7cbe38b8ed5d0f4837f16e78d00deb7e7767`)
 
+To find out which image a running Pod uses after a tag has moved, see [Principles of Package Lists in Container Images](../security/19-image-package-records.md).
+
 ## Dockerfile
 
 A Dockerfile is a text file containing instructions for building a container image. Filesystem-changing instructions can create layers; ENV, CMD and other metadata-only instructions do not add a filesystem diff.

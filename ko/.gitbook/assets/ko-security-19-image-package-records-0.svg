@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 690" width="680" height="690" role="img" aria-labelledby="title desc" font-family="system-ui,-apple-system,'Noto Sans KR','Apple SD Gothic Neo',sans-serif">
+<title id="title">이미지 레이어에서 Pod까지 이어지는 패키지 기록</title><desc id="desc">태그 app:1.0은 전에 이미지 A를 가리켰고 지금은 이미지 B를 가리킨다. 이미지 A의 위쪽 레이어에는 lab-tool과 그 패키지 기록이 있고 이미지 B에는 없다. SBOM 도구가 기록을 읽어 만든 목록은 A에는 lab-tool이 있고 B에는 없다. Pod old와 new는 모두 app:1.0으로 적혀 있지만 old의 imageID는 A, new의 imageID는 B다. 그래서 imageID로 찾으면 old에서만 lab-tool이 나온다.</desc>
+<style>
+  svg{--paper:#f7f1e3;--ink:#2b2724;--soft:#675f56;--accent:#ad3608;--wash:#efe5cf}
+  @media (prefers-color-scheme:dark){svg{--paper:#1e2240;--ink:#ece6d6;--soft:#a9afca;--accent:#ff8b5e;--wash:#272c52}}
+  .paper{fill:var(--paper)}
+  .card{fill:var(--wash);stroke:var(--ink);stroke-width:1.8;stroke-linejoin:round}
+  .chip{fill:var(--paper);stroke:var(--ink);stroke-width:1.5}
+  .chip.hit{stroke:var(--accent);stroke-width:2.6}
+  .line{fill:none;stroke:var(--ink);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .line.old{stroke:var(--soft);stroke-dasharray:3 7}
+  .h{fill:var(--ink);font-size:16px;font-weight:700}
+  .t{fill:var(--ink);font-size:14px;font-weight:600} .s{fill:var(--soft);font-size:13px}
+  .hit-t{fill:var(--accent);font-weight:700}
+  .m{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+</style>
+<rect class="paper" x="0" y="0" width="680" height="690" rx="0"/>
+<rect class="chip" x="260" y="18" width="160" height="34" rx="6"/>
+<text class="t" x="340" y="40" text-anchor="middle">태그 app:1.0</text>
+<path class="line old" d="M260 35H173V108"/>
+<text class="s" x="163" y="78" text-anchor="end">전에</text>
+<path class="line" d="M420 35H507V114M501 107L507 114L513 107"/>
+<text class="t" x="519" y="78">지금</text>
+<rect class="card" x="20" y="116" width="306" height="208" rx="8"/>
+<text class="h" x="34" y="142">이미지 A</text>
+<text class="t m hit-t" x="312" y="142" text-anchor="end">sha256:A…</text>
+<rect class="chip" x="32" y="156" width="282" height="34" rx="6"/>
+<text class="s" x="44" y="178">설정 (실행 명령, 환경 변수)</text>
+<rect class="chip hit" x="32" y="198" width="282" height="58" rx="6"/>
+<text class="t hit-t" x="44" y="221">레이어 2: lab-tool</text>
+<text class="s" x="44" y="243">dpkg 기록에 lab-tool 추가</text>
+<rect class="chip" x="32" y="264" width="282" height="46" rx="6"/>
+<text class="t" x="44" y="292">레이어 1: 기본 OS와 dpkg 기록</text>
+<path class="line" d="M173 324V376M167 369L173 376L179 369"/>
+<text class="s" x="185" y="356">SBOM 도구가 기록을 읽음</text>
+<rect class="card" x="20" y="376" width="306" height="84" rx="8"/>
+<text class="h" x="34" y="404">sha256:A…의 목록</text>
+<text class="t hit-t" x="34" y="434">lab-tool 1.0-1 있음</text>
+<path class="line" d="M173 460V536M167 529L173 536L179 529"/>
+<path class="line" d="M173 536V460M167 467L173 460L179 467"/>
+<text class="s" x="185" y="504">다이제스트가 같은 것끼리 연결</text>
+<rect class="card" x="20" y="536" width="306" height="118" rx="8"/>
+<text class="h" x="34" y="564">Pod old</text>
+<text class="t m" x="34" y="596">image:   app:1.0</text>
+<text class="t m hit-t" x="34" y="626">imageID: app@sha256:A…</text>
+<rect class="card" x="354" y="116" width="306" height="208" rx="8"/>
+<text class="h" x="368" y="142">이미지 B</text>
+<text class="t m" x="646" y="142" text-anchor="end">sha256:B…</text>
+<rect class="chip" x="366" y="156" width="282" height="34" rx="6"/>
+<text class="s" x="378" y="178">설정 (실행 명령, 환경 변수)</text>
+<rect class="chip" x="366" y="198" width="282" height="58" rx="6"/>
+<text class="t" x="378" y="221">레이어 2: 메모 파일</text>
+<text class="s" x="378" y="243">dpkg 기록은 그대로</text>
+<rect class="chip" x="366" y="264" width="282" height="46" rx="6"/>
+<text class="t" x="378" y="292">레이어 1: 기본 OS와 dpkg 기록</text>
+<path class="line" d="M507 324V376M501 369L507 376L513 369"/>
+<rect class="card" x="354" y="376" width="306" height="84" rx="8"/>
+<text class="h" x="368" y="404">sha256:B…의 목록</text>
+<text class="t" x="368" y="434">lab-tool 없음</text>
+<path class="line" d="M507 460V536M501 529L507 536L513 529"/>
+<path class="line" d="M507 536V460M501 467L507 460L513 467"/>
+<rect class="card" x="354" y="536" width="306" height="118" rx="8"/>
+<text class="h" x="368" y="564">Pod new</text>
+<text class="t m" x="368" y="596">image:   app:1.0</text>
+<text class="t m" x="368" y="626">imageID: app@sha256:B…</text>
+</svg>
