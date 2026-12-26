@@ -1,7 +1,7 @@
 # 실습 가이드
 
 
-> **마지막 업데이트**: 2026년 12월 25일
+> **마지막 업데이트**: 2026년 12월 26일
 
 이 섹션에서는 Kubernetes와 관련 기술을 직접 실습해볼 수 있는 가이드를 제공합니다. 각 실습은 단계별 지침과 검증 방법을 포함하고 있어, 이론으로 배운 내용을 실제 환경에서 확인할 수 있습니다.
 
@@ -28,10 +28,11 @@
 | 17 | [ConfigMap 볼륨 갱신과 파일 참조 실습](kernel/05-configmap-volume-file-reference-lab.md) | 중급 | Docker, kind, kubectl |
 | 18 | [SSH 키 교환과 호스트 키·사용자 키 실습](networking/beginner/05-ssh-access-key-principles-lab.md) | 초급 | Docker |
 | 19 | [설치된 커널과 실행 중인 커널 구분 실습](kernel/06-installed-vs-running-kernel-lab.md) | 초급 | Docker, kind, kubectl |
+| 20 | [systemd 자동 실행과 파일 출처 추적 실습](basics/07-systemd-autostart-file-origin-lab.md) | 초급 | Docker, kind, kubectl |
 
 ## 권장 학습 순서
 
-1. **기초 실습** (1→2→3→18): Linux와 컨테이너 기술 익히기. 18은 컨테이너 두 개로 SSH 연결을 관찰합니다
+1. **기초 실습** (1→2→3→18→20): Linux와 컨테이너 기술 익히기. 18은 컨테이너 두 개로 SSH 연결을 관찰하고, 20은 kind 노드 안에서 자동 실행되는 서비스와 파일의 출처를 추적합니다
 2. **핵심 실습** (4→19→7→17→5→6): Kubernetes 핵심 리소스 다루기. 19는 Pod와 노드가 함께 쓰는 커널을, 17은 7의 볼륨 갱신을 inode와 파일 디스크립터로 들여다봅니다
 3. **EKS 실습** (8): 실제 클라우드 환경에서 클러스터 운영
 4. **Observability 실습** (9→10→11→12→13→14→15): End-to-End 관측성 스택 구축 및 운영

@@ -24,6 +24,7 @@
 2. [Linux 운영 기술](./basics/02-linux-advanced.md) | [퀴즈](./quizzes/basics/02-linux-advanced-quiz.md) | [실습](./labs/basics/02-linux-advanced-lab.md)
 3. [컨테이너 기술](./basics/03-container-technology.md) | [퀴즈](./quizzes/basics/03-container-technology-quiz.md) | [실습](./labs/basics/03-container-technology-lab.md)
 4. [eBPF 기초와 실무 활용](./basics/05-ebpf-fundamentals.md) | [퀴즈](./quizzes/basics/05-ebpf-fundamentals-quiz.md)
+5. [systemd 자동 실행과 파일 출처의 원리](./basics/07-systemd-autostart-file-origin.md) | [퀴즈](./quizzes/basics/07-systemd-autostart-file-origin-quiz.md) | [실습](./labs/basics/07-systemd-autostart-file-origin-lab.md)
 
 ### Linux 커널
 1. [Linux 커널 개요](./kernel/README.md)

@@ -428,6 +428,8 @@ RestartSec=10
 WantedBy=multi-user.target
 ```
 
+부팅할 때 어떤 유닛이 왜 실행되는지, 유닛과 실행 파일을 어느 패키지가 넣었는지 추적하는 방법은 [systemd 자동 실행과 파일 출처의 원리](./07-systemd-autostart-file-origin.md)에서 설명합니다.
+
 ### systemd 리소스 제한
 
 위 linux-basics-demo.service를 실습 VM에 저장하고 daemon-reload한 경우에만 아래 속성을 설정합니다. 운영 kubelet/containerd에 이 학습용 제한을 적용하지 않습니다.

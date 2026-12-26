@@ -1,0 +1,233 @@
+# systemd 자동 실행과 파일 출처의 원리
+
+> **지원 버전**: Kubernetes v1.37, systemd 257 (Debian 13) 기준 예시\
+> **마지막 업데이트**: 2026년 12월 26일
+
+서버를 재부팅했더니 모르는 프로그램이 돌고 있습니다. 아무도 로그인하지 않았고, 아무도 실행하지 않았습니다. **누가 시작했을까요?**
+
+저절로 실행되는 프로그램에는 "무엇을 언제 실행하라"고 적힌 **설정 파일**이 어딘가에 있습니다. 그래서 질문은 둘로 나뉩니다. 어느 설정이 시작했나, 그리고 그 설정과 프로그램을 **누가 넣었나**입니다. 이 문서는 부팅부터 설정 파일까지 길을 따라가고, 파일의 출처를 패키지 기록에 묻는 방법과 그 기록이 답하지 못하는 것을 설명합니다.
+
+## 먼저 알아둘 것
+
+| 개념 | 이 문서에서 필요한 만큼 | 더 보기 |
+|---|---|---|
+| 서비스와 `systemctl` | systemd가 관리하는 백그라운드 프로그램과, systemd에 묻고 시키는 명령 | [Linux 기초](./01-linux-basics.md#systemd와-서비스-관리) |
+| 부팅 | 커널이 메모리에 올라온 뒤 systemd로 넘어가는 과정 | [설치된 커널과 실행 중인 커널의 원리](../kernel/06-installed-vs-running-kernel.md#_1-부팅할-때-커널을-메모리로-읽는다) |
+| 패키지 | 프로그램과 설정 파일을 묶은 설치 단위. Debian 계열은 `dpkg`, Amazon Linux 2023은 `rpm`이 기록을 관리 | |
+
+## 1. 모든 것은 PID 1에서 시작한다
+
+커널은 부팅을 마치면 프로그램 하나를 실행합니다. 이 첫 프로그램의 번호(PID)가 1이고, 요즘 서버용 배포판은 대부분 **systemd**입니다([systemd(1)](https://www.freedesktop.org/software/systemd/man/latest/systemd.html)). systemd는 정해진 폴더에서 **유닛**이라는 설정 파일을 읽고, 거기 적힌 프로그램을 실행합니다.
+
+```ini
+# /etc/systemd/system/lab-clock.service
+[Service]
+ExecStart=/usr/local/bin/lab-clock lab-clock    # 무엇을
+
+[Install]
+WantedBy=multi-user.target                      # 언제
+```
+
+자동 실행은 이렇게 **두 조각**입니다. 설정 파일(유닛)과, `ExecStart`가 가리키는 실행 파일입니다. 이 문서 내내 둘을 나눠 봅니다.
+
+## 2. 유닛을 읽는 폴더에는 순서가 있다
+
+systemd는 폴더 여러 곳에서 유닛을 찾습니다. 자주 보는 네 곳을 우선순위가 높은 것부터 적었습니다([systemd.unit(5)](https://www.freedesktop.org/software/systemd/man/latest/systemd.unit.html#Unit%20File%20Load%20Path)).
+
+| 폴더 | 누가 쓰는 자리인가 |
+|---|---|
+| `/etc/systemd/system` | 관리자 |
+| `/run/systemd/system` | 실행 중에 만들어진 것. 메모리에 있어 재부팅하면 사라짐 |
+| `/usr/local/lib/systemd/system` | 관리자가 직접 설치한 프로그램 |
+| `/usr/lib/systemd/system` | 배포판의 패키지 |
+
+전체 목록은 `systemctl show -p UnitPath --value`로 봅니다. 자리는 **관례**일 뿐입니다. root라면 누구든 `/usr/lib`에도 파일을 넣을 수 있으므로, 폴더만 보고 출처를 단정하면 안 됩니다.
+
+이 구조에서 원본을 건드리지 않고 동작을 바꾸는 방법이 두 가지 나옵니다.
+
+- **가리기**: `/etc`에 **같은 이름**의 유닛을 두면 그것만 읽고 `/usr/lib`의 것은 읽지 않습니다. 패키지를 업데이트해 원본이 좋아져도 반영되지 않습니다.
+- **덧붙이기(drop-in)**: `이름.service.d/` 폴더에 `.conf` 조각을 두면 원래 유닛을 읽은 **뒤에** 이어서 읽습니다. 설정을 더하거나 바꿀 수 있습니다.
+
+덧붙이기라고 해서 더하기만 하는 것은 아닙니다. kind 노드의 kubelet drop-in에는 이런 줄이 있습니다.
+
+```ini
+ExecStart=
+ExecStart=/usr/bin/kubelet $KUBELET_KUBECONFIG_ARGS $KUBELET_CONFIG_ARGS …
+```
+
+첫 줄의 빈 값이 앞에서 읽은 명령을 **지우고**, 둘째 줄이 새 명령을 넣습니다([systemd.service(5)](https://www.freedesktop.org/software/systemd/man/latest/systemd.service.html#ExecStart=)). 그래서 유닛 파일 하나만 열어 보면 실제로 무엇이 실행되는지 틀리게 읽을 수 있습니다. `systemctl cat <유닛>`은 원본과 drop-in을 경로와 함께 모두 보여 줍니다.
+
+## 3. enable은 링크를 만드는 일이다
+
+유닛 파일이 폴더에 있다고 부팅할 때 실행되지는 않습니다. **부르는 쪽**이 있어야 합니다.
+
+부팅할 때 systemd는 `default.target`이라는 목표를 켭니다. 목표가 필요로 하는 유닛을 켜고, 그 유닛이 필요로 하는 유닛도 켭니다([bootup(7)](https://www.freedesktop.org/software/systemd/man/latest/bootup.html)). 서버에서 흔한 길은 이렇습니다.
+
+```text
+systemd (PID 1) → default.target → multi-user.target → multi-user.target.wants/ 의 링크 → 내 서비스
+```
+
+`systemctl enable`은 유닛의 `[Install]` 부분을 읽어 `.wants/` 폴더에 링크를 만듭니다. 그게 전부이고 지금 실행하지는 않습니다. 반대로 `start`는 지금 실행할 뿐 링크를 만들지 않습니다.
+
+| 명령 | 지금 실행 | 다음 부팅에 실행 |
+|---|---|---|
+| `start` | 함 | 안 함 |
+| `enable` | 안 함 | 함 |
+| `enable --now` | 함 | 함 |
+
+`systemctl is-enabled`의 답도 이 링크를 기준으로 읽습니다. `disabled`는 켜는 링크가 없다는 뜻이고, `static`은 `[Install]`이 없어서 `enable`할 수 없는 유닛입니다. **둘 다 "실행되지 않는다"는 뜻이 아닙니다.** 타이머, 소켓, 다른 유닛이 부르면 실행됩니다. 패키지가 `/usr/lib` 아래에 `.wants/` 링크를 함께 넣기도 합니다. kind 노드의 `systemd-tmpfiles-clean.timer`가 `static`인데도 부팅 때 켜지는 이유입니다.
+
+## 4. 정해진 때에 실행하기: 타이머와 cron
+
+**타이머**는 "언제"만 따로 적은 유닛입니다. 때가 되면 같은 이름의 서비스를 부릅니다. `Unit=`으로 다른 이름을 지정할 수도 있습니다([systemd.timer(5)](https://www.freedesktop.org/software/systemd/man/latest/systemd.timer.html)). 그래서 타이머를 찾았다면 한 단계를 더 가야 합니다.
+
+```text
+이름.timer (언제) → 이름.service (무엇을) → 실행 파일
+```
+
+**cron**은 더 오래된 방법입니다. cron 프로그램이 자기 설정 파일을 읽고 때가 된 명령을 실행합니다. 읽는 곳은 `/etc/crontab`, `/etc/cron.d/`, 그리고 사용자별 파일을 모아 둔 폴더입니다(Debian은 `/var/spool/cron/crontabs/`, [cron(8)](https://manpages.debian.org/trixie/cron/cron.8.en.html)).
+
+둘을 나눠 봐야 하는 이유가 있습니다. systemd가 아는 것은 **cron이라는 서비스 하나**입니다. cron 안에 적힌 작업은 유닛이 아니어서 `systemctl` 목록에 나오지 않습니다. cron 서비스의 파일이 모두 패키지의 정상 파일이어도, `/etc/cron.d/`에 누가 무엇을 넣었는지는 따로 봐야 합니다.
+
+## 5. 사용자 유닛과 linger
+
+관리자가 아니어도 자동 실행을 만들 수 있습니다. 사용자는 자기 홈의 `~/.config/systemd/user/`에 유닛을 둘 수 있고, 그 사용자 몫의 systemd가 따로 떠서 이것을 읽습니다([user@.service(5)](https://www.freedesktop.org/software/systemd/man/latest/user@.service.html)).
+
+보통은 그 사용자가 **로그인하면** 시작하고 마지막 로그인이 끝나면 멈춥니다. **linger**를 켜면 달라집니다. 부팅할 때 그 사용자의 systemd가 뜨고 로그아웃한 뒤에도 남습니다([loginctl(1)](https://www.freedesktop.org/software/systemd/man/latest/loginctl.html)).
+
+| | 부팅한 뒤 로그인 전 | 로그인 중 | 로그아웃 뒤 |
+|---|---|---|---|
+| linger 끔 | 실행 안 함 | 실행 | 멈춤 |
+| linger 켬 | 실행 | 실행 | 계속 실행 |
+
+[블로그의 실측](https://blog.atomai.click/unpackaged-autostart-services/#survive)에서도 서버 5대(Amazon Linux 2023.12.20261219, systemd 252, 2026년 12월 26일)를 재부팅하자 linger를 켠 사용자의 서비스는 로그인 없이 실행됐고, 끈 사용자의 서비스는 로그인한 뒤에 실행됐습니다.
+
+`systemctl`은 따로 말하지 않으면 **시스템 유닛만** 답합니다. root로 실행해도 다른 사용자의 유닛은 목록에 없습니다. 홈 폴더의 유닛 파일과 `/var/lib/systemd/linger`(linger를 켠 사용자 이름)를 직접 봐야 합니다.
+
+## 6. 패키지 기록이 아는 것과 모르는 것
+
+길을 따라가 파일을 찾았다면 이제 출처를 묻습니다. 패키지를 설치하면 **어떤 경로에 파일을 넣었는지**와 **내용의 지문(해시)**이 기록에 남습니다. 그래서 두 가지를 물을 수 있습니다.
+
+| 질문 | Debian 계열 | rpm 계열 |
+|---|---|---|
+| 이 파일은 어느 패키지 것인가 | `dpkg -S <경로>` | `rpm -qf <경로>` |
+| 패키지의 파일이 기록과 같은가 | `dpkg -V <패키지>` | `rpm -V <패키지>` |
+
+두 명령은 서로 다른 것을 모릅니다.
+
+- 첫째 질문은 **내용을 보지 않습니다.** 누가 고쳤어도 "그 패키지 것"이라고 답합니다.
+- 둘째 질문은 **기록에 있는 파일만** 검사합니다. 나중에 추가된 파일은 기록에 없으므로 출력에도 없습니다.
+
+| 파일에 일어난 일 | 소속 묻기 (`-S`, `-qf`) | 내용 검사 (`-V`) |
+|---|---|---|
+| 그대로 | 패키지 이름 | 조용함 |
+| 패키지 파일을 **고침** | 패키지 이름 (이상해 보이지 않음) | **알려 줌** |
+| 새 파일을 **추가함** | **소속 없음** | 조용함 (이상해 보이지 않음) |
+
+둘을 함께 물어야 빈틈이 메워집니다. `-V`가 조용하다는 것은 "추가된 자동 실행이 없다"는 뜻이 아닙니다. 블로그의 실험(위와 같은 서버 5대, 자동 실행 항목 12가지를 심음)에서 `rpm -Va`는 패키지 파일을 고친 2가지만 알려 주고 추가한 10가지는 알려 주지 않았습니다([방법별 결과](https://blog.atomai.click/unpackaged-autostart-services/#results)).
+
+### dpkg와 rpm의 차이
+
+[실습](../labs/basics/07-systemd-autostart-file-origin-lab.md)에서 확인한 차이입니다(dpkg 1.22.22, rpm 4.16).
+
+| | dpkg | rpm |
+|---|---|---|
+| 견주는 것 | 지금은 내용의 md5 지문뿐([dpkg(1)](https://manpages.debian.org/trixie/dpkg/dpkg.1.en.html)) | 크기, 지문, 권한, 소유자, 수정 시각 등([rpm(8)](https://rpm.org/docs/4.20.x/man/rpm.8.html)) |
+| 권한만 바뀐 파일 | 알려 주지 않음 | `M`으로 알려 줌 |
+| 다른 점이 있을 때의 종료 코드 | 0 | 1 |
+| 링크를 거친 경로(`/bin/bash`) | 찾지 못함. `realpath`로 푼 경로로 물어야 함 | 찾음 |
+
+### 기록 자체의 한계
+
+- **기록은 사람을 모릅니다.** 어느 패키지가 넣었는지까지만 답합니다. 패키지를 거치지 않은 파일은 "없음"이 끝입니다.
+- **패키지 소속이라고 안전이 증명되지는 않습니다.** 패키지 자체가 믿을 만한 곳에서 왔는지는 다른 질문입니다.
+- **root는 기록도 고칠 수 있습니다.** dpkg의 지문은 `/var/lib/dpkg/info/`의 텍스트 파일입니다. dpkg 문서도 이 검사를 보안 검증으로 여기지 말라고 적습니다. 서버를 빼앗겼다고 의심될 때는 [그 서버의 답을 믿지 않는 방법](https://blog.atomai.click/unpackaged-autostart-services/#found)이 필요합니다.
+
+## 7. 설정 파일과 실행 파일을 따로 묻는 이유
+
+두 조각의 출처는 서로 다를 수 있습니다. 한쪽만 물으면 다른 쪽을 놓칩니다.
+
+![자동 실행의 두 조각과 각각의 출처. 왼쪽은 설정 파일, 오른쪽은 그 설정이 실행하는 파일이다. 첫째, systemd-tmpfiles-clean.service와 systemd-tmpfiles는 둘 다 systemd 패키지의 것이고 내용도 그대로다. 둘째, 같은 서비스에서 설정은 그대로인데 실행 파일의 내용이 바뀐 경우로, 설정만 물으면 놓친다. 셋째, 패키지 밖의 drop-in lab.conf가 dash 패키지의 정상 파일 /bin/sh를 부르는 경우로, 실행 파일만 물으면 놓친다. 넷째, kubelet.service와 kubelet은 둘 다 패키지 밖이지만 kind 노드 이미지가 넣은 정상 파일이다. 다섯째, lab-clock.service와 lab-clock도 둘 다 패키지 밖이고 실습에서 사람이 넣었다. 넷째와 다섯째는 패키지 기록의 답이 같다.](../.gitbook/assets/ko-basics-07-systemd-autostart-file-origin-0.svg)
+
+- **정상 설정이 바뀐 프로그램을 부르는 경우**(둘째 줄): 유닛만 확인하면 이상이 없습니다.
+- **패키지 밖 설정이 정상 프로그램을 부르는 경우**(셋째 줄): `/bin/sh`나 `bash`는 패키지의 정상 파일입니다. 실제로 하는 일은 그 뒤에 적힌 명령이나 스크립트에 있습니다. `ExecStart`의 첫 단어에서 멈추지 말고 **넘겨받는 파일**까지 물어야 합니다.
+
+### 패키지 밖은 악성이라는 뜻이 아니다
+
+그림의 넷째와 다섯째 줄은 답이 같습니다. 패키지 기록은 정상인 kubelet과 누군가 방금 넣은 파일을 **구분하지 못합니다.** "패키지 밖"은 판결이 아니라 질문 목록입니다. 정상적으로 패키지 밖에 있는 것은 흔합니다.
+
+- 노드 이미지(AMI)를 만들 때 직접 복사한 프로그램
+- cloud-init이나 user data가 첫 부팅 때 만든 서비스
+- 배포 도구나 관리자가 `/usr/local`에 설치한 프로그램
+- systemd가 부팅할 때마다 만드는 `/run/systemd/generator`의 유닛
+
+그래서 다음 질문은 "지워도 되나"가 아니라 **"이미지, user data, 배포 기록 중 어디에 이것을 넣었다고 적혀 있나"**입니다. 같은 이미지로 새로 켠 서버와 견주면 빠르게 좁힐 수 있습니다. 어디에서도 설명을 찾지 못했을 때 할 일은 [블로그의 대응 순서](https://blog.atomai.click/unpackaged-autostart-services/#found)를 따르세요.
+
+## 8. Kubernetes 노드에서
+
+### kubelet도 systemd 서비스다
+
+노드가 켜지면 systemd가 containerd와 kubelet을 시작하고, kubelet이 Pod를 시작합니다. kubelet은 늘 돌아야 하는 프로그램이라 누군가 관리해야 하고, DEB나 RPM으로 설치하면 [systemd가 관리하도록 설정됩니다](https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/kubelet-integration/#the-kubelet-drop-in-file-for-systemd). 그래서 노드에서 kubelet의 설정을 찾는 방법은 다른 서비스와 같습니다.
+
+패키지 소속인지는 **노드를 만든 방법에 따라 다릅니다.**
+
+| 노드 | kubelet 유닛과 실행 파일 | 근거 |
+|---|---|---|
+| kind v0.33.0 (Kubernetes v1.37.0) | 둘 다 패키지 밖 | 실습의 출력 |
+| EKS 1.35용 Amazon Linux 2023 AMI | 둘 다 패키지 밖 | [블로그의 실측](https://blog.atomai.click/unpackaged-autostart-services/#normal) (1대, 클러스터에 붙이지 않음) |
+| kubeadm 안내대로 DEB, RPM을 설치한 노드 | 패키지 소속일 것으로 예상 | 공식 문서. 직접 확인하지 않음 |
+
+"패키지 밖이면 지운다"는 규칙을 앞의 두 노드에 적용하면 kubelet을 지우게 됩니다.
+
+Bottlerocket은 구조가 다릅니다. 루트 파일 시스템이 읽기 전용이고 `/etc`가 메모리에 있어([보안 기능](https://github.com/bottlerocket-os/bottlerocket/blob/develop/SECURITY_FEATURES.md)), 이 문서의 폴더와 패키지 명령을 그대로 쓸 수 없습니다. 확인하는 방법은 [블로그의 점검 방법](https://blog.atomai.click/unpackaged-autostart-services/#check)에 있습니다.
+
+### 컨테이너 안에는 보통 systemd가 없다
+
+컨테이너를 시작하면 이미지에 적힌 프로그램이 곧바로 PID 1이 됩니다. 앱 이미지에는 대개 systemd가 없고, 있어도 PID 1로 실행하지 않으면 유닛을 읽지 않습니다. 그래서 이미지 안에 `.service` 파일이 있어도 저절로 실행되지 않습니다. kind 노드처럼 일부러 systemd를 PID 1로 띄운 이미지는 예외입니다.
+
+반대 방향의 함정도 있습니다. 컨테이너 안에서 `systemctl`이나 `dpkg`로 조사하면 노드가 아니라 **그 컨테이너**를 조사하게 됩니다. 노드의 자동 실행은 노드에서 봐야 합니다.
+
+### 노드를 바꿔도 DaemonSet이 다시 뜨는 이유
+
+Pod를 시작하게 한 설정은 노드의 디스크가 아니라 **클러스터의 API 서버**에 있습니다. DaemonSet은 노드가 클러스터에 들어오면 그 노드에도 [Pod를 하나 만듭니다](https://kubernetes.io/docs/concepts/workloads/controllers/daemonset/). 그래서 노드를 새것으로 바꿔도 다시 뜹니다. 자동 실행 설정이 **어디에 저장되어 있는지**가 교체 뒤의 결과를 정합니다.
+
+| 설정이 있는 곳 | 노드 재부팅 | 새 노드로 교체 |
+|---|---|---|
+| 노드의 디스크 (`/etc`의 유닛, cron) | 다시 실행 | 사라짐 |
+| 노드 이미지(AMI), user data | 다시 실행 | 다시 생김 |
+| 클러스터 (DaemonSet, Deployment) | 다시 뜸 | DaemonSet은 새 노드에도 뜸 |
+
+앞의 두 줄은 디스크에 쓸 수 있는 일반 Linux 노드의 경우이고, [블로그에서 Amazon Linux 2023으로 쟀습니다](https://blog.atomai.click/unpackaged-autostart-services/#survive). 마지막 줄의 교체는 실습에서 확인합니다. 노드에서 모르는 컨테이너를 찾았는데 systemd에서 부르는 설정을 찾을 수 없다면 `kubectl get daemonsets -A`부터 보세요.
+
+실행 중인 프로세스의 **행동**을 감시하는 일은 다른 도구의 몫입니다. [런타임 보안](../security/08-runtime-security.md)에서 다룹니다. 여기서 본 "무엇이 저절로 실행되도록 설정되어 있나"라는 목록은 그 감시와 별개로 필요합니다.
+
+## 순서로 정리하기
+
+모르는 프로그램 하나를 끝까지 따라가는 순서입니다.
+
+| 순서 | 질문 | 보는 곳 |
+|---|---|---|
+| 1 | 어느 유닛이 시작했나 | `systemctl status <PID>` |
+| 2 | 그 유닛은 무엇이 부르나 | `systemctl list-dependencies --reverse <유닛>`, `systemctl list-timers --all` |
+| 3 | 실제로 읽은 설정은 어느 파일인가 | `systemctl cat <유닛>`. 유닛 파일과 drop-in 모두 |
+| 4 | 실제로 실행되는 파일은 무엇인가 | `Exec…` 줄 전부. 셸을 부르면 넘겨받는 스크립트까지 |
+| 5 | 3과 4의 파일을 누가 넣었고 그대로인가 | 파일마다 소속(`-S`, `-qf`)과 내용(`-V`) |
+| 6 | 패키지 밖이면 어디서 왔나 | 이미지, user data, 배포 기록, 담당자 |
+
+1번에서 서비스가 아니라 `cron`이 나오면 cron의 설정으로, `user@….service` 아래면 그 사용자의 홈 폴더로, 컨테이너면 클러스터의 설정으로 갈라집니다.
+
+## 확인 질문
+
+서버의 자동 실행을 점검하려고 `rpm -Va`를 실행했습니다. 유닛 파일이나 서비스 프로그램에 관한 줄은 하나도 없습니다. "모르는 자동 실행은 없다"고 보고해도 될까요?
+
+<details>
+<summary>정답 보기</summary>
+
+안 됩니다. `rpm -Va`는 패키지가 넣은 파일이 기록과 같은지만 검사합니다. 새로 추가한 유닛과 스크립트는 기록에 없어 출력에도 없습니다. 자동 실행 폴더의 파일과 그 파일이 부르는 실행 파일마다 `rpm -qf`로 소속을 함께 물어야 합니다. 소속이 없는 파일이 나와도 그것만으로 악성은 아니므로 누가 넣었는지 확인합니다.
+
+</details>
+
+## 직접 해 보기
+
+- [systemd 자동 실행과 파일 출처 추적 실습](../labs/basics/07-systemd-autostart-file-origin-lab.md): kind 노드 안에서 서비스를 추가하고, 다시 시작하고, 고친 파일과 추가한 파일의 검사 결과를 비교합니다.
+- [퀴즈로 출력 해석하기](../quizzes/basics/07-systemd-autostart-file-origin-quiz.md)

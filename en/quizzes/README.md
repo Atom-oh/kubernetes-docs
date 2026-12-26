@@ -52,6 +52,7 @@ For exercises, check the guide’s versions, prerequisites and validation scope 
 - [Container Technology Quiz](./basics/03-container-technology-quiz.md)
 - [Kubernetes Introduction Quiz](./basics/04-kubernetes-introduction-quiz.md)
 - [eBPF Fundamentals Quiz](./basics/05-ebpf-fundamentals-quiz.md)
+- [Principles of systemd Autostart and File Origin Quiz](./basics/07-systemd-autostart-file-origin-quiz.md)
 - [Network Fundamentals Part 1 Quiz: Layer Model, Link and Routing](./basics/06-network-fundamentals-part1-quiz.md)
 - [Network Fundamentals Part 2 Quiz: Transport and TLS](./basics/06-network-fundamentals-part2-quiz.md)
 - [Network Fundamentals Part 3 Quiz: Application Protocols](./basics/06-network-fundamentals-part3-quiz.md)

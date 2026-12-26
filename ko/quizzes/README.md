@@ -52,6 +52,7 @@
 - [컨테이너 기술 퀴즈](./basics/03-container-technology-quiz.md)
 - [Kubernetes 소개 퀴즈](./basics/04-kubernetes-introduction-quiz.md)
 - [eBPF 기초 퀴즈](./basics/05-ebpf-fundamentals-quiz.md)
+- [systemd 자동 실행과 파일 출처의 원리 퀴즈](./basics/07-systemd-autostart-file-origin-quiz.md)
 - [네트워크 기초 Part 1 퀴즈: 계층 모델과 링크·라우팅](./basics/06-network-fundamentals-part1-quiz.md)
 - [네트워크 기초 Part 2 퀴즈: 전송 계층과 TLS](./basics/06-network-fundamentals-part2-quiz.md)
 - [네트워크 기초 Part 3 퀴즈: 애플리케이션 프로토콜](./basics/06-network-fundamentals-part3-quiz.md)

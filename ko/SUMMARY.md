@@ -16,6 +16,7 @@
 * [Linux 운영 기술](basics/02-linux-advanced.md)
 * [컨테이너 기술](basics/03-container-technology.md)
 * [eBPF 기초와 실무 활용](basics/05-ebpf-fundamentals.md)
+* [systemd 자동 실행과 파일 출처의 원리](basics/07-systemd-autostart-file-origin.md)
 
 ## Linux 커널
 
@@ -463,6 +464,7 @@
   * [Linux 기초 실습](labs/basics/01-linux-basics-lab.md)
   * [Linux 실무 기술 실습](labs/basics/02-linux-advanced-lab.md)
   * [컨테이너 기술 실습](labs/basics/03-container-technology-lab.md)
+  * [systemd 자동 실행과 파일 출처 추적 실습](labs/basics/07-systemd-autostart-file-origin-lab.md)
   * [SSH 키 교환과 호스트 키·사용자 키 실습](labs/networking/beginner/05-ssh-access-key-principles-lab.md)
   * [파드와 워크로드 실습](labs/core/02-pods-and-workloads-lab.md)
   * [서비스와 네트워킹 실습](labs/core/03-services-networking-lab.md)
@@ -492,6 +494,7 @@
   * [컨테이너 기술 퀴즈](quizzes/basics/03-container-technology-quiz.md)
   * [Kubernetes 소개 퀴즈](quizzes/basics/04-kubernetes-introduction-quiz.md)
   * [eBPF 기초와 실무 활용 퀴즈](quizzes/basics/05-ebpf-fundamentals-quiz.md)
+  * [systemd 자동 실행과 파일 출처의 원리 퀴즈](quizzes/basics/07-systemd-autostart-file-origin-quiz.md)
   * Linux 커널
     * [cat으로 파일을 읽을 때 커널이 하는 일 퀴즈](quizzes/kernel/00-cat-system-calls-quiz.md)
     * [컨테이너를 지탱하는 커널 기능 퀴즈](quizzes/kernel/01-container-primitives-quiz.md)

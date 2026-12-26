@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 728" width="720" height="728" role="img" aria-labelledby="title desc" font-family="system-ui,-apple-system,'Noto Sans KR','Apple SD Gothic Neo',sans-serif">
+<title id="title">자동 실행의 두 조각과 각각의 출처</title><desc id="desc">왼쪽은 설정 파일, 오른쪽은 그 설정이 실행하는 파일이다. 다섯 가지 경우를 보인다. 둘 다 패키지 소속이고 그대로인 경우, 실행 파일의 내용만 바뀐 경우, 패키지 밖의 설정이 패키지의 셸을 부르는 경우, 둘 다 패키지 밖이지만 노드 이미지가 넣은 kubelet, 둘 다 패키지 밖이고 사람이 넣은 lab-clock. 마지막 두 경우는 패키지 기록의 답이 같다.</desc>
+<style>
+  svg{--paper:#f7f1e3;--ink:#2b2724;--soft:#675f56;--accent:#ad3608;--wash:#efe5cf}
+  @media (prefers-color-scheme:dark){svg{--paper:#1e2240;--ink:#ece6d6;--soft:#a9afca;--accent:#ff8b5e;--wash:#272c52}}
+  .paper{fill:var(--paper)}
+  .card{fill:var(--wash);stroke:var(--ink);stroke-width:1.8}
+  .card.none{fill:var(--paper);stroke-dasharray:7 5}
+  .card.changed{stroke:var(--accent);stroke-width:2.8}
+  .arrow{fill:none;stroke:var(--ink);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .h{fill:var(--ink);font-size:17px;font-weight:700}
+  .t{fill:var(--ink);font-size:14px;font-weight:600} .s{fill:var(--soft);font-size:14px}
+  .changed-t{fill:var(--accent);font-weight:700}
+  .m{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+</style>
+<rect class="paper" width="720" height="728"/>
+<text class="h" x="24" y="32">설정 파일</text><text class="s" x="24" y="54">무엇을 언제 실행하나</text>
+<text class="h" x="416" y="32">실행 파일</text><text class="s" x="416" y="54">실제로 도는 것</text>
+<rect class="card same" x="24" y="84" width="280" height="62" rx="8"/><text class="t m" x="38" y="110">systemd-tmpfiles-clean.service</text><text class="s" x="38" y="132">systemd 패키지, 그대로</text>
+<path class="arrow" d="M316 115.0H404M395 109.0L404 115.0L395 121.0"/>
+<text class="s m" x="360.0" y="103.0" text-anchor="middle">Exec…</text>
+<rect class="card same" x="416" y="84" width="280" height="62" rx="8"/><text class="t m" x="430" y="110">systemd-tmpfiles</text><text class="s" x="430" y="132">systemd 패키지, 그대로</text>
+<text class="s" x="24" y="170">1. 둘 다 패키지가 넣은 그대로</text>
+<rect class="card same" x="24" y="206" width="280" height="62" rx="8"/><text class="t m" x="38" y="232">systemd-tmpfiles-clean.service</text><text class="s" x="38" y="254">systemd 패키지, 그대로</text>
+<path class="arrow" d="M316 237.0H404M395 231.0L404 237.0L395 243.0"/>
+<text class="s m" x="360.0" y="225.0" text-anchor="middle">Exec…</text>
+<rect class="card changed" x="416" y="206" width="280" height="62" rx="8"/><text class="t m" x="430" y="232">systemd-tmpfiles</text><text class="s changed-t" x="430" y="254">systemd 패키지, 내용이 바뀜</text>
+<text class="s" x="24" y="292">2. 설정만 물으면 놓친다</text>
+<rect class="card none" x="24" y="328" width="280" height="62" rx="8"/><text class="t m" x="38" y="354">….service.d/lab.conf</text><text class="s" x="38" y="376">패키지 밖</text>
+<path class="arrow" d="M316 359.0H404M395 353.0L404 359.0L395 365.0"/>
+<text class="s m" x="360.0" y="347.0" text-anchor="middle">Exec…</text>
+<rect class="card same" x="416" y="328" width="280" height="62" rx="8"/><text class="t m" x="430" y="354">/bin/sh</text><text class="s" x="430" y="376">dash 패키지, 그대로</text>
+<text class="s" x="24" y="414">3. 실행 파일만 물으면 놓친다</text>
+<rect class="card none" x="24" y="450" width="280" height="62" rx="8"/><text class="t m" x="38" y="476">kubelet.service</text><text class="s" x="38" y="498">패키지 밖</text>
+<path class="arrow" d="M316 481.0H404M395 475.0L404 481.0L395 487.0"/>
+<text class="s m" x="360.0" y="469.0" text-anchor="middle">Exec…</text>
+<rect class="card none" x="416" y="450" width="280" height="62" rx="8"/><text class="t m" x="430" y="476">/usr/bin/kubelet</text><text class="s" x="430" y="498">패키지 밖</text>
+<text class="s" x="24" y="536">4. 정상: kind 노드 이미지가 넣음</text>
+<rect class="card none" x="24" y="572" width="280" height="62" rx="8"/><text class="t m" x="38" y="598">lab-clock.service</text><text class="s" x="38" y="620">패키지 밖</text>
+<path class="arrow" d="M316 603.0H404M395 597.0L404 603.0L395 609.0"/>
+<text class="s m" x="360.0" y="591.0" text-anchor="middle">Exec…</text>
+<rect class="card none" x="416" y="572" width="280" height="62" rx="8"/><text class="t m" x="430" y="598">/usr/local/bin/lab-clock</text><text class="s" x="430" y="620">패키지 밖</text>
+<text class="s" x="24" y="658">5. 실습에서 사람이 넣음. 바로 위와 답이 같아 기록만으로는 구분할 수 없다</text>
+</svg>

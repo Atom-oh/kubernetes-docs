@@ -16,6 +16,7 @@
 * [Linux Operations Skills](basics/02-linux-advanced.md)
 * [Container Technology](basics/03-container-technology.md)
 * [eBPF Fundamentals and Practical Applications](basics/05-ebpf-fundamentals.md)
+* [Principles of systemd Autostart and File Origin](basics/07-systemd-autostart-file-origin.md)
 
 ## Linux Kernel
 
@@ -463,6 +464,7 @@
   * [Linux Basics Lab](labs/basics/01-linux-basics-lab.md)
   * [Linux Operations Skills Lab](labs/basics/02-linux-advanced-lab.md)
   * [Container Technology Lab](labs/basics/03-container-technology-lab.md)
+  * [systemd Autostart and File Origin Lab](labs/basics/07-systemd-autostart-file-origin-lab.md)
   * [SSH Key Exchange, Host Key and User Key Lab](labs/networking/beginner/05-ssh-access-key-principles-lab.md)
   * [Pods and Workloads Lab](labs/core/02-pods-and-workloads-lab.md)
   * [Services and Networking Lab](labs/core/03-services-networking-lab.md)
@@ -492,6 +494,7 @@
   * [Container Technology Quiz](quizzes/basics/03-container-technology-quiz.md)
   * [Introduction to Kubernetes Quiz](quizzes/basics/04-kubernetes-introduction-quiz.md)
   * [eBPF Fundamentals and Practical Applications Quiz](quizzes/basics/05-ebpf-fundamentals-quiz.md)
+  * [Principles of systemd Autostart and File Origin Quiz](quizzes/basics/07-systemd-autostart-file-origin-quiz.md)
   * Linux Kernel
     * [What the Kernel Does When cat Reads a File Quiz](quizzes/kernel/00-cat-system-calls-quiz.md)
     * [Kernel Features Behind Containers Quiz](quizzes/kernel/01-container-primitives-quiz.md)

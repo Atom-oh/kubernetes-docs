@@ -428,6 +428,8 @@ RestartSec=10
 WantedBy=multi-user.target
 ```
 
+[Principles of systemd Autostart and File Origin](./07-systemd-autostart-file-origin.md) explains which units run at boot and why, and how to trace which package put a unit and its executable there.
+
 ### systemd Resource Limits
 
 The commands below assume the training unit above was saved and daemon-reload was completed in the lab VM. Do not apply these teaching limits to production kubelet/containerd.
