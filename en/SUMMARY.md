@@ -356,6 +356,7 @@
 * [GWLB and GENEVE Paths and Failure Validation](security/16-gwlb-geneve-inspection.md)
 * [Migrate EKS node IAM permissions to IRSA and Pod Identity](security/17-eks-workload-identity-migration.md)
 * [AWS Continuum: Validated Exposure Management for EKS Teams](security/18-aws-continuum.md)
+* [Principles of Package Lists in Container Images](security/19-image-package-records.md)
 
 ## GitOps
 
@@ -473,6 +474,7 @@
   * [Installed vs. Running Kernel Lab](labs/kernel/06-installed-vs-running-kernel-lab.md)
   * [EKS Cluster Creation Lab](labs/eks/01-eks-cluster-creation-lab.md)
   * [EKS Workload IAM Migration Lab](labs/security/17-eks-workload-identity-migration-lab.md)
+  * [Image Package Lists and Pods Lab](labs/security/19-image-package-records-lab.md)
   * [Observability End-to-End Labs](lab-guides/labs/observability-end-to-end/README.md)
     * [Lab Series Introduction](labs/observability/README.md)
     * [Part 1: Infrastructure Setup](labs/observability/01-infrastructure-setup-lab.md)
@@ -747,6 +749,7 @@
   * [GWLB and GENEVE Quiz](quizzes/security/16-gwlb-geneve-inspection-quiz.md)
   * [EKS workload IAM migration quiz](quizzes/security/17-eks-workload-identity-migration-quiz.md)
   * [AWS Continuum Quiz](quizzes/security/18-aws-continuum-quiz.md)
+  * [Principles of Package Lists in Container Images Quiz](quizzes/security/19-image-package-records-quiz.md)
 * Container Registry
   * [Docker Hub Quiz](quizzes/container-registry/01-docker-hub-quiz.md)
   * [Amazon ECR Quiz](quizzes/container-registry/02-amazon-ecr-quiz.md)

@@ -227,6 +227,8 @@ Kubernetes 1.26 이상은 CRI v1을 요구합니다. 지원 중인 containerd/CR
 * **태그**: 사람이 읽을 수 있는 참조이며 레지스트리 불변성 정책이 없다면 다른 이미지로 재지정 가능 (예: `nginx:1.30.6`)
 * **다이제스트**: 이미지 manifest 또는 다중 플랫폼 index의 콘텐츠 다이제스트(보통 SHA256)이며 config/layer 다이제스트를 참조 (예: `nginx@sha256:2834dc507516af02784808c5f48b7cbe38b8ed5d0f4837f16e78d00deb7e7767`)
 
+태그가 옮겨 간 뒤 실행 중인 Pod가 어느 이미지를 쓰는지 확인하는 방법은 [컨테이너 이미지 속 패키지 목록의 원리](../security/19-image-package-records.md)에서 다룹니다.
+
 ## Dockerfile
 
 Dockerfile은 컨테이너 이미지를 빌드하기 위한 지시사항을 포함하는 텍스트 파일입니다. 파일 시스템을 변경하는 지시문은 레이어를 만들 수 있지만 ENV/CMD 같은 메타데이터 지시문은 파일 시스템 diff를 추가하지 않습니다.
