@@ -22,8 +22,9 @@
 
 - [ ] 실행 중인 Docker와 buildx, [kind](https://kind.sigs.k8s.io/docs/user/quick-start/#installation) v0.33.0, kubectl v1.36 이상, `jq`, `curl`
 - [ ] bash. **새로 연 터미널 하나**에서 순서대로 실행합니다. 셸 변수와 함수를 이어서 쓰므로 중간에 터미널을 바꾸지 마세요. 새 터미널에는 전용 `KUBECONFIG`가 없어서 `kubectl`이 평소에 쓰는 클러스터로 명령을 보냅니다.
-- [ ] Docker Engine 29를 새로 설치하면 기본이 되는 containerd 이미지 저장소에서는 이 실습을 시험하지 않았습니다. `docker info`의 `driver-type`에 `io.containerd.snapshotter.v1`이 보이면 그 환경입니다.
 - [ ] 비어 있는 5050번 포트, 인터넷 연결, 디스크 여유 3GB
+
+Docker Engine 29를 새로 설치하면 기본이 되는 containerd 이미지 저장소에서는 이 실습을 시험하지 않았습니다. `docker info`의 `driver-type`에 `io.containerd.snapshotter.v1`이 보이면 그 환경입니다.
 
 **예상 출력의 값.** 직접 만든 이미지의 `sha256:` 값, 컨테이너 ID, 날짜는 여러분의 화면에서 다릅니다. **값 자체가 아니라 서로 같은지 다른지**를 보세요. 다이제스트로 고정해 받는 Alpine 이미지의 값은 같습니다. 다만 단계 5의 "Syft가 읽은" 값은 컴퓨터의 CPU에 따라 달라집니다.
 
@@ -370,7 +371,7 @@ copied   localhost:5050/copied@sha256:edb3687287908f307ef2852c66b71906b50dd2dede
 
 ## 단계 7: 목록과 Pod를 잇기
 
-지금까지의 조각을 모읍니다. 실행 중인 Pod의 imageID와 노드의 아키텍처를 모으고, 그 조합마다 한 번씩 검사해 답을 붙입니다. 단계 5의 Alpine처럼 imageID가 인덱스이면 아키텍처를 알려 줘야 노드가 실제로 쓰는 이미지를 읽습니다. 알려 주지 않으면 Syft를 실행한 컴퓨터의 CPU를 따릅니다. `answer` 함수는 이미지를 읽지 못했거나 패키지 기록이 없으면 "없음"이 아니라 `unknown`으로 답합니다.
+지금까지의 조각을 모읍니다. 끝나지 않은 Pod의 imageID와 노드의 아키텍처를 모으고, 그 조합마다 한 번씩 검사해 답을 붙입니다. 단계 5의 Alpine처럼 imageID가 인덱스이면 아키텍처를 알려 줘야 노드가 실제로 쓰는 이미지를 읽습니다. 알려 주지 않으면 Syft를 실행한 컴퓨터의 CPU를 따릅니다. `answer` 함수는 이미지를 읽지 못했거나 패키지 기록이 없으면 "없음"이 아니라 `unknown`으로 답합니다.
 
 ```bash
 # answer <image> <arch>: "found", "not listed", or "unknown" with the reason.
@@ -382,30 +383,30 @@ answer() {
          else "unknown: no package record" end' <<< "$sbom"
 }
 
-# One line per container: Pod, container, node architecture, imageID.
+# One line per container: namespace/Pod, container, node architecture, imageID.
 kubectl get nodes,pods -o json | jq -r '
   (.items | map(select(.kind == "Node") | {(.metadata.name): .status.nodeInfo.architecture}) | add) as $arch
-  | .items[] | select(.kind == "Pod" and .status.phase == "Running")
-  | .metadata.name as $pod | $arch[.spec.nodeName] as $a
+  | .items[] | select(.kind == "Pod" and (.status.phase | IN("Succeeded", "Failed") | not))
+  | "\(.metadata.namespace)/\(.metadata.name)" as $pod | ($arch[.spec.nodeName // ""] // "unknown") as $a
   | (.status.initContainerStatuses, .status.containerStatuses, .status.ephemeralContainerStatuses)[]?
-  | [$pod, .name, $a, .imageID] | @tsv' > "$LAB_DIR/pods.tsv"
+  | select(.imageID != "") | [$pod, .name, $a, .imageID] | @tsv' > "$LAB_DIR/pods.tsv"
 cut -f3,4 "$LAB_DIR/pods.tsv" | sort -u | while read -r arch id; do
   printf '%s\t%s\t%s\n' "$arch" "$id" "$(answer "$id" "$arch")"
 done > "$LAB_DIR/images.tsv"
 
 awk -F'\t' 'NR == FNR { answer[$1, $2] = $3; next }
-  { split($4, id, "@"); printf "%-8s %-20s %s\n", $1, substr(id[2], 1, 19), answer[$3, $4] }' \
+  { split($4, id, "@"); printf "%-16s %-20s %s\n", $1, substr(id[2], 1, 19), answer[$3, $4] }' \
   "$LAB_DIR/images.tsv" "$LAB_DIR/pods.tsv"
 ```
 
 ```text
-cached   sha256:4f745d692dfd  found
-copied   sha256:edb368728790  not listed
-erased   sha256:b65f0d5f52e6  unknown: no package record
-loaded   sha256:b1091f0396e3  unknown: cannot read the image
-multi    sha256:28bd5fe8b56d  not listed
-new      sha256:00f50f0ef6aa  not listed
-old      sha256:4f745d692dfd  found
+default/cached   sha256:4f745d692dfd  found
+default/copied   sha256:edb368728790  not listed
+default/erased   sha256:b65f0d5f52e6  unknown: no package record
+default/loaded   sha256:b1091f0396e3  unknown: cannot read the image
+default/multi    sha256:28bd5fe8b56d  not listed
+default/new      sha256:00f50f0ef6aa  not listed
+default/old      sha256:4f745d692dfd  found
 ```
 
 줄마다 뜻을 읽어 보세요.
@@ -416,7 +417,7 @@ old      sha256:4f745d692dfd  found
 - `copied`: `lab-tool`이 들어 있는데 `not listed`입니다. **이 방법으로는 알아낼 수 없는 경우**입니다. "목록에 없음"과 "없음"을 나눠 말해야 하는 이유입니다.
 
 ::: warning 실제 클러스터에서는 네임스페이스를 모두 보세요
-위 명령은 실습 Pod가 있는 `default` 네임스페이스만 봅니다. 다른 네임스페이스는 **아무 말 없이 빠집니다.** 실제로 찾을 때는 `kubectl get nodes,pods -A`로 바꾸고 출력에 네임스페이스도 넣으세요. 비공개 레지스트리의 이미지는 Syft에 읽기 권한을 주지 않으면 `unknown`이 됩니다.
+위 명령은 실습 Pod가 있는 `default` 네임스페이스만 봅니다. 다른 네임스페이스는 **아무 말 없이 빠집니다.** 실제로 찾을 때는 `kubectl get nodes,pods -A`로 바꾸세요. 노드를 조회할 권한도 필요합니다. 비공개 레지스트리의 이미지는 Syft에 읽기 권한을 주지 않으면 `unknown`이 됩니다.
 :::
 
 이 함수는 Debian, Alpine, RPM 계열의 기록만 확인합니다. 언어별 패키지를 찾을 때는 기준을 바꿔야 합니다.

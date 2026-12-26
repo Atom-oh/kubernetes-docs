@@ -22,8 +22,9 @@ The package to search for is `lab-tool`, a harmless one you build yourself. It c
 
 - [ ] Docker running, with buildx; [kind](https://kind.sigs.k8s.io/docs/user/quick-start/#installation) v0.33.0; kubectl v1.36 or later; `jq` and `curl`
 - [ ] bash. Run the commands in order in **one newly opened terminal**. They share shell variables and functions, so do not switch terminals partway. A new terminal does not have the dedicated `KUBECONFIG`, so `kubectl` would send commands to your usual cluster.
-- [ ] We did not test this lab with the containerd image store, the default on fresh installs of Docker Engine 29. You have it if `driver-type` in `docker info` shows `io.containerd.snapshotter.v1`.
 - [ ] Port 5050 free, internet access, and 3 GB of free disk space
+
+We did not test this lab with the containerd image store, the default on fresh installs of Docker Engine 29. You have it if `driver-type` in `docker info` shows `io.containerd.snapshotter.v1`.
 
 **Values in the expected output.** The `sha256:` values of the images you build, container IDs and dates will differ on your screen. Look at **whether values are the same or different, not at the values themselves**. The Alpine image is pinned by digest, so its values are the same for everyone. The exception is the "read by Syft" value in step 5, which depends on your computer's CPU.
 
@@ -370,7 +371,7 @@ We saw one more thing while verifying this lab. After loading an image with `kin
 
 ## Step 7: Connect the Lists to Pods
 
-Put the pieces together. Collect the imageID and the node architecture of every running Pod, scan each combination once, and attach the answer. When the imageID is an index, as with Alpine in step 5, Syft needs the architecture to read the image the node really uses. Without it, Syft follows the CPU of the computer it runs on. When the image cannot be read or has no package record, the `answer` function says `unknown` rather than "absent".
+Put the pieces together. Collect the imageID and the node architecture of every Pod that has not finished, scan each combination once, and attach the answer. When the imageID is an index, as with Alpine in step 5, Syft needs the architecture to read the image the node really uses. Without it, Syft follows the CPU of the computer it runs on. When the image cannot be read or has no package record, the `answer` function says `unknown` rather than "absent".
 
 ```bash
 # answer <image> <arch>: "found", "not listed", or "unknown" with the reason.
@@ -382,30 +383,30 @@ answer() {
          else "unknown: no package record" end' <<< "$sbom"
 }
 
-# One line per container: Pod, container, node architecture, imageID.
+# One line per container: namespace/Pod, container, node architecture, imageID.
 kubectl get nodes,pods -o json | jq -r '
   (.items | map(select(.kind == "Node") | {(.metadata.name): .status.nodeInfo.architecture}) | add) as $arch
-  | .items[] | select(.kind == "Pod" and .status.phase == "Running")
-  | .metadata.name as $pod | $arch[.spec.nodeName] as $a
+  | .items[] | select(.kind == "Pod" and (.status.phase | IN("Succeeded", "Failed") | not))
+  | "\(.metadata.namespace)/\(.metadata.name)" as $pod | ($arch[.spec.nodeName // ""] // "unknown") as $a
   | (.status.initContainerStatuses, .status.containerStatuses, .status.ephemeralContainerStatuses)[]?
-  | [$pod, .name, $a, .imageID] | @tsv' > "$LAB_DIR/pods.tsv"
+  | select(.imageID != "") | [$pod, .name, $a, .imageID] | @tsv' > "$LAB_DIR/pods.tsv"
 cut -f3,4 "$LAB_DIR/pods.tsv" | sort -u | while read -r arch id; do
   printf '%s\t%s\t%s\n' "$arch" "$id" "$(answer "$id" "$arch")"
 done > "$LAB_DIR/images.tsv"
 
 awk -F'\t' 'NR == FNR { answer[$1, $2] = $3; next }
-  { split($4, id, "@"); printf "%-8s %-20s %s\n", $1, substr(id[2], 1, 19), answer[$3, $4] }' \
+  { split($4, id, "@"); printf "%-16s %-20s %s\n", $1, substr(id[2], 1, 19), answer[$3, $4] }' \
   "$LAB_DIR/images.tsv" "$LAB_DIR/pods.tsv"
 ```
 
 ```text
-cached   sha256:4f745d692dfd  found
-copied   sha256:edb368728790  not listed
-erased   sha256:b65f0d5f52e6  unknown: no package record
-loaded   sha256:b1091f0396e3  unknown: cannot read the image
-multi    sha256:28bd5fe8b56d  not listed
-new      sha256:00f50f0ef6aa  not listed
-old      sha256:4f745d692dfd  found
+default/cached   sha256:4f745d692dfd  found
+default/copied   sha256:edb368728790  not listed
+default/erased   sha256:b65f0d5f52e6  unknown: no package record
+default/loaded   sha256:b1091f0396e3  unknown: cannot read the image
+default/multi    sha256:28bd5fe8b56d  not listed
+default/new      sha256:00f50f0ef6aa  not listed
+default/old      sha256:4f745d692dfd  found
 ```
 
 Read what each line means.
@@ -416,7 +417,7 @@ Read what each line means.
 - `copied`: it contains `lab-tool`, yet the answer is `not listed`. **This method cannot detect this case.** That is why "not listed" and "absent" must be kept apart.
 
 ::: warning In a real cluster, look at every namespace
-The command above looks only at the `default` namespace, where the lab Pods are. Other namespaces are **skipped without any message**. For a real search, change it to `kubectl get nodes,pods -A` and add the namespace to the output. Images in a private registry come out as `unknown` unless you give Syft permission to read them.
+The command above looks only at the `default` namespace, where the lab Pods are. Other namespaces are **skipped without any message**. For a real search, change it to `kubectl get nodes,pods -A`. You also need permission to read nodes. Images in a private registry come out as `unknown` unless you give Syft permission to read them.
 :::
 
 The function checks only for Debian, Alpine and RPM records. To search for language packages, change the criteria.
