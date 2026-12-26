@@ -41,6 +41,7 @@ When a package manager installs something, it puts the program's files in place 
 |---|---|
 | Debian, Ubuntu | [`/var/lib/dpkg/status`](https://manpages.debian.org/trixie/dpkg/dpkg.1.en.html#FILES) |
 | Alpine | [`/lib/apk/db/installed`](https://github.com/alpinelinux/apk-tools/blob/master/doc/apk.8.scd) |
+| Amazon Linux, RHEL | A database file under [`/var/lib/rpm` or a similar path](https://github.com/anchore/syft/blob/v1.58.0/syft/pkg/rpm.go). The location and format vary by version, and it is not plain text, so you read it with `rpm -qa` |
 
 When an image build runs `RUN dpkg -i …` or `RUN apt-get install …`, the changed record file goes into that layer along with the program. This is what the top layer of the image from the [lab](../labs/security/19-image-package-records-lab.md) contains.
 
@@ -67,7 +68,7 @@ Two things follow from the record being an ordinary file. The list can be read *
 
 A tool such as [Syft](https://github.com/anchore/syft) stacks the layers into the final file system, then looks for record files in their agreed locations. Syft calls the part responsible for each kind of record a **cataloger**. For example, `dpkg-db-cataloger` looks for [paths that end in `lib/dpkg/status`](https://github.com/anchore/syft/blob/v1.58.0/syft/pkg/cataloger/debian/cataloger.go), and `apk-db-cataloger` looks for `lib/apk/db/installed`.
 
-This is the result for the lab image. `foundBy` and `record` tell you **what the claim is based on**.
+This is the result for the lab image, reduced to the fields we need. `record` is Syft's `locations[0].path`. `foundBy` and `record` tell you **what the claim is based on**.
 
 ```json
 {
@@ -178,8 +179,8 @@ The Pod was on an arm64 node, yet its imageID showed the digest of the index. If
 
 Now the two pieces can be joined. The key that joins them is the **digest**.
 
-1. **Collect the imageIDs from the Pods.** Look at `initContainerStatuses` and `ephemeralContainerStatuses` as well as the main containers.
-2. **Prepare a list for each distinct imageID.** Use the SBOM saved at build time if there is one. Otherwise scan that digest now.
+1. **Collect the imageIDs from the Pods.** You need every namespace, so use `kubectl get pods -A`. Look at `initContainerStatuses` and `ephemeralContainerStatuses` as well as the main containers.
+2. **Prepare a list for each combination of imageID and node architecture.** If the imageID is an index, the image that runs depends on the node's CPU. Tell Syft the architecture of **the node the Pod is on**, as in `--platform linux/arm64`. Use the SBOM saved at build time if there is one. Otherwise scan that digest now.
 3. **Search by package name and attach the answer to the Pods.** Compare names for an exact match, and leave anything you could not read as "unknown".
 
 [The final table in the lab](../labs/security/19-image-package-records-lab.md#step-7-connect-the-lists-to-pods) is the result of this procedure.
@@ -188,7 +189,7 @@ Now the two pieces can be joined. The key that joins them is the **digest**.
 |---|---|
 | Images without a tag | An old image that lost its tag may be running right now |
 | Images already deleted from the registry | A Pod can keep running from the copy on its node. Without a saved SBOM, the answer is "unknown" |
-| Images mounted as [image volumes](https://kubernetes.io/docs/tasks/configure-pod-container/image-volumes/) | They appear not in the container's imageID but in the volume status (`volumeMounts[].volumeStatus.image.imageRef`) |
+| Images mounted as [image volumes](https://kubernetes.io/docs/tasks/configure-pod-container/image-volumes/) | They do not appear in the container's imageID. The feature that writes their digest to the volume status (`ImageVolumeWithDigest`) is [alpha and off by default](https://github.com/kubernetes/kubernetes/blob/v1.37.0/pkg/features/kube_features.go) in v1.37. Normally you see only the request in `spec.volumes[].image.reference`, so if that is a tag, the answer is "unknown" |
 | Packages installed on the node | They are files on the node, not in a Pod's image. Check [on the node](../kernel/06-installed-vs-running-kernel.md#where-to-look) separately |
 
 This answers "which Pods **contain** it". A package list cannot tell you whether the program ran or was abused. For what to do after you find it, follow [Response to suspected compromise](./13-defense-in-depth-incident-response.md#_6-response-to-suspected-compromise).
@@ -199,7 +200,7 @@ Is a package dangerous if its version is lower than "the fixed version", and saf
 
 Instead of moving to a new release, distributions often **carry only the fix back to the version they already ship**. Debian [explains that it does this](https://www.debian.org/security/faq#version) so that a stable release changes as little as possible. A package can therefore already be fixed even though its number is lower than the upstream project's fixed version.
 
-The incident covered in the blog is an example. Debian sid was fixed in `2.3-53.1`, and Ubuntu 26.10 in [`2.3-50ubuntu1.1`](https://ubuntu.com/security/notices/USN-9926-1). By the rules of `dpkg --compare-versions`, Ubuntu's fixed version is the lower one. A single rule, "anything below `2.3-53.1` is dangerous", wrongly flags the Ubuntu package that is already fixed. Conversely, a higher number can still have other defects.
+The backdoor in the `anacron` package covered in the blog ([CVE-2026-159651](https://security-tracker.debian.org/tracker/CVE-2026-159651)) is an example. Debian sid was fixed in `2.3-53.1`, and Ubuntu 26.10 in [`2.3-50ubuntu1.1`](https://ubuntu.com/security/notices/USN-9926-1). By the rules of `dpkg --compare-versions`, Ubuntu's fixed version is the lower one. A single rule, "anything below `2.3-53.1` is dangerous", wrongly flags the Ubuntu package that is already fixed. Conversely, a higher number can still have other defects.
 
 - Compare with the fixed version in **that distribution's security notice**. `distro=debian-13.8` in the SBOM's purl is a clue to which notice to read.
 - Do not compare alphabetically. Use **the package manager's own rules**, such as `dpkg --compare-versions`.
@@ -211,7 +212,7 @@ The incident covered in the blog is an example. Debian sid was fixed in `2.3-53.
 | Which image does this tag point at now? | The tag in the registry | The image a Pod is actually running |
 | Which image is this Pod running? | `imageID` in `status` | The packages inside it |
 | Which packages does the image record? | The SBOM for that digest | Files copied without a record, changes after start |
-| Which packages are installed in the container now? | `dpkg-query` or `apk info` inside the container | Files copied without a record. It cannot run in an image without a shell or these tools |
+| Which packages are installed in the container now? | `dpkg-query`, `apk info` or `rpm -q` inside the container | Files copied without a record. It cannot run in an image without a shell or these tools |
 
 For the speed and blind spots of five ways to search servers and containers on AWS, and for ready-to-use commands, see [Locating servers and containers with a backdoored package](https://blog.atomai.click/backdoored-package-locator/) (in Korean). For signing an SBOM and keeping it with the image, see [Image Security](./07-image-security.md#sbom-and-attestations).
 

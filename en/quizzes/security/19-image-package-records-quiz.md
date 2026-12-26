@@ -29,7 +29,7 @@ Two Pods with the same tag are running different images. This happens normally w
 
 </details>
 
-2. You scanned the same image with two scopes. Which description of the image is correct?
+2. You scanned the same image with two scopes. What can you conclude from this table?
 
    | Scope | Packages | Found by `dpkg-db-cataloger` |
    |---|---|---|

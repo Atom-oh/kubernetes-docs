@@ -10,7 +10,7 @@
 - Unpack an image's layer yourself and find the package record file.
 - Compare the lists of an image with an installed package, an image with only the file copied in, and an image whose record was deleted.
 - Push different content under the same tag, then see the answer by tag and the answer by imageID diverge.
-- Label every running Pod "found", "not listed" or "unknown".
+- Label every Pod you start in the lab "found", "not listed" or "unknown".
 
 [Principles of Package Lists in Container Images](../../security/19-image-package-records.md) explains the reason behind each result.
 
@@ -22,6 +22,7 @@ The package to search for is `lab-tool`, a harmless one you build yourself. It c
 
 - [ ] Docker running, with buildx; [kind](https://kind.sigs.k8s.io/docs/user/quick-start/#installation) v0.33.0; kubectl v1.36 or later; `jq` and `curl`
 - [ ] bash. Run the commands in order in **one newly opened terminal**. They share shell variables and functions, so do not switch terminals partway. A new terminal does not have the dedicated `KUBECONFIG`, so `kubectl` would send commands to your usual cluster.
+- [ ] We did not test this lab with the containerd image store, the default on fresh installs of Docker Engine 29. You have it if `driver-type` in `docker info` shows `io.containerd.snapshotter.v1`.
 - [ ] Port 5050 free, internet access, and 3 GB of free disk space
 
 **Values in the expected output.** The `sha256:` values of the images you build, container IDs and dates will differ on your screen. Look at **whether values are the same or different, not at the values themselves**. The Alpine image is pinned by digest, so its values are the same for everyone. The exception is the "read by Syft" value in step 5, which depends on your computer's CPU.
@@ -369,27 +370,31 @@ We saw one more thing while verifying this lab. After loading an image with `kin
 
 ## Step 7: Connect the Lists to Pods
 
-Put the pieces together. Collect the imageID of every Pod, scan each distinct imageID once, and attach the answer. When the image cannot be read or has no package record, the `answer` function says `unknown` rather than "absent".
+Put the pieces together. Collect the imageID and the node architecture of every running Pod, scan each combination once, and attach the answer. When the imageID is an index, as with Alpine in step 5, Syft needs the architecture to read the image the node really uses. Without it, Syft follows the CPU of the computer it runs on. When the image cannot be read or has no package record, the `answer` function says `unknown` rather than "absent".
 
 ```bash
-# answer <image>: "found", "not listed", or "unknown" with the reason.
+# answer <image> <arch>: "found", "not listed", or "unknown" with the reason.
 answer() {
   local sbom
-  sbom=$(syft "registry:$1" -o json 2>/dev/null) || { echo "unknown: cannot read the image"; return; }
+  sbom=$(syft "registry:$1" --platform "linux/$2" -o json 2>/dev/null) || { echo "unknown: cannot read the image"; return; }
   jq -r 'if any(.artifacts[]; .name == "lab-tool") then "found"
          elif any(.artifacts[]; .foundBy | test("^(dpkg|apk|rpm)-db-cataloger$")) then "not listed"
          else "unknown: no package record" end' <<< "$sbom"
 }
 
-kubectl get pods -o json | jq -r '.items[] | .metadata.name as $pod
+# One line per container: Pod, container, node architecture, imageID.
+kubectl get nodes,pods -o json | jq -r '
+  (.items | map(select(.kind == "Node") | {(.metadata.name): .status.nodeInfo.architecture}) | add) as $arch
+  | .items[] | select(.kind == "Pod" and .status.phase == "Running")
+  | .metadata.name as $pod | $arch[.spec.nodeName] as $a
   | (.status.initContainerStatuses, .status.containerStatuses, .status.ephemeralContainerStatuses)[]?
-  | [$pod, .name, .imageID] | @tsv' > "$LAB_DIR/pods.tsv"
-cut -f3 "$LAB_DIR/pods.tsv" | sort -u | while read -r id; do
-  printf '%s\t%s\n' "$id" "$(answer "$id")"
+  | [$pod, .name, $a, .imageID] | @tsv' > "$LAB_DIR/pods.tsv"
+cut -f3,4 "$LAB_DIR/pods.tsv" | sort -u | while read -r arch id; do
+  printf '%s\t%s\t%s\n' "$arch" "$id" "$(answer "$id" "$arch")"
 done > "$LAB_DIR/images.tsv"
 
-awk -F'\t' 'NR == FNR { answer[$1] = $2; next }
-  { split($3, id, "@"); printf "%-8s %-20s %s\n", $1, substr(id[2], 1, 19), answer[$3] }' \
+awk -F'\t' 'NR == FNR { answer[$1, $2] = $3; next }
+  { split($4, id, "@"); printf "%-8s %-20s %s\n", $1, substr(id[2], 1, 19), answer[$3, $4] }' \
   "$LAB_DIR/images.tsv" "$LAB_DIR/pods.tsv"
 ```
 
@@ -410,6 +415,10 @@ Read what each line means.
 - `erased`, `loaded`: both **contain** `lab-tool`. Had you written `unknown` down as "absent", you would have missed them.
 - `copied`: it contains `lab-tool`, yet the answer is `not listed`. **This method cannot detect this case.** That is why "not listed" and "absent" must be kept apart.
 
+::: warning In a real cluster, look at every namespace
+The command above looks only at the `default` namespace, where the lab Pods are. Other namespaces are **skipped without any message**. For a real search, change it to `kubectl get nodes,pods -A` and add the namespace to the output. Images in a private registry come out as `unknown` unless you give Syft permission to read them.
+:::
+
 The function checks only for Debian, Alpine and RPM records. To search for language packages, change the criteria.
 
 ## Step 8: Install Inside a Running Container
@@ -421,9 +430,10 @@ docker build -q --load --provenance=false --target make-package -t pkg-lab-make 
 docker run --rm pkg-lab-make cat /lab-tool.deb > "$LAB_DIR/lab-tool.deb"
 kubectl exec -i new -- sh -c 'cat > /tmp/lab-tool.deb && dpkg -i /tmp/lab-tool.deb' < "$LAB_DIR/lab-tool.deb"
 
+arch=$(kubectl get nodes -o jsonpath='{.items[0].status.nodeInfo.architecture}')
 new_id=$(kubectl get pod new -o jsonpath='{.status.containerStatuses[0].imageID}')
 echo "inside the container: $(kubectl exec new -- dpkg-query -W -f '${db:Status-Status} ${Version}' lab-tool)"
-echo "in the image's list:  $(answer "$new_id")"
+echo "in the image's list:  $(answer "$new_id" "$arch")"
 echo "imageID:              ${new_id#*@}"
 ```
 
@@ -439,7 +449,7 @@ It is installed inside the container but not in the image's list. The installed 
 
 ## Step 9: The Version Comparison Trap
 
-Last, versions. In the incident covered in the blog, the fixed version is `2.3-53.1` on Debian sid and `2.3-50ubuntu1.1` on Ubuntu 26.10. Without downloading any package, compare **just the version strings** by dpkg's rules.
+Last, versions. For the backdoor in the `anacron` package covered in the blog ([CVE-2026-159651](https://security-tracker.debian.org/tracker/CVE-2026-159651)), the fixed version is `2.3-53.1` on Debian sid and [`2.3-50ubuntu1.1`](https://ubuntu.com/security/notices/USN-9926-1) on Ubuntu 26.10. Without downloading any package, compare **just the version strings** by dpkg's rules.
 
 ```bash
 docker run --rm "$DEBIAN" sh -c '
@@ -458,7 +468,7 @@ Remove only what this lab created. The images you built carry the label `pkg-lab
 
 ```bash
 kind delete cluster --name pkg-lab
-docker rm -f -v pkg-lab-registry
+docker rm -f -v pkg-lab-registry > /dev/null
 docker image rm -f $(docker image ls -aq --filter label=pkg-lab=true | sort -u) > /dev/null
 rm -f -- "${LAB_DIR:?}"/{kubeconfig,Dockerfile,app.json,pods.tsv,images.tsv,lab-tool.deb}
 rmdir -- "${LAB_DIR:?}"
@@ -470,7 +480,6 @@ docker image ls -a --filter label=pkg-lab=true
 ```text
 Deleting cluster "pkg-lab" ...
 Deleted nodes: ["pkg-lab-control-plane"]
-pkg-lab-registry
 REPOSITORY   TAG       IMAGE ID   CREATED   SIZE
 ```
 
@@ -480,7 +489,7 @@ The downloaded Debian, Alpine, Syft, registry and kind node images are left in p
 
 ## Record Your Results
 
-Fill in the blanks from your own run.
+Fill in the blanks from your own run. Write both answers as in step 7: "found", "not listed" or "unknown".
 
 | Pod | Is `lab-tool` really in the image? | Answer by tag | Answer by imageID |
 |---|---|---|---|
@@ -494,12 +503,12 @@ Fill in the blanks from your own run.
 
 | Pod | Is `lab-tool` really in the image? | Answer by tag | Answer by imageID |
 |---|---|---|---|
-| `old` | Yes | Reported as absent (wrong) | Found |
-| `new` | No | Absent | Not listed |
-| `copied` | Yes | Reported as absent (wrong) | Not listed (missed) |
-| `erased` | Yes | Reported as absent (wrong) | Unknown |
+| `old` | Yes | Not listed (looked at another image) | **Found** |
+| `new` | No | Not listed | Not listed |
+| `copied` | Yes | Not listed (missed) | Not listed (missed) |
+| `erased` | Yes | Unknown | Unknown |
 
-The imageID corrects **which image you look at**. It does not solve the problem of a missing record. The tags of `copied` and `erased` did not move, so their answers by tag are the ones from step 3.
+Only the answer for `old` changes. The imageID corrects **which image you look at**. It does not solve the problem of a missing record. The tags of `copied` and `erased` did not move, so both searches read the same image and give the same answer. The `lab_tool` count of 0 for `erased` in step 3 should be read as "unknown", not "absent".
 
 </details>
 

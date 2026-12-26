@@ -10,7 +10,7 @@
 - 이미지의 레이어를 직접 풀어 패키지 기록 파일을 찾습니다.
 - 패키지로 설치한 이미지, 파일만 복사한 이미지, 기록을 지운 이미지의 목록을 비교합니다.
 - 같은 태그로 내용이 다른 이미지를 올린 뒤, 태그로 찾은 답과 imageID로 찾은 답이 갈리는 것을 확인합니다.
-- 실행 중인 모든 Pod에 "있음", "목록에 없음", "확인 불가"를 붙입니다.
+- 실습에서 띄운 모든 Pod에 "있음", "목록에 없음", "확인 불가"를 붙입니다.
 
 각 결과의 이유는 [컨테이너 이미지 속 패키지 목록의 원리](../../security/19-image-package-records.md)에서 설명합니다.
 
@@ -22,6 +22,7 @@
 
 - [ ] 실행 중인 Docker와 buildx, [kind](https://kind.sigs.k8s.io/docs/user/quick-start/#installation) v0.33.0, kubectl v1.36 이상, `jq`, `curl`
 - [ ] bash. **새로 연 터미널 하나**에서 순서대로 실행합니다. 셸 변수와 함수를 이어서 쓰므로 중간에 터미널을 바꾸지 마세요. 새 터미널에는 전용 `KUBECONFIG`가 없어서 `kubectl`이 평소에 쓰는 클러스터로 명령을 보냅니다.
+- [ ] Docker Engine 29를 새로 설치하면 기본이 되는 containerd 이미지 저장소에서는 이 실습을 시험하지 않았습니다. `docker info`의 `driver-type`에 `io.containerd.snapshotter.v1`이 보이면 그 환경입니다.
 - [ ] 비어 있는 5050번 포트, 인터넷 연결, 디스크 여유 3GB
 
 **예상 출력의 값.** 직접 만든 이미지의 `sha256:` 값, 컨테이너 ID, 날짜는 여러분의 화면에서 다릅니다. **값 자체가 아니라 서로 같은지 다른지**를 보세요. 다이제스트로 고정해 받는 Alpine 이미지의 값은 같습니다. 다만 단계 5의 "Syft가 읽은" 값은 컴퓨터의 CPU에 따라 달라집니다.
@@ -369,27 +370,31 @@ copied   localhost:5050/copied@sha256:edb3687287908f307ef2852c66b71906b50dd2dede
 
 ## 단계 7: 목록과 Pod를 잇기
 
-지금까지의 조각을 모읍니다. 모든 Pod의 imageID를 모으고, 중복을 없앤 imageID마다 한 번씩 검사해 답을 붙입니다. `answer` 함수는 이미지를 읽지 못했거나 패키지 기록이 없으면 "없음"이 아니라 `unknown`으로 답합니다.
+지금까지의 조각을 모읍니다. 실행 중인 Pod의 imageID와 노드의 아키텍처를 모으고, 그 조합마다 한 번씩 검사해 답을 붙입니다. 단계 5의 Alpine처럼 imageID가 인덱스이면 아키텍처를 알려 줘야 노드가 실제로 쓰는 이미지를 읽습니다. 알려 주지 않으면 Syft를 실행한 컴퓨터의 CPU를 따릅니다. `answer` 함수는 이미지를 읽지 못했거나 패키지 기록이 없으면 "없음"이 아니라 `unknown`으로 답합니다.
 
 ```bash
-# answer <image>: "found", "not listed", or "unknown" with the reason.
+# answer <image> <arch>: "found", "not listed", or "unknown" with the reason.
 answer() {
   local sbom
-  sbom=$(syft "registry:$1" -o json 2>/dev/null) || { echo "unknown: cannot read the image"; return; }
+  sbom=$(syft "registry:$1" --platform "linux/$2" -o json 2>/dev/null) || { echo "unknown: cannot read the image"; return; }
   jq -r 'if any(.artifacts[]; .name == "lab-tool") then "found"
          elif any(.artifacts[]; .foundBy | test("^(dpkg|apk|rpm)-db-cataloger$")) then "not listed"
          else "unknown: no package record" end' <<< "$sbom"
 }
 
-kubectl get pods -o json | jq -r '.items[] | .metadata.name as $pod
+# One line per container: Pod, container, node architecture, imageID.
+kubectl get nodes,pods -o json | jq -r '
+  (.items | map(select(.kind == "Node") | {(.metadata.name): .status.nodeInfo.architecture}) | add) as $arch
+  | .items[] | select(.kind == "Pod" and .status.phase == "Running")
+  | .metadata.name as $pod | $arch[.spec.nodeName] as $a
   | (.status.initContainerStatuses, .status.containerStatuses, .status.ephemeralContainerStatuses)[]?
-  | [$pod, .name, .imageID] | @tsv' > "$LAB_DIR/pods.tsv"
-cut -f3 "$LAB_DIR/pods.tsv" | sort -u | while read -r id; do
-  printf '%s\t%s\n' "$id" "$(answer "$id")"
+  | [$pod, .name, $a, .imageID] | @tsv' > "$LAB_DIR/pods.tsv"
+cut -f3,4 "$LAB_DIR/pods.tsv" | sort -u | while read -r arch id; do
+  printf '%s\t%s\t%s\n' "$arch" "$id" "$(answer "$id" "$arch")"
 done > "$LAB_DIR/images.tsv"
 
-awk -F'\t' 'NR == FNR { answer[$1] = $2; next }
-  { split($3, id, "@"); printf "%-8s %-20s %s\n", $1, substr(id[2], 1, 19), answer[$3] }' \
+awk -F'\t' 'NR == FNR { answer[$1, $2] = $3; next }
+  { split($4, id, "@"); printf "%-8s %-20s %s\n", $1, substr(id[2], 1, 19), answer[$3, $4] }' \
   "$LAB_DIR/images.tsv" "$LAB_DIR/pods.tsv"
 ```
 
@@ -410,6 +415,10 @@ old      sha256:4f745d692dfd  found
 - `erased`, `loaded`: 둘 다 `lab-tool`이 **들어 있습니다.** `unknown`을 "없음"으로 적었다면 놓쳤을 것입니다.
 - `copied`: `lab-tool`이 들어 있는데 `not listed`입니다. **이 방법으로는 알아낼 수 없는 경우**입니다. "목록에 없음"과 "없음"을 나눠 말해야 하는 이유입니다.
 
+::: warning 실제 클러스터에서는 네임스페이스를 모두 보세요
+위 명령은 실습 Pod가 있는 `default` 네임스페이스만 봅니다. 다른 네임스페이스는 **아무 말 없이 빠집니다.** 실제로 찾을 때는 `kubectl get nodes,pods -A`로 바꾸고 출력에 네임스페이스도 넣으세요. 비공개 레지스트리의 이미지는 Syft에 읽기 권한을 주지 않으면 `unknown`이 됩니다.
+:::
+
 이 함수는 Debian, Alpine, RPM 계열의 기록만 확인합니다. 언어별 패키지를 찾을 때는 기준을 바꿔야 합니다.
 
 ## 단계 8: 실행 중인 컨테이너에 설치하기
@@ -421,9 +430,10 @@ docker build -q --load --provenance=false --target make-package -t pkg-lab-make 
 docker run --rm pkg-lab-make cat /lab-tool.deb > "$LAB_DIR/lab-tool.deb"
 kubectl exec -i new -- sh -c 'cat > /tmp/lab-tool.deb && dpkg -i /tmp/lab-tool.deb' < "$LAB_DIR/lab-tool.deb"
 
+arch=$(kubectl get nodes -o jsonpath='{.items[0].status.nodeInfo.architecture}')
 new_id=$(kubectl get pod new -o jsonpath='{.status.containerStatuses[0].imageID}')
 echo "inside the container: $(kubectl exec new -- dpkg-query -W -f '${db:Status-Status} ${Version}' lab-tool)"
-echo "in the image's list:  $(answer "$new_id")"
+echo "in the image's list:  $(answer "$new_id" "$arch")"
 echo "imageID:              ${new_id#*@}"
 ```
 
@@ -439,7 +449,7 @@ imageID:              sha256:00f50f0ef6aab4b010940d26a5cd694719a88a1d0eb3d1f3bb1
 
 ## 단계 9: 버전 비교의 함정
 
-마지막으로 버전입니다. 블로그가 다룬 사건에서 Debian sid의 수정 버전은 `2.3-53.1`, Ubuntu 26.10의 수정 버전은 `2.3-50ubuntu1.1`입니다. 패키지를 받지 않고 **버전 글자만** dpkg의 규칙으로 비교합니다.
+마지막으로 버전입니다. 블로그가 다룬 `anacron` 패키지의 백도어([CVE-2026-159651](https://security-tracker.debian.org/tracker/CVE-2026-159651))에서 Debian sid의 수정 버전은 `2.3-53.1`, Ubuntu 26.10의 수정 버전은 [`2.3-50ubuntu1.1`](https://ubuntu.com/security/notices/USN-9926-1)입니다. 패키지를 받지 않고 **버전 글자만** dpkg의 규칙으로 비교합니다.
 
 ```bash
 docker run --rm "$DEBIAN" sh -c '
@@ -458,7 +468,7 @@ docker run --rm "$DEBIAN" sh -c '
 
 ```bash
 kind delete cluster --name pkg-lab
-docker rm -f -v pkg-lab-registry
+docker rm -f -v pkg-lab-registry > /dev/null
 docker image rm -f $(docker image ls -aq --filter label=pkg-lab=true | sort -u) > /dev/null
 rm -f -- "${LAB_DIR:?}"/{kubeconfig,Dockerfile,app.json,pods.tsv,images.tsv,lab-tool.deb}
 rmdir -- "${LAB_DIR:?}"
@@ -470,7 +480,6 @@ docker image ls -a --filter label=pkg-lab=true
 ```text
 Deleting cluster "pkg-lab" ...
 Deleted nodes: ["pkg-lab-control-plane"]
-pkg-lab-registry
 REPOSITORY   TAG       IMAGE ID   CREATED   SIZE
 ```
 
@@ -480,7 +489,7 @@ REPOSITORY   TAG       IMAGE ID   CREATED   SIZE
 
 ## 결과 정리
 
-여러분의 결과로 빈칸을 채워 보세요.
+여러분의 결과로 빈칸을 채워 보세요. 두 답 모두 단계 7처럼 "있음", "목록에 없음", "확인 불가" 중 하나로 적습니다.
 
 | Pod | 실제로 `lab-tool`이 이미지에 있나 | 태그로 찾은 답 | imageID로 찾은 답 |
 |---|---|---|---|
@@ -494,12 +503,12 @@ REPOSITORY   TAG       IMAGE ID   CREATED   SIZE
 
 | Pod | 실제로 `lab-tool`이 이미지에 있나 | 태그로 찾은 답 | imageID로 찾은 답 |
 |---|---|---|---|
-| `old` | 있음 | 없다고 나옴 (틀림) | 있음 |
-| `new` | 없음 | 없음 | 목록에 없음 |
-| `copied` | 있음 | 없다고 나옴 (틀림) | 목록에 없음 (놓침) |
-| `erased` | 있음 | 없다고 나옴 (틀림) | 확인 불가 |
+| `old` | 있음 | 목록에 없음 (다른 이미지를 봄) | **있음** |
+| `new` | 없음 | 목록에 없음 | 목록에 없음 |
+| `copied` | 있음 | 목록에 없음 (놓침) | 목록에 없음 (놓침) |
+| `erased` | 있음 | 확인 불가 | 확인 불가 |
 
-imageID는 **어느 이미지를 볼지**를 바로잡아 줍니다. 기록이 없는 문제까지 풀어 주지는 않습니다. `copied`와 `erased`는 태그가 옮겨 가지 않았으므로 단계 3에서 태그로 찾은 답과 같습니다.
+답이 바뀐 것은 `old` 하나입니다. imageID는 **어느 이미지를 볼지**를 바로잡아 줍니다. 기록이 없는 문제까지 풀어 주지는 않습니다. `copied`와 `erased`는 태그가 옮겨 가지 않았으므로 어느 쪽으로 찾아도 같은 이미지이고, 답도 같습니다. 단계 3에서 `erased`의 `lab_tool`이 0이었던 것은 "없음"이 아니라 "확인 불가"로 읽어야 합니다.
 
 </details>
 

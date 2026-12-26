@@ -41,6 +41,7 @@
 |---|---|
 | Debian, Ubuntu | [`/var/lib/dpkg/status`](https://manpages.debian.org/trixie/dpkg/dpkg.1.en.html#FILES) |
 | Alpine | [`/lib/apk/db/installed`](https://github.com/alpinelinux/apk-tools/blob/master/doc/apk.8.scd) |
+| Amazon Linux, RHEL | [`/var/lib/rpm` 등](https://github.com/anchore/syft/blob/v1.58.0/syft/pkg/rpm.go)의 데이터베이스 파일. 위치와 형식은 버전마다 다르고, 글이 아니라서 `rpm -qa`로 읽음 |
 
 이미지를 만들 때 `RUN dpkg -i …`나 `RUN apt-get install …`을 실행하면 프로그램과 함께 바뀐 기록 파일도 그 레이어에 담깁니다. [실습](../labs/security/19-image-package-records-lab.md)에서 만든 이미지의 맨 위 레이어를 풀어 보면 이렇습니다.
 
@@ -67,7 +68,7 @@ Version: 1.0-1
 
 [Syft](https://github.com/anchore/syft) 같은 도구는 레이어를 겹쳐 최종 파일 시스템을 만든 뒤, 약속된 자리의 기록 파일을 찾아 읽습니다. Syft에서는 기록의 종류마다 담당하는 부분을 **cataloger**라고 부릅니다. 예를 들어 `dpkg-db-cataloger`는 [`lib/dpkg/status`로 끝나는 경로](https://github.com/anchore/syft/blob/v1.58.0/syft/pkg/cataloger/debian/cataloger.go)를, `apk-db-cataloger`는 `lib/apk/db/installed`를 찾습니다.
 
-실습 이미지에서 나온 결과입니다. `foundBy`와 `record`가 **무엇을 근거로 있다고 하는지** 알려 줍니다.
+실습 이미지의 결과에서 필요한 칸만 추렸습니다. `record`는 Syft의 `locations[0].path`를 옮긴 것입니다. `foundBy`와 `record`가 **무엇을 근거로 있다고 하는지** 알려 줍니다.
 
 ```json
 {
@@ -178,8 +179,8 @@ arm64 노드의 Pod인데도 imageID에는 인덱스의 다이제스트가 나�
 
 이제 두 조각을 이을 수 있습니다. 이어 주는 열쇠는 **다이제스트**입니다.
 
-1. **Pod에서 imageID를 모읍니다.** 본 컨테이너만 보지 말고 `initContainerStatuses`와 `ephemeralContainerStatuses`도 봅니다.
-2. **중복을 없앤 imageID마다 목록을 준비합니다.** 빌드할 때 저장해 둔 SBOM이 있으면 쓰고, 없으면 그 다이제스트를 지금 검사합니다.
+1. **Pod에서 imageID를 모읍니다.** 네임스페이스를 모두 봐야 하므로 `kubectl get pods -A`를 씁니다. 본 컨테이너만 보지 말고 `initContainerStatuses`와 `ephemeralContainerStatuses`도 봅니다.
+2. **imageID와 노드 아키텍처의 조합마다 목록을 준비합니다.** imageID가 인덱스라면 노드의 CPU에 따라 실행하는 이미지가 다릅니다. Syft에는 `--platform linux/arm64`처럼 **Pod가 있는 노드의** 아키텍처를 알려 줍니다. 빌드할 때 저장해 둔 SBOM이 있으면 쓰고, 없으면 그 다이제스트를 지금 검사합니다.
 3. **패키지 이름으로 찾아 Pod에 답을 붙입니다.** 이름은 정확히 같은지 비교하고, 읽지 못한 것은 "확인 불가"로 남깁니다.
 
 [실습의 마지막 표](../labs/security/19-image-package-records-lab.md#단계-7-목록과-pod를-잇기)가 이 과정의 결과입니다.
@@ -188,7 +189,7 @@ arm64 노드의 Pod인데도 imageID에는 인덱스의 다이제스트가 나�
 |---|---|
 | 태그가 없는 이미지 | 이름표를 빼앗긴 옛 이미지가 지금 실행 중일 수 있음 |
 | 레지스트리에서 이미 지운 이미지 | Pod는 노드에 받아 둔 사본으로 계속 돌 수 있음. 저장해 둔 SBOM이 없으면 "확인 불가" |
-| [이미지 볼륨](https://kubernetes.io/docs/tasks/configure-pod-container/image-volumes/)으로 붙인 이미지 | 컨테이너의 imageID가 아니라 볼륨 상태(`volumeMounts[].volumeStatus.image.imageRef`)에 나옴 |
+| [이미지 볼륨](https://kubernetes.io/docs/tasks/configure-pod-container/image-volumes/)으로 붙인 이미지 | 컨테이너의 imageID에는 나오지 않음. 다이제스트를 볼륨 상태에 적는 기능(`ImageVolumeWithDigest`)은 v1.37에서 [alpha이고 기본으로 꺼져 있음](https://github.com/kubernetes/kubernetes/blob/v1.37.0/pkg/features/kube_features.go). 보통은 `spec.volumes[].image.reference`의 요청만 보이므로, 거기에 태그가 있으면 "확인 불가" |
 | 노드에 설치된 패키지 | Pod의 이미지가 아니라 노드의 파일. [노드에서 따로](../kernel/06-installed-vs-running-kernel.md#무엇을-보면-되나) 확인 |
 
 여기까지는 "어느 Pod에 **들어 있나**"의 답입니다. 그 프로그램이 실제로 실행됐는지, 악용됐는지는 패키지 목록으로 알 수 없습니다. 찾은 다음의 절차는 [침해 의심 시 대응 절차](./13-defense-in-depth-incident-response.md#_6-침해-의심-시-대응-절차)를 따르세요.
@@ -199,7 +200,7 @@ arm64 노드의 Pod인데도 imageID에는 인덱스의 다이제스트가 나�
 
 배포판은 새 버전으로 올리는 대신 **쓰던 버전에 수정만 옮겨 담는** 일이 많습니다. Debian은 안정판이 되도록 적게 바뀌게 하려고 [이렇게 한다고 설명합니다](https://www.debian.org/security/faq#version). 그래서 원본 프로젝트의 수정 버전보다 숫자가 낮아도 이미 고친 패키지일 수 있습니다.
 
-블로그가 다룬 사건이 그런 예입니다. Debian sid는 `2.3-53.1`에서 고쳤고 Ubuntu 26.10은 [`2.3-50ubuntu1.1`](https://ubuntu.com/security/notices/USN-9926-1)에서 고쳤습니다. `dpkg --compare-versions`로 비교하면 Ubuntu의 수정판이 더 낮습니다. "`2.3-53.1`보다 낮으면 위험"이라는 규칙 하나로는 이미 고친 Ubuntu를 잘못 짚습니다. 반대로 숫자가 높아도 다른 결함이 있을 수 있습니다.
+블로그가 다룬 `anacron` 패키지의 백도어([CVE-2026-159651](https://security-tracker.debian.org/tracker/CVE-2026-159651))가 그런 예입니다. Debian sid는 `2.3-53.1`에서 고쳤고 Ubuntu 26.10은 [`2.3-50ubuntu1.1`](https://ubuntu.com/security/notices/USN-9926-1)에서 고쳤습니다. `dpkg --compare-versions`로 비교하면 Ubuntu의 수정판이 더 낮습니다. "`2.3-53.1`보다 낮으면 위험"이라는 규칙 하나로는 이미 고친 Ubuntu를 잘못 짚습니다. 반대로 숫자가 높아도 다른 결함이 있을 수 있습니다.
 
 - **그 배포판의 보안 공지**에 적힌 수정 버전과 비교합니다. SBOM의 purl에 있는 `distro=debian-13.8`이 어느 공지를 볼지 알려 주는 단서입니다.
 - 글자 순서로 비교하지 말고 `dpkg --compare-versions` 같은 **패키지 관리자의 규칙**을 씁니다.
@@ -211,7 +212,7 @@ arm64 노드의 Pod인데도 imageID에는 인덱스의 다이제스트가 나�
 | 이 태그가 지금 가리키는 이미지 | 레지스트리의 태그 | Pod가 실제로 돌리는 이미지 |
 | 이 Pod가 돌리는 이미지 | `status`의 `imageID` | 그 안에 든 패키지 |
 | 이미지에 기록된 패키지 | 그 다이제스트의 SBOM | 기록 없이 복사한 파일, 실행 뒤의 변화 |
-| 지금 컨테이너 안에 설치된 패키지 | 컨테이너 안의 `dpkg-query`, `apk info` | 기록 없이 복사한 파일. 셸이나 이 도구가 없는 이미지에서는 실행 불가 |
+| 지금 컨테이너 안에 설치된 패키지 | 컨테이너 안의 `dpkg-query`, `apk info`, `rpm -q` | 기록 없이 복사한 파일. 셸이나 이 도구가 없는 이미지에서는 실행 불가 |
 
 서버와 컨테이너를 합쳐 AWS에서 찾는 다섯 가지 방법의 속도와 빈틈, 바로 쓸 명령은 [백도어 패키지가 설치된 서버와 컨테이너의 위치](https://blog.atomai.click/backdoored-package-locator/)에서 다룹니다. SBOM을 서명해 이미지와 함께 보관하는 방법은 [이미지 보안](./07-image-security.md#sbom과-attestation)에 있습니다.
 

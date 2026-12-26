@@ -56,7 +56,7 @@
 <path class="line" d="M507 324V376M501 369L507 376L513 369"/>
 <rect class="card" x="354" y="376" width="306" height="84" rx="8"/>
 <text class="h" x="368" y="404">sha256:B…의 목록</text>
-<text class="t" x="368" y="434">lab-tool 없음</text>
+<text class="t" x="368" y="434">lab-tool 목록에 없음</text>
 <path class="line" d="M507 460V536M501 529L507 536L513 529"/>
 <path class="line" d="M507 536V460M501 467L507 460L513 467"/>
 <rect class="card" x="354" y="536" width="306" height="118" rx="8"/>

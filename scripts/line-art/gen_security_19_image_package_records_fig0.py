@@ -22,7 +22,7 @@ COPY = {
         "tag": "태그 app:1.0", "was": "전에", "now": "지금",
         "img": "이미지", "cfg": "설정 (실행 명령, 환경 변수)", "top": ["레이어 2: lab-tool", "레이어 2: 메모 파일"],
         "rec": ["dpkg 기록에 lab-tool 추가", "dpkg 기록은 그대로"], "base": "레이어 1: 기본 OS와 dpkg 기록",
-        "read": "SBOM 도구가 기록을 읽음", "sbom": "의 목록", "has": ["lab-tool 1.0-1 있음", "lab-tool 없음"],
+        "read": "SBOM 도구가 기록을 읽음", "sbom": "의 목록", "has": ["lab-tool 1.0-1 있음", "lab-tool 목록에 없음"],
         "match": "다이제스트가 같은 것끼리 연결",
     },
     "en": {
