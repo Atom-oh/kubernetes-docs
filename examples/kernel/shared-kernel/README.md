@@ -37,7 +37,7 @@ cd examples/kernel/shared-kernel
 ```
 
 The script removes the two containers (`ep01-alpine`, `ep01-debian`) when it
-exits. Container IDs, PIDs and namespace numbers differ on every run. The boot
+exits. The containers' IDs, PIDs and namespace numbers differ on every run. The boot
 ID differs on every host and changes when the host reboots, not on every run.
 
 ## Recorded run

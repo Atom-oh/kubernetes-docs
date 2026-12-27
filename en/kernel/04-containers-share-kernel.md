@@ -19,7 +19,7 @@ The short answer: the two containers have separate file systems, process lists a
 | Containers | `python:3.12-alpine` (Alpine Linux v3.25), `python:3.12-slim-bookworm` (Debian 12) |
 | Measured on | December 20, 2026 (UTC) |
 
-Docker was available on the host, so the measurements use Docker rather than `unshare` and `nsenter`. Every command ran on this host only, and no AWS resource was created. The output below is copied from the run without edits. The measurement script and the raw output are in the [example directory](https://github.com/Atom-oh/kubernetes-docs/blob/main/examples/kernel/shared-kernel/README.md). Container IDs, PIDs and namespace numbers change on every run. The boot ID stays the same when you rerun the script and changes when the host reboots.
+Docker was available on the host, so the measurements use Docker rather than `unshare` and `nsenter`. Every command ran on this host only, and no AWS resource was created. The output below is copied from the run without edits. The measurement script and the raw output are in the [example directory](https://github.com/Atom-oh/kubernetes-docs/blob/main/examples/kernel/shared-kernel/README.md). The containers' IDs, PIDs and namespace numbers change on every run. The boot ID stays the same when you rerun the script and changes when the host reboots.
 
 Start two containers from different distributions.
 
@@ -49,7 +49,7 @@ PRETTY_NAME="Debian GNU/Linux 12 (bookworm)"
 927874f8-607d-4f6f-876d-b603ce329570
 ```
 
-Only the first line differs. The kernel release and the boot ID match character for character. The kernel generates the boot ID once, at boot ([random(4)](https://man7.org/linux/man-pages/man4/random.4.html)). Three places reporting the same value are looking at the same boot, which means the same running kernel.
+Only the first line differs. The kernel release and the boot ID match character for character. The boot ID is a random value that the kernel generates once, the first time it is read after boot, and keeps until the next boot ([random(4)](https://man7.org/linux/man-pages/man4/random.4.html), [kernel documentation](https://docs.kernel.org/admin-guide/sysctl/kernel.html)). Three places reporting the same value are looking at the same boot, which means the same running kernel.
 
 `/proc/version` matches too. Read from inside an Alpine container and a Debian container, it names a kernel built for Amazon Linux.
 
@@ -95,7 +95,7 @@ uts:[4026531838]	uts:[4026533566]	uts:[4026533648]
 
 ### Hidden: processes and network interfaces
 
-Count the name of PID 1, the visible processes and the network interfaces.
+Print the name of PID 1, then count the visible processes and the network interfaces.
 
 ```text
 $ sh -c 'echo "pid1=$(cat /proc/1/comm) processes=$(ls /proc | grep -c ^[0-9]) interfaces=$(ls /sys/class/net | wc -l)"'
@@ -165,7 +165,7 @@ $ sleep 6; docker exec ep01-debian cat /proc/sys/fs/file-nr
 7360	0	9223372036854775807
 ```
 
-While the Alpine container held its file handles open, the value read in the Debian container rose from 7538 to 37478. After they closed, it fell back to 7360. Other processes on the host open and close files as well, so the difference is not exactly 30,000. Each process has its own file descriptor table. The number of allocated file handles, however, is kept in one kernel-wide counter, and the handles of both containers are added to it.
+While the Alpine container held its file handles open, the value read in the Debian container rose from 7538 to 37478. After they closed, it fell to 7360. Other processes on the host open and close files as well, so the difference is not exactly 30,000. Each process has its own file descriptor table. The number of allocated file handles, however, is kept in one kernel-wide counter, and the handles of both containers are added to it.
 
 ## Measurement 3: seccomp narrows the paths into the kernel
 
@@ -281,7 +281,7 @@ The table lists public Linux kernel CVEs. The descriptions summarize the NVD rec
 
 According to the NVD records, all four are in [CISA's Known Exploited Vulnerabilities catalog](https://www.cisa.gov/known-exploited-vulnerabilities-catalog), which means they were used in real attacks.
 
-All of them are past cases that have been fixed. Check the patch state of the kernel you run in your distribution's advisories, such as the [Amazon Linux Security Center](https://alas.aws.amazon.com/alas2023.html). A patch removes one bug at a time. The structure stays. When a new bug can be triggered from inside a container and gives control of the host kernel, its reach is again every container that shares that kernel. Which containers an attack can start from depends on the bug's preconditions. CVE-2022-0185 in the table needs unprivileged user namespaces or `CAP_SYS_ADMIN` in a namespace.
+All of them are past cases that have been fixed. Check the patch state of the kernel you run in your distribution's advisories, such as the [Amazon Linux Security Center](https://alas.aws.amazon.com/alas2023.html). A patch removes one bug at a time. The structure stays. When a new bug can be triggered from inside a container and gives control of the host kernel, its reach is again the host and every container that shares that kernel. Which containers an attack can start from depends on the bug's preconditions. CVE-2022-0185 in the table needs unprivileged user namespaces or `CAP_SYS_ADMIN` in a namespace.
 
 ## Summary
 

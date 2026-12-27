@@ -19,7 +19,7 @@ AI 에이전트가 만든 코드를 실행할 때 "컨테이너 안에서 돌리
 | 컨테이너 | `python:3.12-alpine`(Alpine Linux v3.25), `python:3.12-slim-bookworm`(Debian 12) |
 | 측정일 | 2026년 12월 20일 (UTC) |
 
-호스트에 Docker가 있어서 `unshare`와 `nsenter` 대신 Docker를 썼습니다. 모든 명령은 이 호스트 안에서만 실행했고 AWS 리소스는 만들지 않았습니다. 아래 출력은 실행 결과를 그대로 옮긴 것입니다. 측정 스크립트와 원본 출력은 [예제 디렉터리](https://github.com/Atom-oh/kubernetes-docs/blob/main/examples/kernel/shared-kernel/README.md)에 있습니다. 컨테이너 ID, PID, 네임스페이스 번호는 실행할 때마다 달라집니다. 부팅 ID는 스크립트를 다시 실행해도 그대로이고, 호스트를 다시 부팅하면 달라집니다.
+호스트에 Docker가 있어서 `unshare`와 `nsenter` 대신 Docker를 썼습니다. 모든 명령은 이 호스트 안에서만 실행했고 AWS 리소스는 만들지 않았습니다. 아래 출력은 실행 결과를 그대로 옮긴 것입니다. 측정 스크립트와 원본 출력은 [예제 디렉터리](https://github.com/Atom-oh/kubernetes-docs/blob/main/examples/kernel/shared-kernel/README.md)에 있습니다. 컨테이너의 ID, PID, 네임스페이스 번호는 실행할 때마다 달라집니다. 부팅 ID는 스크립트를 다시 실행해도 그대로이고, 호스트를 다시 부팅하면 달라집니다.
 
 먼저 배포판이 다른 컨테이너 두 개를 띄웁니다.
 
@@ -49,7 +49,7 @@ PRETTY_NAME="Debian GNU/Linux 12 (bookworm)"
 927874f8-607d-4f6f-876d-b603ce329570
 ```
 
-세 출력에서 다른 것은 첫 줄뿐입니다. 커널 릴리스와 부팅 ID는 글자 하나 다르지 않습니다. 부팅 ID는 커널이 부팅할 때 한 번 만드는 무작위 값입니다([random(4)](https://man7.org/linux/man-pages/man4/random.4.html)). 세 곳이 같은 값을 보여 준다는 것은 셋이 같은 부팅, 곧 같은 커널 인스턴스를 보고 있다는 뜻입니다.
+세 출력에서 다른 것은 첫 줄뿐입니다. 커널 릴리스와 부팅 ID는 글자 하나 다르지 않습니다. 부팅 ID는 부팅 후 처음 읽을 때 한 번 만들어지고 다음 부팅까지 바뀌지 않는 무작위 값입니다([random(4)](https://man7.org/linux/man-pages/man4/random.4.html), [커널 문서](https://docs.kernel.org/admin-guide/sysctl/kernel.html)). 세 곳이 같은 값을 보여 준다는 것은 셋이 같은 부팅, 곧 같은 커널 인스턴스를 보고 있다는 뜻입니다.
 
 `/proc/version`도 같습니다. Alpine 컨테이너와 Debian 컨테이너 안에서 읽었는데 Amazon Linux용으로 빌드한 커널이 나옵니다.
 
@@ -95,7 +95,7 @@ uts:[4026531838]	uts:[4026533566]	uts:[4026533648]
 
 ### 숨기는 것: 프로세스와 네트워크 인터페이스
 
-PID 1의 이름, 보이는 프로세스 수, 네트워크 인터페이스 수를 셉니다.
+PID 1의 이름을 확인하고, 보이는 프로세스 수와 네트워크 인터페이스 수를 셉니다.
 
 ```text
 $ sh -c 'echo "pid1=$(cat /proc/1/comm) processes=$(ls /proc | grep -c ^[0-9]) interfaces=$(ls /sys/class/net | wc -l)"'
@@ -281,7 +281,7 @@ docker rm -f ep01-alpine ep01-debian
 
 NVD 기록에 따르면 네 건 모두 [CISA의 Known Exploited Vulnerabilities 목록](https://www.cisa.gov/known-exploited-vulnerabilities-catalog)에 올라 있습니다. 실제 공격에 쓰였다는 뜻입니다.
 
-모두 이미 수정된 과거 사례입니다. 지금 쓰는 커널의 패치 상태는 [Amazon Linux 보안 공지](https://alas.aws.amazon.com/alas2023.html) 같은 배포판 공지에서 확인하세요. 패치는 버그를 하나씩 없앱니다. 구조는 그대로 남습니다. 컨테이너 안에서 일으킬 수 있고 호스트 커널의 권한까지 얻게 하는 버그가 새로 나오면, 영향 범위는 다시 그 커널을 함께 쓰는 모든 컨테이너입니다. 공격을 시작할 수 있는 컨테이너는 버그의 전제 조건에 따라 달라집니다. 위 표의 CVE-2022-0185는 비특권 user 네임스페이스나 네임스페이스 안의 `CAP_SYS_ADMIN`이 있어야 합니다.
+모두 이미 수정된 과거 사례입니다. 지금 쓰는 커널의 패치 상태는 [Amazon Linux 보안 공지](https://alas.aws.amazon.com/alas2023.html) 같은 배포판 공지에서 확인하세요. 패치는 버그를 하나씩 없앱니다. 구조는 그대로 남습니다. 컨테이너 안에서 일으킬 수 있고 호스트 커널의 권한까지 얻게 하는 버그가 새로 나오면, 영향 범위는 다시 호스트와 그 커널을 함께 쓰는 모든 컨테이너입니다. 공격을 시작할 수 있는 컨테이너는 버그의 전제 조건에 따라 달라집니다. 위 표의 CVE-2022-0185는 비특권 user 네임스페이스나 네임스페이스 안의 `CAP_SYS_ADMIN`이 있어야 합니다.
 
 ## 정리
 

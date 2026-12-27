@@ -14,7 +14,7 @@ This quiz reviews what namespaces, seccomp and cgroups reduce, and what containe
 **Answer: C) A container image has no kernel, and the host kernel runs the container's processes.**
 
 **Explanation:**
-An image brings user-space files: a C library, a shell, packages. In the measurement, the boot ID, which the kernel generates once at boot, also matched on the host and in both containers. The UTS namespace was separate for each container, and what it separates is the host name.
+An image brings user-space files: a C library, a shell, packages. In the measurement, the boot ID, which the kernel generates once per boot, also matched on the host and in both containers. The UTS namespace was separate for each container, and what it separates is the host name.
 
 </details>
 
@@ -78,7 +78,7 @@ The Docker documentation says the default profile blocks around 44 of more than 
 **Answer: B) A cgroup enforces a ceiling on usage. It does not give the container another kernel.**
 
 **Explanation:**
-The same container's `memory.max` was `67108864`, and a process that tried to allocate 256 MiB exited with code 137. The limit is in force. `MemTotal` and `nproc` show the host's values because the container reads the host kernel's information as is. The record of the kill was also in the host's kernel log.
+In a container with the same memory limit, `memory.max` was `67108864`, and a process that tried to allocate 256 MiB exited with code 137. The limit is in force. `MemTotal` and `nproc` show the host's values because the container reads the host kernel's information as is. The record of the kill was also in the host's kernel log.
 
 </details>
 
