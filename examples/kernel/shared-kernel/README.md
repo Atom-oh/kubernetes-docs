@@ -13,12 +13,14 @@ compares them with the host:
 |---|---|
 | `01-same-kernel` | Do the host and both containers report the same kernel release, `/proc/version` and boot ID? |
 | `02-namespaces` | Which namespaces differ, what do they hide (processes, interfaces) and what stays visible (kernel modules, the host's view of the container process)? |
-| `03-shared-state` | Does one container opening 30,000 files change `/proc/sys/fs/file-nr` read in the other? |
+| `03-shared-state` | Does one container opening `/dev/null` 30,000 times (30,000 file handles) change `/proc/sys/fs/file-nr` read in the other? |
 | `04-seccomp` | Which of five harmless system calls does Docker's default seccomp profile refuse, and what happens with `seccomp=unconfined`? |
 | `05-cgroup` | What do memory, PID and CPU limits enforce, and what does the limited container still read from the host kernel? |
 
 `syscall_probe.py` makes the five system calls for scene 04. It asks for IDs
-and file descriptors and closes what it opens. It loads no module, mounts
+and file descriptors and closes what it opens. The last call,
+`unshare(CLONE_NEWUSER)`, moves the probe process to a new user namespace when
+it succeeds, and the process then exits. The probe loads no module, mounts
 nothing and exploits nothing.
 
 ## Run
@@ -35,8 +37,8 @@ cd examples/kernel/shared-kernel
 ```
 
 The script removes the two containers (`ep01-alpine`, `ep01-debian`) when it
-exits. Container IDs, PIDs, namespace numbers and the boot ID differ on every
-run and every host.
+exits. The containers' IDs and PIDs, and the numbers of the namespaces each
+container has to itself, differ on every run. The boot ID differs on every host and changes when the host reboots, not on every run.
 
 ## Recorded run
 

@@ -2,7 +2,7 @@
 
 > **re:Invent 2026 시리즈 · 1편**\
 > **실측 환경**: Amazon Linux 2023 (커널 6.18.35, aarch64), Docker Engine 25.0.16, cgroup v2\
-> **마지막 업데이트**: 2026년 12월 20일
+> **마지막 업데이트**: 2026년 12월 27일
 
 AI 에이전트가 만든 코드를 실행할 때 "컨테이너 안에서 돌리니까 괜찮다"고 말하곤 합니다. 정말 그럴까요? 배포판이 다른 컨테이너 두 개를 한 호스트에 띄우고, **둘이 무엇을 따로 갖고 무엇을 함께 쓰는지** 직접 재 봅니다.
 
@@ -19,7 +19,7 @@ AI 에이전트가 만든 코드를 실행할 때 "컨테이너 안에서 돌리
 | 컨테이너 | `python:3.12-alpine`(Alpine Linux v3.25), `python:3.12-slim-bookworm`(Debian 12) |
 | 측정일 | 2026년 12월 20일 (UTC) |
 
-호스트에 Docker가 있어서 `unshare`와 `nsenter` 대신 Docker를 썼습니다. 모든 명령은 이 호스트 안에서만 실행했고 AWS 리소스는 만들지 않았습니다. 아래 출력은 실행 결과를 그대로 옮긴 것입니다. 측정 스크립트와 원본 출력은 [예제 디렉터리](https://github.com/Atom-oh/kubernetes-docs/blob/main/examples/kernel/shared-kernel/README.md)에 있습니다. 컨테이너 ID, PID, 네임스페이스 번호, 부팅 ID는 실행할 때마다 달라집니다.
+호스트에 Docker가 있어서 `unshare`와 `nsenter` 대신 Docker를 썼습니다. 모든 명령은 이 호스트 안에서만 실행했고 AWS 리소스는 만들지 않았습니다. 아래 출력은 실행 결과를 그대로 옮긴 것입니다. 측정 스크립트와 원본 출력은 [예제 디렉터리](https://github.com/Atom-oh/kubernetes-docs/blob/main/examples/kernel/shared-kernel/README.md)에 있습니다. 컨테이너의 ID와 PID, 컨테이너마다 분리된 네임스페이스의 번호는 실행할 때마다 달라집니다. 부팅 ID는 스크립트를 다시 실행해도 그대로이고, 호스트를 다시 부팅하면 달라집니다.
 
 먼저 배포판이 다른 컨테이너 두 개를 띄웁니다.
 
@@ -49,7 +49,7 @@ PRETTY_NAME="Debian GNU/Linux 12 (bookworm)"
 927874f8-607d-4f6f-876d-b603ce329570
 ```
 
-세 출력에서 다른 것은 첫 줄뿐입니다. 커널 릴리스와 부팅 ID는 글자 하나 다르지 않습니다. 부팅 ID는 커널이 부팅할 때 한 번 만드는 무작위 값입니다([random(4)](https://man7.org/linux/man-pages/man4/random.4.html)). 세 곳이 같은 값을 보여 준다는 것은 셋이 같은 부팅, 곧 같은 커널 인스턴스를 보고 있다는 뜻입니다.
+세 출력에서 다른 것은 첫 줄뿐입니다. 커널 릴리스와 부팅 ID는 글자 하나 다르지 않습니다. 부팅 ID는 부팅 후 처음 읽을 때 한 번 만들어지고 다음 부팅까지 바뀌지 않는 무작위 값입니다([random(4)](https://man7.org/linux/man-pages/man4/random.4.html), [커널 문서](https://docs.kernel.org/admin-guide/sysctl/kernel.html)). 세 곳이 같은 값을 보여 준다는 것은 셋이 같은 부팅, 곧 같은 커널 인스턴스를 보고 있다는 뜻입니다.
 
 `/proc/version`도 같습니다. Alpine 컨테이너와 Debian 컨테이너 안에서 읽었는데 Amazon Linux용으로 빌드한 커널이 나옵니다.
 
@@ -95,7 +95,7 @@ uts:[4026531838]	uts:[4026533566]	uts:[4026533648]
 
 ### 숨기는 것: 프로세스와 네트워크 인터페이스
 
-PID 1의 이름, 보이는 프로세스 수, 네트워크 인터페이스 수를 셉니다.
+PID 1의 이름을 확인하고, 보이는 프로세스 수와 네트워크 인터페이스 수를 셉니다.
 
 ```text
 $ sh -c 'echo "pid1=$(cat /proc/1/comm) processes=$(ls /proc | grep -c ^[0-9]) interfaces=$(ls /sys/class/net | wc -l)"'
@@ -150,7 +150,7 @@ NSpid:	620177	1
 
 ### 한 컨테이너의 동작이 다른 컨테이너에 보인다
 
-`/proc/sys/fs/file-nr`의 첫 숫자는 커널 전체에 할당된 파일 핸들 수입니다([proc_sys_fs(5)](https://man7.org/linux/man-pages/man5/proc_sys_fs.5.html)). Debian 컨테이너에서 이 값을 읽고, Alpine 컨테이너에서 파일 30,000개를 5초 동안 열어 둔 뒤, Debian 컨테이너에서 다시 읽습니다.
+`/proc/sys/fs/file-nr`의 첫 숫자는 커널 전체에 할당된 파일 핸들 수입니다([proc_sys_fs(5)](https://man7.org/linux/man-pages/man5/proc_sys_fs.5.html)). 먼저 Debian 컨테이너에서 이 값을 읽습니다. 그다음 Alpine 컨테이너에서 `/dev/null`을 30,000번 열어 파일 핸들 30,000개를 5초 동안 유지합니다. `open()`은 같은 파일을 열어도 호출마다 파일 핸들을 새로 만듭니다([open(2)](https://man7.org/linux/man-pages/man2/open.2.html)). 핸들이 열려 있는 동안 한 번, 닫힌 뒤 한 번 더 Debian 컨테이너에서 값을 읽습니다.
 
 ```text
 $ docker exec ep01-debian cat /proc/sys/fs/file-nr
@@ -165,7 +165,7 @@ $ sleep 6; docker exec ep01-debian cat /proc/sys/fs/file-nr
 7360	0	9223372036854775807
 ```
 
-Alpine 컨테이너가 파일을 여는 동안 Debian 컨테이너가 읽은 값이 7538에서 37478로 늘었고, 닫힌 뒤 7360으로 돌아왔습니다. 호스트의 다른 프로세스도 파일을 열고 닫으므로 차이가 정확히 30,000은 아닙니다. 두 컨테이너의 파일 테이블은 한 커널이 관리하는 같은 자료 구조입니다.
+Alpine 컨테이너가 파일 핸들을 열어 둔 동안 Debian 컨테이너가 읽은 값이 7538에서 37478로 늘었고, 핸들이 닫힌 뒤 7360으로 줄었습니다. 호스트의 다른 프로세스도 파일을 열고 닫으므로 차이가 정확히 30,000은 아닙니다. 파일 디스크립터 테이블은 프로세스마다 따로 있습니다. 하지만 할당된 파일 핸들 수는 커널 전체 카운터 하나로 세고, 두 컨테이너의 핸들이 모두 이 카운터에 더해집니다.
 
 ## 실측 3 — seccomp: 커널에 닿는 길을 줄인다
 
@@ -181,7 +181,7 @@ Seccomp:	2
 Seccomp_filters:	1
 ```
 
-이제 [syscall_probe.py](https://github.com/Atom-oh/kubernetes-docs/blob/main/examples/kernel/shared-kernel/syscall_probe.py)로 시스템 콜 다섯 개를 호출해 봅니다. 이 프로브는 ID를 묻거나 파일 디스크립터를 받아 바로 닫을 뿐입니다. 모듈을 올리거나 마운트하지 않고, 취약점을 건드리지도 않습니다. 같은 프로브를 Docker 기본 seccomp 프로필에서 한 번, 프로필을 끈 컨테이너에서 한 번 실행합니다.
+이제 [syscall_probe.py](https://github.com/Atom-oh/kubernetes-docs/blob/main/examples/kernel/shared-kernel/syscall_probe.py)로 시스템 콜 다섯 개를 호출해 봅니다. 이 프로브는 ID를 묻고, 파일 디스크립터를 받아 바로 닫고, 마지막으로 `unshare(CLONE_NEWUSER)`를 호출합니다. 이 호출이 성공하면 프로브 프로세스는 새 user 네임스페이스로 옮겨 가고, 결과를 출력한 뒤 종료합니다. 모듈을 올리거나 마운트하지 않고, 취약점을 건드리지도 않습니다. 같은 프로브를 Docker 기본 seccomp 프로필에서 한 번, 프로필을 끈 컨테이너에서 한 번 실행합니다.
 
 ```text
 $ docker run --rm -v "$PWD/syscall_probe.py:/probe.py:ro" python:3.12-alpine python3 /probe.py
@@ -210,7 +210,7 @@ $ printf '#include <sys/syscall.h>\n' | gcc -E -dM - | grep -c '^#define __NR_'
 325
 ```
 
-이 커널(aarch64)의 시스템 콜 번호는 325개입니다. Docker 문서의 수치대로라면 막히는 것은 그중 일부이고, 나머지는 컨테이너 안의 코드가 그대로 호출할 수 있습니다. 같은 Docker 문서는 "완화하지 못한 버그" 목록에 Dirty COW(CVE-2016-5195)를 올려 두었습니다. 허용된 시스템 콜만으로 닿는 커널 버그는 seccomp로 막지 못합니다.
+이 커널(aarch64)의 시스템 콜 번호는 325개입니다. Docker 문서의 수치대로라면 막히는 것은 그중 일부이고, 나머지는 컨테이너 안의 코드가 그대로 호출할 수 있습니다. Docker의 [Security non-events](https://docs.docker.com/engine/security/non-events/) 문서는 "완화하지 못한 버그(Bugs not mitigated)" 목록에 Dirty COW(CVE-2016-5195)를 올려 두었습니다. 일부 운영 체제에서는 seccomp의 `ptrace` 필터링과 읽기 전용 `/proc/self/mem`이 함께 이 취약점을 부분적으로 완화한다는 단서도 있습니다. 허용된 시스템 콜만으로 닿는 커널 버그는 seccomp로 막지 못합니다.
 
 Kubernetes에서는 한 가지를 더 확인해야 합니다. [Kubernetes seccomp 문서](https://kubernetes.io/docs/tutorials/security/seccomp/)에 따르면 kubelet에서 `--seccomp-default`를 켜지 않은 노드는 프로필을 지정하지 않은 Pod를 `Unconfined`로 실행합니다. 위 두 번째 출력과 같은 상태입니다. 프로필을 지정하는 방법은 [Pod Security Standards](../security/03-pod-security-standards.md)를 참고하세요.
 
@@ -254,7 +254,7 @@ MemTotal:       129545800 kB
 16
 ```
 
-64MiB로 제한한 컨테이너인데 `MemTotal`은 호스트의 약 123GiB를, `nproc`은 호스트의 CPU 16개를 보여 줍니다. 커널 릴리스와 부팅 ID도 실측 1과 같습니다. cgroup은 자원 사용량을 세고 상한을 집행합니다. 컨테이너에 다른 커널을 주지 않고, 호출할 수 있는 시스템 콜을 줄이지도 않습니다. cgroup v2의 OOM 진단과 CPU throttling은 [컨테이너를 지탱하는 커널 기능](./01-container-primitives.md#cgroup-얼마나-쓸-수-있는가)에서 다룹니다.
+64MiB로 제한한 컨테이너인데 `MemTotal`은 호스트의 약 123.5GiB를, `nproc`은 호스트의 CPU 16개를 보여 줍니다. 커널 릴리스와 부팅 ID도 실측 1과 같습니다. cgroup은 자원 사용량을 세고 상한을 집행합니다. 컨테이너에 다른 커널을 주지 않고, 호출할 수 있는 시스템 콜을 줄이지도 않습니다. cgroup v2의 OOM 진단과 CPU throttling은 [컨테이너를 지탱하는 커널 기능](./01-container-primitives.md#cgroup-얼마나-쓸-수-있는가)에서 다룹니다.
 
 측정이 끝나면 컨테이너를 지웁니다.
 
@@ -281,7 +281,7 @@ docker rm -f ep01-alpine ep01-debian
 
 NVD 기록에 따르면 네 건 모두 [CISA의 Known Exploited Vulnerabilities 목록](https://www.cisa.gov/known-exploited-vulnerabilities-catalog)에 올라 있습니다. 실제 공격에 쓰였다는 뜻입니다.
 
-모두 이미 수정된 과거 사례입니다. 지금 쓰는 커널의 패치 상태는 [Amazon Linux 보안 공지](https://alas.aws.amazon.com/alas2023.html) 같은 배포판 공지에서 확인하세요. 패치는 버그를 하나씩 없앱니다. 구조는 그대로 남습니다. 다음 커널 버그가 나오면 영향 범위는 다시 그 호스트의 모든 컨테이너입니다.
+모두 이미 수정된 과거 사례입니다. 지금 쓰는 커널의 패치 상태는 [Amazon Linux 보안 공지](https://alas.aws.amazon.com/alas2023.html) 같은 배포판 공지에서 확인하세요. 패치는 버그를 하나씩 없앱니다. 구조는 그대로 남습니다. 컨테이너 안에서 일으킬 수 있고 호스트 커널의 권한까지 얻게 하는 버그가 새로 나오면, 영향 범위는 다시 호스트, 그리고 그 커널을 함께 쓰는 모든 컨테이너입니다. 공격을 시작할 수 있는 컨테이너는 버그의 전제 조건에 따라 달라집니다. 위 표의 CVE-2022-0185는 비특권 user 네임스페이스나 네임스페이스 안의 `CAP_SYS_ADMIN`이 있어야 합니다.
 
 ## 정리
 
@@ -308,7 +308,7 @@ AI가 만든 코드는 무엇을 실행할지 미리 알 수 없는 코드입니
 
 ## 다음 편으로: 그래서 AWS는 VM 경계를 쓴다
 
-커널을 공유하지 않으려면 워크로드마다 커널을 따로 주어야 합니다. 그 경계가 가상 머신입니다. re:Invent 2026 세션 SVS337 「[AWS Lambda MicroVMs: Strong isolation for agents & beyond](https://youtu.be/KVQbayaDUkQ)」의 소개문은 기존 선택지를 이렇게 정리합니다. VM은 격리가 강하지만 시작이 느리고, 컨테이너는 빠르지만 커널을 공유하고("Containers are fast but share a kernel"), 함수는 0까지 줄어들지만 상태를 제한합니다.
+워크로드가 호스트 커널을 직접 공유하지 않게 하는 방법으로 [Kubernetes 멀티테넌시 문서](https://kubernetes.io/docs/concepts/security/multi-tenancy/)는 가상 머신과 사용자 공간 커널을 듭니다. 가상 머신은 워크로드마다 자체 커널을 둡니다. [gVisor](https://gvisor.dev/docs/) 같은 사용자 공간 커널은 애플리케이션의 시스템 콜을 호스트 커널에 바로 넘기지 않고 사용자 공간에서 먼저 처리합니다. 이 시리즈의 다음 두 편은 가상 머신 경계를 다룹니다. re:Invent 2026 세션 SVS337 「[AWS Lambda MicroVMs: Strong isolation for agents & beyond](https://youtu.be/KVQbayaDUkQ)」의 소개문은 기존 선택지를 이렇게 정리합니다. VM은 격리가 강하지만 시작이 느리고, 컨테이너는 빠르지만 커널을 공유하고("Containers are fast but share a kernel"), 함수는 0까지 줄어들지만 상태를 제한합니다.
 
 2026년에 AWS가 발표한 두 서비스는 이 경계를 VM 쪽으로 옮깁니다. 아래 표는 발표문에 적힌 내용만 옮긴 것입니다.
 

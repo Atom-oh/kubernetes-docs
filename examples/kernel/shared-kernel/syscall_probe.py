@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Call a few harmless system calls and print what the kernel answers.
 
-The probe only asks for IDs and file descriptors and closes what it opens.
-It loads no module, mounts nothing and exploits nothing. Run it in a container
-with the default seccomp profile and again with seccomp=unconfined, then
-compare the two outputs.
+The probe asks for IDs and file descriptors, closes what it opens and may enter
+a new user namespace. It loads no module, mounts nothing and exploits nothing.
+Run it in a container with the default seccomp profile and again with
+seccomp=unconfined, then compare the two outputs.
 """
 
 import ctypes

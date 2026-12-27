@@ -2,7 +2,7 @@
 
 > **re:Invent 2026 Series · Part 1**\
 > **Test environment**: Amazon Linux 2023 (kernel 6.18.35, aarch64), Docker Engine 25.0.16, cgroup v2\
-> **Last Updated**: December 20, 2026
+> **Last Updated**: December 27, 2026
 
 When an AI agent writes code and you have to run it, a common answer is "it runs in a container, so it is fine." Is it? This page starts two containers from different distributions on one host and measures **what each has to itself and what they share**.
 
@@ -19,7 +19,7 @@ The short answer: the two containers have separate file systems, process lists a
 | Containers | `python:3.12-alpine` (Alpine Linux v3.25), `python:3.12-slim-bookworm` (Debian 12) |
 | Measured on | December 20, 2026 (UTC) |
 
-Docker was available on the host, so the measurements use Docker rather than `unshare` and `nsenter`. Every command ran on this host only, and no AWS resource was created. The output below is copied from the run without edits. The measurement script and the raw output are in the [example directory](https://github.com/Atom-oh/kubernetes-docs/blob/main/examples/kernel/shared-kernel/README.md). Container IDs, PIDs, namespace numbers and the boot ID change on every run.
+Docker was available on the host, so the measurements use Docker rather than `unshare` and `nsenter`. Every command ran on this host only, and no AWS resource was created. The output below is copied from the run without edits. The measurement script and the raw output are in the [example directory](https://github.com/Atom-oh/kubernetes-docs/blob/main/examples/kernel/shared-kernel/README.md). The containers' IDs and PIDs, and the numbers of the namespaces each container has to itself, change on every run. The boot ID stays the same when you rerun the script and changes when the host reboots.
 
 Start two containers from different distributions.
 
@@ -49,7 +49,7 @@ PRETTY_NAME="Debian GNU/Linux 12 (bookworm)"
 927874f8-607d-4f6f-876d-b603ce329570
 ```
 
-Only the first line differs. The kernel release and the boot ID match character for character. The kernel generates the boot ID once, at boot ([random(4)](https://man7.org/linux/man-pages/man4/random.4.html)). Three places reporting the same value are looking at the same boot, which means the same running kernel.
+Only the first line differs. The kernel release and the boot ID match character for character. The boot ID is a random value that the kernel generates once, the first time it is read after boot, and keeps until the next boot ([random(4)](https://man7.org/linux/man-pages/man4/random.4.html), [kernel documentation](https://docs.kernel.org/admin-guide/sysctl/kernel.html)). Three places reporting the same value are looking at the same boot, which means the same running kernel.
 
 `/proc/version` matches too. Read from inside an Alpine container and a Debian container, it names a kernel built for Amazon Linux.
 
@@ -95,7 +95,7 @@ uts:[4026531838]	uts:[4026533566]	uts:[4026533648]
 
 ### Hidden: processes and network interfaces
 
-Count the name of PID 1, the visible processes and the network interfaces.
+Print the name of PID 1, then count the visible processes and the network interfaces.
 
 ```text
 $ sh -c 'echo "pid1=$(cat /proc/1/comm) processes=$(ls /proc | grep -c ^[0-9]) interfaces=$(ls /sys/class/net | wc -l)"'
@@ -150,7 +150,7 @@ The `sleep` that is PID 1 inside the container is PID 620177 on the host. The tw
 
 ### One container's activity shows up in another
 
-The first number in `/proc/sys/fs/file-nr` is the count of file handles allocated in the whole kernel ([proc_sys_fs(5)](https://man7.org/linux/man-pages/man5/proc_sys_fs.5.html)). Read it in the Debian container, hold 30,000 files open for five seconds in the Alpine container, then read it in the Debian container again.
+The first number in `/proc/sys/fs/file-nr` is the count of file handles allocated in the whole kernel ([proc_sys_fs(5)](https://man7.org/linux/man-pages/man5/proc_sys_fs.5.html)). Read it in the Debian container first. Then open `/dev/null` 30,000 times in the Alpine container and hold the 30,000 file handles for five seconds. Each `open()` call creates a new file handle, even for the same file ([open(2)](https://man7.org/linux/man-pages/man2/open.2.html)). Read the value in the Debian container once while the handles are open and once after they close.
 
 ```text
 $ docker exec ep01-debian cat /proc/sys/fs/file-nr
@@ -165,7 +165,7 @@ $ sleep 6; docker exec ep01-debian cat /proc/sys/fs/file-nr
 7360	0	9223372036854775807
 ```
 
-While the Alpine container held its files open, the value read in the Debian container rose from 7538 to 37478. After they closed, it fell back to 7360. Other processes on the host open and close files as well, so the difference is not exactly 30,000. The file tables of the two containers are one data structure managed by one kernel.
+While the Alpine container held its file handles open, the value read in the Debian container rose from 7538 to 37478. After they closed, it fell to 7360. Other processes on the host open and close files as well, so the difference is not exactly 30,000. Each process has its own file descriptor table. The number of allocated file handles, however, is kept in one kernel-wide counter, and the handles of both containers are added to it.
 
 ## Measurement 3: seccomp narrows the paths into the kernel
 
@@ -181,7 +181,7 @@ Seccomp:	2
 Seccomp_filters:	1
 ```
 
-Next, [syscall_probe.py](https://github.com/Atom-oh/kubernetes-docs/blob/main/examples/kernel/shared-kernel/syscall_probe.py) makes five system calls. The probe asks for an ID or receives a file descriptor and closes it. It loads no module, mounts nothing and touches no vulnerability. Run it once under Docker's default seccomp profile and once with the profile turned off.
+Next, [syscall_probe.py](https://github.com/Atom-oh/kubernetes-docs/blob/main/examples/kernel/shared-kernel/syscall_probe.py) makes five system calls. The probe asks for IDs, receives file descriptors and closes them, and finally calls `unshare(CLONE_NEWUSER)`. If that call succeeds, the probe process moves to a new user namespace, prints the result and exits. It loads no module, mounts nothing and touches no vulnerability. Run it once under Docker's default seccomp profile and once with the profile turned off.
 
 ```text
 $ docker run --rm -v "$PWD/syscall_probe.py:/probe.py:ro" python:3.12-alpine python3 /probe.py
@@ -210,7 +210,7 @@ $ printf '#include <sys/syscall.h>\n' | gcc -E -dM - | grep -c '^#define __NR_'
 325
 ```
 
-This kernel (aarch64) defines 325 system call numbers. By Docker's figure, the profile blocks a fraction of them, and code in the container can call the rest. The same Docker page lists Dirty COW (CVE-2016-5195) under bugs that were not mitigated. Seccomp cannot stop a kernel bug that is reachable through allowed system calls.
+This kernel (aarch64) defines 325 system call numbers. By Docker's figure, the profile blocks a fraction of them, and code in the container can call the rest. Docker's [Security non-events](https://docs.docker.com/engine/security/non-events/) page lists Dirty COW (CVE-2016-5195) under "Bugs not mitigated." It adds that on some operating systems, seccomp filtering of `ptrace` combined with a read-only `/proc/self/mem` partially mitigates it. Seccomp cannot stop a kernel bug that is reachable through allowed system calls.
 
 Kubernetes adds one thing to check. According to the [Kubernetes seccomp tutorial](https://kubernetes.io/docs/tutorials/security/seccomp/), a node whose kubelet does not have `--seccomp-default` enabled runs a Pod that sets no profile as `Unconfined`. That is the state of the second output above. [Pod Security Standards](../security/03-pod-security-standards.md) shows how to set a profile.
 
@@ -254,7 +254,7 @@ MemTotal:       129545800 kB
 16
 ```
 
-The container is limited to 64 MiB, yet `MemTotal` shows the host's roughly 123 GiB and `nproc` shows the host's 16 CPUs. The kernel release and boot ID are the same as in Measurement 1. A cgroup counts resource usage and enforces a ceiling. It does not give the container another kernel, and it does not reduce the system calls the container can make. [Kernel Features Behind Containers](./01-container-primitives.md#cgroups-how-much-can-it-use) covers OOM diagnosis and CPU throttling on cgroup v2.
+The container is limited to 64 MiB, yet `MemTotal` shows the host's roughly 123.5 GiB and `nproc` shows the host's 16 CPUs. The kernel release and boot ID are the same as in Measurement 1. A cgroup counts resource usage and enforces a ceiling. It does not give the container another kernel, and it does not reduce the system calls the container can make. [Kernel Features Behind Containers](./01-container-primitives.md#cgroups-how-much-can-it-use) covers OOM diagnosis and CPU throttling on cgroup v2.
 
 Remove the containers when you are done.
 
@@ -281,7 +281,7 @@ The table lists public Linux kernel CVEs. The descriptions summarize the NVD rec
 
 According to the NVD records, all four are in [CISA's Known Exploited Vulnerabilities catalog](https://www.cisa.gov/known-exploited-vulnerabilities-catalog), which means they were used in real attacks.
 
-All of them are past cases that have been fixed. Check the patch state of the kernel you run in your distribution's advisories, such as the [Amazon Linux Security Center](https://alas.aws.amazon.com/alas2023.html). A patch removes one bug at a time. The structure stays. When the next kernel bug appears, its reach is again every container on the host.
+All of them are past cases that have been fixed. Check the patch state of the kernel you run in your distribution's advisories, such as the [Amazon Linux Security Center](https://alas.aws.amazon.com/alas2023.html). A patch removes one bug at a time. The structure stays. When a new bug can be triggered from inside a container and gives control of the host kernel, its reach is again the host and every container that shares that kernel. Which containers an attack can start from depends on the bug's preconditions. CVE-2022-0185 in the table needs unprivileged user namespaces or `CAP_SYS_ADMIN` in a namespace.
 
 ## Summary
 
@@ -308,7 +308,7 @@ No. In Measurement 4 the container limited to 64 MiB printed the same `6.18.35-6
 
 ## Next: why AWS uses a VM boundary
 
-To stop sharing a kernel, each workload needs a kernel of its own. That boundary is a virtual machine. The description of re:Invent 2026 session SVS337, [AWS Lambda MicroVMs: Strong isolation for agents & beyond](https://youtu.be/KVQbayaDUkQ), sums up the existing options: VMs isolate well but start slowly, "Containers are fast but share a kernel," and functions scale to zero but limit state.
+The [Kubernetes multi-tenancy documentation](https://kubernetes.io/docs/concepts/security/multi-tenancy/) names two ways to keep workloads from sharing the host kernel directly: virtual machines and userspace kernels. A virtual machine gives each workload its own kernel. A userspace kernel such as [gVisor](https://gvisor.dev/docs/) handles an application's system calls in user space first instead of passing them straight to the host kernel. The next two parts of this series cover the virtual machine boundary. The description of re:Invent 2026 session SVS337, [AWS Lambda MicroVMs: Strong isolation for agents & beyond](https://youtu.be/KVQbayaDUkQ), sums up the existing options: VMs isolate well but start slowly, "Containers are fast but share a kernel," and functions scale to zero but limit state.
 
 Two services AWS announced in 2026 move the boundary toward the VM. The table repeats only what the announcements state.
 
