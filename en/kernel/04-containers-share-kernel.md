@@ -19,7 +19,7 @@ The short answer: the two containers have separate file systems, process lists a
 | Containers | `python:3.12-alpine` (Alpine Linux v3.25), `python:3.12-slim-bookworm` (Debian 12) |
 | Measured on | December 20, 2026 (UTC) |
 
-Docker was available on the host, so the measurements use Docker rather than `unshare` and `nsenter`. Every command ran on this host only, and no AWS resource was created. The output below is copied from the run without edits. The measurement script and the raw output are in the [example directory](https://github.com/Atom-oh/kubernetes-docs/blob/main/examples/kernel/shared-kernel/README.md). The containers' IDs, PIDs and namespace numbers change on every run. The boot ID stays the same when you rerun the script and changes when the host reboots.
+Docker was available on the host, so the measurements use Docker rather than `unshare` and `nsenter`. Every command ran on this host only, and no AWS resource was created. The output below is copied from the run without edits. The measurement script and the raw output are in the [example directory](https://github.com/Atom-oh/kubernetes-docs/blob/main/examples/kernel/shared-kernel/README.md). The containers' IDs and PIDs, and the numbers of the namespaces each container has to itself, change on every run. The boot ID stays the same when you rerun the script and changes when the host reboots.
 
 Start two containers from different distributions.
 

@@ -78,7 +78,7 @@ The Docker documentation says the default profile blocks around 44 of more than 
 **Answer: B) A cgroup enforces a ceiling on usage. It does not give the container another kernel.**
 
 **Explanation:**
-In a container with the same memory limit, `memory.max` was `67108864`, and a process that tried to allocate 256 MiB exited with code 137. The limit is in force. `MemTotal` and `nproc` show the host's values because the container reads the host kernel's information as is. The record of the kill was also in the host's kernel log.
+In containers with the same memory limit, `memory.max` was `67108864`, and a process that tried to allocate 256 MiB exited with code 137. The limit is in force. `MemTotal` and `nproc` show the host's values because the container reads the host kernel's information as is. The record of the kill was also in the host's kernel log.
 
 </details>
 

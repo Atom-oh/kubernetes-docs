@@ -3,8 +3,8 @@
 
 The probe asks for IDs and file descriptors, closes what it opens and may enter
 a new user namespace. It loads no module, mounts nothing and exploits nothing.
-Run it with the default seccomp profile and again with seccomp=unconfined, then
-compare the two outputs.
+Run it in a container with the default seccomp profile and again with
+seccomp=unconfined, then compare the two outputs.
 """
 
 import ctypes
