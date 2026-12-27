@@ -281,7 +281,7 @@ docker rm -f ep01-alpine ep01-debian
 
 NVD 기록에 따르면 네 건 모두 [CISA의 Known Exploited Vulnerabilities 목록](https://www.cisa.gov/known-exploited-vulnerabilities-catalog)에 올라 있습니다. 실제 공격에 쓰였다는 뜻입니다.
 
-모두 이미 수정된 과거 사례입니다. 지금 쓰는 커널의 패치 상태는 [Amazon Linux 보안 공지](https://alas.aws.amazon.com/alas2023.html) 같은 배포판 공지에서 확인하세요. 패치는 버그를 하나씩 없앱니다. 구조는 그대로 남습니다. 컨테이너 안에서 실행할 수 있고 호스트 커널의 권한까지 얻게 하는 버그가 새로 나오면, 영향 범위는 다시 그 커널을 함께 쓰는 모든 컨테이너입니다. 공격을 시작할 수 있는 컨테이너는 버그의 전제 조건에 따라 달라집니다. 위 표의 CVE-2022-0185는 비특권 user 네임스페이스나 네임스페이스 안의 `CAP_SYS_ADMIN`이 있어야 합니다.
+모두 이미 수정된 과거 사례입니다. 지금 쓰는 커널의 패치 상태는 [Amazon Linux 보안 공지](https://alas.aws.amazon.com/alas2023.html) 같은 배포판 공지에서 확인하세요. 패치는 버그를 하나씩 없앱니다. 구조는 그대로 남습니다. 컨테이너 안에서 일으킬 수 있고 호스트 커널의 권한까지 얻게 하는 버그가 새로 나오면, 영향 범위는 다시 그 커널을 함께 쓰는 모든 컨테이너입니다. 공격을 시작할 수 있는 컨테이너는 버그의 전제 조건에 따라 달라집니다. 위 표의 CVE-2022-0185는 비특권 user 네임스페이스나 네임스페이스 안의 `CAP_SYS_ADMIN`이 있어야 합니다.
 
 ## 정리
 
