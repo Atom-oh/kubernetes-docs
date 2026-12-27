@@ -34,16 +34,16 @@ In the measurement, cgroup, ipc, mnt, net, pid and uts had a different number in
 
 </details>
 
-3. While the Alpine container holds 30,000 files open, the first number of `/proc/sys/fs/file-nr` read in the Debian container rises from 7538 to 37478. What does this show?
+3. While the Alpine container opens `/dev/null` 30,000 times and holds the 30,000 file handles, the first number of `/proc/sys/fs/file-nr` read in the Debian container rises from 7538 to 37478. What does this show?
    - A) The two containers use the same mount namespace.
-   - B) One kernel manages the open files of both containers in the same data structure.
+   - B) One kernel counts the file handles of both containers in a single kernel-wide counter.
    - C) The Debian container can read the Alpine container's files.
    - D) The cgroup failed to limit the number of open files.
 
 <details>
 <summary>Show Answer</summary>
 
-**Answer: B) One kernel manages the open files of both containers in the same data structure.**
+**Answer: B) One kernel counts the file handles of both containers in a single kernel-wide counter.**
 
 **Explanation:**
 The first number in `file-nr` is the count of file handles allocated in the whole kernel. The mount namespaces are separate, so the Debian container cannot see the contents of the Alpine container's files. There is still only one kernel counting file handles, so one container's activity appears in a value another container reads.
@@ -62,7 +62,7 @@ The first number in `file-nr` is the count of file handles allocated in the whol
 **Answer: D) Seccomp blocks some system calls, but the same host kernel handles the allowed ones.**
 
 **Explanation:**
-The Docker documentation says the default profile blocks around 44 of more than 300 system calls. With the profile off, `keyctl()` succeeded, so seccomp did narrow the paths into the kernel. It cannot stop a kernel bug that is reachable through allowed calls, which is why the Docker documentation lists Dirty COW (CVE-2016-5195) as a bug that was not mitigated.
+The Docker documentation says the default profile blocks around 44 of more than 300 system calls. With the profile off, `keyctl()` succeeded, so seccomp did narrow the paths into the kernel. It cannot stop a kernel bug that is reachable through allowed calls. Docker's [Security non-events](https://docs.docker.com/engine/security/non-events/) page lists Dirty COW (CVE-2016-5195) as a bug that was not mitigated.
 
 </details>
 
