@@ -25,6 +25,7 @@ For exercises, check the guide’s versions, prerequisites and validation scope 
 - [Authorizing AI Agent Tool Calls Outside the Model Quiz](./ai-ml/11-agent-tool-call-authorization-quiz.md)
 - [Choosing a Fraud Detection Threshold by Error Cost Quiz](./ai-ml/12-fraud-threshold-selection-quiz.md)
 - [Verifying Output Equivalence of AI-Migrated Legacy Code Quiz](./ai-ml/13-legacy-code-migration-verification-quiz.md)
+- [Assessing and Verifying Readiness for AI Agent API Calls Quiz](./ai-ml/14-agent-readiness-assessment-quiz.md)
 - [Kubeflow Architecture and Installation on EKS Quiz](./ai-ml/kubeflow/01-architecture-installation-quiz.md)
 - [Kubeflow Pipelines Quiz](./ai-ml/kubeflow/02-pipelines-quiz.md)
 - [Kubeflow Notebooks Quiz](./ai-ml/kubeflow/03-notebooks-quiz.md)

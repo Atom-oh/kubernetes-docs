@@ -25,6 +25,7 @@
 - [AI 에이전트 tool 호출의 모델 외부 인가 퀴즈](./ai-ml/11-agent-tool-call-authorization-quiz.md)
 - [오류 비용 기반의 사기 탐지 기준값 선택 퀴즈](./ai-ml/12-fraud-threshold-selection-quiz.md)
 - [AI로 옮긴 legacy 코드의 출력 동등성 검증 퀴즈](./ai-ml/13-legacy-code-migration-verification-quiz.md)
+- [AI agent의 API 호출 준비도 평가와 검증 퀴즈](./ai-ml/14-agent-readiness-assessment-quiz.md)
 - [Kubeflow 아키텍처와 EKS 설치 퀴즈](./ai-ml/kubeflow/01-architecture-installation-quiz.md)
 - [Kubeflow Pipelines 퀴즈](./ai-ml/kubeflow/02-pipelines-quiz.md)
 - [Kubeflow Notebooks 퀴즈](./ai-ml/kubeflow/03-notebooks-quiz.md)
