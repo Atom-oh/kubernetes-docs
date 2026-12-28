@@ -45,11 +45,11 @@ That line lifts Haiku from 38 to 43 (computed afterwards). Choosing a **listed s
 
 ## 2. Role lists and "fall back to all"
 
-For 150 requests from another department, Sonnet answered `NONE` to 143. Re-asking with the full list recovered 143 and a top-20 search 133 (computed by chaining the records). When `NONE` re-asks with the full list, Sonnet accuracy is about 99.5% with 10% other-department requests (90% with the role list alone) and 98.6% with 30% (70%). **The first number to count is that share.**
+For 150 requests from another department, Sonnet answered `NONE` to 143. Re-asking with the full list recovered 143 and a top-20 search 133 (computed by chaining the records). If a `NONE` answer triggers a re-ask with the full list, Sonnet accuracy is about 99.5% with 10% other-department requests (90% with the role list alone) and 98.6% with 30% (70%). **The first number to count is that share.**
 
 ## 3. Cost and prompt caching
 
-Input cost for 1,000 questions (Sonnet 5.5, Tokyo price, cache kept warm): all USD 8.06, role 1.63, top-20 3.68, top-5 1.26. A role list is byte-identical and can be cached; a search list differs per question and cannot. The role figure of 1.63 omits the second call on `NONE`; including a full-list retry it is about USD 2.44 with 10% other-department requests and 4.05 with 30%, which is above top-20 (3.68).
+Input cost for 1,000 questions (Sonnet 5.5, Tokyo price, cache kept warm): all USD 8.06, role 1.63, top-20 3.68, top-5 1.26. A role list is byte-identical and can be cached; a search list differs per question and cannot. The role figure of 1.63 omits the second call on `NONE`; including a full-list retry it is about USD 2.44 with 10% other-department requests and 4.05 with 30%. The 30% figure is above top-20 (3.68).
 
 ```python
 system = [{"text": skill_list}, {"cachePoint": {"type": "default"}}]

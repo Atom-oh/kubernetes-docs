@@ -113,7 +113,7 @@ Nodes stay `Ready`; the failure shows when a new Pod starts (one observation on 
 |---|---|---|
 | New Pod IP | `failed to assign an IP address to container` | About 22 minutes |
 | Pod Identity | Credential failures | About 60 minutes |
-| Image pull | `403` | 4 h 18 min (same image; an image from another repository, never pulled before, still got `403` when observation ended at 4 h 22 min) |
+| Image pull | `403` | 4 h 18 min (same image; an image from another repository, not pulled before the revocation, still got `403` when observation ended at 4 h 22 min) |
 | App using the node role | Denied | Not recovered by the end of observation (4 h 22 min) |
 
 The kubelet and agents keep using cached credentials. **Rebooting a node (two nodes, 1–3 minutes) or adding a new node recovered at once.** Reattaching the same instance profile had no effect, and restarting system Pods made it worse: the agent with `imagePullPolicy: Always` went into `ImagePullBackOff`.

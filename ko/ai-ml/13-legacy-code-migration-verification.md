@@ -69,7 +69,7 @@ wsDays = Math.abs(wsTxnDay - wsLastDay) % 1000;                                 
 5. 차이마다 원인을 기록하고 code와 문서를 함께 고칩니다.
 
 ```bash
-# 5장의 틀린 Java 예시. Java 21, Python 3 필요(COBOL compiler 불필요)
+# 4장의 틀린 Java 예시. Java 21, Python 3 필요(COBOL compiler 불필요)
 git clone --depth 1 https://github.com/Atom-oh/tech-blog.git
 cd tech-blog/assets/data/cobol-spec-migration
 mkdir -p ~/cobol-lab/java ~/cobol-lab/new

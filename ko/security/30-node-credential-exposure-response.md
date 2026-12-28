@@ -113,7 +113,7 @@ Node는 계속 `Ready`로 보이고, 고장은 새 Pod를 띄울 때 드러납�
 |---|---|---|
 | 새 Pod IP | `failed to assign an IP address to container` | 약 22분 |
 | Pod Identity | 자격 증명 실패 | 약 60분 |
-| Image pull | `403` | 4시간 18분(같은 image 기준. 처음 받는 다른 repository의 image는 관찰을 마친 4시간 22분까지 `403`) |
+| Image pull | `403` | 4시간 18분(같은 image 기준. 해제 전에 받은 적 없는 다른 repository의 image는 관찰을 마친 4시간 22분까지 `403`) |
 | Node role을 쓰는 앱 | 거부 지속 | 관찰 종료(4시간 22분)까지 |
 
 kubelet과 agent가 캐시한 자격 증명을 계속 쓰기 때문입니다. **Node 재부팅(2대, 1~3분)과 새 Node 추가는 바로 정상화됐습니다.** 같은 instance profile 재연결은 효과가 없었고, system Pod 재시작은 `imagePullPolicy: Always`인 agent가 `ImagePullBackOff`에 빠져 더 나빠졌습니다.
