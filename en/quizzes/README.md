@@ -326,6 +326,7 @@ For exercises, check the guide’s versions, prerequisites and validation scope 
 - [Blocking SNI Spoofing with Route 53 Resolved IP Validation Quiz](./security/27-sni-egress-control-quiz.md)
 - [GuardDuty From Detection to Alert: Latency, Aggregation and Gap Checks Quiz](./security/28-guardduty-detection-alerting-quiz.md)
 - [Verifying Post-Quantum TLS on ALB and AWS APIs Quiz](./security/29-post-quantum-tls-alb-quiz.md)
+- [Blocking Pod Access to Node Credentials and Revoking Sessions Quiz](./security/30-node-credential-exposure-response-quiz.md)
 
 ### Service Mesh
 

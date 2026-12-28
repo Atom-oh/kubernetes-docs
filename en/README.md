@@ -344,6 +344,7 @@ This training content provides quizzes for each topic along with the learning ma
 27. [Blocking SNI Spoofing with Route 53 Resolved IP Validation](./security/27-sni-egress-control.md) | [Quiz](./quizzes/security/27-sni-egress-control-quiz.md)
 28. [GuardDuty From Detection to Alert: Latency, Aggregation and Gap Checks](./security/28-guardduty-detection-alerting.md) | [Quiz](./quizzes/security/28-guardduty-detection-alerting-quiz.md)
 29. [Verifying Post-Quantum TLS on ALB and AWS APIs](./security/29-post-quantum-tls-alb.md) | [Quiz](./quizzes/security/29-post-quantum-tls-alb-quiz.md)
+29. [Blocking Pod Access to Node Credentials and Revoking Sessions](./security/30-node-credential-exposure-response.md) | [Quiz](./quizzes/security/30-node-credential-exposure-response-quiz.md)
 
 ### GitOps
 1. [GitOps Overview](./gitops/README.md)

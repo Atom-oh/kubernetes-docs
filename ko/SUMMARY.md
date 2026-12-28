@@ -381,6 +381,7 @@
 * [Network Firewall의 SNI 위조 차단과 Resolved IP Validation](security/27-sni-egress-control.md)
 * [GuardDuty 탐지에서 알림까지의 지연, 집계, 누락 점검](security/28-guardduty-detection-alerting.md)
 * [ALB와 AWS API의 양자내성 TLS 확인](security/29-post-quantum-tls-alb.md)
+* [Pod의 Node 자격 증명 접근 차단과 세션 회수](security/30-node-credential-exposure-response.md)
 
 ## GitOps
 
@@ -796,6 +797,7 @@
   * [Network Firewall의 SNI 위조 차단과 Resolved IP Validation 퀴즈](quizzes/security/27-sni-egress-control-quiz.md)
   * [GuardDuty 탐지에서 알림까지의 지연, 집계, 누락 점검 퀴즈](quizzes/security/28-guardduty-detection-alerting-quiz.md)
   * [ALB와 AWS API의 양자내성 TLS 확인 퀴즈](quizzes/security/29-post-quantum-tls-alb-quiz.md)
+  * [Pod의 Node 자격 증명 접근 차단과 세션 회수 퀴즈](quizzes/security/30-node-credential-exposure-response-quiz.md)
 * Container Registry
   * [Docker Hub 퀴즈](quizzes/container-registry/01-docker-hub-quiz.md)
   * [Amazon ECR 퀴즈](quizzes/container-registry/02-amazon-ecr-quiz.md)

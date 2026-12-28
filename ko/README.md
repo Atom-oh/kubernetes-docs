@@ -344,6 +344,7 @@
 27. [Network Firewall의 SNI 위조 차단과 Resolved IP Validation](./security/27-sni-egress-control.md) | [퀴즈](./quizzes/security/27-sni-egress-control-quiz.md)
 28. [GuardDuty 탐지에서 알림까지의 지연, 집계, 누락 점검](./security/28-guardduty-detection-alerting.md) | [퀴즈](./quizzes/security/28-guardduty-detection-alerting-quiz.md)
 29. [ALB와 AWS API의 양자내성 TLS 확인](./security/29-post-quantum-tls-alb.md) | [퀴즈](./quizzes/security/29-post-quantum-tls-alb-quiz.md)
+29. [Pod의 Node 자격 증명 접근 차단과 세션 회수](./security/30-node-credential-exposure-response.md) | [퀴즈](./quizzes/security/30-node-credential-exposure-response-quiz.md)
 
 ### GitOps
 1. [GitOps 개요](./gitops/README.md)

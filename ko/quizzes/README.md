@@ -326,6 +326,7 @@
 - [Network Firewall의 SNI 위조 차단과 Resolved IP Validation 퀴즈](./security/27-sni-egress-control-quiz.md)
 - [GuardDuty 탐지에서 알림까지의 지연, 집계, 누락 점검 퀴즈](./security/28-guardduty-detection-alerting-quiz.md)
 - [ALB와 AWS API의 양자내성 TLS 확인 퀴즈](./security/29-post-quantum-tls-alb-quiz.md)
+- [Pod의 Node 자격 증명 접근 차단과 세션 회수 퀴즈](./security/30-node-credential-exposure-response-quiz.md)
 
 ### 서비스 메시
 
