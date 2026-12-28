@@ -1,15 +1,15 @@
 # Failover for Self-Managed Databases on EC2 with EBS Multi-AZ Volumes Quiz
 
 1. The primary instance dies. What does the Multi-AZ volume do by itself?
-   - A) Keeps data in the other AZ; you must call failover
-   - B) Fails over automatically
-   - C) Starts the database
-   - D) Changes DNS
+   - A) Fails over automatically
+   - B) Starts the database
+   - C) Changes DNS
+   - D) Keeps data in the other AZ; you must call failover
 
 <details>
 <summary>Show Answer</summary>
 
-**Answer: A) Keeps data in the other AZ; you must call failover**
+**Answer: D) Keeps data in the other AZ; you must call failover**
 
 **Explanation:**
 You implement the `FailoverVolumes` call.
@@ -33,15 +33,15 @@ You implement the `FailoverVolumes` call.
 </details>
 
 3. How should `SourceActiveAvailabilityZone` be set?
-   - A) Pin the primary's original AZ in configuration
-   - B) Read DescribeVolumes each time
-   - C) The standby AZ
-   - D) Leave empty
+   - A) Leave empty
+   - B) Pin the primary's original AZ in configuration
+   - C) Read DescribeVolumes each time
+   - D) The standby AZ
 
 <details>
 <summary>Show Answer</summary>
 
-**Answer: A) Pin the primary's original AZ in configuration**
+**Answer: B) Pin the primary's original AZ in configuration**
 
 **Explanation:**
 Re-reading it can flip the volume back.
@@ -49,15 +49,15 @@ Re-reading it can flip the volume back.
 </details>
 
 4. Why is a TCP check insufficient for PostgreSQL?
-   - A) It listens while rejecting connections during shutdown
-   - B) It does not use TCP
-   - C) Firewalls always block it
-   - D) The port changes
+   - A) Firewalls always block it
+   - B) The port changes
+   - C) It listens while rejecting connections during shutdown
+   - D) It does not use TCP
 
 <details>
 <summary>Show Answer</summary>
 
-**Answer: A) It listens while rejecting connections during shutdown**
+**Answer: C) It listens while rejecting connections during shutdown**
 
 **Explanation:**
 Check at protocol level.
@@ -65,15 +65,15 @@ Check at protocol level.
 </details>
 
 5. What does fencing not do in a false failover?
-   - A) Cutting client connections to the old primary
-   - B) Blocking old primary I/O
-   - C) Preventing divergence
-   - D) Writes on the new primary
+   - A) Blocking old primary I/O
+   - B) Preventing divergence
+   - C) Writes on the new primary
+   - D) Cutting client connections to the old primary
 
 <details>
 <summary>Show Answer</summary>
 
-**Answer: A) Cutting client connections to the old primary**
+**Answer: D) Cutting client connections to the old primary**
 
 **Explanation:**
 Client timeouts are needed.
