@@ -219,6 +219,7 @@ This training content provides quizzes for each topic along with the learning ma
 2. [EBS gp2 vs gp3 Measured Benchmark](./storage/01-ebs-gp2-gp3-benchmark.md) | [Quiz](./quizzes/storage/01-ebs-gp2-gp3-benchmark-quiz.md)
 3. [Amazon S3 Files Mounts: Sync, Read Path, Concurrency and Cost](./storage/02-s3-files-mount.md) | [Quiz](./quizzes/storage/02-s3-files-mount-quiz.md)
 4. [Failover for Self-Managed Databases on EC2 with EBS Multi-AZ Volumes](./storage/03-ebs-multi-az-db-failover.md) | [Quiz](./quizzes/storage/03-ebs-multi-az-db-failover-quiz.md)
+5. [Chunked File Storage on S3 and DynamoDB](./storage/04-chunked-file-storage.md) | [Quiz](./quizzes/storage/04-chunked-file-storage-quiz.md)
 
 ### Database
 1. [Databases on Kubernetes Overview](./database/README.md)

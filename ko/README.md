@@ -219,6 +219,7 @@
 2. [EBS gp2 vs gp3 실측 벤치마크](./storage/01-ebs-gp2-gp3-benchmark.md) | [퀴즈](./quizzes/storage/01-ebs-gp2-gp3-benchmark-quiz.md)
 3. [Amazon S3 Files 마운트의 동기화, 읽기 경로, 동시 수정, 요금](./storage/02-s3-files-mount.md) | [퀴즈](./quizzes/storage/02-s3-files-mount-quiz.md)
 4. [EBS Multi-AZ 볼륨을 이용한 EC2 자체 운영 DB의 장애 전환](./storage/03-ebs-multi-az-db-failover.md) | [퀴즈](./quizzes/storage/03-ebs-multi-az-db-failover-quiz.md)
+5. [S3와 DynamoDB 기반의 chunk 단위 파일 저장](./storage/04-chunked-file-storage.md) | [퀴즈](./quizzes/storage/04-chunked-file-storage-quiz.md)
 
 ### Database
 1. [Database on Kubernetes 개요](./database/README.md)

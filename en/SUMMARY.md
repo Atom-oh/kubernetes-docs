@@ -256,6 +256,7 @@
 * [EBS gp2 vs gp3 Measured Benchmark](storage/01-ebs-gp2-gp3-benchmark.md)
 * [Amazon S3 Files Mounts: Sync, Read Path, Concurrency and Cost](storage/02-s3-files-mount.md)
 * [Failover for Self-Managed Databases on EC2 with EBS Multi-AZ Volumes](storage/03-ebs-multi-az-db-failover.md)
+* [Chunked File Storage on S3 and DynamoDB](storage/04-chunked-file-storage.md)
 
 ## Database
 
@@ -768,6 +769,7 @@
   * [EBS gp2 vs gp3 Measured Benchmark Quiz](quizzes/storage/01-ebs-gp2-gp3-benchmark-quiz.md)
   * [Amazon S3 Files Mounts: Sync, Read Path, Concurrency and Cost Quiz](quizzes/storage/02-s3-files-mount-quiz.md)
   * [Failover for Self-Managed Databases on EC2 with EBS Multi-AZ Volumes Quiz](quizzes/storage/03-ebs-multi-az-db-failover-quiz.md)
+  * [Chunked File Storage on S3 and DynamoDB Quiz](quizzes/storage/04-chunked-file-storage-quiz.md)
 * Database
   * [ClickHouse on EKS Measured Benchmark Quiz](quizzes/database/01-clickhouse-on-eks-quiz.md)
   * [Recall, Latency and Cost of DynamoDB Vector Search and S3 Vectors Quiz](quizzes/database/02-vector-search-recall-quiz.md)

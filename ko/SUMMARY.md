@@ -256,6 +256,7 @@
 * [EBS gp2 vs gp3 실측 벤치마크](storage/01-ebs-gp2-gp3-benchmark.md)
 * [Amazon S3 Files 마운트의 동기화, 읽기 경로, 동시 수정, 요금](storage/02-s3-files-mount.md)
 * [EBS Multi-AZ 볼륨을 이용한 EC2 자체 운영 DB의 장애 전환](storage/03-ebs-multi-az-db-failover.md)
+* [S3와 DynamoDB 기반의 chunk 단위 파일 저장](storage/04-chunked-file-storage.md)
 
 ## Database
 
@@ -768,6 +769,7 @@
   * [EBS gp2 vs gp3 실측 벤치마크 퀴즈](quizzes/storage/01-ebs-gp2-gp3-benchmark-quiz.md)
   * [Amazon S3 Files 마운트의 동기화, 읽기 경로, 동시 수정, 요금 퀴즈](quizzes/storage/02-s3-files-mount-quiz.md)
   * [EBS Multi-AZ 볼륨을 이용한 EC2 자체 운영 DB의 장애 전환 퀴즈](quizzes/storage/03-ebs-multi-az-db-failover-quiz.md)
+  * [S3와 DynamoDB 기반의 chunk 단위 파일 저장 퀴즈](quizzes/storage/04-chunked-file-storage-quiz.md)
 * Database
   * [ClickHouse on EKS 실측 벤치마크 퀴즈](quizzes/database/01-clickhouse-on-eks-quiz.md)
   * [DynamoDB 벡터 검색과 S3 Vectors의 recall·지연·비용 비교 퀴즈](quizzes/database/02-vector-search-recall-quiz.md)

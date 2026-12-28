@@ -367,6 +367,7 @@ For exercises, check the guide’s versions, prerequisites and validation scope 
 - [EBS gp2 vs gp3 Measured Benchmark Quiz](./storage/01-ebs-gp2-gp3-benchmark-quiz.md)
 - [Amazon S3 Files Mounts: Sync, Read Path, Concurrency and Cost Quiz](./storage/02-s3-files-mount-quiz.md)
 - [Failover for Self-Managed Databases on EC2 with EBS Multi-AZ Volumes Quiz](./storage/03-ebs-multi-az-db-failover-quiz.md)
+- [Chunked File Storage on S3 and DynamoDB Quiz](./storage/04-chunked-file-storage-quiz.md)
 
 ### Blockchain
 
