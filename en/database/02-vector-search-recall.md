@@ -34,7 +34,7 @@ import logging, boto3
 
 log = logging.getLogger(__name__)
 ddb = boto3.client("dynamodb", region_name="ap-northeast-2")
-TABLE, GROUP = "articles", "g5"  # g5: 5 of 100,000 items
+TABLE, GROUP, MATCHES = "articles", "g5", 5  # g5: 5 of 100,000 items
 item = ddb.scan(TableName=TABLE, Limit=1)["Items"][0]  # used as the query vector
 r = ddb.search_vectors(
     TableName=TABLE, IndexName="all", TopK=10,  # index with grp and topic as INLINE_FILTER
@@ -43,7 +43,7 @@ r = ddb.search_vectors(
     ExpressionAttributeValues={":g": {"S": GROUP}},
     ReturnConsumedCapacity="TOTAL",
 )
-if len(r["SearchResults"]) < 10:
+if len(r["SearchResults"]) < min(10, MATCHES):
     log.warning("short result: %s bytes",
                 r["ConsumedCapacity"]["VectorSearchRequestBytes"])
 ```
@@ -96,7 +96,7 @@ Estimated monthly search break-even: about 160,000 if the index is created first
 
 ## 6. Verify with your own data
 
-[`my_recall.py`](https://github.com/Atom-oh/tech-blog/tree/main/assets/data/dynamodb-vector-search-recall/scripts) reads the whole table to build brute-force answers and computes recall (read only; boto3 1.45.8+, Python 3.10+). At 100,000 items it used about 2 GB of memory and 50,792 RRUs. Score by **distance no worse than the true 10th**, not ID equality, and exclude the query item. Run it off-peak on production tables. The script does not support partition-key indexes, more than 1 million vectors, or S3 Vectors.
+[`my_recall.py`](https://github.com/Atom-oh/tech-blog/tree/main/assets/data/dynamodb-vector-search-recall/scripts) reads the whole table to build brute-force answers and computes recall (read only; boto3 1.45.8+, Python 3.10+). At 100,000 items it used about 2 GB of memory and 50,792 RRUs. Score by **distance no worse than the true 10th**, not ID equality, and exclude the query item. Run it off-peak on production tables. The script does not support partition-key indexes, more than 1 million vectors, or S3 Vectors. It also queries with 200 stored items, which are easier than real questions, so recall can look optimistic; also test with real query embeddings.
 
 ## Limits
 

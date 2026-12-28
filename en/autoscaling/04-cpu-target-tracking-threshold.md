@@ -37,7 +37,7 @@ flowchart LR
 | 1 minute | 5 min 4 s |
 | [10-second CPU](https://aws.amazon.com/about-aws/whats-new/2026/11/ec2-performance-status-checks/) | 1 min 12 s |
 
-Most of it was detection; alarm to first response took 12–20 s (a single-binary app). Add your application's start time. Conditions: target 50%, one `m9g`, load around low-80s percent CPU; detection can take longer when load barely exceeds the target. Starting at 85% CPU with requests growing 5% per minute, `m9g` p99 doubled at 90–150 s and reached 0.4–1.9 s after five minutes.
+Most of it was detection; alarm to first response took 12–20 s (a single-binary app). Add your application's start time. Conditions: target 50%, one `m9g`, load around low-80s percent CPU (estimated); detection can take longer when load barely exceeds the target. Starting at 85% CPU with requests growing 5% per minute, `m9g` p99 doubled at 90–150 s and reached 0.4–1.9 s after five minutes.
 
 ```bash
 aws ec2 create-metric-category --metrics CPUUtilization10Sec   # returns mc-...
