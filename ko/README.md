@@ -324,7 +324,7 @@
 19. [컨테이너 이미지 속 패키지 목록의 원리](./security/19-image-package-records.md) | [퀴즈](./quizzes/security/19-image-package-records-quiz.md) | [실습](./labs/security/19-image-package-records-lab.md)
 20. [신뢰할 수 없는 코드의 실행 격리 경계 선택](./security/20-code-execution-isolation.md) | [퀴즈](./quizzes/security/20-code-execution-isolation-quiz.md)
 21. [형식 검증된 VM 격리의 보장 범위](./security/21-verified-vm-isolation.md) | [퀴즈](./quizzes/security/21-verified-vm-isolation-quiz.md)
-22. [EKS 워크로드 ID의 발급, 접근 제어와 외부 API 인증](./security/22-eks-workload-identity-for-agents.md) | [퀴즈](./quizzes/security/22-eks-workload-identity-for-agents-quiz.md)
+22. [EKS workload ID의 발급, 접근 제어와 외부 API 인증](./security/22-eks-workload-identity-for-agents.md) | [퀴즈](./quizzes/security/22-eks-workload-identity-for-agents-quiz.md)
 
 ### GitOps
 1. [GitOps 개요](./gitops/README.md)
