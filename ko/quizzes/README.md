@@ -23,6 +23,11 @@
 - [LLM 게이트웨이 퀴즈](./ai-ml/08-llm-gateway-quiz.md)
 - [프롬프트 인젝션 검사 API의 통합 위치와 한계 퀴즈](./ai-ml/10-prompt-injection-detection-quiz.md)
 - [AI agent tool 호출의 모델 외부 인가 퀴즈](./ai-ml/11-agent-tool-call-authorization-quiz.md)
+- [오류 비용 기반의 사기 탐지 기준값 선택 퀴즈](./ai-ml/12-fraud-threshold-selection-quiz.md)
+- [AI로 옮긴 legacy 코드의 출력 동등성 검증 퀴즈](./ai-ml/13-legacy-code-migration-verification-quiz.md)
+- [AI agent의 API 호출 준비도 평가와 검증 퀴즈](./ai-ml/14-agent-readiness-assessment-quiz.md)
+- [Agent skill 목록의 크기와 선택 정확도 퀴즈](./ai-ml/15-agent-skill-catalog-selection-quiz.md)
+- [AI 고객 답변의 문장별 근거 검사 퀴즈](./ai-ml/16-reply-grounding-check-quiz.md)
 - [Kubeflow 아키텍처와 EKS 설치 퀴즈](./ai-ml/kubeflow/01-architecture-installation-quiz.md)
 - [Kubeflow Pipelines 퀴즈](./ai-ml/kubeflow/02-pipelines-quiz.md)
 - [Kubeflow Notebooks 퀴즈](./ai-ml/kubeflow/03-notebooks-quiz.md)
@@ -326,6 +331,7 @@
 - [Network Firewall의 SNI 위조 차단과 Resolved IP Validation 퀴즈](./security/27-sni-egress-control-quiz.md)
 - [GuardDuty 탐지에서 알림까지의 지연, 집계, 누락 점검 퀴즈](./security/28-guardduty-detection-alerting-quiz.md)
 - [ALB와 AWS API의 양자내성 TLS 확인 퀴즈](./security/29-post-quantum-tls-alb-quiz.md)
+- [Pod의 Node 자격 증명 접근 차단과 세션 회수 퀴즈](./security/30-node-credential-exposure-response-quiz.md)
 
 ### 서비스 메시
 
@@ -362,6 +368,7 @@
 - [EBS gp2 vs gp3 실측 벤치마크 퀴즈](./storage/01-ebs-gp2-gp3-benchmark-quiz.md)
 - [Amazon S3 Files 마운트의 동기화, 읽기 경로, 동시 수정, 요금 퀴즈](./storage/02-s3-files-mount-quiz.md)
 - [EBS Multi-AZ 볼륨을 이용한 EC2 자체 운영 DB의 장애 전환 퀴즈](./storage/03-ebs-multi-az-db-failover-quiz.md)
+- [S3와 DynamoDB 기반의 chunk 단위 파일 저장 퀴즈](./storage/04-chunked-file-storage-quiz.md)
 
 ### 블록체인
 

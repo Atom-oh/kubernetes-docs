@@ -219,6 +219,7 @@
 2. [EBS gp2 vs gp3 실측 벤치마크](./storage/01-ebs-gp2-gp3-benchmark.md) | [퀴즈](./quizzes/storage/01-ebs-gp2-gp3-benchmark-quiz.md)
 3. [Amazon S3 Files 마운트의 동기화, 읽기 경로, 동시 수정, 요금](./storage/02-s3-files-mount.md) | [퀴즈](./quizzes/storage/02-s3-files-mount-quiz.md)
 4. [EBS Multi-AZ 볼륨을 이용한 EC2 자체 운영 DB의 장애 전환](./storage/03-ebs-multi-az-db-failover.md) | [퀴즈](./quizzes/storage/03-ebs-multi-az-db-failover-quiz.md)
+5. [S3와 DynamoDB 기반의 chunk 단위 파일 저장](./storage/04-chunked-file-storage.md) | [퀴즈](./quizzes/storage/04-chunked-file-storage-quiz.md)
 
 ### Database
 1. [Database on Kubernetes 개요](./database/README.md)
@@ -313,6 +314,11 @@
 13. [EKS에서 Agent Sandbox 운영하기](./ai-ml/09-agent-sandbox.md) | [퀴즈](./quizzes/ai-ml/09-agent-sandbox-quiz.md)
 14. [프롬프트 인젝션 검사 API의 통합 위치와 한계](./ai-ml/10-prompt-injection-detection.md) | [퀴즈](./quizzes/ai-ml/10-prompt-injection-detection-quiz.md)
 15. [AI agent tool 호출의 모델 외부 인가](./ai-ml/11-agent-tool-call-authorization.md) | [퀴즈](./quizzes/ai-ml/11-agent-tool-call-authorization-quiz.md)
+16. [오류 비용 기반의 사기 탐지 기준값 선택](./ai-ml/12-fraud-threshold-selection.md) | [퀴즈](./quizzes/ai-ml/12-fraud-threshold-selection-quiz.md)
+17. [AI로 옮긴 legacy 코드의 출력 동등성 검증](./ai-ml/13-legacy-code-migration-verification.md) | [퀴즈](./quizzes/ai-ml/13-legacy-code-migration-verification-quiz.md)
+18. [AI agent의 API 호출 준비도 평가와 검증](./ai-ml/14-agent-readiness-assessment.md) | [퀴즈](./quizzes/ai-ml/14-agent-readiness-assessment-quiz.md)
+19. [Agent skill 목록의 크기와 선택 정확도](./ai-ml/15-agent-skill-catalog-selection.md) | [퀴즈](./quizzes/ai-ml/15-agent-skill-catalog-selection-quiz.md)
+20. [AI 고객 답변의 문장별 근거 검사](./ai-ml/16-reply-grounding-check.md) | [퀴즈](./quizzes/ai-ml/16-reply-grounding-check-quiz.md)
 
 ### Security & Policy
 1. [Kyverno를 사용한 정책 관리](./security/01-kyverno-policy-management.md) | [퀴즈](./quizzes/security/01-kyverno-policy-management-quiz.md)
@@ -344,6 +350,7 @@
 27. [Network Firewall의 SNI 위조 차단과 Resolved IP Validation](./security/27-sni-egress-control.md) | [퀴즈](./quizzes/security/27-sni-egress-control-quiz.md)
 28. [GuardDuty 탐지에서 알림까지의 지연, 집계, 누락 점검](./security/28-guardduty-detection-alerting.md) | [퀴즈](./quizzes/security/28-guardduty-detection-alerting-quiz.md)
 29. [ALB와 AWS API의 양자내성 TLS 확인](./security/29-post-quantum-tls-alb.md) | [퀴즈](./quizzes/security/29-post-quantum-tls-alb-quiz.md)
+30. [Pod의 Node 자격 증명 접근 차단과 세션 회수](./security/30-node-credential-exposure-response.md) | [퀴즈](./quizzes/security/30-node-credential-exposure-response-quiz.md)
 
 ### GitOps
 1. [GitOps 개요](./gitops/README.md)

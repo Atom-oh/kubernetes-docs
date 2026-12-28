@@ -23,6 +23,11 @@ For exercises, check the guide’s versions, prerequisites and validation scope 
 - [LLM Gateway Quiz](./ai-ml/08-llm-gateway-quiz.md)
 - [Integration Points and Limits of a Prompt Injection Check API Quiz](./ai-ml/10-prompt-injection-detection-quiz.md)
 - [Authorizing AI Agent Tool Calls Outside the Model Quiz](./ai-ml/11-agent-tool-call-authorization-quiz.md)
+- [Choosing a Fraud Detection Threshold by Error Cost Quiz](./ai-ml/12-fraud-threshold-selection-quiz.md)
+- [Verifying Output Equivalence of AI-Migrated Legacy Code Quiz](./ai-ml/13-legacy-code-migration-verification-quiz.md)
+- [Assessing and Verifying Readiness for AI Agent API Calls Quiz](./ai-ml/14-agent-readiness-assessment-quiz.md)
+- [Agent Skill Catalog Size and Selection Accuracy Quiz](./ai-ml/15-agent-skill-catalog-selection-quiz.md)
+- [Sentence-Level Grounding Check for AI Customer Replies Quiz](./ai-ml/16-reply-grounding-check-quiz.md)
 - [Kubeflow Architecture and Installation on EKS Quiz](./ai-ml/kubeflow/01-architecture-installation-quiz.md)
 - [Kubeflow Pipelines Quiz](./ai-ml/kubeflow/02-pipelines-quiz.md)
 - [Kubeflow Notebooks Quiz](./ai-ml/kubeflow/03-notebooks-quiz.md)
@@ -326,6 +331,7 @@ For exercises, check the guide’s versions, prerequisites and validation scope 
 - [Blocking SNI Spoofing with Route 53 Resolved IP Validation Quiz](./security/27-sni-egress-control-quiz.md)
 - [GuardDuty From Detection to Alert: Latency, Aggregation and Gap Checks Quiz](./security/28-guardduty-detection-alerting-quiz.md)
 - [Verifying Post-Quantum TLS on ALB and AWS APIs Quiz](./security/29-post-quantum-tls-alb-quiz.md)
+- [Blocking Pod Access to Node Credentials and Revoking Sessions Quiz](./security/30-node-credential-exposure-response-quiz.md)
 
 ### Service Mesh
 
@@ -362,6 +368,7 @@ For exercises, check the guide’s versions, prerequisites and validation scope 
 - [EBS gp2 vs gp3 Measured Benchmark Quiz](./storage/01-ebs-gp2-gp3-benchmark-quiz.md)
 - [Amazon S3 Files Mounts: Sync, Read Path, Concurrency and Cost Quiz](./storage/02-s3-files-mount-quiz.md)
 - [Failover for Self-Managed Databases on EC2 with EBS Multi-AZ Volumes Quiz](./storage/03-ebs-multi-az-db-failover-quiz.md)
+- [Chunked File Storage on S3 and DynamoDB Quiz](./storage/04-chunked-file-storage-quiz.md)
 
 ### Blockchain
 

@@ -219,6 +219,7 @@ This training content provides quizzes for each topic along with the learning ma
 2. [EBS gp2 vs gp3 Measured Benchmark](./storage/01-ebs-gp2-gp3-benchmark.md) | [Quiz](./quizzes/storage/01-ebs-gp2-gp3-benchmark-quiz.md)
 3. [Amazon S3 Files Mounts: Sync, Read Path, Concurrency and Cost](./storage/02-s3-files-mount.md) | [Quiz](./quizzes/storage/02-s3-files-mount-quiz.md)
 4. [Failover for Self-Managed Databases on EC2 with EBS Multi-AZ Volumes](./storage/03-ebs-multi-az-db-failover.md) | [Quiz](./quizzes/storage/03-ebs-multi-az-db-failover-quiz.md)
+5. [Chunked File Storage on S3 and DynamoDB](./storage/04-chunked-file-storage.md) | [Quiz](./quizzes/storage/04-chunked-file-storage-quiz.md)
 
 ### Database
 1. [Databases on Kubernetes Overview](./database/README.md)
@@ -313,6 +314,11 @@ This training content provides quizzes for each topic along with the learning ma
 13. [Agent Sandbox on EKS](./ai-ml/09-agent-sandbox.md) | [Quiz](./quizzes/ai-ml/09-agent-sandbox-quiz.md)
 14. [Integration Points and Limits of a Prompt Injection Check API](./ai-ml/10-prompt-injection-detection.md) | [Quiz](./quizzes/ai-ml/10-prompt-injection-detection-quiz.md)
 15. [Authorizing AI Agent Tool Calls Outside the Model](./ai-ml/11-agent-tool-call-authorization.md) | [Quiz](./quizzes/ai-ml/11-agent-tool-call-authorization-quiz.md)
+16. [Choosing a Fraud Detection Threshold by Error Cost](./ai-ml/12-fraud-threshold-selection.md) | [Quiz](./quizzes/ai-ml/12-fraud-threshold-selection-quiz.md)
+17. [Verifying Output Equivalence of AI-Migrated Legacy Code](./ai-ml/13-legacy-code-migration-verification.md) | [Quiz](./quizzes/ai-ml/13-legacy-code-migration-verification-quiz.md)
+18. [Assessing and Verifying Readiness for AI Agent API Calls](./ai-ml/14-agent-readiness-assessment.md) | [Quiz](./quizzes/ai-ml/14-agent-readiness-assessment-quiz.md)
+19. [Agent Skill Catalog Size and Selection Accuracy](./ai-ml/15-agent-skill-catalog-selection.md) | [Quiz](./quizzes/ai-ml/15-agent-skill-catalog-selection-quiz.md)
+20. [Sentence-Level Grounding Check for AI Customer Replies](./ai-ml/16-reply-grounding-check.md) | [Quiz](./quizzes/ai-ml/16-reply-grounding-check-quiz.md)
 
 ### Security & Policy
 1. [Policy Management with Kyverno](./security/01-kyverno-policy-management.md) | [Quiz](./quizzes/security/01-kyverno-policy-management-quiz.md)
@@ -344,6 +350,7 @@ This training content provides quizzes for each topic along with the learning ma
 27. [Blocking SNI Spoofing with Route 53 Resolved IP Validation](./security/27-sni-egress-control.md) | [Quiz](./quizzes/security/27-sni-egress-control-quiz.md)
 28. [GuardDuty From Detection to Alert: Latency, Aggregation and Gap Checks](./security/28-guardduty-detection-alerting.md) | [Quiz](./quizzes/security/28-guardduty-detection-alerting-quiz.md)
 29. [Verifying Post-Quantum TLS on ALB and AWS APIs](./security/29-post-quantum-tls-alb.md) | [Quiz](./quizzes/security/29-post-quantum-tls-alb-quiz.md)
+30. [Blocking Pod Access to Node Credentials and Revoking Sessions](./security/30-node-credential-exposure-response.md) | [Quiz](./quizzes/security/30-node-credential-exposure-response-quiz.md)
 
 ### GitOps
 1. [GitOps Overview](./gitops/README.md)

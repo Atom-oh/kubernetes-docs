@@ -256,6 +256,7 @@
 * [EBS gp2 vs gp3 Measured Benchmark](storage/01-ebs-gp2-gp3-benchmark.md)
 * [Amazon S3 Files Mounts: Sync, Read Path, Concurrency and Cost](storage/02-s3-files-mount.md)
 * [Failover for Self-Managed Databases on EC2 with EBS Multi-AZ Volumes](storage/03-ebs-multi-az-db-failover.md)
+* [Chunked File Storage on S3 and DynamoDB](storage/04-chunked-file-storage.md)
 
 ## Database
 
@@ -325,6 +326,11 @@
 * [Agent Sandbox on EKS](ai-ml/09-agent-sandbox.md)
 * [Integration Points and Limits of a Prompt Injection Check API](ai-ml/10-prompt-injection-detection.md)
 * [Authorizing AI Agent Tool Calls Outside the Model](ai-ml/11-agent-tool-call-authorization.md)
+* [Choosing a Fraud Detection Threshold by Error Cost](ai-ml/12-fraud-threshold-selection.md)
+* [Verifying Output Equivalence of AI-Migrated Legacy Code](ai-ml/13-legacy-code-migration-verification.md)
+* [Assessing and Verifying Readiness for AI Agent API Calls](ai-ml/14-agent-readiness-assessment.md)
+* [Agent Skill Catalog Size and Selection Accuracy](ai-ml/15-agent-skill-catalog-selection.md)
+* [Sentence-Level Grounding Check for AI Customer Replies](ai-ml/16-reply-grounding-check.md)
 * [Ray on EKS Deep Dive](ai-ml/ray/README.md)
   * [Part 1: Ray Architecture](ai-ml/ray/01-architecture.md)
   * [Part 2: The KubeRay Operator](ai-ml/ray/02-kuberay-operator.md)
@@ -381,6 +387,7 @@
 * [Blocking SNI Spoofing with Route 53 Resolved IP Validation](security/27-sni-egress-control.md)
 * [GuardDuty From Detection to Alert: Latency, Aggregation and Gap Checks](security/28-guardduty-detection-alerting.md)
 * [Verifying Post-Quantum TLS on ALB and AWS APIs](security/29-post-quantum-tls-alb.md)
+* [Blocking Pod Access to Node Credentials and Revoking Sessions](security/30-node-credential-exposure-response.md)
 
 ## GitOps
 
@@ -619,6 +626,11 @@
   * [Agent Sandbox Quiz](quizzes/ai-ml/09-agent-sandbox-quiz.md)
   * [Integration Points and Limits of a Prompt Injection Check API Quiz](quizzes/ai-ml/10-prompt-injection-detection-quiz.md)
   * [Authorizing AI Agent Tool Calls Outside the Model Quiz](quizzes/ai-ml/11-agent-tool-call-authorization-quiz.md)
+  * [Choosing a Fraud Detection Threshold by Error Cost Quiz](quizzes/ai-ml/12-fraud-threshold-selection-quiz.md)
+  * [Verifying Output Equivalence of AI-Migrated Legacy Code Quiz](quizzes/ai-ml/13-legacy-code-migration-verification-quiz.md)
+  * [Assessing and Verifying Readiness for AI Agent API Calls Quiz](quizzes/ai-ml/14-agent-readiness-assessment-quiz.md)
+  * [Agent Skill Catalog Size and Selection Accuracy Quiz](quizzes/ai-ml/15-agent-skill-catalog-selection-quiz.md)
+  * [Sentence-Level Grounding Check for AI Customer Replies Quiz](quizzes/ai-ml/16-reply-grounding-check-quiz.md)
   * [Part 1: Ray Architecture Quiz](quizzes/ai-ml/ray/01-architecture-quiz.md)
   * [Part 2: KubeRay Operator Quiz](quizzes/ai-ml/ray/02-kuberay-operator-quiz.md)
   * [Part 3: Ray Train and Tune Quiz](quizzes/ai-ml/ray/03-ray-train-tune-quiz.md)
@@ -759,6 +771,7 @@
   * [EBS gp2 vs gp3 Measured Benchmark Quiz](quizzes/storage/01-ebs-gp2-gp3-benchmark-quiz.md)
   * [Amazon S3 Files Mounts: Sync, Read Path, Concurrency and Cost Quiz](quizzes/storage/02-s3-files-mount-quiz.md)
   * [Failover for Self-Managed Databases on EC2 with EBS Multi-AZ Volumes Quiz](quizzes/storage/03-ebs-multi-az-db-failover-quiz.md)
+  * [Chunked File Storage on S3 and DynamoDB Quiz](quizzes/storage/04-chunked-file-storage-quiz.md)
 * Database
   * [ClickHouse on EKS Measured Benchmark Quiz](quizzes/database/01-clickhouse-on-eks-quiz.md)
   * [Recall, Latency and Cost of DynamoDB Vector Search and S3 Vectors Quiz](quizzes/database/02-vector-search-recall-quiz.md)
@@ -796,6 +809,7 @@
   * [Blocking SNI Spoofing with Route 53 Resolved IP Validation Quiz](quizzes/security/27-sni-egress-control-quiz.md)
   * [GuardDuty From Detection to Alert: Latency, Aggregation and Gap Checks Quiz](quizzes/security/28-guardduty-detection-alerting-quiz.md)
   * [Verifying Post-Quantum TLS on ALB and AWS APIs Quiz](quizzes/security/29-post-quantum-tls-alb-quiz.md)
+  * [Blocking Pod Access to Node Credentials and Revoking Sessions Quiz](quizzes/security/30-node-credential-exposure-response-quiz.md)
 * Container Registry
   * [Docker Hub Quiz](quizzes/container-registry/01-docker-hub-quiz.md)
   * [Amazon ECR Quiz](quizzes/container-registry/02-amazon-ecr-quiz.md)
