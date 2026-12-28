@@ -82,7 +82,7 @@ The 8 extra misses of the deny list were all **tools created after the policy wa
 
 ## 5. Cumulative limits belong to the tool ledger
 
-Policy evaluates **only this call.** The tool that moves money checks and records **in one request** with a conditional write.
+The Cedar policies here evaluate **only this call.** The tool that moves money checks and records **in one request** with a conditional write.
 
 ```python
 limits = {":room": order["paidKrw"] - amount, ":a": amount, ":s": amount if small else 0,

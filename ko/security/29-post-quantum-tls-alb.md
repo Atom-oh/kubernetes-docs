@@ -17,7 +17,7 @@ flowchart LR
 
 세 구간은 서로 다른 TLS 연결이며 확인하는 곳도 다릅니다. [CloudFront의 viewer 구간](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/secure-connections-supported-viewer-protocols-ciphers.html)은 자동이지만 [origin 구간은 지원 예정](https://aws.amazon.com/security/post-quantum-cryptography/aws-pq-readiness-confidentiality/)입니다.
 
-ClientHello의 `key_share`가 1216바이트(1184 + 32), 서버 응답이 1120바이트(1088 + 32)로 커져 MTU 1,500 구간에서는 한 packet에 담기지 않습니다. 오래된 proxy·DPI 장비는 실제 경로에서 시험합니다. 같은 VPC의 handshake 200회 중앙값은 4.82ms → 5.05ms였습니다.
+ClientHello의 `key_share`가 1216바이트(1184 + 32), 서버 응답이 1120바이트(1088 + 32)로 커집니다. ClientHello 전체는 332바이트(OpenSSL 3.0.22)에서 1,568바이트(3.5.10)가 되어 MTU 1,500 구간에서는 한 packet에 담기지 않습니다. 오래된 proxy·DPI 장비는 실제 경로에서 시험합니다. 같은 VPC의 handshake 200회 중앙값은 4.82ms → 5.05ms였습니다.
 
 ## 2. ALB 기본 정책의 차이
 
@@ -28,7 +28,7 @@ ClientHello의 `key_share`가 1216바이트(1184 + 32), 서버 응답이 1120바
 | CDK `ApplicationListener`, feature flag 없음 | **`ELBSecurityPolicy-2016-08`** | 실측 |
 | CDK, `@aws-cdk/aws-elasticloadbalancingv2:usePostQuantumTlsPolicy` 켬 | `ELBSecurityPolicy-TLS13-1-2-PQ-2025-09` | synth로 확인 |
 
-`2016-08`은 TLS 1.3이 없어 PQ가 될 수 없습니다. `cdk init`이 만든 새 project만 flag를 `cdk.json`에 넣습니다. **정책을 code에 직접 적으세요.**
+`2016-08`은 TLS 1.3이 없어 PQ가 될 수 없습니다. `cdk init`으로 새로 만든 project의 `cdk.json`에만 flag가 들어 있습니다. **정책을 code에 직접 적으세요.**
 
 ```bash
 aws elbv2 describe-listeners --load-balancer-arn "$ALB_ARN" \
@@ -65,7 +65,7 @@ new elbv2.ApplicationListener(stack, 'Https', {
 ]
 ```
 
-`CreateListener`와 `ModifyListener`를 한 문장으로 묶으면 기존 PQ listener의 downgrade가 통과했습니다. HTTP→HTTPS 전환 시 정책을 생략하는 경우, NLB, SCP는 시험하지 않았습니다.
+`CreateListener`와 `ModifyListener`를 한 문장으로 묶으면 기존 PQ listener의 downgrade가 통과했습니다. 이 조건은 요청에 정책 key가 있을 때만 거부하므로, HTTP→HTTPS로 바꾸면서 정책을 생략하는 요청은 막지 못할 수 있습니다. 이 경우와 NLB, SCP는 시험하지 않았습니다.
 
 ## 3. Backend 구간
 

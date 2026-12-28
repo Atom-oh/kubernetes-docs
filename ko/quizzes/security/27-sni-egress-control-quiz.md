@@ -65,7 +65,7 @@ AZ마다 endpoint를 둡니다.
 </details>
 
 5. 이 기능으로 막지 못하는 것은?
-   - A) UDP 53의 외부 DNS
+   - A) 조회된 적 없는 외부 DNS IP로 보내는 UDP 53 조회
    - B) 허용한 S3 endpoint를 통한 타인 bucket 접근
    - C) 조회 없이 IP로 직접 연결
    - D) 다른 이름으로 조회된 IP의 SNI 위조(이름 조건 적용 시)
