@@ -322,6 +322,7 @@ This training content provides quizzes for each topic along with the learning ma
 17. [Migrate EKS node IAM permissions to IRSA and Pod Identity](./security/17-eks-workload-identity-migration.md) | [Quiz](./quizzes/security/17-eks-workload-identity-migration-quiz.md) | [Lab](./labs/security/17-eks-workload-identity-migration-lab.md)
 18. [AWS Continuum: Validated Exposure Management for EKS Teams](./security/18-aws-continuum.md) | [Quiz](./quizzes/security/18-aws-continuum-quiz.md)
 19. [Principles of Package Lists in Container Images](./security/19-image-package-records.md) | [Quiz](./quizzes/security/19-image-package-records-quiz.md) | [Lab](./labs/security/19-image-package-records-lab.md)
+20. [Isolation Boundary Selection for Untrusted Code Execution](./security/20-code-execution-isolation.md) | [Quiz](./quizzes/security/20-code-execution-isolation-quiz.md)
 20. [Guarantee Scope of Formally Verified VM Isolation](./security/21-verified-vm-isolation.md) | [Quiz](./quizzes/security/21-verified-vm-isolation-quiz.md)
 
 ### GitOps
