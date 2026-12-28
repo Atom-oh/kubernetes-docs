@@ -10,6 +10,7 @@
 |----------|----------------|
 | [ClickHouse on EKS Measured Benchmark](./01-clickhouse-on-eks.md) | A single-node ClickHouse on EKS loaded with 100 million log rows: measured ingest throughput, compression ratios, query latency, and the effect of a skip index |
 | [DynamoDB Vector Search and S3 Vectors](./02-vector-search-recall.md) | Recall, latency, filtering and estimated cost on 100,000 vectors |
+| [Aurora PostgreSQL Failover and Cache](./03-aurora-failover-cold-cache.md) | Latency recovery with and without CCM and reader load |
 
 ## Managed vs self-hosted on Kubernetes
 

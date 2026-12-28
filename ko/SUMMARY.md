@@ -261,6 +261,7 @@
 * [Database on Kubernetes 개요](database/README.md)
 * [ClickHouse on EKS 실측 벤치마크](database/01-clickhouse-on-eks.md)
 * [DynamoDB 벡터 검색과 S3 Vectors의 recall·지연·비용 비교](database/02-vector-search-recall.md)
+* [Aurora PostgreSQL 장애 조치 후 buffer cache와 Cluster Cache Management](database/03-aurora-failover-cold-cache.md)
 
 ## 블록체인
 
@@ -753,6 +754,7 @@
 * Database
   * [ClickHouse on EKS 실측 벤치마크 퀴즈](quizzes/database/01-clickhouse-on-eks-quiz.md)
   * [DynamoDB 벡터 검색과 S3 Vectors의 recall·지연·비용 비교 퀴즈](quizzes/database/02-vector-search-recall-quiz.md)
+  * [Aurora PostgreSQL 장애 조치 후 buffer cache와 Cluster Cache Management 퀴즈](quizzes/database/03-aurora-failover-cold-cache-quiz.md)
 * Security & Policy
   * [Kyverno를 사용한 정책 관리 퀴즈](quizzes/security/01-kyverno-policy-management-quiz.md)
   * [Kubernetes 인증 및 권한 부여 퀴즈](quizzes/security/02-kubernetes-auth-authz-quiz.md)

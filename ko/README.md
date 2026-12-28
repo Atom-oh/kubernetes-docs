@@ -223,6 +223,7 @@
 1. [Database on Kubernetes 개요](./database/README.md)
 2. [ClickHouse on EKS 실측 벤치마크](./database/01-clickhouse-on-eks.md) | [퀴즈](./quizzes/database/01-clickhouse-on-eks-quiz.md)
 3. [DynamoDB 벡터 검색과 S3 Vectors의 recall·지연·비용 비교](./database/02-vector-search-recall.md) | [퀴즈](./quizzes/database/02-vector-search-recall-quiz.md)
+4. [Aurora PostgreSQL 장애 조치 후 buffer cache와 Cluster Cache Management](./database/03-aurora-failover-cold-cache.md) | [퀴즈](./quizzes/database/03-aurora-failover-cold-cache-quiz.md)
 
 ### 블록체인
 1. [블록체인 개요](./blockchain/README.md)

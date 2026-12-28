@@ -261,6 +261,7 @@
 * [Databases on Kubernetes Overview](database/README.md)
 * [ClickHouse on EKS Measured Benchmark](database/01-clickhouse-on-eks.md)
 * [Recall, Latency and Cost of DynamoDB Vector Search and S3 Vectors](database/02-vector-search-recall.md)
+* [Buffer Cache and Cluster Cache Management After Aurora PostgreSQL Failover](database/03-aurora-failover-cold-cache.md)
 
 ## Blockchain
 
@@ -753,6 +754,7 @@
 * Database
   * [ClickHouse on EKS Measured Benchmark Quiz](quizzes/database/01-clickhouse-on-eks-quiz.md)
   * [Recall, Latency and Cost of DynamoDB Vector Search and S3 Vectors Quiz](quizzes/database/02-vector-search-recall-quiz.md)
+  * [Buffer Cache and Cluster Cache Management After Aurora PostgreSQL Failover Quiz](quizzes/database/03-aurora-failover-cold-cache-quiz.md)
 * Security & Policy
   * [Policy Management with Kyverno Quiz](quizzes/security/01-kyverno-policy-management-quiz.md)
   * [Kubernetes Authentication and Authorization Quiz](quizzes/security/02-kubernetes-auth-authz-quiz.md)

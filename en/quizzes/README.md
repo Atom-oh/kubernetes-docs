@@ -113,6 +113,7 @@ For exercises, check the guide’s versions, prerequisites and validation scope 
 
 - [ClickHouse on EKS Measured Benchmark Quiz](./database/01-clickhouse-on-eks-quiz.md)
 - [Recall, Latency and Cost of DynamoDB Vector Search and S3 Vectors Quiz](./database/02-vector-search-recall-quiz.md)
+- [Buffer Cache and Cluster Cache Management After Aurora PostgreSQL Failover Quiz](./database/03-aurora-failover-cold-cache-quiz.md)
 
 ### Amazon EKS
 
