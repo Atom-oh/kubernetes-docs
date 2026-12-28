@@ -171,7 +171,7 @@ X.509-SVID는 AWS Private CA 연결과 `sts:GetCertificate` 권한이 필요합�
 | attestation 정책에서 제외 | ID, AWS 자격 증명, JWT, X.509 모두 못 받음 | 세션 갱신까지 자격 증명 유지, JWT 계속 발급 |
 | role에서 이 ID의 모든 작업 `Deny` | AWS 호출 실패, JWT·X.509 못 받음 | 같음(새 발급 불가) |
 | role에서 `sts:GetWebIdentityToken`만 `Deny` | 새 JWT 불가 | 새 JWT만 불가, AWS 호출·인증서 유지 |
-| template 삭제 | 해당 template의 모든 ID 발급 중단 | 세션 갱신 불가 |
+| template 삭제 | 해당 template의 모든 ID 발급 중단 | 세션 갱신 불가, 새 JWT·X.509 발급 중단 |
 | association에서 ID 끄기 | AWS 자격 증명은 받고 ID는 못 받음 | 재생성 전까지 유지 |
 
 - attestation 변경 후 실행 중 Pod가 ID를 유지하는 시간은 최대 6시간(association에 target role이 있으면 59분)입니다. Pod를 재시작하면 바로 적용되지만 **재시작한 Pod는 AWS 자격 증명도 받지 못합니다**. 갱신 때도 정책을 다시 평가하므로 재시작하지 않은 Pod의 AWS 호출이 갱신 뒤에 계속된다고 가정하지 않습니다. AWS 호출을 유지하며 JWT만 막으려면 `sts:GetWebIdentityToken` `Deny`를 씁니다.

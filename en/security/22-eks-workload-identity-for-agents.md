@@ -171,7 +171,7 @@ X.509-SVIDs require an attached AWS Private CA and `sts:GetCertificate`. The [Pr
 | Exclude in the attestation policy | No identity, AWS credentials, JWT or X.509 | Keep credentials until session renewal and keep getting JWTs |
 | `Deny` all actions for this identity on the role | AWS calls fail; no JWT or X.509 | Same (no new issuance) |
 | `Deny` only `sts:GetWebIdentityToken` | No new JWT | Only new JWTs blocked; AWS calls and certificates continue |
-| Delete the template | Stops issuance for all its identities | Sessions cannot renew |
+| Delete the template | Stops issuance for all its identities | Sessions cannot renew; no new JWT or X.509 |
 | Disable identity on the association | AWS credentials yes, identity no | Unchanged until recreated |
 
 - After an attestation change, running Pods keep the identity for up to 6 hours (59 minutes when the association has a target role). Restarting a Pod applies it immediately, but **a restarted Pod gets no AWS credentials either**. Renewal also re-evaluates the policy, so do not assume Pods you did not restart keep their AWS access after renewal. To block only JWTs and keep AWS calls, `Deny` `sts:GetWebIdentityToken`.
