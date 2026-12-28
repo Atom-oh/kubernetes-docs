@@ -332,6 +332,7 @@
 24. [CVSS, EPSS, KEV를 결합한 취약점 패치 우선순위](./security/25-patch-prioritization.md) | [퀴즈](./quizzes/security/25-patch-prioritization-quiz.md)
 25. [DNS 조회를 통한 데이터 유출의 차단과 탐지](./security/26-dns-exfiltration-firewall.md) | [퀴즈](./quizzes/security/26-dns-exfiltration-firewall-quiz.md)
 26. [Network Firewall의 SNI 위조 차단과 Resolved IP Validation](./security/27-sni-egress-control.md) | [퀴즈](./quizzes/security/27-sni-egress-control-quiz.md)
+27. [GuardDuty 탐지에서 알림까지의 지연, 집계, 누락 점검](./security/28-guardduty-detection-alerting.md) | [퀴즈](./quizzes/security/28-guardduty-detection-alerting-quiz.md)
 
 ### GitOps
 1. [GitOps 개요](./gitops/README.md)

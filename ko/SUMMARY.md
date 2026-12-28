@@ -368,6 +368,7 @@
 * [CVSS, EPSS, KEV를 결합한 취약점 패치 우선순위](security/25-patch-prioritization.md)
 * [DNS 조회를 통한 데이터 유출의 차단과 탐지](security/26-dns-exfiltration-firewall.md)
 * [Network Firewall의 SNI 위조 차단과 Resolved IP Validation](security/27-sni-egress-control.md)
+* [GuardDuty 탐지에서 알림까지의 지연, 집계, 누락 점검](security/28-guardduty-detection-alerting.md)
 
 ## GitOps
 
@@ -773,6 +774,7 @@
   * [CVSS, EPSS, KEV를 결합한 취약점 패치 우선순위 퀴즈](quizzes/security/25-patch-prioritization-quiz.md)
   * [DNS 조회를 통한 데이터 유출의 차단과 탐지 퀴즈](quizzes/security/26-dns-exfiltration-firewall-quiz.md)
   * [Network Firewall의 SNI 위조 차단과 Resolved IP Validation 퀴즈](quizzes/security/27-sni-egress-control-quiz.md)
+  * [GuardDuty 탐지에서 알림까지의 지연, 집계, 누락 점검 퀴즈](quizzes/security/28-guardduty-detection-alerting-quiz.md)
 * Container Registry
   * [Docker Hub 퀴즈](quizzes/container-registry/01-docker-hub-quiz.md)
   * [Amazon ECR 퀴즈](quizzes/container-registry/02-amazon-ecr-quiz.md)
