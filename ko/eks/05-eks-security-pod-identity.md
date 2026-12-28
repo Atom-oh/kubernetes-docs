@@ -19,7 +19,7 @@ EKS Pod Identity는 SDK의 container credential provider와 EKS Auth를 통해 �
 
 ### 2026년 12월 업데이트: 에이전트·워크로드 아이덴티티(프리뷰)
 
-2026년 12월 1일 [Amazon EKS가 AWS IAM의 에이전트·워크로드 아이덴티티 지원을 프리뷰로 발표](https://aws.amazon.com/about-aws/whats-new/2026/12/eks-supports-iam-for-agents-preview/)했습니다. EKS Pod Identity를 기반으로 각 에이전트·워크로드가 어떤 IAM 역할을 사용하든 워크로드를 따라가는 검증 가능한 아이덴티티를 갖게 되어, 워크로드 단위 접근 허용과 AWS 안팎의 단일 아이덴티티 감사가 가능해집니다. 이 페이지의 역할 기반 모델은 그대로이며 프리뷰는 그 위에 아이덴티티 계층을 더합니다. [워크북의 2026년 12월 업데이트](../security/17-eks-workload-identity-migration.md)를 참고하고, 프리뷰 기능이므로 적용 범위와 지원 리전은 EKS 문서에서 확인하세요.
+2026년 12월 1일 [Amazon EKS가 AWS IAM의 에이전트·워크로드 아이덴티티 지원을 프리뷰로 발표](https://aws.amazon.com/about-aws/whats-new/2026/12/eks-supports-iam-for-agents-preview/)했습니다. EKS Pod Identity를 기반으로 각 에이전트·워크로드가 어떤 IAM 역할을 사용하든 워크로드를 따라가는 검증 가능한 아이덴티티를 갖게 되어, 워크로드 단위 접근 허용과 AWS 안팎의 단일 아이덴티티 감사가 가능해집니다. 이 페이지의 역할 기반 모델은 그대로이며 프리뷰는 그 위에 아이덴티티 계층을 더합니다. [워크북의 2026년 12월 업데이트](../security/17-eks-workload-identity-migration.md)를 참고하고, 프리뷰 기능이므로 적용 범위와 지원 리전은 EKS 문서에서 확인하세요. 발급 순서, 정책, 중단 방법은 [EKS workload ID 문서](../security/22-eks-workload-identity-for-agents.md)에서 다룹니다.
 
 ## IRSA와 비교
 

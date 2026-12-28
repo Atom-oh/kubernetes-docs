@@ -358,6 +358,9 @@
 * [EKS 노드 IAM 권한을 IRSA와 Pod Identity로 이전하기](security/17-eks-workload-identity-migration.md)
 * [AWS Continuum: EKS 팀을 위한 검증 기반 노출 관리](security/18-aws-continuum.md)
 * [컨테이너 이미지 속 패키지 목록의 원리](security/19-image-package-records.md)
+* [신뢰할 수 없는 코드의 실행 격리 경계 선택](security/20-code-execution-isolation.md)
+* [형식 검증된 VM 격리의 보장 범위](security/21-verified-vm-isolation.md)
+* [EKS workload ID의 발급, 접근 제어와 외부 API 인증](security/22-eks-workload-identity-for-agents.md)
 
 ## GitOps
 
@@ -753,6 +756,9 @@
   * [EKS 워크로드 IAM 이전 퀴즈](quizzes/security/17-eks-workload-identity-migration-quiz.md)
   * [AWS Continuum 퀴즈](quizzes/security/18-aws-continuum-quiz.md)
   * [컨테이너 이미지 속 패키지 목록의 원리 퀴즈](quizzes/security/19-image-package-records-quiz.md)
+  * [신뢰할 수 없는 코드의 실행 격리 경계 선택 퀴즈](quizzes/security/20-code-execution-isolation-quiz.md)
+  * [형식 검증된 VM 격리의 보장 범위 퀴즈](quizzes/security/21-verified-vm-isolation-quiz.md)
+  * [EKS workload ID의 발급, 접근 제어와 외부 API 인증 퀴즈](quizzes/security/22-eks-workload-identity-for-agents-quiz.md)
 * Container Registry
   * [Docker Hub 퀴즈](quizzes/container-registry/01-docker-hub-quiz.md)
   * [Amazon ECR 퀴즈](quizzes/container-registry/02-amazon-ecr-quiz.md)

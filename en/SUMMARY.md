@@ -358,6 +358,9 @@
 * [Migrate EKS node IAM permissions to IRSA and Pod Identity](security/17-eks-workload-identity-migration.md)
 * [AWS Continuum: Validated Exposure Management for EKS Teams](security/18-aws-continuum.md)
 * [Principles of Package Lists in Container Images](security/19-image-package-records.md)
+* [Isolation Boundary Selection for Untrusted Code Execution](security/20-code-execution-isolation.md)
+* [Guarantee Scope of Formally Verified VM Isolation](security/21-verified-vm-isolation.md)
+* [EKS Workload Identity: Issuance, Access Control and External API Authentication](security/22-eks-workload-identity-for-agents.md)
 
 ## GitOps
 
@@ -753,6 +756,9 @@
   * [EKS workload IAM migration quiz](quizzes/security/17-eks-workload-identity-migration-quiz.md)
   * [AWS Continuum Quiz](quizzes/security/18-aws-continuum-quiz.md)
   * [Principles of Package Lists in Container Images Quiz](quizzes/security/19-image-package-records-quiz.md)
+  * [Isolation Boundary Selection for Untrusted Code Execution Quiz](quizzes/security/20-code-execution-isolation-quiz.md)
+  * [Guarantee Scope of Formally Verified VM Isolation Quiz](quizzes/security/21-verified-vm-isolation-quiz.md)
+  * [EKS Workload Identity: Issuance, Access Control and External API Authentication Quiz](quizzes/security/22-eks-workload-identity-for-agents-quiz.md)
 * Container Registry
   * [Docker Hub Quiz](quizzes/container-registry/01-docker-hub-quiz.md)
   * [Amazon ECR Quiz](quizzes/container-registry/02-amazon-ecr-quiz.md)

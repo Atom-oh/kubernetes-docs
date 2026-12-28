@@ -19,7 +19,7 @@ EKS Pod Identity supplies temporary AWS credentials through the SDK’s containe
 
 ### December 2026 Update: Agent and Workload Identity (Preview)
 
-On December 1, 2026, [Amazon EKS announced agent and workload identity support from AWS IAM, in preview](https://aws.amazon.com/about-aws/whats-new/2026/12/eks-supports-iam-for-agents-preview/): building on EKS Pod Identity, each agent or workload gets its own verifiable identity that stays with the workload regardless of which IAM role it uses, enabling workload-scoped grants and single-identity auditing both inside and outside AWS. The role-based model on this page is unchanged; the preview adds an identity layer on top of it. See the [workbook's December 2026 update](../security/17-eks-workload-identity-migration.md) and verify scope and Region support in the EKS documentation before adopting a preview feature.
+On December 1, 2026, [Amazon EKS announced agent and workload identity support from AWS IAM, in preview](https://aws.amazon.com/about-aws/whats-new/2026/12/eks-supports-iam-for-agents-preview/): building on EKS Pod Identity, each agent or workload gets its own verifiable identity that stays with the workload regardless of which IAM role it uses, enabling workload-scoped grants and single-identity auditing both inside and outside AWS. The role-based model on this page is unchanged; the preview adds an identity layer on top of it. See the [workbook's December 2026 update](../security/17-eks-workload-identity-migration.md) and verify scope and Region support in the EKS documentation before adopting a preview feature. Issuance, policies and revocation are covered in [EKS Workload Identity](../security/22-eks-workload-identity-for-agents.md).
 
 ## Comparison with IRSA
 
