@@ -1,4 +1,4 @@
-# EKS 워크로드 ID의 발급, 접근 제어와 외부 API 인증 퀴즈
+# EKS workload ID의 발급, 접근 제어와 외부 API 인증 퀴즈
 
 1. 같은 ServiceAccount를 쓰는 Pod 3개가 기본 template의 ID를 받습니다. 결과는 무엇입니까?
    - A) ID를 받지 못한다
@@ -32,7 +32,7 @@
 
 </details>
 
-3. attestation 정책에서 워크로드를 제외했습니다. 실행 중인 Pod에 대해 옳은 것은 무엇입니까?
+3. attestation 정책에서 workload를 제외했습니다. 실행 중인 Pod에 대해 옳은 것은 무엇입니까?
    - A) 즉시 모든 token이 취소된다
    - B) JWT만 즉시 실패한다
    - C) Pod가 자동 삭제된다

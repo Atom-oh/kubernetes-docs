@@ -1,19 +1,19 @@
-# EKS 워크로드 ID의 발급, 접근 제어와 외부 API 인증
+# EKS workload ID의 발급, 접근 제어와 외부 API 인증
 
 > **re:Invent 2026 시리즈 · 6·7편**\
 > **상태**: IAM agent and workload identity(EKS 문서의 IAM for agents)는 2026년 12월 현재 **프리뷰**\
 > **마지막 업데이트**: 2026년 12월 28일
 
-여러 Pod가 IAM role 하나를 공유하면 role만으로는 호출자를 구분하기 어렵습니다. 워크로드 ID는 role session에 [SPIFFE](https://spiffe.io/) 형식의 이름을 추가하고, 같은 이름을 AWS 밖 API 인증에도 사용합니다. 이 문서는 AWS 공개 문서를 근거로 발급 순서, 정책, 로깅, 토큰 검증, 중단 방법을 정리합니다. 프리뷰 기능의 실측은 포함하지 않았으며, 적용 전에 링크한 문서의 최신 내용을 확인합니다.
+여러 Pod가 IAM role 하나를 공유하면 role만으로는 호출자를 구분하기 어렵습니다. workload ID는 role session에 [SPIFFE](https://spiffe.io/) 형식의 이름을 추가하고, 같은 이름을 AWS 밖 API 인증에도 사용합니다. 이 문서는 AWS 공개 문서를 근거로 발급 순서, 정책, 로깅, 토큰 검증, 중단 방법을 정리합니다. 프리뷰 기능의 실측은 포함하지 않았으며, 적용 전에 링크한 문서의 최신 내용을 확인합니다.
 
 ## 1. role과 ID의 분담
 
 | 질문 | 담당 |
 |---|---|
-| 워크로드가 AWS에서 **무엇을** 할 수 있는가 | IAM role([EKS Pod Identity](../eks/05-eks-security-pod-identity.md) 또는 [IRSA](../eks/05-eks-security-irsa-oidc.md)) |
-| 그 일을 하는 워크로드가 **누구**인가 | 워크로드 ID(SPIFFE ID) |
+| workload가 AWS에서 **무엇을** 할 수 있는가 | IAM role([EKS Pod Identity](../eks/05-eks-security-pod-identity.md) 또는 [IRSA](../eks/05-eks-security-irsa-oidc.md)) |
+| 그 일을 하는 workload가 **누구**인가 | workload ID(SPIFFE ID) |
 
-ID를 켜도 기존 Pod Identity association은 그대로 AWS 자격 증명을 제공합니다. AWS 안에서만 구분하려면 이미 `kubernetes-namespace`, `kubernetes-pod-name` 같은 [session tag](https://docs.aws.amazon.com/eks/latest/userguide/pod-id-abac.html)를 `aws:PrincipalTag/…`로 쓸 수 있습니다. 워크로드 ID가 더하는 것은 AWS 안팎에서 같은 이름을 쓰는 점입니다.
+ID를 켜도 기존 Pod Identity association은 그대로 AWS 자격 증명을 제공합니다. AWS 안에서만 구분하려면 이미 `kubernetes-namespace`, `kubernetes-pod-name` 같은 [session tag](https://docs.aws.amazon.com/eks/latest/userguide/pod-id-abac.html)를 `aws:PrincipalTag/…`로 쓸 수 있습니다. workload ID가 더하는 것은 AWS 안팎에서 같은 이름을 쓰는 점입니다.
 
 | 리소스 | 설명 |
 |---|---|
@@ -49,7 +49,7 @@ EKS 콘솔의 기본 template 경로는 ServiceAccount 단위입니다.
 {aws:RequestedRegion}/eks/{ClusterName}/ns/{Namespace}/sa/{ServiceAccount}
 ```
 
-같은 ServiceAccount의 Pod는 같은 ID를 받으므로 워크로드마다 전용 ServiceAccount를 둡니다. Pod 이름, UID, node 이름으로 나누려면 `{aws:WorkloadAttestation/aws/eks/PodName}` 같은 키를 넣은 사용자 template을 IAM 콘솔, CLI 또는 CloudFormation으로 만듭니다. Deployment Pod는 교체되면 이름과 UID가 바뀌어 특정 Pod를 적은 정책이 깨지므로 Pod **이름** 단위 template은 이름이 유지되는 StatefulSet에 적합합니다(UID는 재생성 때 바뀝니다). 조직 전체에서 공유하는 provider는 계정이 경로 맨 앞에 [들어갑니다](https://docs.aws.amazon.com/IAM/latest/UserGuide/workload-identity-templates.html). 이름에서 계정, 리전, cluster 구분이 빠지면 서로 다른 워크로드가 같은 이름과 권한을 공유합니다. template 경로는 생성 후 변경할 수 없습니다.
+같은 ServiceAccount의 Pod는 같은 ID를 받으므로 workload마다 전용 ServiceAccount를 둡니다. Pod 이름, UID, node 이름으로 나누려면 `{aws:WorkloadAttestation/aws/eks/PodName}` 같은 키를 넣은 사용자 template을 IAM 콘솔, CLI 또는 CloudFormation으로 만듭니다. Deployment Pod는 교체되면 이름과 UID가 바뀌어 특정 Pod를 적은 정책이 깨지므로 Pod **이름** 단위 template은 이름이 유지되는 StatefulSet에 적합합니다(UID는 재생성 때 바뀝니다). 조직 전체에서 공유하는 provider는 계정이 경로 맨 앞에 [들어갑니다](https://docs.aws.amazon.com/IAM/latest/UserGuide/workload-identity-templates.html). 이름에서 계정, 리전, cluster 구분이 빠지면 서로 다른 workload가 같은 이름과 권한을 공유합니다. template 경로는 생성 후 변경할 수 없습니다.
 
 trust domain은 provider 생성 시 기본값 또는 직접 입력으로 정하고 [바꿀 수 없습니다](https://docs.aws.amazon.com/IAM/latest/UserGuide/workload-identity-manage-providers.html#wi-mp-scheme-domain). EKS 예시와 IAM 시작 문서의 예시가 서로 다른 값을 보이므로, 정책에는 자기 provider의 `WorkloadIdentityDomain` 값을 씁니다.
 
@@ -58,14 +58,14 @@ aws iam get-workload-identity-provider \
   --workload-identity-provider-arn arn:aws:iam::111122223333:workload-identity-provider/payments-prod
 ```
 
-## 3. 리소스 정책에서 워크로드 고르기
+## 3. 리소스 정책에서 workload 고르기
 
 | 조건 키 | 값 |
 |---|---|
-| `aws:OriginIdentity/Subject` | 워크로드의 SPIFFE ID |
+| `aws:OriginIdentity/Subject` | workload의 SPIFFE ID |
 | `aws:OriginIdentity/Issuer` | 발급한 provider의 ARN |
 
-이름은 provider 안에서만 고유하므로 [두 키를 함께 확인](https://docs.aws.amazon.com/IAM/latest/UserGuide/workload-identity-control-access.html)합니다. 워크로드 ID는 IAM principal이 아니라서 `Principal`이 아닌 `Condition`에 적습니다.
+이름은 provider 안에서만 고유하므로 [두 키를 함께 확인](https://docs.aws.amazon.com/IAM/latest/UserGuide/workload-identity-control-access.html)합니다. workload ID는 IAM principal이 아니라서 `Principal`이 아닌 `Condition`에 적습니다.
 
 ```json
 {
@@ -118,7 +118,7 @@ aws iam get-workload-identity-provider \
 | Pod가 받는 것 | key 자체 | 요청 시 발급하는 서명 token |
 | Cluster 저장 | Secret(같은 namespace에서 Pod를 만들 수 있으면 [읽을 수 있음](https://kubernetes.io/docs/concepts/configuration/secret/)) | 정적 key 없음 |
 | 수명 | 발급 서비스가 정함 | 60~3,600초 |
-| 상대가 확인하는 것 | key 일치 | `sub`(워크로드)와 `aud`(대상) |
+| 상대가 확인하는 것 | key 일치 | `sub`(workload)와 `aud`(대상) |
 
 JWT-SVID는 [bearer token](https://spiffe.io/docs/latest/spiffe-specs/jwt-svid/)이라 가진 주체가 재사용할 수 있습니다. 수명을 짧게, `aud`를 하나로, TLS로 전송합니다.
 
@@ -160,9 +160,9 @@ cluster와 namespace는 별도 claim이 아니라 `sub` 안에 있습니다.
 
 provider는 [OIDC discovery 문서와 JWKS](https://docs.aws.amazon.com/IAM/latest/UserGuide/workload-identity-signing-trust-bundle.html#wi-sign-trust-bundle)를 공개하므로, 검증하는 쪽은 AWS 자격 증명 없이 검증할 수 있습니다. 서명(`kid`), `iss`, `aud`, `exp`, `sub`를 확인합니다. 서명은 발급 사실만 증명하므로 **허용 여부는 `sub`와 `aud` 판정**입니다. 키 교체 중에는 JWKS에 같은 알고리즘의 key가 두 개 있습니다. 상대 서비스는 issuer URL, 허용할 `sub`/`aud`, 매핑할 계정·role을 미리 등록해야 합니다. 다른 cloud ID 체계와의 직접 federation은 아직 지원하지 않습니다.
 
-상대가 OAuth client secret이나 API key만 받으면 같은 프리뷰의 [IAM Credential Broker](https://docs.aws.amazon.com/IAM/latest/UserGuide/credential-broker.html)를 검토합니다. API key 방식은 Pod가 key를 받으므로 secret이 없는 구조는 아닙니다. 상대가 AWS의 JWT를 받을 수 있으면 문서는 Credential Broker 대신 [outbound identity federation](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_providers_outbound_getting_started.html)을 안내합니다. 워크로드 ID와 별개 기능이며 위의 JWT-SVID를 받는 데는 필요하지 않습니다.
+상대가 OAuth client secret이나 API key만 받으면 같은 프리뷰의 [IAM Credential Broker](https://docs.aws.amazon.com/IAM/latest/UserGuide/credential-broker.html)를 검토합니다. API key 방식은 Pod가 key를 받으므로 secret이 없는 구조는 아닙니다. 상대가 AWS의 JWT를 받을 수 있으면 문서는 Credential Broker 대신 [outbound identity federation](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_providers_outbound_getting_started.html)을 안내합니다. workload ID와 별개 기능이며 위의 JWT-SVID를 받는 데는 필요하지 않습니다.
 
-X.509-SVID는 AWS Private CA 연결과 `sts:GetCertificate` 권한이 필요합니다. [Private CA 문서](https://docs.aws.amazon.com/privateca/latest/userguide/PcaWorkloadIdentity.html)는 IAM for agents 전용 CA를 us-east-1에 만들고 워크로드 리전에 복제하라고 안내합니다. CSR에 다른 이름을 넣어도 STS는 세션의 SPIFFE ID를 넣습니다.
+X.509-SVID는 AWS Private CA 연결과 `sts:GetCertificate` 권한이 필요합니다. [Private CA 문서](https://docs.aws.amazon.com/privateca/latest/userguide/PcaWorkloadIdentity.html)는 IAM for agents 전용 CA를 us-east-1에 만들고 workload 리전에 복제하라고 안내합니다. CSR에 다른 이름을 넣어도 STS는 세션의 SPIFFE ID를 넣습니다.
 
 ## 6. 발급 중단과 접근 거부
 
@@ -178,7 +178,7 @@ X.509-SVID는 AWS Private CA 연결과 `sts:GetCertificate` 권한이 필요합�
 - **이미 발급한 자격 증명은 취소할 수 없습니다.** JWT-SVID는 최대 1시간, EKS X.509-SVID는 12시간 유효합니다. 따라서 수명 설정이 노출 시간입니다. `sts:DurationSeconds` 조건으로 상한을 둡니다.
 - provider 삭제는 긴급 차단에 적합하지 않습니다. 삭제 후 12시간 동안 공개 키가 남고 복구할 수 없으며, template이 남아 있으면 삭제가 실패합니다.
 - 문서는 앞의 세 방법이 보통 1분 안에 적용된다고 적습니다(attestation 변경은 새 Pod 기준).
-- 역할을 여러 워크로드가 공유하면 `Deny`에 `aws:OriginIdentity/Subject`와 `aws:OriginIdentity/Issuer` 조건을 반드시 넣습니다. 조건 없는 `Deny`는 그 역할을 쓰는 모든 워크로드를 막습니다.
+- 역할을 여러 workload가 공유하면 `Deny`에 `aws:OriginIdentity/Subject`와 `aws:OriginIdentity/Issuer` 조건을 반드시 넣습니다. 조건 없는 `Deny`는 그 역할을 쓰는 모든 workload를 막습니다.
 
 ## 7. 활성화와 권한
 
@@ -212,7 +212,7 @@ role trust policy 설명은 문서끼리 다릅니다. [IAM 문서](https://docs
 
 ## 8. 보안 경계의 한계
 
-attestation은 **발급 순간의 출처를 증명할 뿐**, 발급된 자격 증명을 그 워크로드만 가진다는 보장은 아닙니다. Pod의 ServiceAccount token을 얻은 주체는 그 ID도 얻을 수 있습니다. `serviceaccounts/token` 생성 권한, node 접근, `hostNetwork` Pod를 함께 제한합니다. token 원문은 만료 전까지 유효하므로 log에 남기지 않고 `jti`로 추적합니다.
+attestation은 **발급 순간의 출처를 증명할 뿐**, 발급된 자격 증명을 그 workload만 가진다는 보장은 아닙니다. Pod의 ServiceAccount token을 얻은 주체는 그 ID도 얻을 수 있습니다. `serviceaccounts/token` 생성 권한, node 접근, `hostNetwork` Pod를 함께 제한합니다. token 원문은 만료 전까지 유효하므로 log에 남기지 않고 `jti`로 추적합니다.
 
 ## 참고 자료
 
