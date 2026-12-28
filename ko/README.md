@@ -318,6 +318,7 @@
 17. [AI로 옮긴 legacy 코드의 출력 동등성 검증](./ai-ml/13-legacy-code-migration-verification.md) | [퀴즈](./quizzes/ai-ml/13-legacy-code-migration-verification-quiz.md)
 18. [AI agent의 API 호출 준비도 평가와 검증](./ai-ml/14-agent-readiness-assessment.md) | [퀴즈](./quizzes/ai-ml/14-agent-readiness-assessment-quiz.md)
 19. [Agent skill 목록의 크기와 선택 정확도](./ai-ml/15-agent-skill-catalog-selection.md) | [퀴즈](./quizzes/ai-ml/15-agent-skill-catalog-selection-quiz.md)
+20. [AI 고객 답변의 문장별 근거 검사](./ai-ml/16-reply-grounding-check.md) | [퀴즈](./quizzes/ai-ml/16-reply-grounding-check-quiz.md)
 
 ### Security & Policy
 1. [Kyverno를 사용한 정책 관리](./security/01-kyverno-policy-management.md) | [퀴즈](./quizzes/security/01-kyverno-policy-management-quiz.md)

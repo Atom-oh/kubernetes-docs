@@ -27,6 +27,7 @@
 - [AI로 옮긴 legacy 코드의 출력 동등성 검증 퀴즈](./ai-ml/13-legacy-code-migration-verification-quiz.md)
 - [AI agent의 API 호출 준비도 평가와 검증 퀴즈](./ai-ml/14-agent-readiness-assessment-quiz.md)
 - [Agent skill 목록의 크기와 선택 정확도 퀴즈](./ai-ml/15-agent-skill-catalog-selection-quiz.md)
+- [AI 고객 답변의 문장별 근거 검사 퀴즈](./ai-ml/16-reply-grounding-check-quiz.md)
 - [Kubeflow 아키텍처와 EKS 설치 퀴즈](./ai-ml/kubeflow/01-architecture-installation-quiz.md)
 - [Kubeflow Pipelines 퀴즈](./ai-ml/kubeflow/02-pipelines-quiz.md)
 - [Kubeflow Notebooks 퀴즈](./ai-ml/kubeflow/03-notebooks-quiz.md)

@@ -27,6 +27,7 @@ For exercises, check the guide’s versions, prerequisites and validation scope 
 - [Verifying Output Equivalence of AI-Migrated Legacy Code Quiz](./ai-ml/13-legacy-code-migration-verification-quiz.md)
 - [Assessing and Verifying Readiness for AI Agent API Calls Quiz](./ai-ml/14-agent-readiness-assessment-quiz.md)
 - [Agent Skill Catalog Size and Selection Accuracy Quiz](./ai-ml/15-agent-skill-catalog-selection-quiz.md)
+- [Sentence-Level Grounding Check for AI Customer Replies Quiz](./ai-ml/16-reply-grounding-check-quiz.md)
 - [Kubeflow Architecture and Installation on EKS Quiz](./ai-ml/kubeflow/01-architecture-installation-quiz.md)
 - [Kubeflow Pipelines Quiz](./ai-ml/kubeflow/02-pipelines-quiz.md)
 - [Kubeflow Notebooks Quiz](./ai-ml/kubeflow/03-notebooks-quiz.md)

@@ -318,6 +318,7 @@ This training content provides quizzes for each topic along with the learning ma
 17. [Verifying Output Equivalence of AI-Migrated Legacy Code](./ai-ml/13-legacy-code-migration-verification.md) | [Quiz](./quizzes/ai-ml/13-legacy-code-migration-verification-quiz.md)
 18. [Assessing and Verifying Readiness for AI Agent API Calls](./ai-ml/14-agent-readiness-assessment.md) | [Quiz](./quizzes/ai-ml/14-agent-readiness-assessment-quiz.md)
 19. [Agent Skill Catalog Size and Selection Accuracy](./ai-ml/15-agent-skill-catalog-selection.md) | [Quiz](./quizzes/ai-ml/15-agent-skill-catalog-selection-quiz.md)
+20. [Sentence-Level Grounding Check for AI Customer Replies](./ai-ml/16-reply-grounding-check.md) | [Quiz](./quizzes/ai-ml/16-reply-grounding-check-quiz.md)
 
 ### Security & Policy
 1. [Policy Management with Kyverno](./security/01-kyverno-policy-management.md) | [Quiz](./quizzes/security/01-kyverno-policy-management-quiz.md)
