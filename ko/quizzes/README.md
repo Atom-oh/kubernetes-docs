@@ -314,6 +314,7 @@
 - [IAM 정책 변경의 자동 승인 기준 퀴즈](./security/23-iam-policy-auto-approval-quiz.md)
 - [AI 에이전트 인벤토리와 책임자 관리 퀴즈](./security/24-ai-agent-inventory-quiz.md)
 - [CVSS, EPSS, KEV를 결합한 취약점 패치 우선순위 퀴즈](./security/25-patch-prioritization-quiz.md)
+- [DNS 조회를 통한 데이터 유출의 차단과 탐지 퀴즈](./security/26-dns-exfiltration-firewall-quiz.md)
 
 ### 서비스 메시
 

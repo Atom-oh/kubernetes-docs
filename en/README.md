@@ -330,6 +330,7 @@ This training content provides quizzes for each topic along with the learning ma
 22. [Criteria for Auto-Approving IAM Policy Changes](./security/23-iam-policy-auto-approval.md) | [Quiz](./quizzes/security/23-iam-policy-auto-approval-quiz.md)
 23. [AI Agent Inventory and Ownership Management](./security/24-ai-agent-inventory.md) | [Quiz](./quizzes/security/24-ai-agent-inventory-quiz.md)
 24. [Vulnerability Patch Prioritization with CVSS, EPSS and KEV](./security/25-patch-prioritization.md) | [Quiz](./quizzes/security/25-patch-prioritization-quiz.md)
+25. [Blocking and Detecting Data Exfiltration Through DNS Lookups](./security/26-dns-exfiltration-firewall.md) | [Quiz](./quizzes/security/26-dns-exfiltration-firewall-quiz.md)
 
 ### GitOps
 1. [GitOps Overview](./gitops/README.md)

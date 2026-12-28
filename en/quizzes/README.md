@@ -314,6 +314,7 @@ For exercises, check the guide’s versions, prerequisites and validation scope 
 - [Criteria for Auto-Approving IAM Policy Changes Quiz](./security/23-iam-policy-auto-approval-quiz.md)
 - [AI Agent Inventory and Ownership Management Quiz](./security/24-ai-agent-inventory-quiz.md)
 - [Vulnerability Patch Prioritization with CVSS, EPSS and KEV Quiz](./security/25-patch-prioritization-quiz.md)
+- [Blocking and Detecting Data Exfiltration Through DNS Lookups Quiz](./security/26-dns-exfiltration-firewall-quiz.md)
 
 ### Service Mesh
 
