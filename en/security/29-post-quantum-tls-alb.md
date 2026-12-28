@@ -65,7 +65,7 @@ In `aws-cdk-lib` 2.279.0, `SslPolicy.RECOMMENDED` is `2016-08` and `RECOMMENDED_
 ]
 ```
 
-One combined statement for create and modify let an existing PQ listener be downgraded. The condition denies only when the policy key is present, so switching HTTP to HTTPS while omitting the policy may not be blocked. That case, NLB and SCP use were not tested.
+One combined statement for create and modify let an existing PQ listener be downgraded. `DenyDowngradeFromPq` denies only when the policy key is present, so switching HTTP to HTTPS while omitting the policy may not be blocked. That case, NLB and SCP use were not tested.
 
 ## 3. Backend segment
 

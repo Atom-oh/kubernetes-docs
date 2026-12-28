@@ -65,7 +65,7 @@ new elbv2.ApplicationListener(stack, 'Https', {
 ]
 ```
 
-`CreateListener`와 `ModifyListener`를 한 문장으로 묶으면 기존 PQ listener의 downgrade가 통과했습니다. 이 조건은 요청에 정책 key가 있을 때만 거부하므로, HTTP→HTTPS로 바꾸면서 정책을 생략하는 요청은 막지 못할 수 있습니다. 이 경우와 NLB, SCP는 시험하지 않았습니다.
+`CreateListener`와 `ModifyListener`를 한 문장으로 묶으면 기존 PQ listener의 downgrade가 통과했습니다. `DenyDowngradeFromPq` 문장은 요청에 정책 key가 있을 때만 거부하므로, HTTP→HTTPS로 바꾸면서 정책을 생략하는 요청은 막지 못할 수 있습니다. 이 경우와 NLB, SCP는 시험하지 않았습니다.
 
 ## 3. Backend 구간
 
