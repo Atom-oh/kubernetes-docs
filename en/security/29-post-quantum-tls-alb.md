@@ -17,7 +17,7 @@ flowchart LR
 
 Each segment is a separate TLS connection with its own place to check. The [CloudFront viewer side](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/secure-connections-supported-viewer-protocols-ciphers.html) is automatic, while the [origin side is announced as coming](https://aws.amazon.com/security/post-quantum-cryptography/aws-pq-readiness-confidentiality/).
 
-`key_share` grows to 1216 bytes (1184 + 32) in ClientHello and 1120 (1088 + 32) in the reply, so it no longer fits one packet on a 1,500 MTU path; test old proxies and DPI boxes on the real path. Median handshake over 200 runs in one VPC: 4.82ms to 5.05ms.
+`key_share` grows to 1216 bytes (1184 + 32) in ClientHello and 1120 (1088 + 32) in the reply, and the whole ClientHello grows from 332 bytes (OpenSSL 3.0.22) to 1,568 (3.5.10), which no longer fits one packet on a 1,500 MTU path; test old proxies and DPI boxes on the real path. Median handshake over 200 runs in one VPC: 4.82ms to 5.05ms.
 
 ## 2. ALB default policies differ
 
@@ -65,7 +65,7 @@ In `aws-cdk-lib` 2.279.0, `SslPolicy.RECOMMENDED` is `2016-08` and `RECOMMENDED_
 ]
 ```
 
-One combined statement for create and modify let an existing PQ listener be downgraded. Switching HTTP to HTTPS while omitting the policy, NLB and SCP use were not tested.
+One combined statement for create and modify let an existing PQ listener be downgraded. The condition denies only when the policy key is present, so switching HTTP to HTTPS while omitting the policy may not be blocked. That case, NLB and SCP use were not tested.
 
 ## 3. Backend segment
 

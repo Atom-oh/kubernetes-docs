@@ -95,7 +95,7 @@ aws agent-registry-control list-registry-records --region ap-northeast-1 --regis
   --query "registryRecords[?customMetadataSchemaComplianceStatus=='NON_COMPLIANT']"
 ```
 
-Register Lambda functions that are not auto-detected with `create_registry_record` (`recordType="CUSTOM"`), `submit_registry_record_for_approval` and `update_registry_record_status(status="APPROVED")`; registrar and approver permissions can be separated (not tested). Only AWS writes `provenance`, and it takes precedence over a human-entered `source_arn` so nobody can overwrite an auto-detected record. Lambda has no such protection, so approvers verify ARN and owner.
+Register Lambda functions that are not auto-detected with `create_registry_record` (`recordType="CUSTOM"`), `submit_registry_record_for_approval` and `update_registry_record_status(status="APPROVED")`; registrar and approver permissions can be separated (not tested). Only AWS writes `provenance`. `find-agents.py` gives that AWS-written value precedence over a human-entered `source_arn` (the Registry itself does not enforce this). Lambda has no such protection, so approvers verify ARN and owner.
 
 ## 6. Running it in your account
 

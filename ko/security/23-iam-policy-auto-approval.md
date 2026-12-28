@@ -26,7 +26,7 @@ API 제약(호출로 확인): `CheckAccessNotGranted`의 `access`는 항목 하�
 
 ```python
 allowed = document((listed(current) if current else []) + listed(low_risk))   # 현재 정책 + 저위험 목록
-c.check_no_new_access(existingPolicyDocument=existing, newPolicyDocument=proposed, policyType=policy_type(kind))
+c.check_no_new_access(existingPolicyDocument=allowed, newPolicyDocument=proposed, policyType=policy_type(kind))
 c.check_access_not_granted(policyDocument=proposed, policyType=policy_type(kind), access=[access])
 c.check_no_public_access(policyDocument=proposed, resourceType=RESOURCE_TYPE[kind])
 ```
@@ -84,7 +84,7 @@ def denies_kept(c, kind, current, proposed):
 - 저위험 목록은 그 자체가 IAM 정책입니다(조건 포함). 금지 목록은 동작 16개와 resource 3개의 나열입니다.
 - `ValidatePolicy`만으로 승인하면 막아야 할 23개 중 19개가 자동 승인됩니다. `s3:*` 전체 허용과 공개 bucket 정책에도 보안 경고가 없었습니다. "경고 없음"은 "안전"이 아닙니다.
 - 저위험 기준 `CheckNoNewAccess`는 4개를 놓쳤습니다(Deny 삭제 2, 문서만으로 알 수 없는 2).
-- 다섯 검사 조합은 문서만으로 답할 수 있는 34개에서 오승인이 없었고, 2개를 놓쳤으며(아래 한계), 2개를 잘못 막았습니다.
+- 다섯 검사 조합은 전체 36개 중 31개를 맞혔습니다. 잘못 승인한 2개는 문서만으로 답할 수 없는 사례였고(아래 한계), 2개는 잘못 막았으며 1개는 거절 대신 검토였습니다. 문서만으로 답할 수 있는 34개에서는 오승인이 없었습니다.
 - 금지 목록에서 빠뜨린 권한은 **통과**하고, 저위험 목록에서 빠뜨린 권한은 **사람 검토**가 됩니다. 예: 운영 Lambda 코드 변경 권한.
 - 조합 시간 중앙값 0.24초(0.10~0.55), 변경당 평균 비용 $0.0063.
 

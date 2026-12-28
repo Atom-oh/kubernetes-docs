@@ -28,7 +28,7 @@ flowchart LR
     C --> D[score against CVEs added<br/>to KEV before the next 1st]
 ```
 
-- 18 rounds, 280,000 to 410,000 CVEs ranked per round. `k` is that day's Critical count (about 14% of all). Random selection would be expected to catch 34 of 243.
+- 18 rounds, 280,000 to 410,000 CVEs ranked per round. `k` is that day's Critical count (about 14% of all). The scored targets are the 243 of 494 new KEV entries that were already published on the ranking day; random selection would be expected to catch 34.
 - Scores are **as of that day**. NVD [prioritizes analysis of KEV entries](https://www.nist.gov/news-events/news/2026/04/nist-updates-nvd-operations-address-record-cve-growth), so current scores carry hindsight.
 - Rules were [fixed in a file](https://github.com/Atom-oh/tech-blog/tree/main/assets/data/patch-order) before seeing results. Ties count as the expected value of random choice (25,490 CVEs scored 9.8 on July 1, 2025).
 
@@ -43,7 +43,7 @@ flowchart LR
 | Last 6 months (EPSS v5), Critical-count budget | 52 vs 29 | CVSS ahead (p=0.0008) |
 | First 12 months (EPSS v4), top 10% | 36 vs 65 | EPSS ahead |
 
-With small budgets (1–5%) EPSS caught more over the whole period, but not confirmed in the recent model period. Only 54 were caught by both, so relying on one misses 47–58 caught by the other.
+With small budgets (1–5%) EPSS caught more over the whole period, but not confirmed in the recent model period. At the Critical-count budget only 54 were caught by both, so relying on one misses 47–58 caught by the other.
 
 **A bigger gap than ordering**: of 494 CVEs newly added to KEV, **251 (51%) were not yet published on the day of ordering**. 29% were listed within 1 day of publication, 44% within 7 days, 59% within 30 days; median 12 days (computed after seeing results). A monthly cycle is late regardless of order.
 
@@ -51,7 +51,7 @@ With small budgets (1–5%) EPSS caught more over the whole period, but not conf
 
 This is the **author's judgment** from the measurements and official guidance.
 
-1. **KEV entries first** (exception: a non-KEV flaw that is internet-exposed, automatable and gives total control goes ahead of internal-server KEV entries with a 14-day deadline), even low-scored ([FIRST also says to prioritize them regardless of EPSS](https://www.first.org/epss/using-epss)).
+1. **KEV entries first**, even low-scored ones ([FIRST also says to prioritize them regardless of EPSS](https://www.first.org/epss/using-epss)). Exception: a non-KEV flaw that is internet-exposed, automatable and gives total control when exploited goes ahead of internal-server KEV entries with a 14-day deadline.
 2. Within them, **internet-exposed servers** first.
 3. For the rest, **alternate** between CVSS order and EPSS order. An extra computation caught 115 at the Critical-count budget, no worse than 112 from one source (at 1%, EPSS alone was better: 38 vs 34).
 4. On exposed servers, fix Medium items in the same image swap or restart (effect not measured).

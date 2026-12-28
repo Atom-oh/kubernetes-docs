@@ -118,7 +118,7 @@ vpc:
 autoModeConfig: {enabled: true, nodePools: []}
 ```
 
-`nodePools: []` creates the cluster without built-in NodePools. No node appears until you apply a NodeClass and NodePool for sandboxes as described in the [EKS setup guide](https://docs.aws.amazon.com/eks/latest/userguide/sandboxing-isolated-setup.html).
+`nodePools: []` creates the cluster without built-in NodePools. As with any Auto Mode cluster configured this way, create your own NodeClass and NodePool before nodes appear. For the sandbox setup itself, see the [EKS setup guide](https://docs.aws.amazon.com/eks/latest/userguide/sandboxing-isolated-setup.html).
 
 ```text
 $ kubectl get runtimeclass -o custom-columns=NAME:.metadata.name,OVERHEAD:.overhead.podFixed

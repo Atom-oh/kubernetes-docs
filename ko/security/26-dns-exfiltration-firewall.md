@@ -97,7 +97,7 @@ filter ispresent(srcids.instance)
 
 ## 3. 제거 절차
 
-Advanced 규칙이 든 group을 VPC에 연결한 시간은 **시간당 USD 0.16**입니다. 연결을 끊고(`disassociate-firewall-rule-group`) 완료를 기다린 뒤 rule과 group을 삭제합니다. 원문의 [스크립트](https://github.com/Atom-oh/tech-blog/tree/main/assets/data/dns-exfil-firewall)를 참고합니다.
+Advanced 규칙이 든 group을 VPC에 연결해 둔 동안 **시간당 USD 0.16**이 과금됩니다. 연결을 끊고(`disassociate-firewall-rule-group`) 완료를 기다린 뒤 rule과 group을 삭제합니다. 원문의 [스크립트](https://github.com/Atom-oh/tech-blog/tree/main/assets/data/dns-exfil-firewall)를 참고합니다.
 
 ## 비용과 한계
 
