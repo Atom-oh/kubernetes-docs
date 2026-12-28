@@ -308,6 +308,7 @@
 - [컨테이너 이미지 속 패키지 목록의 원리 퀴즈](./security/19-image-package-records-quiz.md)
 - [신뢰할 수 없는 코드의 실행 격리 경계 선택 퀴즈](./security/20-code-execution-isolation-quiz.md)
 - [형식 검증된 VM 격리의 보장 범위 퀴즈](./security/21-verified-vm-isolation-quiz.md)
+- [EKS 워크로드 ID의 발급, 접근 제어와 외부 API 인증 퀴즈](./security/22-eks-workload-identity-for-agents-quiz.md)
 
 ### 서비스 메시
 

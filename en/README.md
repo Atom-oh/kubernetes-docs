@@ -324,6 +324,7 @@ This training content provides quizzes for each topic along with the learning ma
 19. [Principles of Package Lists in Container Images](./security/19-image-package-records.md) | [Quiz](./quizzes/security/19-image-package-records-quiz.md) | [Lab](./labs/security/19-image-package-records-lab.md)
 20. [Isolation Boundary Selection for Untrusted Code Execution](./security/20-code-execution-isolation.md) | [Quiz](./quizzes/security/20-code-execution-isolation-quiz.md)
 20. [Guarantee Scope of Formally Verified VM Isolation](./security/21-verified-vm-isolation.md) | [Quiz](./quizzes/security/21-verified-vm-isolation-quiz.md)
+21. [EKS Workload Identity: Issuance, Access Control and External API Authentication](./security/22-eks-workload-identity-for-agents.md) | [Quiz](./quizzes/security/22-eks-workload-identity-for-agents-quiz.md)
 
 ### GitOps
 1. [GitOps Overview](./gitops/README.md)

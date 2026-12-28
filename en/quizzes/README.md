@@ -308,6 +308,7 @@ For exercises, check the guide’s versions, prerequisites and validation scope 
 - [Principles of Package Lists in Container Images Quiz](./security/19-image-package-records-quiz.md)
 - [Isolation Boundary Selection for Untrusted Code Execution Quiz](./security/20-code-execution-isolation-quiz.md)
 - [Guarantee Scope of Formally Verified VM Isolation Quiz](./security/21-verified-vm-isolation-quiz.md)
+- [EKS Workload Identity: Issuance, Access Control and External API Authentication Quiz](./security/22-eks-workload-identity-for-agents-quiz.md)
 
 ### Service Mesh
 
