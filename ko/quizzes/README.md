@@ -21,6 +21,8 @@
 - [AI/ML 모범 사례 퀴즈](./ai-ml/07-ai-ml-best-practices-quiz.md)
 - [Agentic AI 플랫폼 on EKS 퀴즈](./ai-ml/08-agentic-ai-platform-quiz.md)
 - [LLM 게이트웨이 퀴즈](./ai-ml/08-llm-gateway-quiz.md)
+- [프롬프트 인젝션 검사 API의 통합 위치와 한계 퀴즈](./ai-ml/10-prompt-injection-detection-quiz.md)
+- [AI agent tool 호출의 모델 외부 인가 퀴즈](./ai-ml/11-agent-tool-call-authorization-quiz.md)
 - [Kubeflow 아키텍처와 EKS 설치 퀴즈](./ai-ml/kubeflow/01-architecture-installation-quiz.md)
 - [Kubeflow Pipelines 퀴즈](./ai-ml/kubeflow/02-pipelines-quiz.md)
 - [Kubeflow Notebooks 퀴즈](./ai-ml/kubeflow/03-notebooks-quiz.md)
@@ -309,6 +311,13 @@
 - [신뢰할 수 없는 코드의 실행 격리 경계 선택 퀴즈](./security/20-code-execution-isolation-quiz.md)
 - [형식 검증된 VM 격리의 보장 범위 퀴즈](./security/21-verified-vm-isolation-quiz.md)
 - [EKS workload ID의 발급, 접근 제어와 외부 API 인증 퀴즈](./security/22-eks-workload-identity-for-agents-quiz.md)
+- [IAM 정책 변경의 자동 승인 기준 퀴즈](./security/23-iam-policy-auto-approval-quiz.md)
+- [AI agent inventory와 책임자 관리 퀴즈](./security/24-ai-agent-inventory-quiz.md)
+- [CVSS, EPSS, KEV를 결합한 취약점 패치 우선순위 퀴즈](./security/25-patch-prioritization-quiz.md)
+- [DNS 조회를 통한 데이터 유출의 차단과 탐지 퀴즈](./security/26-dns-exfiltration-firewall-quiz.md)
+- [Network Firewall의 SNI 위조 차단과 Resolved IP Validation 퀴즈](./security/27-sni-egress-control-quiz.md)
+- [GuardDuty 탐지에서 알림까지의 지연, 집계, 누락 점검 퀴즈](./security/28-guardduty-detection-alerting-quiz.md)
+- [ALB와 AWS API의 양자내성 TLS 확인 퀴즈](./security/29-post-quantum-tls-alb-quiz.md)
 
 ### 서비스 메시
 

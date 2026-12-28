@@ -301,6 +301,8 @@ This training content provides quizzes for each topic along with the learning ma
    - [Part 5: Factual Validation Results](./ai-ml/sagemaker-ai/04-validation-results.md) | [Quiz](./quizzes/ai-ml/sagemaker-ai/04-validation-results-quiz.md)
 12. [LLM Gateway (Inference Gateway) Deep Dive](./ai-ml/08-llm-gateway.md) | [Quiz](./quizzes/ai-ml/08-llm-gateway-quiz.md)
 13. [Agent Sandbox on EKS](./ai-ml/09-agent-sandbox.md) | [Quiz](./quizzes/ai-ml/09-agent-sandbox-quiz.md)
+14. [Integration Points and Limits of a Prompt Injection Check API](./ai-ml/10-prompt-injection-detection.md) | [Quiz](./quizzes/ai-ml/10-prompt-injection-detection-quiz.md)
+15. [Authorizing AI Agent Tool Calls Outside the Model](./ai-ml/11-agent-tool-call-authorization.md) | [Quiz](./quizzes/ai-ml/11-agent-tool-call-authorization-quiz.md)
 
 ### Security & Policy
 1. [Policy Management with Kyverno](./security/01-kyverno-policy-management.md) | [Quiz](./quizzes/security/01-kyverno-policy-management-quiz.md)
@@ -325,6 +327,13 @@ This training content provides quizzes for each topic along with the learning ma
 20. [Isolation Boundary Selection for Untrusted Code Execution](./security/20-code-execution-isolation.md) | [Quiz](./quizzes/security/20-code-execution-isolation-quiz.md)
 21. [Guarantee Scope of Formally Verified VM Isolation](./security/21-verified-vm-isolation.md) | [Quiz](./quizzes/security/21-verified-vm-isolation-quiz.md)
 22. [EKS Workload Identity: Issuance, Access Control and External API Authentication](./security/22-eks-workload-identity-for-agents.md) | [Quiz](./quizzes/security/22-eks-workload-identity-for-agents-quiz.md)
+23. [Criteria for Auto-Approving IAM Policy Changes](./security/23-iam-policy-auto-approval.md) | [Quiz](./quizzes/security/23-iam-policy-auto-approval-quiz.md)
+24. [AI Agent Inventory and Ownership Management](./security/24-ai-agent-inventory.md) | [Quiz](./quizzes/security/24-ai-agent-inventory-quiz.md)
+25. [Vulnerability Patch Prioritization with CVSS, EPSS and KEV](./security/25-patch-prioritization.md) | [Quiz](./quizzes/security/25-patch-prioritization-quiz.md)
+26. [Blocking and Detecting Data Exfiltration Through DNS Lookups](./security/26-dns-exfiltration-firewall.md) | [Quiz](./quizzes/security/26-dns-exfiltration-firewall-quiz.md)
+27. [Blocking SNI Spoofing with Route 53 Resolved IP Validation](./security/27-sni-egress-control.md) | [Quiz](./quizzes/security/27-sni-egress-control-quiz.md)
+28. [GuardDuty From Detection to Alert: Latency, Aggregation and Gap Checks](./security/28-guardduty-detection-alerting.md) | [Quiz](./quizzes/security/28-guardduty-detection-alerting-quiz.md)
+29. [Verifying Post-Quantum TLS on ALB and AWS APIs](./security/29-post-quantum-tls-alb.md) | [Quiz](./quizzes/security/29-post-quantum-tls-alb-quiz.md)
 
 ### GitOps
 1. [GitOps Overview](./gitops/README.md)

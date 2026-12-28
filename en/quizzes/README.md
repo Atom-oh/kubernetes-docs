@@ -21,6 +21,8 @@ For exercises, check the guide’s versions, prerequisites and validation scope 
 - [AI/ML Best Practices Quiz](./ai-ml/07-ai-ml-best-practices-quiz.md)
 - [Agentic AI Platform on EKS Quiz](./ai-ml/08-agentic-ai-platform-quiz.md)
 - [LLM Gateway Quiz](./ai-ml/08-llm-gateway-quiz.md)
+- [Integration Points and Limits of a Prompt Injection Check API Quiz](./ai-ml/10-prompt-injection-detection-quiz.md)
+- [Authorizing AI Agent Tool Calls Outside the Model Quiz](./ai-ml/11-agent-tool-call-authorization-quiz.md)
 - [Kubeflow Architecture and Installation on EKS Quiz](./ai-ml/kubeflow/01-architecture-installation-quiz.md)
 - [Kubeflow Pipelines Quiz](./ai-ml/kubeflow/02-pipelines-quiz.md)
 - [Kubeflow Notebooks Quiz](./ai-ml/kubeflow/03-notebooks-quiz.md)
@@ -309,6 +311,13 @@ For exercises, check the guide’s versions, prerequisites and validation scope 
 - [Isolation Boundary Selection for Untrusted Code Execution Quiz](./security/20-code-execution-isolation-quiz.md)
 - [Guarantee Scope of Formally Verified VM Isolation Quiz](./security/21-verified-vm-isolation-quiz.md)
 - [EKS Workload Identity: Issuance, Access Control and External API Authentication Quiz](./security/22-eks-workload-identity-for-agents-quiz.md)
+- [Criteria for Auto-Approving IAM Policy Changes Quiz](./security/23-iam-policy-auto-approval-quiz.md)
+- [AI Agent Inventory and Ownership Management Quiz](./security/24-ai-agent-inventory-quiz.md)
+- [Vulnerability Patch Prioritization with CVSS, EPSS and KEV Quiz](./security/25-patch-prioritization-quiz.md)
+- [Blocking and Detecting Data Exfiltration Through DNS Lookups Quiz](./security/26-dns-exfiltration-firewall-quiz.md)
+- [Blocking SNI Spoofing with Route 53 Resolved IP Validation Quiz](./security/27-sni-egress-control-quiz.md)
+- [GuardDuty From Detection to Alert: Latency, Aggregation and Gap Checks Quiz](./security/28-guardduty-detection-alerting-quiz.md)
+- [Verifying Post-Quantum TLS on ALB and AWS APIs Quiz](./security/29-post-quantum-tls-alb-quiz.md)
 
 ### Service Mesh
 

@@ -332,6 +332,8 @@ alb.ingress.kubernetes.io/load-balancer-attributes: routing.http.x_amzn_tls_kx.e
 
 Expose such an ALB publicly only through CloudFront with a VPC origin ([CDN and edge delivery](./expert/08-cdn-edge-delivery.md#edge-origin-path)). In that design the viewer TLS session ends at CloudFront, so this header and the listener policy describe the CloudFront-to-ALB leg, not the end user's connection; for the viewer leg use CloudFront's `CloudFront-Viewer-TLS-Details` header.
 
+For default policy differences (console, CLI, CDK) and how to verify `X25519MLKEM768` negotiation, see [Verifying Post-Quantum TLS on ALB and AWS APIs](../security/29-post-quantum-tls-alb.md).
+
 ### Path-Based Routing
 
 ```yaml
