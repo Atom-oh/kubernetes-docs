@@ -1,15 +1,15 @@
 # Buffer Cache and Cluster Cache Management After Aurora PostgreSQL Failover Quiz
 
 1. What does checking only write success miss in a failover drill?
-   - A) Latency and failures from a cold cache
-   - B) Storage capacity
-   - C) IAM policy
-   - D) The parameter group name
+   - A) Storage capacity
+   - B) IAM policy
+   - C) The parameter group name
+   - D) Latency and failures from a cold cache
 
 <details>
 <summary>Show Answer</summary>
 
-**Answer: A) Latency and failures from a cold cache**
+**Answer: D) Latency and failures from a cold cache**
 
 **Explanation:**
 Writes returned in 0.5 s but p50 took 118 s.
@@ -33,15 +33,15 @@ These are the documented conditions.
 </details>
 
 3. What was observed with slightly smaller `shared_buffers`?
-   - A) It may not warm while status reads 100%
-   - B) The cluster stops
-   - C) It is fixed automatically
-   - D) CCM changes the tier
+   - A) CCM changes the tier
+   - B) It may not warm while status reads 100%
+   - C) The cluster stops
+   - D) It is fixed automatically
 
 <details>
 <summary>Show Answer</summary>
 
-**Answer: A) It may not warm while status reads 100%**
+**Answer: B) It may not warm while status reads 100%**
 
 **Explanation:**
 Check pg_buffercache on the reader.
@@ -49,15 +49,15 @@ Check pg_buffercache on the reader.
 </details>
 
 4. By the h⁸ calculation, roughly what hit ratio is needed for p50?
-   - A) 91.7%
-   - B) 50%
-   - C) 75%
-   - D) 99.99%
+   - A) 75%
+   - B) 99.99%
+   - C) 91.7%
+   - D) 50%
 
 <details>
 <summary>Show Answer</summary>
 
-**Answer: A) 91.7%**
+**Answer: C) 91.7%**
 
 **Explanation:**
 It solves h⁸ = 0.5.
@@ -65,15 +65,15 @@ It solves h⁸ = 0.5.
 </details>
 
 5. With CCM on and a reader serving another table, what happened?
-   - A) Smaller initial hit but recovery barely faster
-   - B) Immediate recovery
-   - C) Failover failed
-   - D) The writer did not change
+   - A) Immediate recovery
+   - B) Failover failed
+   - C) The writer did not change
+   - D) Smaller initial hit but recovery barely faster
 
 <details>
 <summary>Show Answer</summary>
 
-**Answer: A) Smaller initial hit but recovery barely faster**
+**Answer: D) Smaller initial hit but recovery barely faster**
 
 **Explanation:**
 Cache contention appears to be the cause.

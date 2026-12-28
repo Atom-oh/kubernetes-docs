@@ -263,6 +263,12 @@
 * [Recall, Latency and Cost of DynamoDB Vector Search and S3 Vectors](database/02-vector-search-recall.md)
 * [Buffer Cache and Cluster Cache Management After Aurora PostgreSQL Failover](database/03-aurora-failover-cold-cache.md)
 
+## Serverless
+
+* [AWS Lambda Overview](serverless/README.md)
+* [Concurrency, Global State and Cost in Lambda Web Functions](serverless/01-lambda-web-functions-concurrency.md)
+* [Break-Even for Lambda Managed Instances](serverless/02-lambda-managed-instances-break-even.md)
+
 ## Blockchain
 
 * [Blockchain Overview](blockchain/README.md)
@@ -755,6 +761,9 @@
   * [ClickHouse on EKS Measured Benchmark Quiz](quizzes/database/01-clickhouse-on-eks-quiz.md)
   * [Recall, Latency and Cost of DynamoDB Vector Search and S3 Vectors Quiz](quizzes/database/02-vector-search-recall-quiz.md)
   * [Buffer Cache and Cluster Cache Management After Aurora PostgreSQL Failover Quiz](quizzes/database/03-aurora-failover-cold-cache-quiz.md)
+* Serverless
+  * [Concurrency, Global State and Cost in Lambda Web Functions Quiz](quizzes/serverless/01-lambda-web-functions-concurrency-quiz.md)
+  * [Break-Even for Lambda Managed Instances Quiz](quizzes/serverless/02-lambda-managed-instances-break-even-quiz.md)
 * Security & Policy
   * [Policy Management with Kyverno Quiz](quizzes/security/01-kyverno-policy-management-quiz.md)
   * [Kubernetes Authentication and Authorization Quiz](quizzes/security/02-kubernetes-auth-authz-quiz.md)

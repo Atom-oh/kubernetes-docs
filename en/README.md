@@ -225,6 +225,11 @@ This training content provides quizzes for each topic along with the learning ma
 3. [Recall, Latency and Cost of DynamoDB Vector Search and S3 Vectors](./database/02-vector-search-recall.md) | [Quiz](./quizzes/database/02-vector-search-recall-quiz.md)
 4. [Buffer Cache and Cluster Cache Management After Aurora PostgreSQL Failover](./database/03-aurora-failover-cold-cache.md) | [Quiz](./quizzes/database/03-aurora-failover-cold-cache-quiz.md)
 
+### Serverless
+1. [AWS Lambda Overview](./serverless/README.md)
+2. [Concurrency, Global State and Cost in Lambda Web Functions](./serverless/01-lambda-web-functions-concurrency.md) | [Quiz](./quizzes/serverless/01-lambda-web-functions-concurrency-quiz.md)
+3. [Break-Even for Lambda Managed Instances](./serverless/02-lambda-managed-instances-break-even.md) | [Quiz](./quizzes/serverless/02-lambda-managed-instances-break-even-quiz.md)
+
 ### Blockchain
 1. [Blockchain Overview](./blockchain/README.md)
 2. [Blockchain Fundamentals](./blockchain/01-fundamentals.md) | [Quiz](./quizzes/blockchain/01-fundamentals-quiz.md)

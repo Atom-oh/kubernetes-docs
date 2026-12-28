@@ -115,6 +115,11 @@ For exercises, check the guide’s versions, prerequisites and validation scope 
 - [Recall, Latency and Cost of DynamoDB Vector Search and S3 Vectors Quiz](./database/02-vector-search-recall-quiz.md)
 - [Buffer Cache and Cluster Cache Management After Aurora PostgreSQL Failover Quiz](./database/03-aurora-failover-cold-cache-quiz.md)
 
+### Serverless
+
+- [Concurrency, Global State and Cost in Lambda Web Functions Quiz](./serverless/01-lambda-web-functions-concurrency-quiz.md)
+- [Break-Even for Lambda Managed Instances Quiz](./serverless/02-lambda-managed-instances-break-even-quiz.md)
+
 ### Amazon EKS
 
 - [Introduction to EKS Quiz](./eks/01-eks-introduction-quiz.md)

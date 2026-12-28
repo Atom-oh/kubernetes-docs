@@ -225,6 +225,11 @@
 3. [DynamoDB 벡터 검색과 S3 Vectors의 recall·지연·비용 비교](./database/02-vector-search-recall.md) | [퀴즈](./quizzes/database/02-vector-search-recall-quiz.md)
 4. [Aurora PostgreSQL 장애 조치 후 buffer cache와 Cluster Cache Management](./database/03-aurora-failover-cold-cache.md) | [퀴즈](./quizzes/database/03-aurora-failover-cold-cache-quiz.md)
 
+### Serverless
+1. [AWS Lambda 개요](./serverless/README.md)
+2. [Lambda Web Functions의 동시성, 전역 상태와 비용](./serverless/01-lambda-web-functions-concurrency.md) | [퀴즈](./quizzes/serverless/01-lambda-web-functions-concurrency-quiz.md)
+3. [Lambda Managed Instances의 손익분기](./serverless/02-lambda-managed-instances-break-even.md) | [퀴즈](./quizzes/serverless/02-lambda-managed-instances-break-even-quiz.md)
+
 ### 블록체인
 1. [블록체인 개요](./blockchain/README.md)
 2. [블록체인 기초 개념](./blockchain/01-fundamentals.md) | [퀴즈](./quizzes/blockchain/01-fundamentals-quiz.md)

@@ -115,6 +115,11 @@
 - [DynamoDB 벡터 검색과 S3 Vectors의 recall·지연·비용 비교 퀴즈](./database/02-vector-search-recall-quiz.md)
 - [Aurora PostgreSQL 장애 조치 후 buffer cache와 Cluster Cache Management 퀴즈](./database/03-aurora-failover-cold-cache-quiz.md)
 
+### Serverless
+
+- [Lambda Web Functions의 동시성, 전역 상태와 비용 퀴즈](./serverless/01-lambda-web-functions-concurrency-quiz.md)
+- [Lambda Managed Instances의 손익분기 퀴즈](./serverless/02-lambda-managed-instances-break-even-quiz.md)
+
 ### Amazon EKS
 
 - [EKS 소개 퀴즈](./eks/01-eks-introduction-quiz.md)

@@ -1,15 +1,15 @@
 # Aurora PostgreSQL 장애 조치 후 buffer cache와 Cluster Cache Management 퀴즈
 
 1. Failover 훈련에서 쓰기 성공만 확인하면 놓치는 것은?
-   - A) cache가 식어 생기는 지연과 실패 요청
-   - B) storage 용량
-   - C) IAM 정책
-   - D) parameter group 이름
+   - A) storage 용량
+   - B) IAM 정책
+   - C) parameter group 이름
+   - D) cache가 식어 생기는 지연과 실패 요청
 
 <details>
 <summary>정답 보기</summary>
 
-**정답: A) cache가 식어 생기는 지연과 실패 요청**
+**정답: D) cache가 식어 생기는 지연과 실패 요청**
 
 **설명:**
 쓰기는 0.5초에 돌아와도 p50은 118초 걸렸습니다.
@@ -33,15 +33,15 @@
 </details>
 
 3. `shared_buffers`가 조금 작을 때 관측된 현상은?
-   - A) 채우지 않았는데 상태 비율이 100%로 보일 수 있다
-   - B) cluster가 중지된다
-   - C) 자동으로 맞춰진다
-   - D) CCM이 tier를 바꾼다
+   - A) CCM이 tier를 바꾼다
+   - B) 채우지 않았는데 상태 비율이 100%로 보일 수 있다
+   - C) cluster가 중지된다
+   - D) 자동으로 맞춰진다
 
 <details>
 <summary>정답 보기</summary>
 
-**정답: A) 채우지 않았는데 상태 비율이 100%로 보일 수 있다**
+**정답: B) 채우지 않았는데 상태 비율이 100%로 보일 수 있다**
 
 **설명:**
 reader의 pg_buffercache를 직접 봅니다.
@@ -49,15 +49,15 @@ reader의 pg_buffercache를 직접 봅니다.
 </details>
 
 4. h⁸ 계산에서 p50 회복에 필요한 hit ratio는 대략?
-   - A) 91.7%
-   - B) 50%
-   - C) 75%
-   - D) 99.99%
+   - A) 75%
+   - B) 99.99%
+   - C) 91.7%
+   - D) 50%
 
 <details>
 <summary>정답 보기</summary>
 
-**정답: A) 91.7%**
+**정답: C) 91.7%**
 
 **설명:**
 h⁸ = 0.5의 해입니다.
@@ -65,15 +65,15 @@ h⁸ = 0.5의 해입니다.
 </details>
 
 5. 다른 table을 읽던 reader에서 CCM을 켠 결과는?
-   - A) 처음 충격은 작지만 회복 시간은 거의 줄지 않았다
-   - B) 즉시 회복
-   - C) failover 실패
-   - D) writer가 바뀌지 않음
+   - A) 즉시 회복
+   - B) failover 실패
+   - C) writer가 바뀌지 않음
+   - D) 처음 충격은 작지만 회복 시간은 거의 줄지 않았다
 
 <details>
 <summary>정답 보기</summary>
 
-**정답: A) 처음 충격은 작지만 회복 시간은 거의 줄지 않았다**
+**정답: D) 처음 충격은 작지만 회복 시간은 거의 줄지 않았다**
 
 **설명:**
 cache 자리 경쟁이 원인으로 보입니다.
