@@ -302,6 +302,7 @@
 12. [LLM 게이트웨이(Inference Gateway) 딥다이브](./ai-ml/08-llm-gateway.md) | [퀴즈](./quizzes/ai-ml/08-llm-gateway-quiz.md)
 13. [EKS에서 Agent Sandbox 운영하기](./ai-ml/09-agent-sandbox.md) | [퀴즈](./quizzes/ai-ml/09-agent-sandbox-quiz.md)
 14. [프롬프트 인젝션 검사 API의 통합 위치와 한계](./ai-ml/10-prompt-injection-detection.md) | [퀴즈](./quizzes/ai-ml/10-prompt-injection-detection-quiz.md)
+15. [AI 에이전트 tool 호출의 모델 외부 인가](./ai-ml/11-agent-tool-call-authorization.md) | [퀴즈](./quizzes/ai-ml/11-agent-tool-call-authorization-quiz.md)
 
 ### Security & Policy
 1. [Kyverno를 사용한 정책 관리](./security/01-kyverno-policy-management.md) | [퀴즈](./quizzes/security/01-kyverno-policy-management-quiz.md)

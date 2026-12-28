@@ -302,6 +302,7 @@ This training content provides quizzes for each topic along with the learning ma
 12. [LLM Gateway (Inference Gateway) Deep Dive](./ai-ml/08-llm-gateway.md) | [Quiz](./quizzes/ai-ml/08-llm-gateway-quiz.md)
 13. [Agent Sandbox on EKS](./ai-ml/09-agent-sandbox.md) | [Quiz](./quizzes/ai-ml/09-agent-sandbox-quiz.md)
 14. [Integration Points and Limits of a Prompt Injection Check API](./ai-ml/10-prompt-injection-detection.md) | [Quiz](./quizzes/ai-ml/10-prompt-injection-detection-quiz.md)
+15. [Authorizing AI Agent Tool Calls Outside the Model](./ai-ml/11-agent-tool-call-authorization.md) | [Quiz](./quizzes/ai-ml/11-agent-tool-call-authorization-quiz.md)
 
 ### Security & Policy
 1. [Policy Management with Kyverno](./security/01-kyverno-policy-management.md) | [Quiz](./quizzes/security/01-kyverno-policy-management-quiz.md)
