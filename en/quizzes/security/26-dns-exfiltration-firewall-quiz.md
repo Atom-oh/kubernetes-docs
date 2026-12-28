@@ -1,15 +1,15 @@
 # Blocking and Detecting Data Exfiltration Through DNS Lookups Quiz
 
 1. Does removing all outbound security group rules block VPC default DNS lookups?
-   - A) No, filter with DNS Firewall
-   - B) Yes
-   - C) Only adding a NACL blocks it
-   - D) Use the route table
+   - A) Only adding a NACL blocks it
+   - B) Use the route table
+   - C) No, filter with DNS Firewall
+   - D) Yes
 
 <details>
 <summary>Show Answer</summary>
 
-**Answer: A) No, filter with DNS Firewall**
+**Answer: C) No, filter with DNS Firewall**
 
 **Explanation:**
 Security groups and NACLs do not filter Resolver traffic.
@@ -17,15 +17,15 @@ Security groups and NACLs do not filter Resolver traffic.
 </details>
 
 2. What happens with an `ALERT` rule ahead of a block rule?
-   - A) Matching queries pass with only an alert
-   - B) The block is evaluated after the alert
-   - C) Both block
-   - D) The rule is rejected
+   - A) The block is evaluated after the alert
+   - B) Both block
+   - C) The rule is rejected
+   - D) Matching queries pass with only an alert
 
 <details>
 <summary>Show Answer</summary>
 
-**Answer: A) Matching queries pass with only an alert**
+**Answer: D) Matching queries pass with only an alert**
 
 **Explanation:**
 Evaluation stops at the first match.
@@ -49,15 +49,15 @@ Names under an allowed domain pass.
 </details>
 
 4. With 0 LOW tunneling alerts, what is correct?
-   - A) It does not show there is no exfiltration
-   - B) There is none
-   - C) The rule can be removed
-   - D) Detection is 100%
+   - A) Detection is 100%
+   - B) It does not show there is no exfiltration
+   - C) There is none
+   - D) The rule can be removed
 
 <details>
 <summary>Show Answer</summary>
 
-**Answer: A) It does not show there is no exfiltration**
+**Answer: B) It does not show there is no exfiltration**
 
 **Explanation:**
 Detection misses some, and earlier rules can consume queries.
@@ -65,15 +65,15 @@ Detection misses some, and earlier rules can consume queries.
 </details>
 
 5. What does a top-ranked domain in log analysis mean?
-   - A) A candidate to check first
-   - B) Confirmed exfiltration
-   - C) Confirmed benign
-   - D) Auto-block target
+   - A) Confirmed benign
+   - B) Auto-block target
+   - C) A candidate to check first
+   - D) Confirmed exfiltration
 
 <details>
 <summary>Show Answer</summary>
 
-**Answer: A) A candidate to check first**
+**Answer: C) A candidate to check first**
 
 **Explanation:**
 Legitimate high-cardinality domains also rank high.

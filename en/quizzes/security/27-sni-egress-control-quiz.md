@@ -1,15 +1,15 @@
 # Blocking SNI Spoofing with Route 53 Resolved IP Validation Quiz
 
 1. With an SNI-only allow list, what if SNI names an allowed domain but the IP is another server?
-   - A) It passes
-   - B) Always blocked
-   - C) DNS rejects it
-   - D) The firewall cannot see it
+   - A) The firewall cannot see it
+   - B) It passes
+   - C) Always blocked
+   - D) DNS rejects it
 
 <details>
 <summary>Show Answer</summary>
 
-**Answer: A) It passes**
+**Answer: B) It passes**
 
 **Explanation:**
 The client chooses SNI; it is not tied to the IP.
@@ -17,15 +17,15 @@ The client chooses SNI; it is not tied to the IP.
 </details>
 
 2. Gap with only the policy check?
-   - A) Any IP resolved under any name passes
-   - B) Never-resolved IPs pass
-   - C) All UDP passes
-   - D) Logs disappear
+   - A) All UDP passes
+   - B) Logs disappear
+   - C) Any IP resolved under any name passes
+   - D) Never-resolved IPs pass
 
 <details>
 <summary>Show Answer</summary>
 
-**Answer: A) Any IP resolved under any name passes**
+**Answer: C) Any IP resolved under any name passes**
 
 **Explanation:**
 Only the rule condition checks the name.
@@ -33,15 +33,15 @@ Only the rule condition checks the name.
 </details>
 
 3. Why is a server in another AZ than the firewall blocked?
-   - A) Lookup records are per AZ
-   - B) Route tables ignore AZ
-   - C) SNI is per AZ
-   - D) CloudWatch delay
+   - A) Route tables ignore AZ
+   - B) SNI is per AZ
+   - C) CloudWatch delay
+   - D) Lookup records are per AZ
 
 <details>
 <summary>Show Answer</summary>
 
-**Answer: A) Lookup records are per AZ**
+**Answer: D) Lookup records are per AZ**
 
 **Explanation:**
 Place an endpoint in each AZ.
@@ -65,15 +65,15 @@ Place an endpoint in each AZ.
 </details>
 
 5. What does this not block?
-   - A) Access to another tenant's bucket via the allowed S3 endpoint
-   - B) Direct IP connection without lookup
-   - C) SNI spoofing with another name (with name condition)
-   - D) External DNS on UDP 53
+   - A) External DNS on UDP 53
+   - B) Access to another tenant's bucket via the allowed S3 endpoint
+   - C) Direct IP connection without lookup
+   - D) SNI spoofing with another name (with name condition)
 
 <details>
 <summary>Show Answer</summary>
 
-**Answer: A) Access to another tenant's bucket via the allowed S3 endpoint**
+**Answer: B) Access to another tenant's bucket via the allowed S3 endpoint**
 
 **Explanation:**
 Name and IP are genuine, so an endpoint policy is needed.

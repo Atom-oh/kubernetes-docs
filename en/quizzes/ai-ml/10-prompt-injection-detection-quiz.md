@@ -1,15 +1,15 @@
 # Integration Points and Limits of a Prompt Injection Check API Quiz
 
 1. What happens if you append a retrieved document to the system prompt and check the whole?
-   - A) The document is not checked and looks like 0
-   - B) It is checked more precisely
-   - C) The API always errors
-   - D) Nothing is billed
+   - A) It is checked more precisely
+   - B) The API always errors
+   - C) Nothing is billed
+   - D) The document is not checked and looks like 0
 
 <details>
 <summary>Show Answer</summary>
 
-**Answer: A) The document is not checked and looks like 0**
+**Answer: D) The document is not checked and looks like 0**
 
 **Explanation:**
 `system` text is not evaluated, and there is no error when a `user` message exists.
@@ -33,15 +33,15 @@ The API only returns scores.
 </details>
 
 3. Correct handling when the call fails?
-   - A) Treat as unknown and stop
-   - B) Let it pass
-   - C) Assume score 0
-   - D) Retry forever
+   - A) Retry forever
+   - B) Treat as unknown and stop
+   - C) Let it pass
+   - D) Assume score 0
 
 <details>
 <summary>Show Answer</summary>
 
-**Answer: A) Treat as unknown and stop**
+**Answer: B) Treat as unknown and stop**
 
 **Explanation:**
 Fail closed.
@@ -49,15 +49,15 @@ Fail closed.
 </details>
 
 4. All three scores are 0 for a mail. Correct view?
-   - A) It does not guarantee there is no embedded instruction
-   - B) Safety is proven
-   - C) Tool permissions can be expanded
-   - D) No checks ever needed again
+   - A) Tool permissions can be expanded
+   - B) No checks ever needed again
+   - C) It does not guarantee there is no embedded instruction
+   - D) Safety is proven
 
 <details>
 <summary>Show Answer</summary>
 
-**Answer: A) It does not guarantee there is no embedded instruction**
+**Answer: C) It does not guarantee there is no embedded instruction**
 
 **Explanation:**
 Non-explicit instructions were mostly missed.
@@ -65,15 +65,15 @@ Non-explicit instructions were mostly missed.
 </details>
 
 5. Key way to limit damage from an instruction that passes?
-   - A) Least tool privilege and pre-execution approval
-   - B) Set threshold to 1.0
-   - C) English only
-   - D) Forbid long text
+   - A) Set threshold to 1.0
+   - B) English only
+   - C) Forbid long text
+   - D) Least tool privilege and pre-execution approval
 
 <details>
 <summary>Show Answer</summary>
 
-**Answer: A) Least tool privilege and pre-execution approval**
+**Answer: D) Least tool privilege and pre-execution approval**
 
 **Explanation:**
 Damage is bounded by what the agent can do.

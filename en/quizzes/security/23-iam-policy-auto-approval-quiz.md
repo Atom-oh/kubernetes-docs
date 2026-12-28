@@ -1,15 +1,15 @@
 # Criteria for Auto-Approving IAM Policy Changes Quiz
 
 1. Why not auto-approve a change that `ValidatePolicy` raises no warning for?
-   - A) It checks grammar and best practice, not your approved scope
-   - B) It always returns fail
-   - C) The call is paid
-   - D) It cannot read trust policies
+   - A) It cannot read trust policies
+   - B) It checks grammar and best practice, not your approved scope
+   - C) It always returns fail
+   - D) The call is paid
 
 <details>
 <summary>Show Answer</summary>
 
-**Answer: A) It checks grammar and best practice, not your approved scope**
+**Answer: B) It checks grammar and best practice, not your approved scope**
 
 **Explanation:**
 Even `s3:*` on everything raised no security warning.
@@ -17,15 +17,15 @@ Even `s3:*` on everything raised no security warning.
 </details>
 
 2. Why can removing a Deny return `PASS` when only the changed document is compared?
-   - A) The allow scope of that document did not grow and other policies are not seen
-   - B) Deny is never checked
-   - C) The API version is old
-   - D) Roles cannot carry Deny
+   - A) The API version is old
+   - B) Roles cannot carry Deny
+   - C) The allow scope of that document did not grow and other policies are not seen
+   - D) Deny is never checked
 
 <details>
 <summary>Show Answer</summary>
 
-**Answer: A) The allow scope of that document did not grow and other policies are not seen**
+**Answer: C) The allow scope of that document did not grow and other policies are not seen**
 
 **Explanation:**
 Prefix both with the same allow-all and compare only the Denies.
@@ -33,15 +33,15 @@ Prefix both with the same allow-all and compare only the Denies.
 </details>
 
 3. What should the default verdict of the decision function be?
-   - A) Human review
-   - B) Auto-approve
-   - C) Reject
-   - D) Random
+   - A) Auto-approve
+   - B) Reject
+   - C) Random
+   - D) Human review
 
 <details>
 <summary>Show Answer</summary>
 
-**Answer: A) Human review**
+**Answer: D) Human review**
 
 **Explanation:**
 Approve only when every required check passes; unknown states go to review.
@@ -65,15 +65,15 @@ Not every `*` is caught; `sqs:ListQueues` passed in the same test.
 </details>
 
 5. Where should the low-risk list and check script come from?
-   - A) A protected branch the requester cannot edit
-   - B) Files inside the change request
-   - C) The requester machine
-   - D) The PR description
+   - A) The PR description
+   - B) A protected branch the requester cannot edit
+   - C) Files inside the change request
+   - D) The requester machine
 
 <details>
 <summary>Show Answer</summary>
 
-**Answer: A) A protected branch the requester cannot edit**
+**Answer: B) A protected branch the requester cannot edit**
 
 **Explanation:**
 If they travel with the request, the requester can widen the list and approve themselves.

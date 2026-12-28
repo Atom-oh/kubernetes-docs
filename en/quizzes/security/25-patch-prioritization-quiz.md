@@ -17,15 +17,15 @@ Exploitation is confirmed and attackers can reach it directly.
 </details>
 
 2. Why score with CVSS as of each date?
-   - A) Current scores may include post-KEV analysis
-   - B) Old scores are always higher
-   - C) NVD deletes them
-   - D) To match EPSS units
+   - A) To match EPSS units
+   - B) Current scores may include post-KEV analysis
+   - C) Old scores are always higher
+   - D) NVD deletes them
 
 <details>
 <summary>Show Answer</summary>
 
-**Answer: A) Current scores may include post-KEV analysis**
+**Answer: B) Current scores may include post-KEV analysis**
 
 **Explanation:**
 NVD prioritizes analyzing KEV entries.
@@ -33,15 +33,15 @@ NVD prioritizes analyzing KEV entries.
 </details>
 
 3. Correct reading of 112 vs 101 (p=0.33)?
-   - A) No difference can be claimed
-   - B) CVSS is clearly better
-   - C) EPSS is clearly better
-   - D) Both caught the same CVEs
+   - A) EPSS is clearly better
+   - B) Both caught the same CVEs
+   - C) No difference can be claimed
+   - D) CVSS is clearly better
 
 <details>
 <summary>Show Answer</summary>
 
-**Answer: A) No difference can be claimed**
+**Answer: C) No difference can be claimed**
 
 **Explanation:**
 Only 54 were caught by both, and the gap is within chance.
@@ -49,15 +49,15 @@ Only 54 were caught by both, and the gap is within chance.
 </details>
 
 4. The largest gap in monthly ordering?
-   - A) About half were not yet published
-   - B) CVSS has decimals
-   - C) EPSS changes daily
-   - D) KEV is paid
+   - A) CVSS has decimals
+   - B) EPSS changes daily
+   - C) KEV is paid
+   - D) About half were not yet published
 
 <details>
 <summary>Show Answer</summary>
 
-**Answer: A) About half were not yet published**
+**Answer: D) About half were not yet published**
 
 **Explanation:**
 251 of 494 were unpublished at ordering time.

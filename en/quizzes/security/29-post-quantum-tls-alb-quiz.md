@@ -17,15 +17,15 @@ It has no TLS 1.3, so no PQ.
 </details>
 
 2. With a PQ policy enabled, what about classical clients?
-   - A) They still connect classically
-   - B) All are rejected
-   - C) They become PQ
-   - D) TLS errors
+   - A) TLS errors
+   - B) They still connect classically
+   - C) All are rejected
+   - D) They become PQ
 
 <details>
 <summary>Show Answer</summary>
 
-**Answer: A) They still connect classically**
+**Answer: B) They still connect classically**
 
 **Explanation:**
 PQ policies do not enforce PQ (TLS 1.3-only ones reject TLS 1.2 clients).
@@ -33,15 +33,15 @@ PQ policies do not enforce PQ (TLS 1.3-only ones reject TLS 1.2 clients).
 </details>
 
 3. How is the ALB-to-target policy decided?
-   - A) Per load balancer from its listener policies
-   - B) Set per target group
-   - C) Independently per listener
-   - D) Chosen by the client
+   - A) Independently per listener
+   - B) Chosen by the client
+   - C) Per load balancer from its listener policies
+   - D) Set per target group
 
 <details>
 <summary>Show Answer</summary>
 
-**Answer: A) Per load balancer from its listener policies**
+**Answer: C) Per load balancer from its listener policies**
 
 **Explanation:**
 Any PQ listener applies the PQ backend policy.
@@ -49,15 +49,15 @@ Any PQ listener applies the PQ backend policy.
 </details>
 
 4. Why does AL2023 OpenSSL 3.5.8 not offer PQ by default?
-   - A) The system crypto policy lacks ML-KEM
-   - B) Version too old
-   - C) ALB refuses
-   - D) No TLS 1.3
+   - A) Version too old
+   - B) ALB refuses
+   - C) No TLS 1.3
+   - D) The system crypto policy lacks ML-KEM
 
 <details>
 <summary>Show Answer</summary>
 
-**Answer: A) The system crypto policy lacks ML-KEM**
+**Answer: D) The system crypto policy lacks ML-KEM**
 
 **Explanation:**
 Apply `DEFAULT:PQ`.

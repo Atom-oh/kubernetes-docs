@@ -17,15 +17,15 @@ TLS 1.3이 없어 PQ가 불가능합니다.
 </details>
 
 2. PQ 정책을 켜면 고전 client는?
-   - A) 계속 고전 방식으로 연결된다
-   - B) 모두 거부된다
-   - C) 자동으로 PQ가 된다
-   - D) TLS 오류가 난다
+   - A) TLS 오류가 난다
+   - B) 계속 고전 방식으로 연결된다
+   - C) 모두 거부된다
+   - D) 자동으로 PQ가 된다
 
 <details>
 <summary>정답 보기</summary>
 
-**정답: A) 계속 고전 방식으로 연결된다**
+**정답: B) 계속 고전 방식으로 연결된다**
 
 **설명:**
 PQ 정책은 PQ를 강제하지 않습니다(TLS 1.3 전용 정책은 TLS 1.2 client를 거부).
@@ -33,15 +33,15 @@ PQ 정책은 PQ를 강제하지 않습니다(TLS 1.3 전용 정책은 TLS 1.2 cl
 </details>
 
 3. Backend(ALB→target) 정책은 어떻게 정해집니까?
-   - A) Listener 정책들로부터 load balancer 단위로
-   - B) target group마다 직접 지정
-   - C) listener마다 독립적으로
-   - D) client가 지정
+   - A) listener마다 독립적으로
+   - B) client가 지정
+   - C) Listener 정책들로부터 load balancer 단위로
+   - D) target group마다 직접 지정
 
 <details>
 <summary>정답 보기</summary>
 
-**정답: A) Listener 정책들로부터 load balancer 단위로**
+**정답: C) Listener 정책들로부터 load balancer 단위로**
 
 **설명:**
 PQ listener가 하나라도 있으면 PQ backend 정책이 적용됩니다.
@@ -49,15 +49,15 @@ PQ listener가 하나라도 있으면 PQ backend 정책이 적용됩니다.
 </details>
 
 4. Amazon Linux 2023의 OpenSSL 3.5.8이 기본 상태에서 PQ를 제안하지 않는 까닭은?
-   - A) system crypto policy에 ML-KEM이 없다
-   - B) version이 너무 낮다
-   - C) ALB가 거부한다
-   - D) TLS 1.3이 없다
+   - A) version이 너무 낮다
+   - B) ALB가 거부한다
+   - C) TLS 1.3이 없다
+   - D) system crypto policy에 ML-KEM이 없다
 
 <details>
 <summary>정답 보기</summary>
 
-**정답: A) system crypto policy에 ML-KEM이 없다**
+**정답: D) system crypto policy에 ML-KEM이 없다**
 
 **설명:**
 `DEFAULT:PQ`를 적용합니다.
