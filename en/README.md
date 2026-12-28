@@ -325,6 +325,7 @@ This training content provides quizzes for each topic along with the learning ma
 20. [Isolation Boundary Selection for Untrusted Code Execution](./security/20-code-execution-isolation.md) | [Quiz](./quizzes/security/20-code-execution-isolation-quiz.md)
 21. [Guarantee Scope of Formally Verified VM Isolation](./security/21-verified-vm-isolation.md) | [Quiz](./quizzes/security/21-verified-vm-isolation-quiz.md)
 22. [EKS Workload Identity: Issuance, Access Control and External API Authentication](./security/22-eks-workload-identity-for-agents.md) | [Quiz](./quizzes/security/22-eks-workload-identity-for-agents-quiz.md)
+22. [Criteria for Auto-Approving IAM Policy Changes](./security/23-iam-policy-auto-approval.md) | [Quiz](./quizzes/security/23-iam-policy-auto-approval-quiz.md)
 
 ### GitOps
 1. [GitOps Overview](./gitops/README.md)
