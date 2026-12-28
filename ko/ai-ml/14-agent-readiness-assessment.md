@@ -1,8 +1,8 @@
 # AI agent의 API 호출 준비도 평가와 검증
 
 > **re:Invent 2026 시리즈 · 31편**\
-> **측정 환경**: 서울 리전, AWS Transform CLI `atx ct` 3.27.0, `agentic-readiness-analysis`(Early access), Python 주문 API(18개 파일, 794줄)\
-> **측정일**: 2026년 12월 26~27일\
+> **근거**: 공개 채점 기준, AWS 공식 문서, 시리즈 글의 구성 설명\
+> **범위**: `agentic-readiness-analysis` 정의는 AWS 문서에서 **Early access**이므로, 글의 검사 실행 결과(등급, 지적 수, 시간, 비용 측정)는 싣지 않습니다.\
 > **마지막 업데이트**: 2026년 12월 28일
 
 이 검사의 등급은 **실행 중인 시스템을 agent가 호출할 때의 안전**을 묻습니다. 코딩 agent가 저장소에서 일하기 좋은지는 다른 질문입니다.
@@ -39,29 +39,30 @@ flowchart LR
 
 cross-region inference와 service improvement 사용(거부는 AWS Organizations AI opt-out policy) 조건을 먼저 확인합니다. `ATXCT_DO_NOT_LEARN=1`은 그 opt-out을 대신하지 않습니다.
 
-## 3. 정답을 아는 예제 결과
+## 3. 등급이 답하지 않는 것
 
-| 버전 | 결과 |
-|---|---|
-| 결함 3개(API 명세 삭제, rate limit 삭제, hardcoded 가짜 key) | 세 개 모두 예상 문항·심각도로 발견, `Pilot-Ready` → `Pilot-Ready (Safety Concerns)` |
-| 실행 방법·test 안내·AGENTS.md 삭제 | 관련 지적 0, 등급 그대로 |
-| High 지적 수정 | `Agent-Ready`, 그러나 지적은 4~5개에서 10개로 |
+- Medium·Low 지적은 등급에 반영되지 않습니다. 승인 없이 상태가 바뀌는 입력 처리 같은 문제가 Medium으로 분류되면 등급은 그대로입니다.
+- 실행·test 방법 문서나 AGENTS.md를 묻는 질문은 공개 채점 기준에 없습니다. 코딩 agent가 일할 준비는 빈 환경에서 문서의 명령만으로 test가 실행되는지 따로 확인합니다.
+- 지적이 없다는 것은 문제가 없다는 증명이 아닙니다.
 
-Agent-Ready 코드에도 다음 버그가 남았습니다(보고서에는 Medium).
+예를 들어 다음과 같은 코드는 `"draft": "true"`(문자열)를 보내면 `is True`가 거짓이 되어, 수량이 승인 기준 이하인 주문은 승인 대기 없이 확정됩니다. 형식이 틀린 값은 422로 거절해야 합니다.
 
 ```python
 waits = data.get("draft") is True or data["quantity"] > APPROVAL_ABOVE["orders:write"]
 ```
 
-`"draft": "true"`(문자열)를 보내면 오류 없이 승인 대기를 건너뛰고 확정됩니다. 형식이 틀린 값은 422로 거절해야 합니다.
+## 4. 검사 결과의 검증
 
-## 4. 반복 편차
+지적은 문서만 보고 고치지 않고 **요청으로 재현**합니다. 재현한 요청은 test로 남기고, 수정 뒤에는 등급이 아니라 그 요청의 응답이 바뀌었는지를 봅니다.
 
-원본을 두 번 검사하면 등급은 같았지만 6개 문항 중 3개만 겹쳤습니다. `draft` 버그는 5회 중 2회만 보고됐고, 자기 승인 문제는 코드가 같은 4회 중 1회 빠졌습니다. **지적이 없다는 것은 문제가 없다는 뜻이 아닙니다.** 대조는 작성 agent 단독이라 맞다고 판정하는 쪽으로 기울 수 있습니다.
+```mermaid
+flowchart LR
+  F[지적] --> R[요청으로 재현] --> T[실패하는 test] --> X[수정] --> V[같은 요청 재실행]
+```
 
 ## 5. 고치는 순서
 
-1. 두 번 검사해 지적을 합칩니다.
+1. 검사를 두 번 이상 실행해 지적을 합칩니다.
 2. 요청 하나로 재현하고 test로 남깁니다.
 3. 승인·권한이 빠지는 것(심각도와 무관)
 4. 멈추거나 되돌릴 수 없는 것: rate limit, key 정지, 취소
@@ -72,7 +73,7 @@ waits = data.get("draft") is True or data["quantity"] > APPROVAL_ABOVE["orders:w
 
 ## 6. 비용과 한계
 
-요금은 agent minute당 USD 0.035이고 작은 저장소 1회에 USD 1.68~2.08(계산값)이었습니다. 경과 1분에 5~7.25 agent minute를 썼으므로 시간 제한은 8로 계산합니다. 작은 API 하나, 반복은 원본 2회뿐이며 배포하지 않았습니다. 정의는 Early access라 바뀔 수 있습니다.
+과금 단위는 agent minute이며 단가는 [요금 페이지](https://aws.amazon.com/transform/pricing/)에서 확인합니다. 여러 agent가 동시에 일하면 시간이 합산되므로 처음 1회의 사용량을 본 뒤 횟수를 정합니다. 정의는 Early access라 질문과 규칙이 바뀔 수 있습니다.
 
 ## 참고 자료
 

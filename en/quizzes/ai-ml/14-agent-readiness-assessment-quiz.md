@@ -48,19 +48,18 @@ Real impact outranks severity.
 
 </details>
 
-4. What did two runs on identical code show?
-   - A) The second run failed
-   - B) The finding lists differed
-   - C) They were identical
-   - D) The grade always differed
+4. What do you check after fixing a finding?
+   - A) Only whether the grade rose
+   - B) Whether the reproduced request now responds differently
+   - C) Only whether the finding count fell
+   - D) The document length
 
 <details>
 <summary>Show Answer</summary>
 
-**Answer: B) The finding lists differed**
+**Answer: B) Whether the reproduced request now responds differently**
 
-**Explanation:**
-Only 3 of 6 questions overlapped.
+**Explanation:** The grade ignores Medium and Low.
 
 </details>
 

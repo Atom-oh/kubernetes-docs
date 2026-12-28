@@ -47,8 +47,8 @@ aws ec2 modify-instance-metadata-options --instance-id <instance-id> \
 
 | 설정 (IMDSv2 필수) | 일반 Pod | hostNetwork Pod |
 |---|---|---|
-| hop limit 2 | 자격 증명 획득 30/30 | 30/30 |
-| hop limit 1 | 실패 15/15 | 15/15 |
+| hop limit 2 | 자격 증명 획득 30/30 | 획득 30/30 |
+| hop limit 1 | 획득 실패 15/15 | **획득 15/15(막히지 않음)** |
 
 변경 전에 metadata에서 Region·VPC ID를 읽는 workload를 확인합니다. 예를 들어 AWS Load Balancer Controller는 hop limit 2 이상 또는 `--aws-region`과 `--aws-vpc-id` 지정을 요구합니다.
 

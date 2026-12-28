@@ -26,8 +26,8 @@ flowchart LR
 |---|---:|---:|
 | 10 skills | 150 | 149 |
 | All 1,000 | 148 | 150 |
-| Search top-5 | 129 | 132 (88%) |
-| Search top-20 | 140 | 140 (93%) |
+| Search top-5 | 129 | 88% |
+| Search top-20 | 140 | 93% |
 | Role (right department) | 150 | 150 |
 | Role (other department) | 0 | 0 |
 

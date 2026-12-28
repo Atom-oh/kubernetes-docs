@@ -19,6 +19,8 @@ flowchart LR
 
 Put rules and manual in `system` and the reply in `messages`, separated by a `cachePoint`. Force the output with a structured output JSON schema.
 
+The string literals below are translated from the Korean source code.
+
 ```python
 r = client.converse(
     modelId=model, system=[{"text": RULES + listing}, {"cachePoint": {"type": "default"}}],

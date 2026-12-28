@@ -47,8 +47,8 @@ For future nodes, put the same values in a new launch template version and repla
 
 | Setting (IMDSv2 required) | Regular Pod | hostNetwork Pod |
 |---|---|---|
-| hop limit 2 | Got credentials 30/30 | 30/30 |
-| hop limit 1 | Failed 15/15 | 15/15 |
+| hop limit 2 | Got credentials 30/30 | Got credentials 30/30 |
+| hop limit 1 | Failed to get them 15/15 | **Got credentials 15/15 (not blocked)** |
 
 Before changing it, find workloads that read the Region or VPC ID from metadata. AWS Load Balancer Controller, for example, asks for a hop limit of 2 or more, or explicit `--aws-region` and `--aws-vpc-id`.
 

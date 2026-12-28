@@ -1,8 +1,8 @@
 # Assessing and Verifying Readiness for AI Agent API Calls
 
 > **re:Invent 2026 Series · Part 31**\
-> **Test environment**: Seoul Region, AWS Transform CLI `atx ct` 3.27.0, `agentic-readiness-analysis` (Early access), a Python order API (18 files, 794 lines)\
-> **Measured**: December 26–27, 2026\
+> **Sources**: the published scoring criteria, AWS documentation and the configuration described in the series post\
+> **Scope**: AWS documentation marks the `agentic-readiness-analysis` definition **Early access**, so the post's run results (grades, finding counts, time and cost measurements) are not reproduced here.\
 > **Last Updated**: December 28, 2026
 
 This grade asks about **safety when an agent calls a running system**. Whether a coding agent works well in the repository is a different question.
@@ -39,29 +39,30 @@ flowchart LR
 
 Check the cross-region inference and service improvement terms first (opting out uses an AWS Organizations AI opt-out policy). `ATXCT_DO_NOT_LEARN=1` does not replace that opt-out.
 
-## 3. Results on an example with a known answer
+## 3. What the grade does not answer
 
-| Version | Result |
-|---|---|
-| Three defects (API spec removed, rate limit removed, hardcoded fake key) | All three found at the expected question and severity; `Pilot-Ready` → `Pilot-Ready (Safety Concerns)` |
-| Run instructions, test guide and AGENTS.md removed | No related finding, same grade |
-| High finding fixed | `Agent-Ready`, while findings rose from 4–5 to 10 |
+- Medium and Low findings do not count. If input handling that changes state without approval is classed Medium, the grade does not move.
+- The published criteria have no question about run or test instructions or AGENTS.md. Check coding-agent readiness separately: from an empty environment, run the tests using only the documented commands.
+- No finding is not proof of no problem.
 
-The Agent-Ready code still had this bug (reported as Medium):
+For example, with the code below, sending `"draft": "true"` (a string) makes `is True` false, so an order whose quantity is at or below the approval limit is confirmed without waiting for approval. Reject a wrongly typed value with 422.
 
 ```python
 waits = data.get("draft") is True or data["quantity"] > APPROVAL_ABOVE["orders:write"]
 ```
 
-Sending `"draft": "true"` (a string) skips the approval wait and confirms the order with no error. A wrongly typed value should be rejected with 422.
+## 4. Verifying findings
 
-## 4. Run-to-run variation
+Do not fix from the report text alone; **reproduce each finding with a request**. Keep the request as a test, and after the fix check that its response changed, not the grade.
 
-Two runs on the original gave the same grade but shared only 3 of 6 questions. The `draft` bug was reported in 2 of 5 runs, and the self-approval issue was missed once in 4 runs on identical code. **No finding does not mean no problem.** The verification was done by the authoring agent alone, so it may lean toward confirming.
+```mermaid
+flowchart LR
+  F[Finding] --> R[Reproduce with a request] --> T[Failing test] --> X[Fix] --> V[Replay the request]
+```
 
 ## 5. Order of fixing
 
-1. Run twice and merge findings.
+1. Run the check at least twice and merge findings.
 2. Reproduce each with one request and keep it as a test.
 3. Anything missing approval or authorization (regardless of severity)
 4. Anything that cannot be stopped or undone: rate limit, key revocation, cancel
@@ -72,7 +73,7 @@ Checks without the tool: a read key gets 403 on write, one key can be disabled, 
 
 ## 6. Cost and limits
 
-The price is USD 0.035 per agent minute; one run on the small repository cost USD 1.68–2.08 (calculated). Each elapsed minute used 5–7.25 agent minutes, so budget a time limit at 8. It is one small API, only the original was repeated (twice), and nothing was deployed. The definition is Early access and may change.
+Billing is per agent minute; see the [pricing page](https://aws.amazon.com/transform/pricing/) for the rate. Time of concurrent agents is summed, so look at one run's usage before deciding how many to run. The definition is Early access, so questions and rules may change.
 
 ## References
 

@@ -68,7 +68,7 @@ python3 threshold.py pick.csv.gz --check final.csv.gz --miss 100 --block 1 --rev
 
 ## 5. 평가와 운영의 함정
 
-- 무작위 분할 20회는 평균 81~90%의 사기를 막아 시간 순서 분할(78.9%)보다 높았습니다. 다만 마지막 12시간만 채점하면 평균 77.7%로 비슷했습니다. 운영 성능은 **다음 시간대** 평가를 기준으로 합니다.
+- 무작위 분할 20회는 회차마다 81~90%의 사기를 막아 시간 순서 분할(78.9%)보다 높았습니다. 다만 마지막 12시간만 채점하면 평균 77.7%로 비슷했습니다. 운영 성능은 **다음 시간대** 평가를 기준으로 합니다.
 - seed만 바꿔 10번 학습했을 때 같은 한도의 기준값이 0.095~0.160이었습니다. **model과 threshold를 한 쌍으로 versioning**합니다(예: 같은 Parameter Store 값).
 - SageMaker deployment guardrail의 자동 rollback은 CloudWatch alarm이 필요합니다. 오류율·지연만 보면 정상 고객을 많이 막는 model을 놓치므로 **차단 비율** metric을 함께 alarm으로 둡니다(제안, 미시험).
 - 이미 차단한 거래의 정답 확인 방법이 없으면 false block이 과소 집계됩니다.

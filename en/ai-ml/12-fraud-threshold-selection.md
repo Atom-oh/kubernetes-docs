@@ -68,7 +68,7 @@ Separate reject and review thresholds send only ambiguous transactions to a pers
 
 ## 5. Evaluation and operating traps
 
-- Twenty random splits blocked 81–90% of fraud, above the time-ordered split (78.9%). Scoring only the last 12 hours gave a similar 77.7% mean. Treat **next-period** evaluation as the reference.
+- Twenty random splits each blocked between 81% and 90% of fraud, above the time-ordered split (78.9%). Scoring only the last 12 hours gave a similar 77.7% mean. Treat **next-period** evaluation as the reference.
 - Training ten times with only the seed changed gave thresholds from 0.095 to 0.160 for the same budget. **Version model and threshold together** (for example in one Parameter Store value).
 - SageMaker deployment guardrail rollback needs a CloudWatch alarm. Error rate and latency alone miss a model that blocks many legitimate customers, so also alarm on the **block rate** (a suggestion, not tested).
 - Without a way to confirm blocked transactions, false blocks are under-counted.
