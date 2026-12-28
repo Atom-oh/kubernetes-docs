@@ -260,6 +260,7 @@
 
 * [Database on Kubernetes 개요](database/README.md)
 * [ClickHouse on EKS 실측 벤치마크](database/01-clickhouse-on-eks.md)
+* [DynamoDB 벡터 검색과 S3 Vectors의 recall·지연·비용 비교](database/02-vector-search-recall.md)
 
 ## 블록체인
 
@@ -751,6 +752,7 @@
   * [EBS Multi-AZ 볼륨을 이용한 EC2 자체 운영 DB의 장애 전환 퀴즈](quizzes/storage/03-ebs-multi-az-db-failover-quiz.md)
 * Database
   * [ClickHouse on EKS 실측 벤치마크 퀴즈](quizzes/database/01-clickhouse-on-eks-quiz.md)
+  * [DynamoDB 벡터 검색과 S3 Vectors의 recall·지연·비용 비교 퀴즈](quizzes/database/02-vector-search-recall-quiz.md)
 * Security & Policy
   * [Kyverno를 사용한 정책 관리 퀴즈](quizzes/security/01-kyverno-policy-management-quiz.md)
   * [Kubernetes 인증 및 권한 부여 퀴즈](quizzes/security/02-kubernetes-auth-authz-quiz.md)

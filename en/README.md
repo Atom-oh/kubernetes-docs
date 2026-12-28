@@ -222,6 +222,7 @@ This training content provides quizzes for each topic along with the learning ma
 ### Database
 1. [Databases on Kubernetes Overview](./database/README.md)
 2. [ClickHouse on EKS Measured Benchmark](./database/01-clickhouse-on-eks.md) | [Quiz](./quizzes/database/01-clickhouse-on-eks-quiz.md)
+3. [Recall, Latency and Cost of DynamoDB Vector Search and S3 Vectors](./database/02-vector-search-recall.md) | [Quiz](./quizzes/database/02-vector-search-recall-quiz.md)
 
 ### Blockchain
 1. [Blockchain Overview](./blockchain/README.md)

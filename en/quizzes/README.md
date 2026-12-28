@@ -112,6 +112,7 @@ For exercises, check the guide’s versions, prerequisites and validation scope 
 ### Databases
 
 - [ClickHouse on EKS Measured Benchmark Quiz](./database/01-clickhouse-on-eks-quiz.md)
+- [Recall, Latency and Cost of DynamoDB Vector Search and S3 Vectors Quiz](./database/02-vector-search-recall-quiz.md)
 
 ### Amazon EKS
 

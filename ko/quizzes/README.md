@@ -112,6 +112,7 @@
 ### 데이터베이스
 
 - [ClickHouse on EKS 실측 벤치마크 퀴즈](./database/01-clickhouse-on-eks-quiz.md)
+- [DynamoDB 벡터 검색과 S3 Vectors의 recall·지연·비용 비교 퀴즈](./database/02-vector-search-recall-quiz.md)
 
 ### Amazon EKS
 
