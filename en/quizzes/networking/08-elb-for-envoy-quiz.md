@@ -202,4 +202,32 @@ These are design reasoning exercises, not claims that a proxy was deployed.
 
 </details>
 
+15. In the Tokyo appendix setup, you want an equal share per Pod across two sites. Which configuration does the appendix use?
+   - A) Fix 50:50 in `weighted_clusters`.
+   - B) Put both headless Service names into one `STRICT_DNS` cluster with `ROUND_ROBIN`.
+   - C) Put one ClusterIP address per site into a `STATIC` cluster.
+
+<details>
+<summary>Show Answer</summary>
+
+**Answer: B) Put both headless Service names into one `STRICT_DNS` cluster with `ROUND_ROBIN`.**
+
+**Explanation:** DNS returns every Ready Pod address, so the load is spread across individual endpoints. With only one address per site the share does not follow the Pod count.
+
+</details>
+
+16. When your xDS server matches the certificate SAN against `node.cluster`, which is correct?
+   - A) Check once, on the first message.
+   - B) Do not check, because the security group identifies the proxy.
+   - C) Check every request that carries `node`, and apply the same rule to SotW and Delta.
+
+<details>
+<summary>Show Answer</summary>
+
+**Answer: C) Check every request that carries `node`, and apply the same rule to SotW and Delta.**
+
+**Explanation:** The proxy asserts `node` itself and it can change in later messages. A Delta path without authorization bypasses the SotW check.
+
+</details>
+
 Completion: explain every answer with a section of the chapter, and label any numbers you use as **sourced from the cited page** or **worked scenario, not measured**.

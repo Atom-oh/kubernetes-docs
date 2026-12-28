@@ -1,8 +1,8 @@
 # 08. Elastic Load Balancing for Envoy: 관리형 Envoy 데이터 플레인
 
-> **마지막 업데이트**: 2026년 12월 15일
+> **마지막 업데이트**: 2026년 12월 28일
 > **실습 경계**: 책상 연습만 합니다. 마이그레이션 결정 기록을 문서로 작성할 뿐이며, 이 장은 프록시, 로드 밸런서, CloudFront 배포, 보안 그룹, IAM 역할, Kubernetes 객체를 만들지 않고 어떤 시스템에도 트래픽을 보내지 않습니다. 아래 YAML은 읽기용이며 적용하지 않습니다.
-> **검증 상태**: 2026년 11월 25일 AWS What's New 게시물, *ELB for Envoy 사용 설명서*(개요, 프록시 동작 방식, 프록시가 Envoy를 실행하는 방식, 구성 한도, AWS WAF, 지표, 로그, 암호화, 할당량, 프록시 지표 보기, ACM 인증서로 TLS 종료, Use ELB for Envoy with Kubernetes, Kubernetes 개요와 시작하기), Elastic Load Balancing FAQ와 요금 페이지, CloudFront VPC 오리진 페이지, AWS가 소유한 `elb-envoy-remote-infra-provider` v1.0.0 문서와 CRD 참조, Envoy Gateway v1.10.0 API 타입, Network Load Balancer CloudWatch 지표 페이지, Envoy xDS 프로토콜·헬스 체크·명령줄·Wasm·클러스터 통계·HTTP 연결 관리자 통계 페이지를 2026년 12월 15일에 읽었습니다. **검증하지 못한 것**: ELB for Envoy 프록시를 CloudFront VPC 오리진으로 쓸 수 있는지(CloudFront 페이지는 ALB, NLB, EC2 인스턴스만 나열하므로 이 장은 지원되지 않는 것으로 다룹니다), AWS가 패치를 적용할 때 노드별 드레인 시간(직접 구성을 갱신할 때의 60초 드레인만 문서화됨), 기존 프록시를 새 Envoy 마이너 버전으로 옮기는 절차, 대상 그룹을 프록시 대상으로 쓰는 방법, AWS App Mesh 지원 종료와의 관계. 아무것도 배포하거나 측정하지 **않았습니다**.
+> **검증 상태**: 2026년 11월 25일 AWS What's New 게시물, *ELB for Envoy 사용 설명서*(개요, 프록시 동작 방식, 프록시가 Envoy를 실행하는 방식, 구성 한도, AWS WAF, 지표, 로그, 암호화, 할당량, 프록시 지표 보기, ACM 인증서로 TLS 종료, Use ELB for Envoy with Kubernetes, Kubernetes 개요와 시작하기), Elastic Load Balancing FAQ와 요금 페이지, CloudFront VPC 오리진 페이지, AWS가 소유한 `elb-envoy-remote-infra-provider` v1.0.0 문서와 CRD 참조, Envoy Gateway v1.10.0 API 타입, Network Load Balancer CloudWatch 지표 페이지, Envoy xDS 프로토콜·헬스 체크·명령줄·Wasm·클러스터 통계·HTTP 연결 관리자 통계 페이지를 2026년 12월 15일에 읽었습니다. **검증하지 못한 것**: ELB for Envoy 프록시를 CloudFront VPC 오리진으로 쓸 수 있는지(CloudFront 페이지는 ALB, NLB, EC2 인스턴스만 나열하므로 이 장은 지원되지 않는 것으로 다룹니다), AWS가 패치를 적용할 때 노드별 드레인 시간(직접 구성을 갱신할 때의 60초 드레인만 문서화됨), 기존 프록시를 새 Envoy 마이너 버전으로 옮기는 절차, 대상 그룹을 프록시 대상으로 쓰는 방법, AWS App Mesh 지원 종료와의 관계. 아무것도 배포하거나 측정하지 **않았습니다**. 마지막의 [도쿄 리전 부록](#measured-tokyo)은 2026년 12월 28일에 추가한 시리즈 글의 공개 측정값이며 이 문장의 범위 밖입니다.
 
 이 장을 마치면 Envoy를 Elastic Load Balancing(ELB) for Envoy 프록시로 실행할 때 AWS가 운영하는 것과 여전히 내가 책임지는 것을 구분하고, 구성이 프록시에 어떻게 전달되는지, ALB, NLB, GWLB, VPC Lattice, 자체 관리 Envoy Gateway, Istio ingress gateway와 비교해 어디에 맞는지, Envoy Gateway 설치가 데이터 플레인을 어떻게 옮기는지, 그리고 지금 마이그레이션을 **no-go**로 만드는 사실이 무엇인지 말할 수 있어야 합니다.
 
@@ -391,6 +391,77 @@ Envoy Gateway provider에서는 병합되지 않은 Gateway마다 프록시가 �
 | 비용 메모 | 요금 페이지의 차원을 써서 LCU를 지배할 것으로 예상되는 차원과 그 이유 |
 
 AWS가 패치하는 것과 내가 여전히 책임지는 것, 구성이 프록시에 닿는 방식과 구성이 잘못되었거나 컨트롤 플레인이 사라졌을 때 일어나는 일, Envoy Gateway 이동이 나란히 진행되는 이유, 과정의 CloudFront 엣지가 지금 이 제품을 앞에 둘 수 없는 이유, 제공 리전을 출처와 함께 설명할 수 있으면 끝입니다. 그다음 [퀴즈](../quizzes/networking/08-elb-for-envoy-quiz.md)를 풉니다.
+
+<a id="measured-tokyo"></a>
+
+## 부록: 도쿄 리전 공개 실측 — Istio 인입 게이트웨이 대체 범위
+
+> **re:Invent 2026 시리즈 · 26편**\
+> **출처**: [ELB for Envoy와 Istio Ingress Gateway](https://blog.atomai.click/elb-envoy-istio-gateway/)(2026-11-26, 2026-12-27 갱신)와 [공개 원자료](https://github.com/Atom-oh/tech-blog/tree/main/assets/data/elb-envoy-tokyo)\
+> **범위**: 이 부록의 수치는 위 글의 측정·번역·로컬 재현 결과입니다. 이 장에서 다시 측정하지 않았고, 도쿄 리전 결과를 다른 리전·버전·부하로 일반화하지 않습니다.
+
+측정 진입 경로는 `CloudFront → internal NLB → internal ELB for Envoy`였고, Envoy 1.40에서 EC2 HTTP 서버, ECS Fargate 태스크, EKS 1.37의 Pod(Istio 1.30.2 사이드카)를 업스트림으로 썼습니다. 이 NLB 연결 구성은 [5절](#edge-gap)의 판정처럼 AWS 문서에 설명이 없습니다. 동작을 관측한 사례이며 지원되는 설계로 채택하지 않습니다.
+
+### 항목별 결과와 근거의 종류
+
+| 항목 | 설정 | 결과 | 근거 |
+|---|---|---|---|
+| prefix rewrite, 헤더 `add`/`set` | Route | 세 백엔드 모두 같은 경로와 헤더 값을 수신 | 측정 |
+| 인입 로컬 제한(목적지별 16건) | `local_ratelimit` | 세 백엔드 모두 200 × 4, 429 × 12 | 측정 |
+| 가중치 60:30:10, 120건 | `weighted_clusters` | 70 / 35 / 15 | 측정 |
+| 가중치 10:30:60, 120건 | `weighted_clusters` | 10 / 33 / 77 | 측정 |
+| 라우트 갱신 | 구성 아카이브(ZIP)만 교체 | 응답 `v1` → `v2`, 바뀐 속성은 `Proxy.ConfigurationArchive` 하나. 적용 시간은 재지 않음 | 측정 |
+| 외부 RLS 공유 한도(2건) | HTTP ratelimit 필터 | 프록시 인스턴스 2개의 24건 중 200 × 2, 429 × 22 | 측정 |
+| Gateway API → xDS 번역 | Envoy Gateway 1.10 `egctl x translate` | 90:10 가중치, rewrite, 3초 타임아웃, 직접 응답, 100토큰/초 버킷 생성 | 오프라인 번역 |
+| 백엔드 mTLS | `BackendTLSPolicy` + `clientCertificateRef` | 95:5에서 Green CA만 틀리면 200건 중 Green 몫 10건이 503이고 Green 앱 수신 0건 | **로컬 Envoy 1.40.0** |
+
+가중치는 요청별 선택 비율이라 120건에서 정확히 72:36:12가 되지 않습니다. 관리형 프록시에서의 mTLS 인증서 공급·회전은 측정하지 않았습니다.
+
+### `STRICT_DNS`로 Ready Pod 수에 비례해 나누기
+
+사이트별 비율이 아니라 Pod당 같은 몫이 목표라면, 두 headless Service 이름을 클러스터 하나에 넣습니다. 비중의 기대값은 `해당 사이트 Ready Pod 수 / 전체 Ready Pod 수`입니다.
+
+```yaml
+name: hybrid-demo
+type: STRICT_DNS
+lb_policy: ROUND_ROBIN
+dns_lookup_family: V4_ONLY
+dns_refresh_rate: 2s
+connect_timeout: 2s
+load_assignment:
+  cluster_name: hybrid-demo
+  endpoints:
+    - lb_endpoints:
+        - endpoint:
+            address:
+              socket_address: {address: fixed-site.order.svc.cluster.local, port_value: 8080}
+        - endpoint:
+            address:
+              socket_address: {address: elastic-site.order.svc.cluster.local, port_value: 8080}
+```
+
+측정은 고정 사이트(ECS 태스크 1개)와 EKS Pod 1개에서 60:60, EKS를 3개로 늘리자 30:30·30·30이었습니다. 적용 조건은 프록시가 양쪽 Pod IP에 연결할 수 있고, 클러스터 DNS를 해석할 리졸버가 있으며, DNS가 Ready 주소 전체를 돌려주는 것입니다. 수백 개 Pod 규모의 DNS 응답 크기와 사이트 간 지연은 측정하지 않았습니다. 사이트 비율을 직접 통제해야 하면 업스트림을 분리하고 `weighted_clusters`를 씁니다.
+
+### 인입에서 끝나지 않는 정책
+
+| 요구 | 인입 프록시만으로 안 되는 이유 | 선택지 |
+|---|---|---|
+| Istio CRD 그대로 적용 | CRD를 읽지 않고 컨트롤 플레인이 없음 | Gateway API + Envoy Gateway, 또는 xDS 직접 작성 |
+| 목적지 Pod당 한도 | Pod를 고르기 전에 인입의 토큰을 소비 | 사이드카의 `SIDECAR_INBOUND` `local_ratelimit` |
+| 메시 `STRICT` mTLS 백엔드 | 워크로드 인증서 자동 발급이 없음 | 메시가 신뢰하는 인증서 공급, 또는 클러스터 내 Istio 게이트웨이 경유 |
+| EKS 통합의 글로벌 제한 | remote provider 미지원 | 프록시를 직접 구성하고 외부 RLS 호출 |
+
+Pod당 100 TPS `EnvoyFilter`(`max_tokens: 100`, 1초 보충)를 건 Pod 2개에 각각 140건을 보낸 측정에서 첫 버스트의 200은 107건과 102건이었습니다. Token bucket은 연속 1초 구간의 상한을 보장하는 sliding window가 아니므로, 절대 상한이 필요하면 여유를 두고 설정합니다.
+
+### 직접 운영하는 xDS 서버의 인증·인가
+
+[xDS 인증 가이드](https://blog.atomai.click/elb-envoy-xds-auth-guide/)와 위 글의 구성 원칙입니다. 로컬 Envoy 1.40.0과 go-control-plane v0.14.0 재현 결과이며 관리형 프록시 측정이 아닙니다.
+
+- 프록시마다 다른 클라이언트 인증서를 발급해 구성 아카이브에 넣고, `watched_directory`로 읽게 합니다. 이 아카이브는 개인 키를 포함하므로 `elasticloadbalancing:GetProxyConfigurationContents`(`includeConfigArchive`) 권한을 메타데이터 조회와 분리합니다. `ElasticLoadBalancingReadOnly`(v3, 2026-11-27 글에서 확인)의 `Get*`에 이 액션이 포함되므로 고객 관리형 KMS 키와 명시적 `Deny`를 함께 검토합니다.
+- 서버는 `node`가 실린 **모든 요청**에서 인증서 SAN과 `node.cluster`를 대조합니다. `node` 값은 프록시가 스스로 보내는 값입니다.
+- SotW와 Delta xDS 양쪽에 같은 인가를 적용하고, 쓰지 않는 쪽은 거부합니다.
+- 배포 파이프라인에서 라우트가 제어 플레인 클러스터(`xds_cluster`)를 참조하지 못하게 검사합니다. 보안 그룹은 프록시 단위라 xDS 연결과 일반 업스트림 연결을 구분하지 못합니다.
+- 인증서를 교체해도 열린 ADS 스트림은 이전 인증서를 유지합니다. gRPC 서버의 `MaxConnectionAge`와 `MaxConnectionAgeGrace`를 함께 설정하고, 교체 기간에는 두 인증서를 모두 받습니다.
 
 ## 참고 자료
 

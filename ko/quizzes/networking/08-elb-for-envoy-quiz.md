@@ -202,4 +202,32 @@
 
 </details>
 
+15. 도쿄 부록의 두 측정 사이트에서 Pod당 같은 몫을 원합니다. 부록의 구성은?
+   - A) `weighted_clusters`에 50:50을 고정한다.
+   - B) 두 headless Service 이름을 `STRICT_DNS` 클러스터 하나에 넣고 `ROUND_ROBIN`을 쓴다.
+   - C) 사이트마다 ClusterIP 주소 하나를 `STATIC` 클러스터에 넣는다.
+
+<details>
+<summary>정답 보기</summary>
+
+**정답: B) 두 headless Service 이름을 `STRICT_DNS` 클러스터 하나에 넣고 `ROUND_ROBIN`을 쓴다.**
+
+**설명:** DNS가 Ready Pod 주소 전체를 돌려주므로 개별 엔드포인트 사이에 분배됩니다. 사이트별 주소 하나만 보이면 Pod 수에 비례하지 않습니다.
+
+</details>
+
+16. 직접 운영하는 xDS 서버에서 인증서 SAN과 `node.cluster`를 대조할 때 올바른 것은?
+   - A) 첫 메시지에서 한 번만 확인한다.
+   - B) 보안 그룹이 프록시를 식별하므로 확인하지 않는다.
+   - C) `node`가 실린 모든 요청에서 확인하고 SotW와 Delta에 같은 규칙을 적용한다.
+
+<details>
+<summary>정답 보기</summary>
+
+**정답: C) `node`가 실린 모든 요청에서 확인하고 SotW와 Delta에 같은 규칙을 적용한다.**
+
+**설명:** `node`는 프록시가 스스로 보내는 값이며 이후 메시지에서 바뀔 수 있습니다. Delta 경로에 인가가 없으면 SotW의 검사가 우회됩니다.
+
+</details>
+
 완료 기준: 모든 답을 장의 절로 설명하고, 사용한 숫자에는 **인용한 페이지 출처** 또는 **측정값이 아닌 풀이용 시나리오**라고 표시합니다.
