@@ -20,3 +20,5 @@ head:
   <li><a href="./jp/">日本語</a></li>
   <li><a href="./es/">Español</a></li>
 </ul>
+
+<p><a href="https://blog.atomai.click/">Blog</a></p>

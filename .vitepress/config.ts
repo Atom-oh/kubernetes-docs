@@ -81,18 +81,24 @@ const ARCHMAP_CAPTIONS: Record<string, string> = {
   es: 'Abrir a pantalla completa ↗'
 }
 
+// A locale's nav replaces the shared one, so every locale lists the blog itself.
+const blogNavItem = (text: string) => ({ text, link: 'https://blog.atomai.click/' })
+
 // cn/jp/es use their own translated SUMMARY.md sidebars.
 const translatedLocaleConfig = {
   cn: {
     label: '简体中文',
+    blogLabel: '博客',
     description: '动手学习 Kubernetes 和 Amazon EKS：核心概念、网络、服务网格、可观测性、测验和实验。'
   },
   jp: {
     label: '日本語',
+    blogLabel: 'ブログ',
     description: 'Kubernetes と Amazon EKS の実践的な学習資料: コア概念、ネットワーク、サービスメッシュ、オブザーバビリティ、クイズ、ラボ。'
   },
   es: {
     label: 'Español',
+    blogLabel: 'Blog',
     description: 'Formación práctica de Kubernetes y Amazon EKS: conceptos básicos, redes, service mesh, observabilidad, cuestionarios y laboratorios.'
   }
 }
@@ -334,7 +340,7 @@ const config = defineConfig({
         '쿠버네티스와 Amazon EKS 실무 학습 자료 — 핵심 개념, 네트워킹, 서비스 메시, 옵저버빌리티, 퀴즈와 실습 랩까지 한 곳에서.',
       themeConfig: {
         sidebar: summarySidebar('ko'),
-        nav: [{ text: 'AI · MCP 활용', link: '/ko/llm-guide' }]
+        nav: [{ text: 'AI · MCP 활용', link: '/ko/llm-guide' }, blogNavItem('블로그')]
       }
     },
     en: {
@@ -345,24 +351,25 @@ const config = defineConfig({
         'Hands-on Kubernetes and Amazon EKS training — core concepts, networking, service mesh, observability, quizzes, and labs.',
       themeConfig: {
         sidebar: summarySidebar('en'),
-        nav: [{ text: 'AI · MCP guide', link: '/en/llm-guide' }]
+        nav: [{ text: 'AI · MCP guide', link: '/en/llm-guide' }, blogNavItem('Blog')]
       }
     },
     ...Object.fromEntries(
-      Object.entries(translatedLocaleConfig).map(([locale, { label, description }]) => [
+      Object.entries(translatedLocaleConfig).map(([locale, { label, blogLabel, description }]) => [
         locale,
         {
           label,
           lang: localeCodes[locale].lang,
           link: `/${locale}/`,
           description,
-          themeConfig: { sidebar: summarySidebar(locale) }
+          themeConfig: { sidebar: summarySidebar(locale), nav: [blogNavItem(blogLabel)] }
         }
       ])
     )
   },
   themeConfig: {
     ...(DISABLE_SEARCH ? {} : { search: { provider: 'local' as const } }),
+    nav: [blogNavItem('Blog')],
     outline: 'deep'
   }
 })
