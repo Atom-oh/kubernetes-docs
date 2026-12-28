@@ -57,6 +57,7 @@
    - [KEDA](./autoscaling/01-keda.md) | [퀴즈](./quizzes/autoscaling/05-keda-quiz.md)
    - [Karpenter](./autoscaling/02-karpenter.md) | [퀴즈](./quizzes/autoscaling/06-karpenter-quiz.md)
    - [Knative](./autoscaling/03-knative.md) | [퀴즈](./quizzes/autoscaling/03-knative-quiz.md)
+1. [CPU 목표 추적의 확장 기준을 측정으로 정하는 방법](./autoscaling/04-cpu-target-tracking-threshold.md) | [퀴즈](./quizzes/autoscaling/04-cpu-target-tracking-threshold-quiz.md)
 
 ### Amazon EKS
 1. [EKS 소개](./eks/01-eks-introduction.md) | [퀴즈](./quizzes/eks/01-eks-introduction-quiz.md)
@@ -216,10 +217,19 @@
 ### Storage
 1. [Storage 개요](./storage/README.md)
 2. [EBS gp2 vs gp3 실측 벤치마크](./storage/01-ebs-gp2-gp3-benchmark.md) | [퀴즈](./quizzes/storage/01-ebs-gp2-gp3-benchmark-quiz.md)
+3. [Amazon S3 Files 마운트의 동기화, 읽기 경로, 동시 수정, 요금](./storage/02-s3-files-mount.md) | [퀴즈](./quizzes/storage/02-s3-files-mount-quiz.md)
+4. [EBS Multi-AZ 볼륨을 이용한 EC2 자체 운영 DB의 장애 전환](./storage/03-ebs-multi-az-db-failover.md) | [퀴즈](./quizzes/storage/03-ebs-multi-az-db-failover-quiz.md)
 
 ### Database
 1. [Database on Kubernetes 개요](./database/README.md)
 2. [ClickHouse on EKS 실측 벤치마크](./database/01-clickhouse-on-eks.md) | [퀴즈](./quizzes/database/01-clickhouse-on-eks-quiz.md)
+3. [DynamoDB 벡터 검색과 S3 Vectors의 recall·지연·비용 비교](./database/02-vector-search-recall.md) | [퀴즈](./quizzes/database/02-vector-search-recall-quiz.md)
+4. [Aurora PostgreSQL 장애 조치 후 buffer cache와 Cluster Cache Management](./database/03-aurora-failover-cold-cache.md) | [퀴즈](./quizzes/database/03-aurora-failover-cold-cache-quiz.md)
+
+### Serverless
+1. [AWS Lambda 개요](./serverless/README.md)
+2. [Lambda Web Functions의 동시성, 전역 상태와 비용](./serverless/01-lambda-web-functions-concurrency.md) | [퀴즈](./quizzes/serverless/01-lambda-web-functions-concurrency-quiz.md)
+3. [Lambda Managed Instances의 손익분기](./serverless/02-lambda-managed-instances-break-even.md) | [퀴즈](./quizzes/serverless/02-lambda-managed-instances-break-even-quiz.md)
 
 ### 블록체인
 1. [블록체인 개요](./blockchain/README.md)

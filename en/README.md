@@ -57,6 +57,7 @@ This training content provides quizzes for each topic along with the learning ma
    - [KEDA](./autoscaling/01-keda.md) | [Quiz](./quizzes/autoscaling/05-keda-quiz.md)
    - [Karpenter](./autoscaling/02-karpenter.md) | [Quiz](./quizzes/autoscaling/06-karpenter-quiz.md)
    - [Knative](./autoscaling/03-knative.md) | [Quiz](./quizzes/autoscaling/03-knative-quiz.md)
+1. [Setting a CPU Target Tracking Threshold by Measurement](./autoscaling/04-cpu-target-tracking-threshold.md) | [Quiz](./quizzes/autoscaling/04-cpu-target-tracking-threshold-quiz.md)
 
 ### Amazon EKS
 1. [Introduction to EKS](./eks/01-eks-introduction.md) | [Quiz](./quizzes/eks/01-eks-introduction-quiz.md)
@@ -216,10 +217,19 @@ This training content provides quizzes for each topic along with the learning ma
 ### Storage
 1. [Storage Overview](./storage/README.md)
 2. [EBS gp2 vs gp3 Measured Benchmark](./storage/01-ebs-gp2-gp3-benchmark.md) | [Quiz](./quizzes/storage/01-ebs-gp2-gp3-benchmark-quiz.md)
+3. [Amazon S3 Files Mounts: Sync, Read Path, Concurrency and Cost](./storage/02-s3-files-mount.md) | [Quiz](./quizzes/storage/02-s3-files-mount-quiz.md)
+4. [Failover for Self-Managed Databases on EC2 with EBS Multi-AZ Volumes](./storage/03-ebs-multi-az-db-failover.md) | [Quiz](./quizzes/storage/03-ebs-multi-az-db-failover-quiz.md)
 
 ### Database
 1. [Databases on Kubernetes Overview](./database/README.md)
 2. [ClickHouse on EKS Measured Benchmark](./database/01-clickhouse-on-eks.md) | [Quiz](./quizzes/database/01-clickhouse-on-eks-quiz.md)
+3. [Recall, Latency and Cost of DynamoDB Vector Search and S3 Vectors](./database/02-vector-search-recall.md) | [Quiz](./quizzes/database/02-vector-search-recall-quiz.md)
+4. [Buffer Cache and Cluster Cache Management After Aurora PostgreSQL Failover](./database/03-aurora-failover-cold-cache.md) | [Quiz](./quizzes/database/03-aurora-failover-cold-cache-quiz.md)
+
+### Serverless
+1. [AWS Lambda Overview](./serverless/README.md)
+2. [Concurrency, Global State and Cost in Lambda Web Functions](./serverless/01-lambda-web-functions-concurrency.md) | [Quiz](./quizzes/serverless/01-lambda-web-functions-concurrency-quiz.md)
+3. [Break-Even for Lambda Managed Instances](./serverless/02-lambda-managed-instances-break-even.md) | [Quiz](./quizzes/serverless/02-lambda-managed-instances-break-even-quiz.md)
 
 ### Blockchain
 1. [Blockchain Overview](./blockchain/README.md)

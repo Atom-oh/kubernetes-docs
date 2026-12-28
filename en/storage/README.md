@@ -9,6 +9,8 @@ The moment you run stateful workloads on Kubernetes, storage stops being "someth
 | Document | What it covers |
 |----------|----------------|
 | [EBS gp2 vs gp3 Measured Benchmark](./01-ebs-gp2-gp3-benchmark.md) | Why two identical 100GiB volumes differ by 10x in performance: fio-measured IOPS/latency/throughput and the gp2 burst-credit cliff |
+| [Amazon S3 Files Mounts](./02-s3-files-mount.md) | Sync timing, read path, concurrent writes and cost of mounting an S3 bucket as a file system |
+| [EBS Multi-AZ Database Failover](./03-ebs-multi-az-db-failover.md) | RTO, failover automation and cost for self-managed MySQL and PostgreSQL on EC2 |
 
 The Kubernetes storage fundamentals and hands-on EKS configuration are covered in depth elsewhere in this book. Read this section together with:
 

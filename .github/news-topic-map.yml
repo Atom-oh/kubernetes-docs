@@ -173,3 +173,5 @@
   docs: [networking/expert/08-cdn-edge-delivery.md]
 - keywords: [aws waf, aws shield, ddos, bot control]
   docs: [networking/expert/09-edge-security-waf-ddos.md]
+- keywords: [lambda managed instances, lambda web functions, lambda 웹 함수]
+  docs: [serverless/01-lambda-web-functions-concurrency.md, serverless/02-lambda-managed-instances-break-even.md]

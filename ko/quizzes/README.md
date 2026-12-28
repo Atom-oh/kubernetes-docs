@@ -44,6 +44,7 @@
 ### 오토스케일링
 
 - [Knative 퀴즈](./autoscaling/03-knative-quiz.md)
+- [CPU 목표 추적의 확장 기준을 측정으로 정하는 방법 퀴즈](./autoscaling/04-cpu-target-tracking-threshold-quiz.md)
 - [KEDA 퀴즈](./autoscaling/05-keda-quiz.md)
 - [Karpenter 퀴즈](./autoscaling/06-karpenter-quiz.md)
 
@@ -112,6 +113,13 @@
 ### 데이터베이스
 
 - [ClickHouse on EKS 실측 벤치마크 퀴즈](./database/01-clickhouse-on-eks-quiz.md)
+- [DynamoDB 벡터 검색과 S3 Vectors의 recall·지연·비용 비교 퀴즈](./database/02-vector-search-recall-quiz.md)
+- [Aurora PostgreSQL 장애 조치 후 buffer cache와 Cluster Cache Management 퀴즈](./database/03-aurora-failover-cold-cache-quiz.md)
+
+### Serverless
+
+- [Lambda Web Functions의 동시성, 전역 상태와 비용 퀴즈](./serverless/01-lambda-web-functions-concurrency-quiz.md)
+- [Lambda Managed Instances의 손익분기 퀴즈](./serverless/02-lambda-managed-instances-break-even-quiz.md)
 
 ### Amazon EKS
 
@@ -352,6 +360,8 @@
 ### 스토리지
 
 - [EBS gp2 vs gp3 실측 벤치마크 퀴즈](./storage/01-ebs-gp2-gp3-benchmark-quiz.md)
+- [Amazon S3 Files 마운트의 동기화, 읽기 경로, 동시 수정, 요금 퀴즈](./storage/02-s3-files-mount-quiz.md)
+- [EBS Multi-AZ 볼륨을 이용한 EC2 자체 운영 DB의 장애 전환 퀴즈](./storage/03-ebs-multi-az-db-failover-quiz.md)
 
 ### 블록체인
 

@@ -9,6 +9,8 @@
 | 문서 | 다루는 내용 |
 |------|-------------|
 | [ClickHouse on EKS 실측 벤치마크](./01-clickhouse-on-eks.md) | EKS 위 단일 노드 ClickHouse에 1억 행 로그를 넣고 직접 측정한 ingest 처리량, 압축률, 쿼리 레이턴시, skip index 효과 |
+| [DynamoDB 벡터 검색과 S3 Vectors](./02-vector-search-recall.md) | 10만 벡터의 recall, 지연, 조건 검색, 비용 추정 |
+| [Aurora PostgreSQL 장애 조치와 cache](./03-aurora-failover-cold-cache.md) | CCM 유무와 reader 부하에 따른 지연 회복 시간 |
 
 ## 관리형 vs Kubernetes self-hosted 판단 기준
 

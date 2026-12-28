@@ -1,8 +1,8 @@
 # 08. Elastic Load Balancing for Envoy: a Managed Envoy Data Plane
 
-> **Last Updated**: December 15, 2026
+> **Last Updated**: December 28, 2026
 > **Lab boundary**: Desk exercise only. You write a migration decision record on paper; this chapter creates no proxy, load balancer, CloudFront distribution, security group, IAM role or Kubernetes object, and sends no traffic to any system. The YAML below is for reading, not for applying.
-> **Verification status**: The AWS What's New post of November 25, 2026, the *ELB for Envoy User Guide* (what it is, how proxies work, how the proxy runs Envoy, configuration limits, AWS WAF, metrics, logs, encryption, quotas, view proxy metrics, TLS with an ACM certificate, Use ELB for Envoy with Kubernetes, Kubernetes overview and getting started), the Elastic Load Balancing FAQ and pricing pages, the CloudFront VPC origins page, the AWS-owned `elb-envoy-remote-infra-provider` v1.0.0 documentation and CRD reference, the Envoy Gateway v1.10.0 API types, the Network Load Balancer CloudWatch metrics page, and the Envoy xDS protocol, health checking, command line, Wasm, cluster statistics and HTTP connection manager statistics pages were read on December 15, 2026. **Not verified**: that an ELB for Envoy proxy can be a CloudFront VPC origin (the CloudFront page lists only ALB, NLB and EC2 instances, so this chapter treats it as unsupported); how long each node drains during an AWS-applied patch (only the 60-second drain for your own configuration updates is documented); how an existing proxy moves to a newer Envoy minor version; how a target group is used as a proxy target; and any relation to AWS App Mesh end of support. Nothing was deployed or measured.
+> **Verification status**: The AWS What's New post of November 25, 2026, the *ELB for Envoy User Guide* (what it is, how proxies work, how the proxy runs Envoy, configuration limits, AWS WAF, metrics, logs, encryption, quotas, view proxy metrics, TLS with an ACM certificate, Use ELB for Envoy with Kubernetes, Kubernetes overview and getting started), the Elastic Load Balancing FAQ and pricing pages, the CloudFront VPC origins page, the AWS-owned `elb-envoy-remote-infra-provider` v1.0.0 documentation and CRD reference, the Envoy Gateway v1.10.0 API types, the Network Load Balancer CloudWatch metrics page, and the Envoy xDS protocol, health checking, command line, Wasm, cluster statistics and HTTP connection manager statistics pages were read on December 15, 2026. **Not verified**: that an ELB for Envoy proxy can be a CloudFront VPC origin (the CloudFront page lists only ALB, NLB and EC2 instances, so this chapter treats it as unsupported); how long each node drains during an AWS-applied patch (only the 60-second drain for your own configuration updates is documented); how an existing proxy moves to a newer Envoy minor version; how a target group is used as a proxy target; and any relation to AWS App Mesh end of support. Nothing was deployed or measured. The [Tokyo appendix](#measured-tokyo) at the end, added December 28, 2026, reports the published measurements of a series post and is outside this statement.
 
 After this chapter, you should be able to say what AWS operates and what you still own when Envoy runs as an Elastic Load Balancing (ELB) for Envoy proxy, how configuration reaches the proxy, where it fits next to ALB, NLB, GWLB, VPC Lattice, self-managed Envoy Gateway and an Istio ingress gateway, how an Envoy Gateway install moves its data plane to it, and which facts make a migration a **no-go** today.
 
@@ -391,6 +391,77 @@ With the Envoy Gateway provider, every non-merged Gateway is a proxy, so 25 prox
 | Cost note | The dimension expected to dominate LCUs and why, using the pricing page's dimensions |
 
 You are done when you can explain, with sources, what AWS patches and what you still own, how configuration reaches the proxy and what happens when it is invalid or when the control plane is gone, why the Envoy Gateway move is side by side, why the course's CloudFront edge cannot front this product today, and which Regions offer it. Then take the [quiz](../quizzes/networking/08-elb-for-envoy-quiz.md).
+
+<a id="measured-tokyo"></a>
+
+## Appendix: published Tokyo Region measurements — how far it replaces an Istio ingress gateway
+
+> **re:Invent 2026 Series · Part 26**\
+> **Source**: [ELB for Envoy and the Istio Ingress Gateway](https://blog.atomai.click/elb-envoy-istio-gateway/) (November 26, 2026, updated December 27, 2026) and its [public raw data](https://github.com/Atom-oh/tech-blog/tree/main/assets/data/elb-envoy-tokyo)\
+> **Scope**: The numbers here are the measurements, translations and local reproductions of that post. This chapter did not re-measure them, and Tokyo results are not generalized to other Regions, versions or loads.
+
+The measured entry path was `CloudFront → internal NLB → internal ELB for Envoy`, with Envoy 1.40 sending to an HTTP server on EC2, an ECS Fargate task and a Pod on EKS 1.37 (Istio 1.30.2 sidecar). As [section 5](#edge-gap) concludes, the AWS documentation this chapter read on December 15, 2026 does not describe putting an NLB in front of the proxy. Treat it as observed behavior, not as a supported design.
+
+### Results and the kind of evidence
+
+| Item | Configuration | Result | Evidence |
+|---|---|---|---|
+| Prefix rewrite, header `add`/`set` | Route | All three backends received the same path and header values | Measured |
+| Ingress local limit (16 requests per destination) | `local_ratelimit` | 200 × 4 and 429 × 12 on all three | Measured |
+| Weights 60:30:10, 120 requests | `weighted_clusters` | 70 / 35 / 15 | Measured |
+| Weights 10:30:60, 120 requests | `weighted_clusters` | 10 / 33 / 77 | Measured |
+| Route update | Replace only the configuration archive (ZIP) | Response went from `v1` to `v2`; the only changed property was `Proxy.ConfigurationArchive`. Apply time was not measured | Measured |
+| Shared limit of 2 through an external RLS | HTTP ratelimit filter | 24 requests over two proxy instances: 200 × 2, 429 × 22 | Measured |
+| Gateway API → xDS translation | Envoy Gateway 1.10 `egctl x translate` | 90:10 weights, rewrite, 3 s timeout, direct response and a 100 tokens/s bucket | Offline translation |
+| Backend mTLS | `BackendTLSPolicy` + `clientCertificateRef` | At 95:5 with only the Green CA wrong, Green's 10 of 200 requests returned 503 and the Green app received none | **Local Envoy 1.40.0** |
+
+A weight is a per-request selection ratio, so 120 requests do not split exactly 72:36:12. Certificate delivery and rotation for mTLS on the managed proxy were not measured.
+
+### Splitting by Ready Pod count with `STRICT_DNS`
+
+If the goal is an equal share per Pod rather than a fixed share per site, put two headless Service names into one cluster. The expected share is `Ready Pods in the site / all Ready Pods`.
+
+```yaml
+name: hybrid-demo
+type: STRICT_DNS
+lb_policy: ROUND_ROBIN
+dns_lookup_family: V4_ONLY
+dns_refresh_rate: 2s
+connect_timeout: 2s
+load_assignment:
+  cluster_name: hybrid-demo
+  endpoints:
+    - lb_endpoints:
+        - endpoint:
+            address:
+              socket_address: {address: fixed-site.order.svc.cluster.local, port_value: 8080}
+        - endpoint:
+            address:
+              socket_address: {address: elastic-site.order.svc.cluster.local, port_value: 8080}
+```
+
+With a fixed site (one ECS task) and one EKS Pod the split was 60:60; scaling EKS to three gave 30 to the task and 30 to each Pod. It requires that the proxy can reach the Pod IPs of both sides, has a resolver for the cluster DNS names, and receives every Ready address. DNS response size at hundreds of Pods and inter-site latency were not measured. To control the site ratio itself, keep separate upstreams and use `weighted_clusters`.
+
+### Policies that do not end at the ingress
+
+| Requirement | Why the ingress proxy alone cannot do it | Options |
+|---|---|---|
+| Apply Istio CRDs unchanged | It reads no CRDs and provides no control plane | Gateway API + Envoy Gateway, or write xDS yourself |
+| A limit per destination Pod | Ingress tokens are consumed before a Pod is chosen | Sidecar `local_ratelimit` on `SIDECAR_INBOUND` |
+| Mesh `STRICT` mTLS backends | No automatic workload certificate issuance | Supply a certificate the mesh trusts, or go through an in-cluster Istio gateway |
+| Global limit with the EKS integration | Not supported by the remote provider | Configure the proxy yourself and call an external RLS |
+
+In a test with a per-Pod 100 TPS `EnvoyFilter` (`max_tokens: 100`, refilled every second), 140 requests to each of two Pods produced 107 and 102 responses with status 200 in the first burst. A token bucket is not a sliding window that caps every 1-second interval, so set it with headroom if the cap is absolute.
+
+### Authentication and authorization for your own xDS server
+
+These are the design rules from the post and its [xDS authentication guide](https://blog.atomai.click/elb-envoy-xds-auth-guide/). They were reproduced with local Envoy 1.40.0 and go-control-plane v0.14.0, not on the managed proxy.
+
+- Issue a different client certificate per proxy, ship it in the configuration archive and load it with `watched_directory`. The archive holds a private key, so separate `elasticloadbalancing:GetProxyConfigurationContents` (`includeConfigArchive`) from metadata reads. The `Get*` in `ElasticLoadBalancingReadOnly` (v3, as checked in the post on November 27, 2026) includes this action, so consider a customer managed KMS key together with an explicit `Deny`.
+- On **every request that carries `node`**, match the certificate SAN against `node.cluster`. The proxy asserts `node` values itself.
+- Apply the same authorization to SotW and Delta xDS, and reject the one you do not use.
+- In the deployment pipeline, reject routes that reference a control-plane cluster (`xds_cluster`). A security group applies to the whole proxy and cannot tell the xDS connection from ordinary upstream connections.
+- An open ADS stream keeps the old certificate after rotation. Set both `MaxConnectionAge` and `MaxConnectionAgeGrace` on the gRPC server, and accept both certificates during the overlap.
 
 ## References
 

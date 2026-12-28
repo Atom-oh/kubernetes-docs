@@ -51,6 +51,7 @@
   * [KEDA](autoscaling/01-keda.md)
   * [Karpenter](autoscaling/02-karpenter.md)
   * [Knative](autoscaling/03-knative.md)
+  * [CPU 목표 추적의 확장 기준을 측정으로 정하는 방법](autoscaling/04-cpu-target-tracking-threshold.md)
 
 ## Amazon EKS
 
@@ -253,11 +254,21 @@
 
 * [Storage 개요](storage/README.md)
 * [EBS gp2 vs gp3 실측 벤치마크](storage/01-ebs-gp2-gp3-benchmark.md)
+* [Amazon S3 Files 마운트의 동기화, 읽기 경로, 동시 수정, 요금](storage/02-s3-files-mount.md)
+* [EBS Multi-AZ 볼륨을 이용한 EC2 자체 운영 DB의 장애 전환](storage/03-ebs-multi-az-db-failover.md)
 
 ## Database
 
 * [Database on Kubernetes 개요](database/README.md)
 * [ClickHouse on EKS 실측 벤치마크](database/01-clickhouse-on-eks.md)
+* [DynamoDB 벡터 검색과 S3 Vectors의 recall·지연·비용 비교](database/02-vector-search-recall.md)
+* [Aurora PostgreSQL 장애 조치 후 buffer cache와 Cluster Cache Management](database/03-aurora-failover-cold-cache.md)
+
+## Serverless
+
+* [AWS Lambda 개요](serverless/README.md)
+* [Lambda Web Functions의 동시성, 전역 상태와 비용](serverless/01-lambda-web-functions-concurrency.md)
+* [Lambda Managed Instances의 손익분기](serverless/02-lambda-managed-instances-break-even.md)
 
 ## 블록체인
 
@@ -547,6 +558,7 @@
   * [KEDA 퀴즈](quizzes/autoscaling/05-keda-quiz.md)
   * [Karpenter 퀴즈](quizzes/autoscaling/06-karpenter-quiz.md)
   * [Knative 퀴즈](quizzes/autoscaling/03-knative-quiz.md)
+  * [CPU 목표 추적의 확장 기준을 측정으로 정하는 방법 퀴즈](quizzes/autoscaling/04-cpu-target-tracking-threshold-quiz.md)
 * Amazon EKS
   * [EKS 소개 퀴즈](quizzes/eks/01-eks-introduction-quiz.md)
   * [EKS 클러스터 생성 퀴즈 - Part 1](quizzes/eks/02-eks-cluster-creation-part1-quiz.md)
@@ -745,8 +757,15 @@
     * [커널 데이터패스 퀴즈](quizzes/service-mesh/vpc-lattice/07-kernel-datapath-quiz.md)
 * Storage
   * [EBS gp2 vs gp3 실측 벤치마크 퀴즈](quizzes/storage/01-ebs-gp2-gp3-benchmark-quiz.md)
+  * [Amazon S3 Files 마운트의 동기화, 읽기 경로, 동시 수정, 요금 퀴즈](quizzes/storage/02-s3-files-mount-quiz.md)
+  * [EBS Multi-AZ 볼륨을 이용한 EC2 자체 운영 DB의 장애 전환 퀴즈](quizzes/storage/03-ebs-multi-az-db-failover-quiz.md)
 * Database
   * [ClickHouse on EKS 실측 벤치마크 퀴즈](quizzes/database/01-clickhouse-on-eks-quiz.md)
+  * [DynamoDB 벡터 검색과 S3 Vectors의 recall·지연·비용 비교 퀴즈](quizzes/database/02-vector-search-recall-quiz.md)
+  * [Aurora PostgreSQL 장애 조치 후 buffer cache와 Cluster Cache Management 퀴즈](quizzes/database/03-aurora-failover-cold-cache-quiz.md)
+* Serverless
+  * [Lambda Web Functions의 동시성, 전역 상태와 비용 퀴즈](quizzes/serverless/01-lambda-web-functions-concurrency-quiz.md)
+  * [Lambda Managed Instances의 손익분기 퀴즈](quizzes/serverless/02-lambda-managed-instances-break-even-quiz.md)
 * Security & Policy
   * [Kyverno를 사용한 정책 관리 퀴즈](quizzes/security/01-kyverno-policy-management-quiz.md)
   * [Kubernetes 인증 및 권한 부여 퀴즈](quizzes/security/02-kubernetes-auth-authz-quiz.md)

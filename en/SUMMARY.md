@@ -51,6 +51,7 @@
   * [KEDA](autoscaling/01-keda.md)
   * [Karpenter](autoscaling/02-karpenter.md)
   * [Knative](autoscaling/03-knative.md)
+  * [Setting a CPU Target Tracking Threshold by Measurement](autoscaling/04-cpu-target-tracking-threshold.md)
 
 ## Amazon EKS
 
@@ -253,11 +254,21 @@
 
 * [Storage Overview](storage/README.md)
 * [EBS gp2 vs gp3 Measured Benchmark](storage/01-ebs-gp2-gp3-benchmark.md)
+* [Amazon S3 Files Mounts: Sync, Read Path, Concurrency and Cost](storage/02-s3-files-mount.md)
+* [Failover for Self-Managed Databases on EC2 with EBS Multi-AZ Volumes](storage/03-ebs-multi-az-db-failover.md)
 
 ## Database
 
 * [Databases on Kubernetes Overview](database/README.md)
 * [ClickHouse on EKS Measured Benchmark](database/01-clickhouse-on-eks.md)
+* [Recall, Latency and Cost of DynamoDB Vector Search and S3 Vectors](database/02-vector-search-recall.md)
+* [Buffer Cache and Cluster Cache Management After Aurora PostgreSQL Failover](database/03-aurora-failover-cold-cache.md)
+
+## Serverless
+
+* [AWS Lambda Overview](serverless/README.md)
+* [Concurrency, Global State and Cost in Lambda Web Functions](serverless/01-lambda-web-functions-concurrency.md)
+* [Break-Even for Lambda Managed Instances](serverless/02-lambda-managed-instances-break-even.md)
 
 ## Blockchain
 
@@ -547,6 +558,7 @@
   * [KEDA Quiz](quizzes/autoscaling/05-keda-quiz.md)
   * [Karpenter Quiz](quizzes/autoscaling/06-karpenter-quiz.md)
   * [Knative Quiz](quizzes/autoscaling/03-knative-quiz.md)
+  * [Setting a CPU Target Tracking Threshold by Measurement Quiz](quizzes/autoscaling/04-cpu-target-tracking-threshold-quiz.md)
 * Amazon EKS
   * [Introduction to EKS Quiz](quizzes/eks/01-eks-introduction-quiz.md)
   * [EKS Cluster Creation Quiz - Part 1](quizzes/eks/02-eks-cluster-creation-part1-quiz.md)
@@ -745,8 +757,15 @@
     * [Kernel Datapath Quiz](quizzes/service-mesh/vpc-lattice/07-kernel-datapath-quiz.md)
 * Storage
   * [EBS gp2 vs gp3 Measured Benchmark Quiz](quizzes/storage/01-ebs-gp2-gp3-benchmark-quiz.md)
+  * [Amazon S3 Files Mounts: Sync, Read Path, Concurrency and Cost Quiz](quizzes/storage/02-s3-files-mount-quiz.md)
+  * [Failover for Self-Managed Databases on EC2 with EBS Multi-AZ Volumes Quiz](quizzes/storage/03-ebs-multi-az-db-failover-quiz.md)
 * Database
   * [ClickHouse on EKS Measured Benchmark Quiz](quizzes/database/01-clickhouse-on-eks-quiz.md)
+  * [Recall, Latency and Cost of DynamoDB Vector Search and S3 Vectors Quiz](quizzes/database/02-vector-search-recall-quiz.md)
+  * [Buffer Cache and Cluster Cache Management After Aurora PostgreSQL Failover Quiz](quizzes/database/03-aurora-failover-cold-cache-quiz.md)
+* Serverless
+  * [Concurrency, Global State and Cost in Lambda Web Functions Quiz](quizzes/serverless/01-lambda-web-functions-concurrency-quiz.md)
+  * [Break-Even for Lambda Managed Instances Quiz](quizzes/serverless/02-lambda-managed-instances-break-even-quiz.md)
 * Security & Policy
   * [Policy Management with Kyverno Quiz](quizzes/security/01-kyverno-policy-management-quiz.md)
   * [Kubernetes Authentication and Authorization Quiz](quizzes/security/02-kubernetes-auth-authz-quiz.md)
