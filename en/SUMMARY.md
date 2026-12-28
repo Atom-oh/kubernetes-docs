@@ -51,6 +51,7 @@
   * [KEDA](autoscaling/01-keda.md)
   * [Karpenter](autoscaling/02-karpenter.md)
   * [Knative](autoscaling/03-knative.md)
+  * [Setting a CPU Target Tracking Threshold by Measurement](autoscaling/04-cpu-target-tracking-threshold.md)
 
 ## Amazon EKS
 
@@ -557,6 +558,7 @@
   * [KEDA Quiz](quizzes/autoscaling/05-keda-quiz.md)
   * [Karpenter Quiz](quizzes/autoscaling/06-karpenter-quiz.md)
   * [Knative Quiz](quizzes/autoscaling/03-knative-quiz.md)
+  * [Setting a CPU Target Tracking Threshold by Measurement Quiz](quizzes/autoscaling/04-cpu-target-tracking-threshold-quiz.md)
 * Amazon EKS
   * [Introduction to EKS Quiz](quizzes/eks/01-eks-introduction-quiz.md)
   * [EKS Cluster Creation Quiz - Part 1](quizzes/eks/02-eks-cluster-creation-part1-quiz.md)

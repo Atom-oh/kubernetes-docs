@@ -57,6 +57,7 @@ This training content provides quizzes for each topic along with the learning ma
    - [KEDA](./autoscaling/01-keda.md) | [Quiz](./quizzes/autoscaling/05-keda-quiz.md)
    - [Karpenter](./autoscaling/02-karpenter.md) | [Quiz](./quizzes/autoscaling/06-karpenter-quiz.md)
    - [Knative](./autoscaling/03-knative.md) | [Quiz](./quizzes/autoscaling/03-knative-quiz.md)
+1. [Setting a CPU Target Tracking Threshold by Measurement](./autoscaling/04-cpu-target-tracking-threshold.md) | [Quiz](./quizzes/autoscaling/04-cpu-target-tracking-threshold-quiz.md)
 
 ### Amazon EKS
 1. [Introduction to EKS](./eks/01-eks-introduction.md) | [Quiz](./quizzes/eks/01-eks-introduction-quiz.md)

@@ -44,6 +44,7 @@ For exercises, check the guide’s versions, prerequisites and validation scope 
 ### Autoscaling
 
 - [Knative Quiz](./autoscaling/03-knative-quiz.md)
+- [Setting a CPU Target Tracking Threshold by Measurement Quiz](./autoscaling/04-cpu-target-tracking-threshold-quiz.md)
 - [KEDA Quiz](./autoscaling/05-keda-quiz.md)
 - [Karpenter Quiz](./autoscaling/06-karpenter-quiz.md)
 

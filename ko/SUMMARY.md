@@ -51,6 +51,7 @@
   * [KEDA](autoscaling/01-keda.md)
   * [Karpenter](autoscaling/02-karpenter.md)
   * [Knative](autoscaling/03-knative.md)
+  * [CPU 목표 추적의 확장 기준을 측정으로 정하는 방법](autoscaling/04-cpu-target-tracking-threshold.md)
 
 ## Amazon EKS
 
@@ -557,6 +558,7 @@
   * [KEDA 퀴즈](quizzes/autoscaling/05-keda-quiz.md)
   * [Karpenter 퀴즈](quizzes/autoscaling/06-karpenter-quiz.md)
   * [Knative 퀴즈](quizzes/autoscaling/03-knative-quiz.md)
+  * [CPU 목표 추적의 확장 기준을 측정으로 정하는 방법 퀴즈](quizzes/autoscaling/04-cpu-target-tracking-threshold-quiz.md)
 * Amazon EKS
   * [EKS 소개 퀴즈](quizzes/eks/01-eks-introduction-quiz.md)
   * [EKS 클러스터 생성 퀴즈 - Part 1](quizzes/eks/02-eks-cluster-creation-part1-quiz.md)

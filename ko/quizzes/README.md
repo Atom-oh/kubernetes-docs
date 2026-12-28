@@ -44,6 +44,7 @@
 ### 오토스케일링
 
 - [Knative 퀴즈](./autoscaling/03-knative-quiz.md)
+- [CPU 목표 추적의 확장 기준을 측정으로 정하는 방법 퀴즈](./autoscaling/04-cpu-target-tracking-threshold-quiz.md)
 - [KEDA 퀴즈](./autoscaling/05-keda-quiz.md)
 - [Karpenter 퀴즈](./autoscaling/06-karpenter-quiz.md)
 
