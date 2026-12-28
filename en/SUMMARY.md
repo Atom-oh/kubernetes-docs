@@ -367,6 +367,7 @@
 * [AI Agent Inventory and Ownership Management](security/24-ai-agent-inventory.md)
 * [Vulnerability Patch Prioritization with CVSS, EPSS and KEV](security/25-patch-prioritization.md)
 * [Blocking and Detecting Data Exfiltration Through DNS Lookups](security/26-dns-exfiltration-firewall.md)
+* [Blocking SNI Spoofing with Route 53 Resolved IP Validation](security/27-sni-egress-control.md)
 
 ## GitOps
 
@@ -771,6 +772,7 @@
   * [AI Agent Inventory and Ownership Management Quiz](quizzes/security/24-ai-agent-inventory-quiz.md)
   * [Vulnerability Patch Prioritization with CVSS, EPSS and KEV Quiz](quizzes/security/25-patch-prioritization-quiz.md)
   * [Blocking and Detecting Data Exfiltration Through DNS Lookups Quiz](quizzes/security/26-dns-exfiltration-firewall-quiz.md)
+  * [Blocking SNI Spoofing with Route 53 Resolved IP Validation Quiz](quizzes/security/27-sni-egress-control-quiz.md)
 * Container Registry
   * [Docker Hub Quiz](quizzes/container-registry/01-docker-hub-quiz.md)
   * [Amazon ECR Quiz](quizzes/container-registry/02-amazon-ecr-quiz.md)
