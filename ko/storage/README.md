@@ -10,6 +10,7 @@ Kubernetes 위에서 상태(state)를 다루는 순간, 스토리지는 더 이�
 |------|-------------|
 | [EBS gp2 vs gp3 실측 벤치마크](./01-ebs-gp2-gp3-benchmark.md) | 같은 100 GiB 볼륨인데 왜 성능이 10배 차이 나는가: fio로 직접 측정한 IOPS/레이턴시/처리량과 gp2 버스트 크레딧 절벽 |
 | [Amazon S3 Files 마운트](./02-s3-files-mount.md) | S3 bucket을 file system으로 마운트할 때의 동기화 시점, 읽기 경로, 동시 수정, 요금 |
+| [EBS Multi-AZ 볼륨 DB 장애 전환](./03-ebs-multi-az-db-failover.md) | EC2 자체 운영 MySQL·PostgreSQL의 RTO, 자동 전환, 비용 |
 
 Kubernetes 스토리지의 기본 개념과 EKS에서의 실전 구성은 기존 문서에서 이미 깊게 다루고 있습니다. 이 섹션과 함께 읽어야 할 문서:
 
