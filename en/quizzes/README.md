@@ -310,6 +310,7 @@ For exercises, check the guide’s versions, prerequisites and validation scope 
 - [Guarantee Scope of Formally Verified VM Isolation Quiz](./security/21-verified-vm-isolation-quiz.md)
 - [EKS Workload Identity: Issuance, Access Control and External API Authentication Quiz](./security/22-eks-workload-identity-for-agents-quiz.md)
 - [Criteria for Auto-Approving IAM Policy Changes Quiz](./security/23-iam-policy-auto-approval-quiz.md)
+- [AI Agent Inventory and Ownership Management Quiz](./security/24-ai-agent-inventory-quiz.md)
 
 ### Service Mesh
 

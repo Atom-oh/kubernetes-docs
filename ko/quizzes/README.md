@@ -310,6 +310,7 @@
 - [형식 검증된 VM 격리의 보장 범위 퀴즈](./security/21-verified-vm-isolation-quiz.md)
 - [EKS 워크로드 ID의 발급, 접근 제어와 외부 API 인증 퀴즈](./security/22-eks-workload-identity-for-agents-quiz.md)
 - [IAM 정책 변경의 자동 승인 기준 퀴즈](./security/23-iam-policy-auto-approval-quiz.md)
+- [AI 에이전트 인벤토리와 책임자 관리 퀴즈](./security/24-ai-agent-inventory-quiz.md)
 
 ### 서비스 메시
 

@@ -362,6 +362,7 @@
 * [Guarantee Scope of Formally Verified VM Isolation](security/21-verified-vm-isolation.md)
 * [EKS Workload Identity: Issuance, Access Control and External API Authentication](security/22-eks-workload-identity-for-agents.md)
 * [Criteria for Auto-Approving IAM Policy Changes](security/23-iam-policy-auto-approval.md)
+* [AI Agent Inventory and Ownership Management](security/24-ai-agent-inventory.md)
 
 ## GitOps
 
@@ -761,6 +762,7 @@
   * [Guarantee Scope of Formally Verified VM Isolation Quiz](quizzes/security/21-verified-vm-isolation-quiz.md)
   * [EKS Workload Identity: Issuance, Access Control and External API Authentication Quiz](quizzes/security/22-eks-workload-identity-for-agents-quiz.md)
   * [Criteria for Auto-Approving IAM Policy Changes Quiz](quizzes/security/23-iam-policy-auto-approval-quiz.md)
+  * [AI Agent Inventory and Ownership Management Quiz](quizzes/security/24-ai-agent-inventory-quiz.md)
 * Container Registry
   * [Docker Hub Quiz](quizzes/container-registry/01-docker-hub-quiz.md)
   * [Amazon ECR Quiz](quizzes/container-registry/02-amazon-ecr-quiz.md)

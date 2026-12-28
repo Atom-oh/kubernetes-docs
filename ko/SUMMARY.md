@@ -362,6 +362,7 @@
 * [형식 검증된 VM 격리의 보장 범위](security/21-verified-vm-isolation.md)
 * [EKS 워크로드 ID의 발급, 접근 제어와 외부 API 인증](security/22-eks-workload-identity-for-agents.md)
 * [IAM 정책 변경의 자동 승인 기준](security/23-iam-policy-auto-approval.md)
+* [AI 에이전트 인벤토리와 책임자 관리](security/24-ai-agent-inventory.md)
 
 ## GitOps
 
@@ -761,6 +762,7 @@
   * [형식 검증된 VM 격리의 보장 범위 퀴즈](quizzes/security/21-verified-vm-isolation-quiz.md)
   * [EKS 워크로드 ID의 발급, 접근 제어와 외부 API 인증 퀴즈](quizzes/security/22-eks-workload-identity-for-agents-quiz.md)
   * [IAM 정책 변경의 자동 승인 기준 퀴즈](quizzes/security/23-iam-policy-auto-approval-quiz.md)
+  * [AI 에이전트 인벤토리와 책임자 관리 퀴즈](quizzes/security/24-ai-agent-inventory-quiz.md)
 * Container Registry
   * [Docker Hub 퀴즈](quizzes/container-registry/01-docker-hub-quiz.md)
   * [Amazon ECR 퀴즈](quizzes/container-registry/02-amazon-ecr-quiz.md)

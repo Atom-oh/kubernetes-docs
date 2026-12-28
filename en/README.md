@@ -326,6 +326,7 @@ This training content provides quizzes for each topic along with the learning ma
 21. [Guarantee Scope of Formally Verified VM Isolation](./security/21-verified-vm-isolation.md) | [Quiz](./quizzes/security/21-verified-vm-isolation-quiz.md)
 22. [EKS Workload Identity: Issuance, Access Control and External API Authentication](./security/22-eks-workload-identity-for-agents.md) | [Quiz](./quizzes/security/22-eks-workload-identity-for-agents-quiz.md)
 22. [Criteria for Auto-Approving IAM Policy Changes](./security/23-iam-policy-auto-approval.md) | [Quiz](./quizzes/security/23-iam-policy-auto-approval-quiz.md)
+23. [AI Agent Inventory and Ownership Management](./security/24-ai-agent-inventory.md) | [Quiz](./quizzes/security/24-ai-agent-inventory-quiz.md)
 
 ### GitOps
 1. [GitOps Overview](./gitops/README.md)

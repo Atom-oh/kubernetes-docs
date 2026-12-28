@@ -326,6 +326,7 @@
 21. [형식 검증된 VM 격리의 보장 범위](./security/21-verified-vm-isolation.md) | [퀴즈](./quizzes/security/21-verified-vm-isolation-quiz.md)
 22. [EKS 워크로드 ID의 발급, 접근 제어와 외부 API 인증](./security/22-eks-workload-identity-for-agents.md) | [퀴즈](./quizzes/security/22-eks-workload-identity-for-agents-quiz.md)
 22. [IAM 정책 변경의 자동 승인 기준](./security/23-iam-policy-auto-approval.md) | [퀴즈](./quizzes/security/23-iam-policy-auto-approval-quiz.md)
+23. [AI 에이전트 인벤토리와 책임자 관리](./security/24-ai-agent-inventory.md) | [퀴즈](./quizzes/security/24-ai-agent-inventory-quiz.md)
 
 ### GitOps
 1. [GitOps 개요](./gitops/README.md)
