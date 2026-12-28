@@ -42,6 +42,8 @@ flowchart LR
 ```bash
 aws ec2 create-metric-category --metrics CPUUtilization10Sec   # mc-... 반환
 # launch template: "Monitoring": {"Enabled": true, "MetricCategoryIds": ["mc-..."]}
+# 이미 실행 중인 instance에도 연결 (원문에서 직접 실행하지 않은 문서 방법)
+aws ec2 monitor-instances --instance-ids i-... --metric-category-ids mc-...
 aws autoscaling put-scaling-policy --auto-scaling-group-name my-asg \
   --policy-name cpu --policy-type TargetTrackingScaling \
   --target-tracking-configuration '{"PredefinedMetricSpecification":
@@ -59,7 +61,7 @@ aws cloudwatch describe-alarms --alarm-name-prefix TargetTracking-my-asg \
 3. `요청 수 ÷ (1 + 분당 증가율 × 대기 분)` (N대 중 1대 손실 조건 `× (N−1)/N`과 비교해 작은 값)
 4. 그 요청 수의 CPU가 목표값입니다.
 
-예: 14개 단계 중 p99 10 ms를 지킨 최고 13,754 req/s(CPU 85%), 5분·분당 5%면 11,003 req/s → **69%**. 10초 지표(1.3분)면 80%, 5 ms 한도면 49%였습니다.
+예(§2의 web 부하보다 가벼운 단일 요청, `m9g` 1대): 7개 단계(50~95%) 중 p99 10 ms를 지킨 최고 13,754 req/s(CPU 85%), 5분·분당 5%면 11,003 req/s → **69%**. 10초 지표(1.3분)면 80%, 5 ms 한도면 49%였습니다. §2의 web 부하에서는 1분 지표 65%, 10초 지표 75%였습니다.
 
 부하 생성기도 검증합니다. Go 생성기는 `GOMAXPROCS`를 늘리기 전에 요청이 p99 1.8~2.3 ms 늦게 나가 서버 지연처럼 보였습니다. CPU 여유뿐 아니라 **예정 시각 준수**를 기록합니다. 운영 서버에는 최대 부하 측정을 하지 않습니다.
 

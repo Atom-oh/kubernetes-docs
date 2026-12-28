@@ -72,7 +72,7 @@ GROUP BY c.relname, c.relpages ORDER BY pages DESC LIMIT 10;
 Writer에서 table의 `heap_blks_hit + heap_blks_read` 증가율 r(page/s)과 자주 읽는 page 수 N을 구합니다.
 
 - Hit ratio 99%까지 ≈ 4.6 × N ÷ r(95%까지는 3.0). 이 실험은 207초 계산, 210초 실측.
-- p50까지 ≈ ln(1 ÷ (1 − 0.51/k)) × N ÷ r (k: 조회당 page 수). k=8에서 112초 계산, 118초 실측.
+- p50까지 ≈ ln(1 ÷ (1 − 0.5^(1/k))) × N ÷ r (k: 조회당 page 수). k=8에서 112초 계산, 118초 실측.
 
 균등 접근을 가정한 한 부하의 검증이며, 이미 일부 warm한 reader에는 맞지 않았습니다(53초 계산, 116초 실측).
 

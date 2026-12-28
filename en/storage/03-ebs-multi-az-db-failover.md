@@ -110,7 +110,7 @@ Give the standby role only `ec2:FailoverVolumes` on tagged volumes and instances
 
 ## 6. Restoring redundancy
 
-After a host failure M reported `in-sync` and `ready` in 3.2–5.3 s. R took 121–468 s (MySQL) and 141–319 s (PostgreSQL, `pg_rewind`). MySQL `AFTER_SYNC` can leave errant GTIDs, forcing a full clone in 2 of 4 runs. `WAIT_FOR_EXECUTED_GTID_SET()` **returns 1** on timeout, so check it before promotion. Apply lag is R's RTO floor (one promotion took 447 s); disable `rpl_semi_sync_source_enabled` before rejoining.
+After a host failure M reported `in-sync` and `ready` in 3.2–5.3 s. For R, restarting the old primary to synchronous connection took 121–468 s (MySQL) and 141–319 s (PostgreSQL, `pg_rewind`), a different basis from M. MySQL `AFTER_SYNC` can leave errant GTIDs, forcing a full clone in 2 of 4 runs. `WAIT_FOR_EXECUTED_GTID_SET()` **returns 1** on timeout, so check it before promotion. Apply lag is R's RTO floor (one promotion took 447 s); disable `rpl_semi_sync_source_enabled` before rejoining.
 
 ## 7. Choosing
 

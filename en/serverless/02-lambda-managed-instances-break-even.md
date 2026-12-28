@@ -45,7 +45,7 @@ p50 213–216 ms and p99 223–229 ms showed no difference. Once scaling was all
 
 ## 4. CPU-bound functions
 
-With 46 ms of CPU work, at 30% handler utilization **27.7% of requests got 429** and time outside the handler had a p50 of 285 ms: CPU ran out first. Required vCPUs ≈ calls per second × CPU seconds (72 × 0.046 = 3.3; three environments have 3). Measure caller latency, since in-handler time misses the queueing.
+With 46 ms of CPU work, at a 30% handler utilization target (33.8% measured) **27.7% of requests got 429** and time outside the handler had a p50 of 285 ms: CPU ran out first. Required vCPUs ≈ calls per second × CPU seconds (72 × 0.046 = 3.3; three environments have 3). Measure caller latency, since in-handler time misses the queueing.
 
 ## 5. 429 and spillover
 
@@ -65,7 +65,7 @@ Under sustained overload, **spilling immediately** added less latency than retry
 - One environment serves several requests, so request values in globals mix: 170 of 200 calls by 20 users got another user (standard Lambda 0). `/tmp` is shared too.
 - Code that exceeds the timeout is not force-stopped; check the remaining time in `context` (documentation, not tested).
 - Include the VPC path (NAT or VPC endpoints) in cost. EC2 discounts do not apply to the management fee.
-- Calculator: [`breakeven.py`](https://github.com/Atom-oh/tech-blog/tree/main/assets/data/lambda-managed-instances-break-even/scripts). Example: 80 million calls a month, 200 ms, 2 GB, 2× peak gives USD 305.37 managed versus 442.67 standard (estimate). At a 6× peak there is no break-even.
+- Calculator: [`breakeven.py`](https://github.com/Atom-oh/tech-blog/tree/main/assets/data/lambda-managed-instances-break-even/scripts). Example: 80 million calls a month, 200 ms, 2 GB, 2× peak gives USD 305.37 managed versus 442.67 standard (estimate). If a 6× peak fleet runs all month (45% slot use assumed) there is no break-even; with a 6× peak for one hour a day the estimate is about USD 317, below standard at about 443.
 
 ## Limits
 

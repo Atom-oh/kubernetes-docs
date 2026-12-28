@@ -110,7 +110,7 @@ IAM은 standby role에 해당 tag의 volume·instance에 대한 `ec2:FailoverVol
 
 ## 6. 재이중화
 
-M은 host 장애 뒤 3.2~5.3초에 `in-sync`·`ready`였습니다. R은 MySQL 121~468초, PostgreSQL 141~319초(`pg_rewind`)였습니다. MySQL `AFTER_SYNC`는 errant GTID가 남을 수 있어 2/4회 clone으로 전체 복사했습니다. 승격 전 `WAIT_FOR_EXECUTED_GTID_SET()`이 timeout이면 **1을 반환**하므로 반환값을 확인합니다. 적용 지연이 곧 R의 RTO 하한이며(한 번은 승격 447초), 재합류 시 `rpl_semi_sync_source_enabled`를 먼저 끕니다.
+M은 host 장애 뒤 3.2~5.3초에 `in-sync`·`ready`였습니다. R은 옛 primary를 다시 시작한 때부터 동기 연결까지 MySQL 121~468초, PostgreSQL 141~319초(`pg_rewind`)였습니다(M과 기준이 다름). MySQL `AFTER_SYNC`는 errant GTID가 남을 수 있어 2/4회 clone으로 전체 복사했습니다. 승격 전 `WAIT_FOR_EXECUTED_GTID_SET()`이 timeout이면 **1을 반환**하므로 반환값을 확인합니다. 적용 지연이 곧 R의 RTO 하한이며(한 번은 승격 447초), 재합류 시 `rpl_semi_sync_source_enabled`를 먼저 끕니다.
 
 ## 7. 선택 기준
 

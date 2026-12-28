@@ -72,7 +72,7 @@ A reader serving the same table was already warm without CCM. When it read anoth
 On the writer, take the growth rate r (pages/s) of `heap_blks_hit + heap_blks_read` and the number N of frequently read pages.
 
 - To a 99% hit ratio ≈ 4.6 × N ÷ r (3.0 for 95%). Here: 207 s calculated, 210 s measured.
-- To p50 ≈ ln(1 ÷ (1 − 0.51/k)) × N ÷ r (k pages per query). With k=8: 112 s calculated, 118 s measured.
+- To p50 ≈ ln(1 ÷ (1 − 0.5^(1/k))) × N ÷ r (k pages per query). With k=8: 112 s calculated, 118 s measured.
 
 Validated on one uniform-access workload only; it did not fit a partly warm reader (53 s calculated, 116 s measured).
 

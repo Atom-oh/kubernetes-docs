@@ -64,7 +64,7 @@ app.get('/me', async (req, res) => {
 ## 5. 배포와 보안
 
 - Endpoint는 `AuthType: IamAuth`로 두고 CloudFront OAC와 `aws:SourceArn`이 지정한 배포만 허용합니다. 인증을 지정하지 않는 `aws lambda-web deploy`는 `ApplicationManaged`(공개) endpoint를 만듭니다.
-- 새 revision은 설정을 상속하지 않으므로 기존 설정을 복사합니다. Weighted revision으로 10%부터 전환합니다. `Successful`은 2.2~3.2초에 됐지만 이전 버전 응답은 8.2~8.6초까지 왔습니다.
+- 새 revision은 설정을 상속하지 않으므로 기존 설정을 복사합니다. Weighted revision으로 10%부터 전환합니다. `Successful`은 2.2~3.2초에 됐지만 100% 전환 뒤에도 이전 버전 응답이 3.3~6.9초까지 왔습니다(rollback 뒤 v2 응답은 8.2~8.6초까지).
 - Revision은 S3 원본 code를 참조하므로 artifact를 지우면 rollback할 수 없습니다([문서](https://docs.aws.amazon.com/lambda/latest/dg/web-functions-code-s3.html)).
 - Streaming timeout은 200이 유지된 채 내용만 끊기므로 종료 표식을 확인합니다. 환경 종료 시 `SIGTERM` 보장이 없으니 종료 시점 저장에 의존하지 않습니다.
 

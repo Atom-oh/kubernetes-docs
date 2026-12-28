@@ -42,6 +42,8 @@ Most of it was detection; alarm to first response took 12–20 s (a single-binar
 ```bash
 aws ec2 create-metric-category --metrics CPUUtilization10Sec   # returns mc-...
 # launch template: "Monitoring": {"Enabled": true, "MetricCategoryIds": ["mc-..."]}
+# Attach to instances already running (documented method; not run in the post)
+aws ec2 monitor-instances --instance-ids i-... --metric-category-ids mc-...
 aws autoscaling put-scaling-policy --auto-scaling-group-name my-asg \
   --policy-name cpu --policy-type TargetTrackingScaling \
   --target-tracking-configuration '{"PredefinedMetricSpecification":
@@ -59,7 +61,7 @@ aws cloudwatch describe-alarms --alarm-name-prefix TargetTracking-my-asg \
 3. `rate ÷ (1 + growth per minute × minutes of waiting)`, and take the smaller of this and `× (N−1)/N` for losing one of N servers.
 4. The CPU at that rate is your target.
 
-Example: the highest step within a 10 ms p99 was 13,754 req/s (85% CPU); with 5 minutes at 5% per minute that is 11,003 req/s, a **69%** target. With the 10-second metric (1.3 min) it was 80%, and with a 5 ms limit 49%.
+Example (a single request lighter than the §2 web load, on one `m9g`): of seven steps (50–95%), the highest within a 10 ms p99 was 13,754 req/s (85% CPU); with 5 minutes at 5% per minute that is 11,003 req/s, a **69%** target. With the 10-second metric (1.3 min) it was 80%, and with a 5 ms limit 49%. For the §2 web load it was 65% with the 1-minute metric and 75% with the 10-second metric.
 
 Verify the load generator too. A Go generator sent requests 1.8–2.3 ms late at p99 until `GOMAXPROCS` was raised, which looked like server latency. Record **on-schedule delivery**, not just generator CPU headroom. Do not run maximum-load tests on production servers.
 

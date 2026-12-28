@@ -38,7 +38,7 @@ ImportDataRules:
 ExpirationDataRules: [{DaysAfterLastAccess: 1}]   # 기본 30일
 ```
 
-| 읽기(중앙값 20회, cache 비운 뒤) | Folder | S3 직접 |
+| 읽기(중앙값 20회, 임의 4 KiB 행은 100회, cache 비운 뒤) | Folder | S3 직접 |
 |---|---|---|
 | 64 KiB 첫 번째 / 두 번째 | 218 ms / 12.5 ms | 28 ms |
 | 1 MiB 두 번째 | 84 ms | 36 ms |
@@ -66,7 +66,7 @@ while "result.txt" not in os.listdir(folder):
     time.sleep(1)
 ```
 
-`lookupcache=none`/`noac`로 바꾸면 요청이 늘고(`noac`는 쓰기가 동기화) 0.9~1.5초였습니다.
+`noac,lookupcache=none` 조합으로 바꾸면 요청이 늘고(`noac`는 쓰기가 동기화) 0.9~1.5초였습니다.
 
 - 첫 export와 영구 실패는 extended attribute로 확인합니다(저절로 재시도하는 실패는 나오지 않음).
 
@@ -122,7 +122,7 @@ def piece(at):
 
 ## 6. 요금
 
-[최소 단위](https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-files-metering.html): read·write 32 KiB, metadata 4 KiB, 저장 10 KiB/file. 4 KiB file은 8배로 계산됩니다. 서울 단가로 **계산한** 값(청구서 미확인):
+[최소 단위](https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-files-metering.html): read·write 32 KiB, metadata 4 KiB, 저장 10 KiB/file. 4 KiB file은 read·write가 8배, 저장이 2.5배로 계산됩니다. 서울 단가로 **계산한** 값(청구서 미확인):
 
 | 4 KiB × 100만 | S3 Files | S3 직접 |
 |---|---|---|

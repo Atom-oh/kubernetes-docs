@@ -45,7 +45,7 @@ p50 213~216 ms, p99 223~229 ms로 차이가 없었습니다. 그러나 서버를
 
 ## 4. CPU bound 함수
 
-46 ms CPU 작업에서 handler 기준 30%에서 **429가 27.7%**였고 handler 밖 p50이 285 ms였습니다. CPU가 먼저 소진됩니다. 필요한 vCPU ≈ 초당 호출 × CPU 초(72 × 0.046 = 3.3, 환경 3개는 3 vCPU). Handler 안 시간만 기록하면 대기를 놓치므로 호출자 지연도 측정합니다.
+46 ms CPU 작업에서 handler 사용률 목표 30%(실측 33.8%)에서 **429가 27.7%**였고 handler 밖 p50이 285 ms였습니다. CPU가 먼저 소진됩니다. 필요한 vCPU ≈ 초당 호출 × CPU 초(72 × 0.046 = 3.3, 환경 3개는 3 vCPU). Handler 안 시간만 기록하면 대기를 놓치므로 호출자 지연도 측정합니다.
 
 ## 5. 429와 spillover
 
@@ -65,7 +65,7 @@ try {
 - 여러 요청이 한 환경을 쓰므로 전역 변수에 요청 값을 두면 섞입니다. 20명 동시 200회 호출에서 170회가 다른 사용자였습니다(일반 Lambda 0). `/tmp`도 공유합니다.
 - 제한 시간을 넘긴 code는 강제 종료되지 않으므로 `context`의 남은 시간을 확인합니다(문서, 미시험).
 - VPC 경로(NAT 또는 VPC endpoint)를 비용에 포함합니다. 관리비에는 EC2 할인이 적용되지 않습니다.
-- 계산기: [`breakeven.py`](https://github.com/Atom-oh/tech-blog/tree/main/assets/data/lambda-managed-instances-break-even/scripts). 예: 월 8,000만 회·200 ms·2 GB·peak 2배는 Managed USD 305.37, 일반 442.67(추정). Peak가 6배면 손익분기가 없습니다.
+- 계산기: [`breakeven.py`](https://github.com/Atom-oh/tech-blog/tree/main/assets/data/lambda-managed-instances-break-even/scripts). 예: 월 8,000만 회·200 ms·2 GB·peak 2배는 Managed USD 305.37, 일반 442.67(추정). Peak 6배 fleet을 한 달 내내 유지하면(slot 사용률 45% 가정) 손익분기가 없고, 하루 1시간만 6배면 약 USD 317로 일반(약 443)보다 낮게 추정됩니다.
 
 ## 한계
 

@@ -64,7 +64,7 @@ With `pbkdf2Sync` blocking the event loop, light requests took 149–321 ms; wit
 ## 5. Deployment and security
 
 - Use `AuthType: IamAuth`, CloudFront OAC and a policy limited by `aws:SourceArn` to your distribution. `aws lambda-web deploy` without an auth type creates an `ApplicationManaged` (public) endpoint.
-- A new revision inherits no settings; copy the current ones. Shift traffic with weighted revisions starting at 10%. Status turned `Successful` in 2.2–3.2 s, yet old-version responses arrived up to 8.2–8.6 s.
+- A new revision inherits no settings; copy the current ones. Shift traffic with weighted revisions starting at 10%. Status turned `Successful` in 2.2–3.2 s, yet after moving to 100%, old-version responses still arrived up to 3.3–6.9 s (after rollback, v2 responses up to 8.2–8.6 s).
 - Revisions read the original code in S3, so deleting the artifact removes your rollback ([documentation](https://docs.aws.amazon.com/lambda/latest/dg/web-functions-code-s3.html)).
 - A streaming timeout leaves the 200 status and truncates the body, so verify an end marker. `SIGTERM` is not guaranteed; do not rely on shutdown to persist data.
 

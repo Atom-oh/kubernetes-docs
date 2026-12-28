@@ -66,7 +66,7 @@ ddb.update_table(
 - A partition-key index searches **one partition at a time**; global search needs another index. Items lacking the key are left out.
 - The partition key is [not a security boundary](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/VectorSearchWorkingWith.html); the application enforces tenant isolation.
 - Changing dimensions, distance, key, filters or projection requires a new index. Backfilling 100,000 items took 25 minutes (partition key) and 17 minutes (filter).
-- On-demand tables only ([requirements](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/VectorSearch.Requirements.html)). Each partition key value is limited to [1 GB/s search and 10 MB/s write](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/VectorSearchBestPractices.html), and search uses a dedicated endpoint (`search-dynamodb...`) that restricted egress must allow.
+- On-demand tables only ([requirements](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/VectorSearch.Requirements.html)). Each partition key value is limited to [1 GB/s search and 10 MB/s write](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/VectorSearchBestPractices.html), and search uses a dedicated endpoint (`search-dynamodb.<region>.api.aws`) that restricted egress must allow.
 
 ## 4. Cost (Seoul prices checked December 26, 2026; estimated)
 
@@ -94,7 +94,7 @@ Estimated monthly search break-even: about 160,000 if the index is created first
 
 ## Limits
 
-Concurrent load, accuracy and latency beyond 1 million vectors, Korean embeddings, tens of thousands of partitions and per-tenant S3 Vectors indexes were not measured. Latency was affected by load on the client host.
+Concurrent load, accuracy and latency at 1 million vectors or more, Korean embeddings, tens of thousands of partitions and per-tenant S3 Vectors indexes were not measured. The p50 and p99 latencies quoted here come from quiet batches; filtered, first-call and new-item latencies were affected by load on the client host.
 
 ## References
 

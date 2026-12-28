@@ -38,7 +38,7 @@ ImportDataRules:
 ExpirationDataRules: [{DaysAfterLastAccess: 1}]   # default 30 days
 ```
 
-| Read (median of 20, caches dropped) | Folder | Direct S3 |
+| Read (median of 20, 100 for the random 4 KiB row, caches dropped) | Folder | Direct S3 |
 |---|---|---|
 | 64 KiB first / second | 218 ms / 12.5 ms | 28 ms |
 | 1 MiB second | 84 ms | 36 ms |
@@ -122,7 +122,7 @@ def piece(at):
 
 ## 6. Cost
 
-[Minimums](https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-files-metering.html): 32 KiB per read or write, 4 KiB metadata, 10 KiB storage per file, so 4 KiB files are billed 8x. **Computed** at Seoul prices (no invoice checked):
+[Minimums](https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-files-metering.html): 32 KiB per read or write, 4 KiB metadata, 10 KiB storage per file, so a 4 KiB file is billed 8x for reads and writes and 2.5x for storage. **Computed** at Seoul prices (no invoice checked):
 
 | 1 million x 4 KiB | S3 Files | Direct S3 |
 |---|---|---|

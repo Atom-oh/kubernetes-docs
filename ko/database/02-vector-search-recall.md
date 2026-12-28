@@ -66,7 +66,7 @@ ddb.update_table(
 - 파티션 키 인덱스는 **한 번에 한 파티션**만 검색합니다. 전체 검색이 필요하면 인덱스가 하나 더 필요합니다. 키 값이 없는 항목은 인덱스에서 빠집니다.
 - 파티션 키는 [보안 경계가 아닙니다](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/VectorSearchWorkingWith.html). 테넌트 격리는 애플리케이션 책임입니다.
 - 차원·거리·키·필터·projection 변경은 재생성이 필요합니다. 10만 개 backfill은 파티션 키 인덱스 25분, 필터 인덱스 17분이었습니다.
-- On-demand 테이블에서만 지원합니다([요구 사항](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/VectorSearch.Requirements.html)). [파티션 키 값마다 검색 1 GB/s·쓰기 10 MB/s](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/VectorSearchBestPractices.html) 한도가 있고, 검색은 전용 endpoint(`search-dynamodb...`)를 사용하므로 egress 제한 환경은 허용이 필요합니다.
+- On-demand 테이블에서만 지원합니다([요구 사항](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/VectorSearch.Requirements.html)). [파티션 키 값마다 검색 1 GB/s·쓰기 10 MB/s](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/VectorSearchBestPractices.html) 한도가 있고, 검색은 전용 endpoint(`search-dynamodb.<region>.api.aws`)를 사용하므로 egress 제한 환경은 허용이 필요합니다.
 
 ## 4. 비용(서울 단가, 2026-12-26 확인, 추정)
 
@@ -94,7 +94,7 @@ ddb.update_table(
 
 ## 한계
 
-동시 부하, 100만 개 이상의 정확도·지연, 한국어 임베딩, 고객 수만 명 규모의 파티션, S3 Vectors 테넌트별 인덱스의 정확도는 재지 않았습니다. 지연은 부하가 있는 측정 서버의 영향을 받았습니다.
+동시 부하, 100만 개 이상의 정확도·지연, 한국어 임베딩, 고객 수만 명 규모의 파티션, S3 Vectors 테넌트별 인덱스의 정확도는 재지 않았습니다. 본문의 p50·p99 지연은 부하가 없는 batch의 값입니다. Filter·첫 호출·새 항목 지연은 측정 서버 부하의 영향을 받았습니다.
 
 ## 참고 자료
 
