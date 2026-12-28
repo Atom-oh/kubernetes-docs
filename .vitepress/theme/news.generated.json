@@ -4,6 +4,124 @@
     "ko": {
       "entries": [
         {
+          "id": "b94a8612e6327d9f",
+          "period": "2026-W53",
+          "week": "2026-W53",
+          "documents": [
+            "core/01-cluster-architecture.md"
+          ],
+          "sources": [
+            "https://kubernetes.io/blog/2026/12/21/kubernetes-v1-38-kubectl-kuberc-stable/"
+          ],
+          "title": "Kubernetes v1.38 기능 심층 소개: kubectl 사용자 환경설정",
+          "summary": "Kubernetes v1.38 기능 심층 소개: kubectl 사용자 환경설정(kuberc)의 stable 승격(사용자별 별칭·기본 플래그를 kubeconfig와 분리된 파일로 정의, 기존 스크립트와의 호환 유지) 반영",
+          "topic": "kubernetes",
+          "category": "breaking"
+        },
+        {
+          "id": "2b1ccea102e7aa28",
+          "period": "2026-W53",
+          "week": "2026-W53",
+          "documents": [
+            "core/01-cluster-architecture.md"
+          ],
+          "sources": [
+            "https://kubernetes.io/blog/2026/12/22/kubernetes-v1-38-seccomp-profiles-from-oci-registries-alpha/"
+          ],
+          "title": "Kubernetes v1.38 기능 심층 소개: alpha SecurityProfileOCI 기능 게이트로 OCI 레지스트리에서 seccomp 프로파일을 가져오는 기능",
+          "summary": "Kubernetes v1.38 기능 심층 소개: alpha SecurityProfileOCI 기능 게이트로 OCI 레지스트리에서 seccomp 프로파일을 가져오는 기능(노드 기본 프로파일과 병합해 더 엄격하게만 적용, CRI-O v1.38부터 지원) 반영",
+          "topic": "kubernetes",
+          "category": "feature"
+        },
+        {
+          "id": "aedce7020bc9e9c7",
+          "period": "2026-W53",
+          "week": "2026-W53",
+          "documents": [
+            "core/01-cluster-architecture.md"
+          ],
+          "sources": [
+            "https://kubernetes.io/blog/2026/12/23/kubernetes-v1-38-per-pod-pid-limits/"
+          ],
+          "title": "Kubernetes v1.38 기능 심층 소개: 노드 수준 podPidsLimit를 보완해 개별 파드가 자신의 PID 제한을 선언하는 alpha 기능",
+          "summary": "Kubernetes v1.38 기능 심층 소개: 노드 수준 podPidsLimit를 보완해 개별 파드가 자신의 PID 제한을 선언하는 alpha 기능 반영",
+          "topic": "kubernetes",
+          "category": "feature"
+        },
+        {
+          "id": "3d6bcd2e491bb605",
+          "period": "2026-W53",
+          "week": "2026-W53",
+          "documents": [
+            "autoscaling/02-karpenter.md"
+          ],
+          "sources": [
+            "https://github.com/aws/karpenter-provider-aws/releases/tag/v1.16.0"
+          ],
+          "title": "Karpenter v1.16.0 일반 릴리스",
+          "summary": "Karpenter v1.16.0 일반 릴리스(루트 볼륨 교체와 이를 통한 in-place AMI drift, 온디맨드 노드의 무중단 capacity reservation 이전, EBS Adaptive Volume 지원; Kubernetes 1.32 미만 지원 제거와 NodePool disruption budget 기본값 변경 등 breaking change 다수) 반영",
+          "topic": "autoscaling",
+          "category": "breaking"
+        },
+        {
+          "id": "4e52414adcb3b81a",
+          "period": "2026-W53",
+          "week": "2026-W53",
+          "documents": [
+            "service-mesh/linkerd/README.md"
+          ],
+          "sources": [
+            "https://github.com/linkerd/linkerd2/releases/tag/edge-26.12.5"
+          ],
+          "title": "Linkerd edge-26.12.5 릴리스",
+          "summary": "Linkerd edge-26.12.5 릴리스(proxy v2.381.0, Go 1.26.12, Debian 13(trixie) 베이스 이미지 전환 등 의존성 업데이트) 반영",
+          "topic": "mesh",
+          "category": "preview"
+        },
+        {
+          "id": "0431a97412835c65",
+          "period": "2026-W53",
+          "week": "2026-W53",
+          "documents": [
+            "observability/tracing/03-opentelemetry.md"
+          ],
+          "sources": [
+            "https://www.cncf.io/blog/2026/12/25/when-opentelemetry-context-survives-a-message-broker-and-when-it-doesnt/"
+          ],
+          "title": "Kafka·RabbitMQ를 지나는 OpenTelemetry trace context·W3C baggage 전파를 8개 언어 9개 구성으로 측정한 Signadot의 테스트 결과",
+          "summary": "Kafka·RabbitMQ를 지나는 OpenTelemetry trace context·W3C baggage 전파를 8개 언어 9개 구성으로 측정한 Signadot의 테스트 결과(발행은 대부분 보존되지만 소비 쪽 5개 구성에서 소실, 무수정 통과는 Java·Node.js뿐), CNCF 블로그 반영",
+          "topic": "observability",
+          "category": "guide"
+        },
+        {
+          "id": "6aa59c99dc765f95",
+          "period": "2026-W53",
+          "week": "2026-W53",
+          "documents": [
+            "security/01-kyverno-policy-management.md"
+          ],
+          "sources": [
+            "https://www.cncf.io/blog/2026/12/23/fighting-maintainer-fatigue-in-kyverno-automation-first-ai-second-and-an-openshell-sandbox-around-it-all/"
+          ],
+          "title": "Kyverno 프로젝트의 메인테이너 피로 대응 사례",
+          "summary": "Kyverno 프로젝트의 메인테이너 피로 대응 사례(자동화 우선 GitHub Actions kyverno/assistant, 조직 전체 AI 코드 리뷰, CNCF OpenShell 샌드박스 안에서 실행되는 Kyverno Assistant), CNCF 블로그 반영",
+          "topic": "security",
+          "category": "guide"
+        },
+        {
+          "id": "21c2fd3b26ec085a",
+          "period": "2026-W53",
+          "week": "2026-W53",
+          "documents": [],
+          "sources": [
+            "https://www.cncf.io/blog/2026/12/21/beyond-one-pod-per-agent-inside-agent-substrate-on-kubernetes/"
+          ],
+          "title": "에이전트 세션마다 Pod 하나를 두는 대신 저속 클러스터 인프라와 고빈도 에이전트 상태를 분리하는 Agent Substrate의 Kubernetes 설계",
+          "summary": "에이전트 세션마다 Pod 하나를 두는 대신 저속 클러스터 인프라와 고빈도 에이전트 상태를 분리하는 Agent Substrate의 Kubernetes 설계(유휴 컴퓨트 낭비·API 서버/etcd 부하·콜드 스타트 지연·볼륨 churn 문제 대응), CNCF 블로그",
+          "topic": "kubernetes",
+          "category": "guide"
+        },
+        {
           "id": "4b43c93d467efb6e",
           "period": "2026-W51",
           "week": "2026-W51",
@@ -2180,10 +2298,128 @@
           "category": "breaking"
         }
       ],
-      "updated": "2026-12-14"
+      "updated": "2026-12-28"
     },
     "en": {
       "entries": [
+        {
+          "id": "b94a8612e6327d9f",
+          "period": "2026-W53",
+          "week": "2026-W53",
+          "documents": [
+            "core/01-cluster-architecture.md"
+          ],
+          "sources": [
+            "https://kubernetes.io/blog/2026/12/21/kubernetes-v1-38-kubectl-kuberc-stable/"
+          ],
+          "title": "Kubernetes v1.38 feature deep dive on kubectl user preferences",
+          "summary": "applied the Kubernetes v1.38 feature deep dive on kubectl user preferences (kuberc) graduating to stable (per-user aliases and default flags in a file separate from kubeconfig, without breaking existing scripts)",
+          "topic": "kubernetes",
+          "category": "breaking"
+        },
+        {
+          "id": "2b1ccea102e7aa28",
+          "period": "2026-W53",
+          "week": "2026-W53",
+          "documents": [
+            "core/01-cluster-architecture.md"
+          ],
+          "sources": [
+            "https://kubernetes.io/blog/2026/12/22/kubernetes-v1-38-seccomp-profiles-from-oci-registries-alpha/"
+          ],
+          "title": "Kubernetes v1.38 feature deep dive on pulling seccomp profiles from OCI registries behind the alpha SecurityProfileOCI feature gate",
+          "summary": "applied the Kubernetes v1.38 feature deep dive on pulling seccomp profiles from OCI registries behind the alpha SecurityProfileOCI feature gate (merged with the node's base profile so a registry profile can only tighten a workload; CRI-O supports it from v1.38)",
+          "topic": "kubernetes",
+          "category": "feature"
+        },
+        {
+          "id": "aedce7020bc9e9c7",
+          "period": "2026-W53",
+          "week": "2026-W53",
+          "documents": [
+            "core/01-cluster-architecture.md"
+          ],
+          "sources": [
+            "https://kubernetes.io/blog/2026/12/23/kubernetes-v1-38-per-pod-pid-limits/"
+          ],
+          "title": "Kubernetes v1.38 feature deep dive on the alpha per-Pod PID limits that complement the node-level podPidsLimit by letting individual Pods declare their own limit",
+          "summary": "applied the Kubernetes v1.38 feature deep dive on the alpha per-Pod PID limits that complement the node-level podPidsLimit by letting individual Pods declare their own limit",
+          "topic": "kubernetes",
+          "category": "feature"
+        },
+        {
+          "id": "3d6bcd2e491bb605",
+          "period": "2026-W53",
+          "week": "2026-W53",
+          "documents": [
+            "autoscaling/02-karpenter.md"
+          ],
+          "sources": [
+            "https://github.com/aws/karpenter-provider-aws/releases/tag/v1.16.0"
+          ],
+          "title": "Karpenter v1.16.0 standard release",
+          "summary": "applied the Karpenter v1.16.0 standard release (root volume replacement with in-place AMI drift through it, migrating running on-demand nodes into a capacity reservation without downtime, EBS Adaptive Volume support; many breaking changes including dropping Kubernetes below 1.32 and new NodePool disruption budget defaults)",
+          "topic": "autoscaling",
+          "category": "breaking"
+        },
+        {
+          "id": "4e52414adcb3b81a",
+          "period": "2026-W53",
+          "week": "2026-W53",
+          "documents": [
+            "service-mesh/linkerd/README.md"
+          ],
+          "sources": [
+            "https://github.com/linkerd/linkerd2/releases/tag/edge-26.12.5"
+          ],
+          "title": "Linkerd edge-26.12.5 release",
+          "summary": "applied the Linkerd edge-26.12.5 release (dependency updates including proxy v2.381.0, Go 1.26.12 and the move of Debian-based base images to Debian 13/trixie)",
+          "topic": "mesh",
+          "category": "preview"
+        },
+        {
+          "id": "0431a97412835c65",
+          "period": "2026-W53",
+          "week": "2026-W53",
+          "documents": [
+            "observability/tracing/03-opentelemetry.md"
+          ],
+          "sources": [
+            "https://www.cncf.io/blog/2026/12/25/when-opentelemetry-context-survives-a-message-broker-and-when-it-doesnt/"
+          ],
+          "title": "Signadot's test results measuring OpenTelemetry trace context and W3C baggage propagation through Kafka and RabbitMQ across nine setups in eight languages",
+          "summary": "applied Signadot's test results measuring OpenTelemetry trace context and W3C baggage propagation through Kafka and RabbitMQ across nine setups in eight languages (publishing mostly preserves context but five setups lose it on consume; only Java and Node.js pass unmodified), CNCF blog",
+          "topic": "observability",
+          "category": "guide"
+        },
+        {
+          "id": "6aa59c99dc765f95",
+          "period": "2026-W53",
+          "week": "2026-W53",
+          "documents": [
+            "security/01-kyverno-policy-management.md"
+          ],
+          "sources": [
+            "https://www.cncf.io/blog/2026/12/23/fighting-maintainer-fatigue-in-kyverno-automation-first-ai-second-and-an-openshell-sandbox-around-it-all/"
+          ],
+          "title": "write-up on fighting maintainer fatigue in the Kyverno project",
+          "summary": "applied the write-up on fighting maintainer fatigue in the Kyverno project (automation-first GitHub Actions in kyverno/assistant, organisation-wide AI code review, and the Kyverno Assistant running inside a CNCF OpenShell sandbox), CNCF blog",
+          "topic": "security",
+          "category": "guide"
+        },
+        {
+          "id": "21c2fd3b26ec085a",
+          "period": "2026-W53",
+          "week": "2026-W53",
+          "documents": [],
+          "sources": [
+            "https://www.cncf.io/blog/2026/12/21/beyond-one-pod-per-agent-inside-agent-substrate-on-kubernetes/"
+          ],
+          "title": "Agent Substrate's Kubernetes design separates slow-moving cluster infrastructure from high-frequency agent state instead of giving every agent session its own Pod",
+          "summary": "Agent Substrate's Kubernetes design separates slow-moving cluster infrastructure from high-frequency agent state instead of giving every agent session its own Pod (addressing idle compute waste, API server/etcd pressure, cold-start latency and volume churn), CNCF blog",
+          "topic": "kubernetes",
+          "category": "guide"
+        },
         {
           "id": "4b43c93d467efb6e",
           "period": "2026-W51",
@@ -4361,7 +4597,7 @@
           "category": "breaking"
         }
       ],
-      "updated": "2026-12-14"
+      "updated": "2026-12-28"
     }
   }
 }

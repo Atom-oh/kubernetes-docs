@@ -1,9 +1,9 @@
 # 클러스터 아키텍처
 
-> **지원 버전**: Kubernetes 1.35, 1.36, 1.37
-> **마지막 업데이트**: 2026년 12월 14일
+> **지원 버전**: Kubernetes 1.36, 1.37, 1.38
+> **마지막 업데이트**: 2026년 12월 28일
 
-버전 헤더는 업스트림 Kubernetes 기준입니다. Kubernetes 프로젝트는 최신 세 마이너 버전(1.35–1.37)의 릴리스 브랜치를 유지합니다. upstream 1.34는 유지 관리 모드로 **2026년 10월 27일** 지원 종료(EOL) 전까지 패치 릴리스를 계속 받으며, 이는 EKS의 AWS 지원 종료일과 별도입니다.
+버전 헤더는 업스트림 Kubernetes 기준입니다. Kubernetes 프로젝트는 최신 세 마이너 버전(2026년 12월 16일 v1.38.0 릴리스 이후 1.36–1.38)의 릴리스 브랜치를 유지합니다. upstream 1.34는 유지 관리 모드로 **2026년 10월 27일** 지원 종료(EOL) 전까지 패치 릴리스를 계속 받으며, 이는 EKS의 AWS 지원 종료일과 별도입니다.
 
 2026년 10월 12일 기준 EKS 표준 지원 버전은 1.34–1.37이고, EKS 1.37은 2026년 10월 1일 제공을 시작했습니다. 버전 선택 전 [Kubernetes 릴리스 상태](https://kubernetes.io/releases/)와 [EKS 수명 주기](https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions.html)를 확인하세요.
 
@@ -1594,6 +1594,14 @@ v1.38 사이클의 첫 릴리스 후보(release candidate) [Kubernetes v1.38.0-r
 ### 2026년 12월 업데이트: v1.38.0-rc.1 공개
 
 [Kubernetes v1.38.0-rc.1](https://github.com/kubernetes/kubernetes/releases/tag/v1.38.0-rc.1)이 2026년 12월 10일 공개되었습니다. v1.38 라인의 release candidate이며, [v1.38 릴리스 일정](https://www.kubernetes.dev/resources/release/)상 v1.38.0 GA는 2026년 12월 16일로 예정되어 있습니다. RC 태그는 테스트용 프리릴리스이며 프로덕션 버전이 아닙니다.
+
+### 2026년 12월 업데이트: v1.38 주요 기능 심층 소개
+
+v1.38.0 정식 릴리스(2026년 12월 16일) 이후 2026년 12월 21~23일 Kubernetes 블로그에 v1.38 기능을 심층 소개하는 글이 연이어 게시되었습니다:
+
+- **[kubectl 사용자 환경설정(kuberc) Stable 승격](https://kubernetes.io/blog/2026/12/21/kubernetes-v1-38-kubectl-kuberc-stable/)**: kubeconfig와 분리된 사용자별 `kuberc` 파일로 kubectl 별칭과 명령 기본 플래그를 정의하는 기능이 v1.38에서 stable로 승격되었습니다. 다른 사용자의 스크립트와 하위 호환성을 깨지 않으면서, 각 사용자가 의도치 않은 삭제를 막는 등의 더 안전한 기본 동작에 옵트인할 수 있습니다.
+- **[OCI 레지스트리의 seccomp 프로파일(Alpha)](https://kubernetes.io/blog/2026/12/22/kubernetes-v1-38-seccomp-profiles-from-oci-registries-alpha/)**: alpha `SecurityProfileOCI` 기능 게이트를 켜면 `seccompProfile`의 `type`을 `OCI`로 설정하고 `oci.ref`로 레지스트리에 게시한 프로파일을 가리켜, 컨테이너 이미지를 가져오듯 seccomp 프로파일을 OCI 레지스트리에서 가져올 수 있습니다. 컨테이너 런타임이 노드의 기본 프로파일과 병합하므로 레지스트리의 프로파일은 워크로드를 더 엄격하게만 만들 수 있고 느슨하게 만들 수는 없습니다. 런타임 지원이 필요하며 CRI-O는 v1.38부터 지원합니다.
+- **[파드별 PID 제한(Alpha)](https://kubernetes.io/blog/2026/12/23/kubernetes-v1-38-per-pod-pid-limits/)**: Kubernetes 1.14부터 제공된 kubelet의 노드 수준 `podPidsLimit`(모든 파드에 동일 적용)에 더해, 개별 파드가 자신의 PID 제한을 직접 선언할 수 있는 alpha 기능이 추가되었습니다. fork bomb 등 폭주 프로세스로부터 노드를 보호하는 안전 상한을 유지하면서 워크로드별 PID 요구에 맞게 한도를 세분화할 수 있습니다.
 
 ### 업그레이드 전략
 
