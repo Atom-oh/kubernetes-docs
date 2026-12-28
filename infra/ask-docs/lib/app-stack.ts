@@ -12,6 +12,7 @@ import * as s3 from 'aws-cdk-lib/aws-s3'
 import { Construct } from 'constructs'
 
 export interface AppStackProps extends cdk.StackProps {
+  originDomainName: string
   vpc: ec2.IVpc
   albSecurityGroup: ec2.ISecurityGroup
   bucket: s3.IBucket
@@ -75,7 +76,7 @@ export class AppStack extends cdk.Stack {
     })
 
     const originCert = new acm.Certificate(this, 'OriginCert', {
-      domainName: 'ask-origin-demo.aws.atomai.click',
+      domainName: props.originDomainName,
       validation: acm.CertificateValidation.fromDns(appZone),
     })
 
@@ -105,7 +106,7 @@ export class AppStack extends cdk.Stack {
 
     new route53.ARecord(this, 'OriginAlias', {
       zone: appZone,
-      recordName: 'ask-origin-demo',
+      recordName: `${props.originDomainName}.`, // fully qualified: must be inside appZone
       target: route53.RecordTarget.fromAlias(new route53Targets.LoadBalancerTarget(this.alb)),
     })
 

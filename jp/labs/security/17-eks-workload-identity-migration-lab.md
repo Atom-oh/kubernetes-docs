@@ -85,7 +85,7 @@ export KUBECONFIG="$STATE_DIR/kubeconfig-$RUN_ID"   # the dedicated kubeconfig d
 
 `demo.sh` は実行のたびにこの環境ファイルを読み込むため、別のターミナルで実行する `watch` も同じ値を使います。このファイルはシェル変数を設定した後に読み込まれるので、同名のシェル変数よりもファイル内の値が優先されます。以下で `kubectl` を直接実行するときは、別のクラスターコンテキストにコマンドが接続しないよう、上記の `KUBECONFIG` を使ってください。このファイルは `up` を初めて実行したときに作成されます。
 
-スクリプトが表示するコマンドと結果では、アカウント ID、OIDC Issuer ID、クラスター名、起動テンプレート ID が、それぞれ `<ACCOUNT_ID>`、`<OIDC_ID>`、`<CLUSTER>`、`<LAUNCH_TEMPLATE_ID>` としてマスクされます。以下の想定出力も同じようにマスクされています。これらは 2026年11月21日にソウルリージョンで実施したリハーサルの結果で、各ブロックには実行 ID（`d1124` または `t1121`）を記載しています。実際の画面には、自分の `RUN_ID` とタイムスタンプが表示されます。
+スクリプトが表示するコマンドと結果では、アカウント ID、OIDC Issuer ID、クラスター名、起動テンプレート ID が、それぞれ `<ACCOUNT_ID>`、`<OIDC_ID>`、`<CLUSTER>`、`<LAUNCH_TEMPLATE_ID>` としてマスクされます。以下の想定出力も同じようにマスクされています。これらは 2026年11月21日にソウルリージョンで実施したリハーサルの結果で、各ブロックには対象の実行（`t1121`、または実行 ID をマスクした `<RUN_ID>`）を記載しています。実際の画面には、自分の `RUN_ID` とタイムスタンプが表示されます。
 
 ## ステップ 0：ラボ環境をデプロイする（`up`）
 
@@ -132,17 +132,17 @@ export RUN_ID=lab01
 ./demo.sh watch "$RUN_ID"     # refreshes every 2 s; Ctrl-C to stop
 ```
 
-**想定画面**（実測、実行 `d1124`）
+**想定画面**（実測、実行 `<RUN_ID>`）
 
 ```text
-04:11:37 EKS workload identity — <CLUSTER>/wid-d1124  (Ctrl-C to stop)
+04:11:37 EKS workload identity — <CLUSTER>/wid-<RUN_ID>  (Ctrl-C to stop)
 
 COPY            CREDENTIALS    ROLE                           S3        AT
-orders-legacy   node (IMDS)    wid-d1124-node  ← node       allowed   04:11:36
-orders-irsa     node (IMDS)    wid-d1124-node  ← node       allowed   04:11:35
-orders-podid    node (IMDS)    wid-d1124-node  ← node       allowed   04:11:36
+orders-legacy   node (IMDS)    wid-<RUN_ID>-node  ← node    allowed   04:11:36
+orders-irsa     node (IMDS)    wid-<RUN_ID>-node  ← node    allowed   04:11:35
+orders-podid    node (IMDS)    wid-<RUN_ID>-node  ← node    allowed   04:11:36
 
-node role: wid-d1124-node   bucket object: invoices/2026-11.txt
+node role: wid-<RUN_ID>-node   bucket object: invoices/2026-11.txt
 ```
 
 **確認項目。** 3 行すべてに `node (IMDS)`、`wid-<RUN_ID>-node ← node`、`allowed` と表示され、`AT` の時刻が 3 秒ごとに更新されます。画面には、各コピーの最新 Pod の最新ログ行が表示されます。ターミナル A では、生の JSON を確認できます。
@@ -173,12 +173,12 @@ Waiting for deployment "orders-irsa" rollout to finish: 1 old replicas are pendi
 deployment "orders-irsa" successfully rolled out
 ```
 
-ターミナル B では `orders-irsa` の行が `IRSA (STS)`、`wid-<RUN_ID>-irsa`、`allowed` に変わり、ほかの 2 行は変わりません（実測、実行 `d1124`）。
+ターミナル B では `orders-irsa` の行が `IRSA (STS)`、`wid-<RUN_ID>-irsa`、`allowed` に変わり、ほかの 2 行は変わりません（実測、実行 `<RUN_ID>`）。
 
 ```text
-orders-legacy   node (IMDS)    wid-d1124-node  ← node       allowed   04:11:59
-orders-irsa     IRSA (STS)     wid-d1124-irsa                 allowed   04:12:01
-orders-podid    node (IMDS)    wid-d1124-node  ← node       allowed   04:12:00
+orders-legacy   node (IMDS)    wid-<RUN_ID>-node  ← node    allowed   04:11:59
+orders-irsa     IRSA (STS)     wid-<RUN_ID>-irsa              allowed   04:12:01
+orders-podid    node (IMDS)    wid-<RUN_ID>-node  ← node    allowed   04:12:00
 ```
 
 **自分で確認する。** Kubernetes オブジェクトで何が変わったかを確認します。
@@ -229,12 +229,12 @@ Waiting for deployment "orders-podid" rollout to finish: 1 old replicas are pend
 deployment "orders-podid" successfully rolled out
 ```
 
-ターミナル B では `orders-podid` の行が `Pod Identity`、`wid-<RUN_ID>-podid`、`allowed` に変わります（実測、実行 `d1124`）。
+ターミナル B では `orders-podid` の行が `Pod Identity`、`wid-<RUN_ID>-podid`、`allowed` に変わります（実測、実行 `<RUN_ID>`）。
 
 ```text
-orders-legacy   node (IMDS)    wid-d1124-node  ← node       allowed   04:12:27
-orders-irsa     IRSA (STS)     wid-d1124-irsa                 allowed   04:12:29
-orders-podid    Pod Identity   wid-d1124-podid                allowed   04:12:27
+orders-legacy   node (IMDS)    wid-<RUN_ID>-node  ← node    allowed   04:12:27
+orders-irsa     IRSA (STS)     wid-<RUN_ID>-irsa              allowed   04:12:29
+orders-podid    Pod Identity   wid-<RUN_ID>-podid             allowed   04:12:27
 ```
 
 **自分で確認する**
@@ -320,12 +320,12 @@ $ aws iam delete-role-policy --role-name wid-t1121-node --policy-name OrdersRead
   orders-podid  allowed via wid-t1121-podid
 ```
 
-ターミナル B（実測、実行 `d1124`。`revoke` の直後と 60 秒後で同じ状態）：
+ターミナル B（実測、実行 `<RUN_ID>`。`revoke` の直後と 60 秒後で同じ状態）：
 
 ```text
-orders-legacy   node (IMDS)    wid-d1124-node  ← node       denied    04:12:56
-orders-irsa     IRSA (STS)     wid-d1124-irsa                 allowed   04:12:58
-orders-podid    Pod Identity   wid-d1124-podid                allowed   04:12:58
+orders-legacy   node (IMDS)    wid-<RUN_ID>-node  ← node    denied    04:12:56
+orders-irsa     IRSA (STS)     wid-<RUN_ID>-irsa              allowed   04:12:58
+orders-podid    Pod Identity   wid-<RUN_ID>-podid             allowed   04:12:58
 ```
 
 **確認項目**
@@ -351,22 +351,22 @@ kubectl -n "$NS" logs deploy/orders-legacy --since=10m | jq -r 'select(.s3=="all
 ./demo.sh status "$RUN_ID"      # in another terminal: nodegroup UPDATING → ACTIVE
 ```
 
-**想定出力**（実測、実行 `d1124`、878 秒）。スクリプトはノードグループを新しい起動テンプレートバージョンに更新し、完了するまで 15 秒ごとにドットを表示します。
+**想定出力**（実測、実行 `<RUN_ID>`、878 秒）。スクリプトはノードグループを新しい起動テンプレートバージョンに更新し、完了するまで 15 秒ごとにドットを表示します。
 
 ```text
 ==> block Pod access to IMDS on the demo node group (hop limit 1)
-$ aws eks update-nodegroup-version --cluster-name <CLUSTER> --nodegroup-name wid-d1124 --launch-template id=<LAUNCH_TEMPLATE_ID>\,version=2 --query update.id --output text
+$ aws eks update-nodegroup-version --cluster-name <CLUSTER> --nodegroup-name wid-<RUN_ID> --launch-template id=<LAUNCH_TEMPLATE_ID>\,version=2 --query update.id --output text
 ...
 deployment "orders-legacy" successfully rolled out
 ==> legacy copy now has no credentials at all; IRSA and Pod Identity are unaffected
 ```
 
-置換後の各コピーの最新ログ行（実測、実行 `d1124`）：
+置換後の各コピーの最新ログ行（実測、実行 `<RUN_ID>`）：
 
 ```text
 legacy: {"t":"04:00:27","src":"imds","role":"no-credentials","s3":"no-creds"}
-irsa: {"t":"04:00:26","src":"irsa","role":"wid-d1124-irsa","s3":"allowed"}
-podid: {"t":"04:00:27","src":"pod-identity","role":"wid-d1124-podid","s3":"allowed"}
+irsa: {"t":"04:00:26","src":"irsa","role":"wid-<RUN_ID>-irsa","s3":"allowed"}
+podid: {"t":"04:00:27","src":"pod-identity","role":"wid-<RUN_ID>-podid","s3":"allowed"}
 ```
 
 **確認項目**
@@ -423,7 +423,7 @@ kubectl -n "$NS" annotate sa orders-podid eks.amazonaws.com/role-arn-
 kubectl -n "$NS" get sa orders-podid -o jsonpath='{.metadata.annotations}{"\n"}'   # should be empty
 ```
 
-**確認項目。** 7.3 で `AWS_ROLE_ARN` がなく、Pod Identity の環境変数だけが表示されれば、結果はワークブックの記述と一致します。2026年11月21日の実行 `d1124` での実測値：アノテーションのみの場合は `AWS_ROLE_ARN` と `AWS_WEB_IDENTITY_TOKEN_FILE`。関連付けを追加して 5 秒後には `AWS_CONTAINER_CREDENTIALS_FULL_URI` と `AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE` のみ。両方を削除して 2 秒後には何も表示されません。ドライランでは Pod が作成されないため、実行中の `orders-podid` には影響しません。
+**確認項目。** 7.3 で `AWS_ROLE_ARN` がなく、Pod Identity の環境変数だけが表示されれば、結果はワークブックの記述と一致します。2026年11月21日の実行 `<RUN_ID>` での実測値：アノテーションのみの場合は `AWS_ROLE_ARN` と `AWS_WEB_IDENTITY_TOKEN_FILE`。関連付けを追加して 5 秒後には `AWS_CONTAINER_CREDENTIALS_FULL_URI` と `AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE` のみ。両方を削除して 2 秒後には何も表示されません。ドライランでは Pod が作成されないため、実行中の `orders-podid` には影響しません。
 
 **理由。** 関連付けがある ServiceAccount では、IRSA アノテーションが存在していても EKS Webhook は Pod Identity の環境変数を優先し、IRSA の環境変数は注入しません。一方、後から関連付けを追加した場合、**すでに実行中の** Pod は再作成されるまで IRSA の環境変数を保持します。そのため方法を切り替えるときは、ロールアウトで Pod を再作成し、使用しないアノテーションを削除して、2 つの設定が混在しないようにしてください。
 
@@ -450,7 +450,7 @@ export PAGE_ZONE_ID=<public hosted zone ID for PAGE_DOMAIN>
 
 `PAGE_DOMAIN` に、この実行のディストリビューションを指していないレコードがすでにある場合、スクリプトは DNS を変更せずに停止します。`page-down` の後に `page-up` を実行すると、その間に名前を検索したリゾルバーは「名前が存在しない」という応答を、最大 15 分間キャッシュすることがあります（ホストゾーンの SOA ネガティブ TTL）。再作成の直後、作業ホストの VPC リゾルバーのみが NXDOMAIN を返し、権威 DNS サーバーとパブリックリゾルバーは正しく応答する状態が確認されました。約 10 分後には通常どおり名前解決されました。発表の直前にページを再作成しないでください。
 
-**想定画面**（実測、実行 `d1124`。各ステップでスクリーンショットを確認）：タイトル行のステップ表示はデモの進行に合わせて変わります。開始時には「0 · 시작: 세 벌 모두 노드 역할」と表示され、3 枚のカードはすべて node (IMDS) です。`migrate-irsa` の後は orders-irsa のカードが IRSA に切り替わります。`migrate-podid` の後は orders-podid のカードが Pod Identity に切り替わり、注入された変数名が表示されます。`revoke` の後は orders-legacy のカードのみが赤色になり、`denied` と表示されます。
+**想定画面**（実測、実行 `<RUN_ID>`。各ステップでスクリーンショットを確認）：タイトル行のステップ表示はデモの進行に合わせて変わります。開始時には「0 · 시작: 세 벌 모두 노드 역할」と表示され、3 枚のカードはすべて node (IMDS) です。`migrate-irsa` の後は orders-irsa のカードが IRSA に切り替わります。`migrate-podid` の後は orders-podid のカードが Pod Identity に切り替わり、注入された変数名が表示されます。`revoke` の後は orders-legacy のカードのみが赤色になり、`denied` と表示されます。
 
 **確認項目。** カードの内容がターミナルの `watch` と一致し、画面上部の UTC 時刻が 2 秒ごとに更新されることを確認してください。ダッシュボード Pod から IMDS にアクセスできないことを確認するには、次を実行します。
 

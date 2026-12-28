@@ -1,7 +1,7 @@
 """Budgeted, journaled SageMaker execution using the samples assumed role.
 
 This entry is independent of the blocked historical PyTorch 2.8 experiment.
-All cloud calls require the explicit samples-atomoh profile and identity check.
+All cloud calls require an explicit profile and identity check (QWEN_AWS_* variables).
 The local evidence directory must survive interruptions and is never committed.
 """
 
@@ -20,10 +20,11 @@ import tarfile
 import uuid
 
 
-ACCOUNT = "061525506239"
+ACCOUNT = os.environ.get("QWEN_AWS_ACCOUNT_ID", "")
 REGION = "ap-northeast-2"
-PROFILE = "samples-atomoh"
-ROLE_PREFIX = f"arn:aws:sts::{ACCOUNT}:assumed-role/atomoh/"
+PROFILE = os.environ.get("QWEN_AWS_PROFILE", "")
+ROLE_NAME = os.environ.get("QWEN_AWS_ROLE_NAME", "")
+ROLE_PREFIX = f"arn:aws:sts::{ACCOUNT}:assumed-role/{ROLE_NAME}/"
 IMAGE = (
     "763104351884.dkr.ecr.ap-northeast-2.amazonaws.com/pytorch"
     "@sha256:ecb2d8361928ee5465c615ae970f32c475ca3fcbfe57fdcb2f9415aac227f84a"
@@ -77,14 +78,21 @@ def locked(evidence):
         yield
 
 
+def require_identity_config():
+    if not (ACCOUNT and PROFILE and ROLE_NAME):
+        raise ValueError("set QWEN_AWS_ACCOUNT_ID, QWEN_AWS_PROFILE and QWEN_AWS_ROLE_NAME")
+
+
 def verify_identity(identity):
+    require_identity_config()
     if identity.get("Account") != ACCOUNT or not identity.get("Arn", "").startswith(ROLE_PREFIX):
-        raise ValueError("samples account or assumed atomoh role mismatch")
+        raise ValueError("lab account or assumed role mismatch")
 
 
 def session():
     import boto3
     from botocore.config import Config
+    require_identity_config()
     result = boto3.Session(profile_name=PROFILE, region_name=REGION)
     client_config = Config(
         retries={"total_max_attempts": 3, "mode": "standard"},
@@ -287,6 +295,7 @@ def make_bundle(evidence):
 
 
 def provision(args, cfg):
+    require_identity_config()
     evidence = args.evidence
     inventory_path = evidence / "inventory.json"
     check_runtime(cfg)

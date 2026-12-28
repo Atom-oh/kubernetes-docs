@@ -85,7 +85,7 @@ export KUBECONFIG="$STATE_DIR/kubeconfig-$RUN_ID"   # the dedicated kubeconfig d
 
 `demo.sh` carga este archivo de entorno en cada ejecución, así que `watch`, en el segundo terminal, usa los mismos valores. El archivo se carga después de las variables del shell, por lo que el valor del archivo prevalece sobre el de una variable del shell con el mismo nombre. Cuando ejecutes `kubectl` directamente más abajo, usa el `KUBECONFIG` anterior para asegurarte de que los comandos no puedan acceder al contexto de otro clúster. El archivo aparece la primera vez que ejecutas `up`.
 
-Los comandos y resultados que imprime el script enmascaran el ID de cuenta, el ID del emisor de OIDC, el nombre del clúster y los ID de las plantillas de lanzamiento como `<ACCOUNT_ID>`, `<OIDC_ID>`, `<CLUSTER>` y `<LAUNCH_TEMPLATE_ID>`. Los resultados esperados que aparecen a continuación están enmascarados del mismo modo. Provienen de ensayos realizados en la región de Seúl el 21 de noviembre de 2026; cada bloque indica el ID de ejecución (`d1124` o `t1121`). En tu pantalla aparecerán tu propio `RUN_ID` y tus propias marcas de tiempo.
+Los comandos y resultados que imprime el script enmascaran el ID de cuenta, el ID del emisor de OIDC, el nombre del clúster y los ID de las plantillas de lanzamiento como `<ACCOUNT_ID>`, `<OIDC_ID>`, `<CLUSTER>` y `<LAUNCH_TEMPLATE_ID>`. Los resultados esperados que aparecen a continuación están enmascarados del mismo modo. Provienen de ensayos realizados en la región de Seúl el 21 de noviembre de 2026; cada bloque indica su ejecución (`t1121`, o `<RUN_ID>` cuando el ID está enmascarado). En tu pantalla aparecerán tu propio `RUN_ID` y tus propias marcas de tiempo.
 
 ## Paso 0: Implementar el entorno del laboratorio (`up`)
 
@@ -132,17 +132,17 @@ export RUN_ID=lab01
 ./demo.sh watch "$RUN_ID"     # refreshes every 2 s; Ctrl-C to stop
 ```
 
-**Pantalla esperada** (medida, ejecución `d1124`)
+**Pantalla esperada** (medida, ejecución `<RUN_ID>`)
 
 ```text
-04:11:37 EKS workload identity — <CLUSTER>/wid-d1124  (Ctrl-C to stop)
+04:11:37 EKS workload identity — <CLUSTER>/wid-<RUN_ID>  (Ctrl-C to stop)
 
 COPY            CREDENTIALS    ROLE                           S3        AT
-orders-legacy   node (IMDS)    wid-d1124-node  ← node       allowed   04:11:36
-orders-irsa     node (IMDS)    wid-d1124-node  ← node       allowed   04:11:35
-orders-podid    node (IMDS)    wid-d1124-node  ← node       allowed   04:11:36
+orders-legacy   node (IMDS)    wid-<RUN_ID>-node  ← node    allowed   04:11:36
+orders-irsa     node (IMDS)    wid-<RUN_ID>-node  ← node    allowed   04:11:35
+orders-podid    node (IMDS)    wid-<RUN_ID>-node  ← node    allowed   04:11:36
 
-node role: wid-d1124-node   bucket object: invoices/2026-11.txt
+node role: wid-<RUN_ID>-node   bucket object: invoices/2026-11.txt
 ```
 
 **Qué debes comprobar.** Las tres filas muestran `node (IMDS)`, `wid-<RUN_ID>-node ← node` y `allowed`; la hora de `AT` cambia cada 3 segundos. La pantalla se genera a partir de la línea de registro más reciente del Pod más reciente de cada copia. Puedes leer el JSON sin procesar desde el terminal A:
@@ -173,12 +173,12 @@ Waiting for deployment "orders-irsa" rollout to finish: 1 old replicas are pendi
 deployment "orders-irsa" successfully rolled out
 ```
 
-En el terminal B, la fila `orders-irsa` cambia a `IRSA (STS)`, `wid-<RUN_ID>-irsa` y `allowed`; las otras dos filas no cambian (medido, ejecución `d1124`).
+En el terminal B, la fila `orders-irsa` cambia a `IRSA (STS)`, `wid-<RUN_ID>-irsa` y `allowed`; las otras dos filas no cambian (medido, ejecución `<RUN_ID>`).
 
 ```text
-orders-legacy   node (IMDS)    wid-d1124-node  ← node       allowed   04:11:59
-orders-irsa     IRSA (STS)     wid-d1124-irsa                 allowed   04:12:01
-orders-podid    node (IMDS)    wid-d1124-node  ← node       allowed   04:12:00
+orders-legacy   node (IMDS)    wid-<RUN_ID>-node  ← node    allowed   04:11:59
+orders-irsa     IRSA (STS)     wid-<RUN_ID>-irsa              allowed   04:12:01
+orders-podid    node (IMDS)    wid-<RUN_ID>-node  ← node    allowed   04:12:00
 ```
 
 **Compruébalo tú mismo.** Observa qué ha cambiado en los objetos de Kubernetes.
@@ -229,12 +229,12 @@ Waiting for deployment "orders-podid" rollout to finish: 1 old replicas are pend
 deployment "orders-podid" successfully rolled out
 ```
 
-En el terminal B, la fila `orders-podid` cambia a `Pod Identity`, `wid-<RUN_ID>-podid` y `allowed` (medido, ejecución `d1124`).
+En el terminal B, la fila `orders-podid` cambia a `Pod Identity`, `wid-<RUN_ID>-podid` y `allowed` (medido, ejecución `<RUN_ID>`).
 
 ```text
-orders-legacy   node (IMDS)    wid-d1124-node  ← node       allowed   04:12:27
-orders-irsa     IRSA (STS)     wid-d1124-irsa                 allowed   04:12:29
-orders-podid    Pod Identity   wid-d1124-podid                allowed   04:12:27
+orders-legacy   node (IMDS)    wid-<RUN_ID>-node  ← node    allowed   04:12:27
+orders-irsa     IRSA (STS)     wid-<RUN_ID>-irsa              allowed   04:12:29
+orders-podid    Pod Identity   wid-<RUN_ID>-podid             allowed   04:12:27
 ```
 
 **Compruébalo tú mismo**
@@ -320,12 +320,12 @@ $ aws iam delete-role-policy --role-name wid-t1121-node --policy-name OrdersRead
   orders-podid  allowed via wid-t1121-podid
 ```
 
-Terminal B (medido, ejecución `d1124`; inmediatamente después de `revoke` y 60 s más tarde):
+Terminal B (medido, ejecución `<RUN_ID>`; inmediatamente después de `revoke` y 60 s más tarde):
 
 ```text
-orders-legacy   node (IMDS)    wid-d1124-node  ← node       denied    04:12:56
-orders-irsa     IRSA (STS)     wid-d1124-irsa                 allowed   04:12:58
-orders-podid    Pod Identity   wid-d1124-podid                allowed   04:12:58
+orders-legacy   node (IMDS)    wid-<RUN_ID>-node  ← node    denied    04:12:56
+orders-irsa     IRSA (STS)     wid-<RUN_ID>-irsa              allowed   04:12:58
+orders-podid    Pod Identity   wid-<RUN_ID>-podid             allowed   04:12:58
 ```
 
 **Qué debes comprobar**
@@ -351,22 +351,22 @@ Esto tarda unos 15 minutos (878 s medidos), así que puedes iniciarlo justo desp
 ./demo.sh status "$RUN_ID"      # in another terminal: nodegroup UPDATING → ACTIVE
 ```
 
-**Resultado esperado** (medido, ejecución `d1124`, 878 s). El script actualiza el grupo de nodos a una nueva versión de la plantilla de lanzamiento e imprime un punto cada 15 s hasta que termina.
+**Resultado esperado** (medido, ejecución `<RUN_ID>`, 878 s). El script actualiza el grupo de nodos a una nueva versión de la plantilla de lanzamiento e imprime un punto cada 15 s hasta que termina.
 
 ```text
 ==> block Pod access to IMDS on the demo node group (hop limit 1)
-$ aws eks update-nodegroup-version --cluster-name <CLUSTER> --nodegroup-name wid-d1124 --launch-template id=<LAUNCH_TEMPLATE_ID>\,version=2 --query update.id --output text
+$ aws eks update-nodegroup-version --cluster-name <CLUSTER> --nodegroup-name wid-<RUN_ID> --launch-template id=<LAUNCH_TEMPLATE_ID>\,version=2 --query update.id --output text
 ...
 deployment "orders-legacy" successfully rolled out
 ==> legacy copy now has no credentials at all; IRSA and Pod Identity are unaffected
 ```
 
-La última línea de registro de cada copia tras la sustitución (medida, ejecución `d1124`):
+La última línea de registro de cada copia tras la sustitución (medida, ejecución `<RUN_ID>`):
 
 ```text
 legacy: {"t":"04:00:27","src":"imds","role":"no-credentials","s3":"no-creds"}
-irsa: {"t":"04:00:26","src":"irsa","role":"wid-d1124-irsa","s3":"allowed"}
-podid: {"t":"04:00:27","src":"pod-identity","role":"wid-d1124-podid","s3":"allowed"}
+irsa: {"t":"04:00:26","src":"irsa","role":"wid-<RUN_ID>-irsa","s3":"allowed"}
+podid: {"t":"04:00:27","src":"pod-identity","role":"wid-<RUN_ID>-podid","s3":"allowed"}
 ```
 
 **Qué debes comprobar**
@@ -423,7 +423,7 @@ kubectl -n "$NS" annotate sa orders-podid eks.amazonaws.com/role-arn-
 kubectl -n "$NS" get sa orders-podid -o jsonpath='{.metadata.annotations}{"\n"}'   # should be empty
 ```
 
-**Qué debes comprobar.** Si 7.3 muestra solo las variables de Pod Identity y no muestra `AWS_ROLE_ARN`, el resultado coincide con el cuaderno de trabajo. Medición de la ejecución `d1124` del 21 de noviembre de 2026: solo con la anotación, `AWS_ROLE_ARN` y `AWS_WEB_IDENTITY_TOKEN_FILE`; 5 segundos después de añadir la asociación, solo `AWS_CONTAINER_CREDENTIALS_FULL_URI` y `AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE`; 2 segundos después de eliminar ambas, no aparece nada. Una simulación no crea ningún Pod, así que no afecta al `orders-podid` en ejecución.
+**Qué debes comprobar.** Si 7.3 muestra solo las variables de Pod Identity y no muestra `AWS_ROLE_ARN`, el resultado coincide con el cuaderno de trabajo. Medición de la ejecución `<RUN_ID>` del 21 de noviembre de 2026: solo con la anotación, `AWS_ROLE_ARN` y `AWS_WEB_IDENTITY_TOKEN_FILE`; 5 segundos después de añadir la asociación, solo `AWS_CONTAINER_CREDENTIALS_FULL_URI` y `AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE`; 2 segundos después de eliminar ambas, no aparece nada. Una simulación no crea ningún Pod, así que no afecta al `orders-podid` en ejecución.
 
 **Por qué.** Para una ServiceAccount que tiene una asociación, el webhook de EKS da preferencia a las variables de Pod Identity incluso cuando hay una anotación de IRSA, y no inyecta variables de IRSA. Por el contrario, si añades una asociación más adelante, los Pods **que ya están en ejecución** conservan las variables de IRSA hasta que se vuelvan a crear. Por eso, al cambiar de método, vuelve a crear los Pods con un rollout y elimina la anotación que ya no se usa para que las dos configuraciones no se mezclen.
 
@@ -450,7 +450,7 @@ export PAGE_ZONE_ID=<public hosted zone ID for PAGE_DOMAIN>
 
 Si `PAGE_DOMAIN` ya tiene registros que no apuntan a la distribución de esta ejecución, el script se detiene sin tocar DNS. Después de ejecutar `page-down` y luego `page-up`, los resolutores que hayan buscado el nombre mientras tanto pueden almacenar en caché durante un máximo de 15 minutos la respuesta «no existe ese nombre» (el TTL negativo SOA de la zona alojada). Justo después de recrearla, observamos que solo el resolutor VPC del host de trabajo devolvía NXDOMAIN (los servidores autoritativos y un resolutor público respondían correctamente); unos 10 minutos más tarde, el nombre se resolvía con normalidad. No recrees la página justo antes de una charla.
 
-**Pantalla esperada** (medida, ejecución `d1124`, verificada con una captura de pantalla en cada paso): el paso de la línea del título sigue el estado de la demostración. Al principio dice «0 · Inicio: las tres copias usan el rol del nodo» y muestra tres tarjetas con node (IMDS); después de `migrate-irsa`, la tarjeta de orders-irsa cambia a IRSA; después de `migrate-podid`, la tarjeta de orders-podid cambia a Pod Identity y muestra los nombres de las variables inyectadas; después de `revoke`, solo la tarjeta de orders-legacy se pone roja y muestra `denied`.
+**Pantalla esperada** (medida, ejecución `<RUN_ID>`, verificada con una captura de pantalla en cada paso): el paso de la línea del título sigue el estado de la demostración. Al principio dice «0 · Inicio: las tres copias usan el rol del nodo» y muestra tres tarjetas con node (IMDS); después de `migrate-irsa`, la tarjeta de orders-irsa cambia a IRSA; después de `migrate-podid`, la tarjeta de orders-podid cambia a Pod Identity y muestra los nombres de las variables inyectadas; después de `revoke`, solo la tarjeta de orders-legacy se pone roja y muestra `denied`.
 
 **Qué debes comprobar.** Las tarjetas deberían coincidir con el `watch` del terminal, y la hora UTC de la parte superior debería cambiar cada 2 segundos. Para confirmar que IMDS está bloqueado desde el Pod del panel:
 

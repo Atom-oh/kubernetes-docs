@@ -145,15 +145,16 @@ cd examples/security/eks-workload-identity
 export AWS_REGION=ap-northeast-2
 export CLUSTER=<cluster name> VPC_NAME=<Name tag of the cluster VPC> \
   SUBNET_NAMES=<private subnet Name tag 1>,<private subnet Name tag 2>
-./demo.sh up d1124            # before the talk: node group, roles, bucket, three copies
-./demo.sh watch d1124         # second terminal: live table
-./demo.sh migrate-irsa d1124  # ServiceAccount annotation + rollout
-./demo.sh migrate-podid d1124 # association + injection check + rollout
-./demo.sh diff d1124          # compare injected variables, tokens, trust policies
-./demo.sh revoke d1124        # remove the S3 permission from the node role
-./demo.sh harden d1124        # (optional, ~15 min) roll the nodes to hop limit 1
-./demo.sh restore d1124       # back to the start (rehearse again)
-./demo.sh down d1124          # clean up
+export RUN_ID=lab01  # 4-12 lowercase letters or digits
+./demo.sh up "$RUN_ID"              # before the talk: node group, roles, bucket, three copies
+./demo.sh watch "$RUN_ID"           # second terminal: live table (export RUN_ID)
+./demo.sh migrate-irsa "$RUN_ID"    # ServiceAccount annotation + rollout
+./demo.sh migrate-podid "$RUN_ID"   # association + injection check + rollout
+./demo.sh diff "$RUN_ID"            # compare injected variables, tokens, trust policies
+./demo.sh revoke "$RUN_ID"          # remove the S3 permission from the node role
+./demo.sh harden "$RUN_ID"          # (optional, ~15 min) roll the nodes to hop limit 1
+./demo.sh restore "$RUN_ID"         # back to the start (rehearse again)
+./demo.sh down "$RUN_ID"            # clean up
 ```
 
 `page-up` を使うと、読み取り専用のライブページを視聴者と共有できます。経路は CloudFront → VPC オリジン → 内部 ALB → ダッシュボード Pod で、ALB のセキュリティグループは CloudFront VPC オリジンからのアクセスのみを許可します。ダッシュボード Pod には IAM ロールを設定せず、この namespace 内の Pod とログを読み取る Role のみを設定します。また、デモノードのホップ制限は2なので、NetworkPolicy により IMDS と Pod Identity Agent へのアクセスを遮断します。この分離には VPC CNI のネットワークポリシー適用（`enableNetworkPolicy`）が必要で、`page-up` は最初にそれを確認します。
@@ -178,7 +179,7 @@ export CLUSTER=<cluster name> VPC_NAME=<Name tag of the cluster VPC> \
 | --- | --- | --- |
 | 注入される変数 | `AWS_ROLE_ARN`、`AWS_WEB_IDENTITY_TOKEN_FILE`、`AWS_STS_REGIONAL_ENDPOINTS` | `AWS_CONTAINER_CREDENTIALS_FULL_URI`、`AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE`、`AWS_STS_REGIONAL_ENDPOINTS` |
 | トークンの `aud` | `sts.amazonaws.com` | `pods.eks.amazonaws.com` |
-| トークンの `sub` | `system:serviceaccount:wid-d1124:orders-irsa` | `system:serviceaccount:wid-d1124:orders-podid` |
+| トークンの `sub` | `system:serviceaccount:wid-<RUN_ID>:orders-irsa` | `system:serviceaccount:wid-<RUN_ID>:orders-podid` |
 | トークンの有効期間 | 86,400秒（24時間） | 約22～24時間（webhook がゆらぎを追加。測定値は79,636秒と86,171秒） |
 | ロールの信頼プリンシパル | `Federated`：クラスターの OIDC プロバイダー、`aud` と `sub` の条件 | `Service`：`pods.eks.amazonaws.com`、3つのリクエストタグ条件 |
 

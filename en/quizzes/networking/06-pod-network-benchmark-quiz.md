@@ -94,7 +94,7 @@ The exact payload was 223,376,179,200 bytes. The historical model divides by 10â
 **Answer: B) In the recorded lookup, 10 queries and 8 NXDOMAIN: four failed search candidates each used A+AAAA, then the absolute name succeeded**
 
 **Explanation:**
-This Pod had the recorded four-entry search list and glibc AF_UNSPEC behavior. Its first four candidates failed, producing eight NXDOMAINs, before A records 10.0.3.84 / 10.0.2.129 were returned for the absolute name. The 4.37 ms timeline ends at that A answer, not the whole first-process call; AAAA completion is not timed in the table. The reported warm medians were 3.78 ms versus 0.80 ms with a trailing dot. `cache 30` is a TTL maximum, not proof of no upstream queries. Under the same response pattern, 1,000 resolutions/s would mean 10,000 queries/s and 8,000 NXDOMAINs; that does not mean 80 % of CoreDNS CPU. Other names can succeed earlier, as `kubernetes.default` did with four queries.
+This Pod had the recorded four-entry search list and glibc AF_UNSPEC behavior. Its first four candidates failed, producing eight NXDOMAINs, before A records 10.0.x.x / 10.0.x.x were returned for the absolute name. The 4.37 ms timeline ends at that A answer, not the whole first-process call; AAAA completion is not timed in the table. The reported warm medians were 3.78 ms versus 0.80 ms with a trailing dot. `cache 30` is a TTL maximum, not proof of no upstream queries. Under the same response pattern, 1,000 resolutions/s would mean 10,000 queries/s and 8,000 NXDOMAINs; that does not mean 80 % of CoreDNS CPU. Other names can succeed earlier, as `kubernetes.default` did with four queries.
 
 </details>
 

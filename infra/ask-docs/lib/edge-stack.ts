@@ -12,6 +12,7 @@ import * as wafv2 from 'aws-cdk-lib/aws-wafv2'
 import { Construct } from 'constructs'
 
 export interface EdgeStackProps extends cdk.StackProps {
+  originDomainName: string
   albArn: string
   albSgId: string
   albDnsName: string
@@ -148,8 +149,8 @@ function handler(event) {
       vpcOriginName: 'ask-docs-demo-vpc-alb',
     })
     const apiOrigin = origins.VpcOrigin.withVpcOrigin(vpcOrigin, {
-      // The ALB certificate is for ask-origin-demo.aws.atomai.click, so CloudFront connects with that name.
-      domainName: 'ask-origin-demo.aws.atomai.click',
+      // The ALB certificate is for this name, so CloudFront connects with it.
+      domainName: props.originDomainName,
     })
 
     // Forward only what the API reads: the viewer's other headers and cookies never reach the origin.

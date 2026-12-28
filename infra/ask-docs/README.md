@@ -28,6 +28,7 @@ edited to store these values.
 | Context | Used for |
 | --- | --- |
 | `account` | Account for all stacks |
+| `originDomainName` | Origin certificate and alias record name, inside the `appZoneId` zone; not committed |
 | `demoVpcId`, `demoVpcCidr` | Existing demo VPC and its IPv4 CIDR |
 | `demoIsolatedSubnetA`, `demoIsolatedSubnetB` | Existing isolated subnets, respectively in `ap-northeast-2a` and `ap-northeast-2b` (the ALB runs here) |
 | `demoIsolatedRouteTableA`, `demoIsolatedRouteTableB` | Route tables associated with those subnets, in the same order |
@@ -93,6 +94,7 @@ npm ci
 npm run build
 npm run synth -- --no-lookups --quiet --output /tmp/ask-docs-base-synth \
   -c account=111111111111 \
+  -c originDomainName=origin.example.com \
   -c demoVpcId=vpc-0123456789abcdef0 \
   -c demoVpcCidr=10.123.0.0/16 \
   -c demoIsolatedSubnetA=subnet-01111111111111111 \
@@ -107,8 +109,8 @@ PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s test -p 'test_*.py' -v
 The Python tests mock AWS clients and use a localhost HTTP server; they do not
 invoke Bedrock or modify AWS resources. `--no-lookups` prevents CDK resource
 lookups. These checks do not establish deployed connectivity or streaming.
-Running synth without the eight context values fails with a required-context
-error. These offline commands also override the account with a synthetic
+Running synth without `originDomainName` or the eight `demo*` values fails with a
+missing-context error. These offline commands also override the account with a synthetic
 account number; no fixture account or network is queried.
 Do not commit `node_modules`, `cdk.out`, generated index archives or personal
 `.codex/config.toml` settings.
@@ -116,7 +118,7 @@ Do not commit `node_modules`, `cdk.out`, generated index archives or personal
 ## Private context for a deployment review
 
 Create a JSON file outside every Git worktree, readable only by its owner
-(mode `0600`). Its keys are the eight required `demo*` keys from the table above;
+(mode `0600`). Its keys are the eight required `demo*` keys from the table above plus `originDomainName`;
 values come from verified read-only inventory, not the offline fixtures.
 This file and any synthesized templates containing its values are local
 deployment inputs: do not add them to Git, PR text, shared logs or public
@@ -139,7 +141,7 @@ keys = (
     "demoVpcId", "demoVpcCidr",
     "demoIsolatedSubnetA", "demoIsolatedSubnetB",
     "demoIsolatedRouteTableA", "demoIsolatedRouteTableB",
-    "demoClusterName", "demoClusterSg",
+    "demoClusterName", "demoClusterSg", "originDomainName",
 )
 values = json.loads(Path(sys.argv[1]).read_text())
 args = [
@@ -217,6 +219,7 @@ inputs and four synthetic ALB inputs. This command also performs synth only:
 ```sh
 npx cdk synth AskDocsEdge --no-lookups --quiet --output /tmp/ask-docs-edge-synth \
   -c account=111111111111 \
+  -c originDomainName=origin.example.com \
   -c demoVpcId=vpc-0123456789abcdef0 \
   -c demoVpcCidr=10.123.0.0/16 \
   -c demoIsolatedSubnetA=subnet-01111111111111111 \
@@ -236,7 +239,9 @@ For a real edge review, the private-context wrapper must instead select
 `albSecurityGroupId`, `albDnsName` and `vpcId` from the verified new app.
 Do not use synthetic values for cutover.
 
-The origin certificate and DNS name are `ask-origin-demo.aws.atomai.click`.
+The origin certificate and DNS name come from the required `originDomainName`
+context value (for example `origin.example.com`); it is not committed, and synth
+fails without it. Pass the name already on the live certificate for real runs.
 `DemoVpcOrigin` is its own CloudFront VPC-origin resource: a VPC origin cannot be
 updated while a distribution uses it, so moving to another ALB means a new
 resource, the distribution switching its reference, and the old origin being

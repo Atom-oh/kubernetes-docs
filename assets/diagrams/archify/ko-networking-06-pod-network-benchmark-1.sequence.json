@@ -185,7 +185,7 @@
       "from": "vpc",
       "to": "coredns",
       "y": 635,
-      "label": "A 10.0.3.84 · A 10.0.2.129 — STS 인터페이스 엔드포인트, AZ별 ENI 1개",
+      "label": "A 10.0.x.x · A 10.0.x.x — STS 인터페이스 엔드포인트, AZ별 ENI 1개",
       "variant": "return"
     },
     {
@@ -193,7 +193,7 @@
       "from": "coredns",
       "to": "app",
       "y": 671,
-      "label": "4.37 ms · A 10.0.3.84, A 10.0.2.129 · AAAA no data — 유효한 답은 마지막 0.38 ms에",
+      "label": "4.37 ms · A 10.0.x.x, A 10.0.x.x · AAAA no data — 유효한 답은 마지막 0.38 ms에",
       "variant": "return"
     },
     {
@@ -217,7 +217,7 @@
       "from": "vpc",
       "to": "coredns",
       "y": 817,
-      "label": "A 10.0.3.84 · A 10.0.2.129",
+      "label": "A 10.0.x.x · A 10.0.x.x",
       "variant": "return"
     },
     {

@@ -17,7 +17,7 @@ The script runs on an **existing** EKS cluster. It adds one tainted managed node
 cd examples/security/eks-workload-identity
 export AWS_REGION=ap-northeast-2
 export CLUSTER=<cluster> VPC_NAME=<vpc-name-tag> SUBNET_NAMES=<private-subnet-tag-1>,<private-subnet-tag-2>
-RUN_ID=d1124
+RUN_ID=lab01
 
 ./demo.sh up      "$RUN_ID"   # before the talk, ~5 min
 ./demo.sh watch   "$RUN_ID"   # terminal 2: live table, refreshes every 2 s
@@ -78,7 +78,7 @@ The final watch screen after `revoke`:
 
 ```text
 COPY            CREDENTIALS    ROLE                           S3        AT
-orders-legacy   node (IMDS)    wid-d1124-node  ← node       denied    04:12:56
-orders-irsa     IRSA (STS)     wid-d1124-irsa                 allowed   04:12:58
-orders-podid    Pod Identity   wid-d1124-podid                allowed   04:12:58
+orders-legacy   node (IMDS)    wid-<RUN_ID>-node  ← node    denied    04:12:56
+orders-irsa     IRSA (STS)     wid-<RUN_ID>-irsa              allowed   04:12:58
+orders-podid    Pod Identity   wid-<RUN_ID>-podid             allowed   04:12:58
 ```

@@ -145,15 +145,16 @@ cd examples/security/eks-workload-identity
 export AWS_REGION=ap-northeast-2
 export CLUSTER=<cluster name> VPC_NAME=<Name tag of the cluster VPC> \
   SUBNET_NAMES=<private subnet Name tag 1>,<private subnet Name tag 2>
-./demo.sh up d1124            # before the talk: node group, roles, bucket, three copies
-./demo.sh watch d1124         # second terminal: live table
-./demo.sh migrate-irsa d1124  # ServiceAccount annotation + rollout
-./demo.sh migrate-podid d1124 # association + injection check + rollout
-./demo.sh diff d1124          # compare injected variables, tokens, trust policies
-./demo.sh revoke d1124        # remove the S3 permission from the node role
-./demo.sh harden d1124        # (optional, ~15 min) roll the nodes to hop limit 1
-./demo.sh restore d1124       # back to the start (rehearse again)
-./demo.sh down d1124          # clean up
+export RUN_ID=lab01  # 4-12 lowercase letters or digits
+./demo.sh up "$RUN_ID"              # before the talk: node group, roles, bucket, three copies
+./demo.sh watch "$RUN_ID"           # second terminal: live table (export RUN_ID)
+./demo.sh migrate-irsa "$RUN_ID"    # ServiceAccount annotation + rollout
+./demo.sh migrate-podid "$RUN_ID"   # association + injection check + rollout
+./demo.sh diff "$RUN_ID"            # compare injected variables, tokens, trust policies
+./demo.sh revoke "$RUN_ID"          # remove the S3 permission from the node role
+./demo.sh harden "$RUN_ID"          # (optional, ~15 min) roll the nodes to hop limit 1
+./demo.sh restore "$RUN_ID"         # back to the start (rehearse again)
+./demo.sh down "$RUN_ID"            # clean up
 ```
 
 Con `page-up` puedes compartir con el público una página en vivo de solo lectura. La ruta es CloudFront → origen de VPC → ALB interno → Pod del panel; el grupo de seguridad del ALB solo permite el origen de VPC de CloudFront. El Pod del panel no tiene ningún rol IAM, solo un Role que puede leer Pod y registros en este espacio de nombres. Como el nodo de demostración usa un límite de saltos de 2, una NetworkPolicy impide que el Pod llegue a IMDS o al Pod Identity Agent. Este aislamiento requiere que VPC CNI aplique políticas de red (`enableNetworkPolicy`), y `page-up` lo comprueba primero.
@@ -178,7 +179,7 @@ Hicimos dos ensayos el 21 de noviembre de 2026 en un clúster EKS 1.36 de `ap-no
 | --- | --- | --- |
 | Variables inyectadas | `AWS_ROLE_ARN`, `AWS_WEB_IDENTITY_TOKEN_FILE`, `AWS_STS_REGIONAL_ENDPOINTS` | `AWS_CONTAINER_CREDENTIALS_FULL_URI`, `AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE`, `AWS_STS_REGIONAL_ENDPOINTS` |
 | Token `aud` | `sts.amazonaws.com` | `pods.eks.amazonaws.com` |
-| Token `sub` | `system:serviceaccount:wid-d1124:orders-irsa` | `system:serviceaccount:wid-d1124:orders-podid` |
+| Token `sub` | `system:serviceaccount:wid-<RUN_ID>:orders-irsa` | `system:serviceaccount:wid-<RUN_ID>:orders-podid` |
 | Vigencia del token | 86,400 s (24 h) | unas 22–24 h (el webhook añade variación aleatoria; se midieron 79,636 s y 86,171 s) |
 | Principal de confianza del rol | `Federated`: proveedor OIDC del clúster, condiciones `aud` y `sub` | `Service`: `pods.eks.amazonaws.com`, tres condiciones de etiquetas de solicitud |
 

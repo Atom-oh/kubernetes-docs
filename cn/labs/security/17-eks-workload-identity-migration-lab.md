@@ -85,7 +85,7 @@ export KUBECONFIG="$STATE_DIR/kubeconfig-$RUN_ID"   # the dedicated kubeconfig d
 
 `demo.sh` 每次运行时都会加载此环境文件，因此第二个终端中的 `watch` 使用相同的值。该文件会在 shell 变量之后加载，因此如果文件中的值与同名 shell 变量冲突，则以文件中的值为准。接下来直接运行 `kubectl` 时，请使用上面的 `KUBECONFIG`，确保这些命令不会访问其他集群上下文。此文件会在首次运行 `up` 时创建。
 
-脚本打印的命令和结果会将账户 ID、OIDC 颁发者 ID、集群名称和启动模板 ID 分别遮蔽为 `<ACCOUNT_ID>`、`<OIDC_ID>`、`<CLUSTER>` 和 `<LAUNCH_TEMPLATE_ID>`。下面的预期输出也以相同方式遮蔽。这些输出来自 2026 年 11 月 21 日在首尔区域进行的演练，每个区块都会注明运行 ID（`d1124` 或 `t1121`）。屏幕上会显示你自己的 `RUN_ID` 和时间戳。
+脚本打印的命令和结果会将账户 ID、OIDC 颁发者 ID、集群名称和启动模板 ID 分别遮蔽为 `<ACCOUNT_ID>`、`<OIDC_ID>`、`<CLUSTER>` 和 `<LAUNCH_TEMPLATE_ID>`。下面的预期输出也以相同方式遮蔽。这些输出来自 2026 年 11 月 21 日在首尔区域进行的演练，每个区块都会注明对应的运行（`t1121`，或运行 ID 已遮蔽的 `<RUN_ID>`）。屏幕上会显示你自己的 `RUN_ID` 和时间戳。
 
 ## 步骤 0：部署实验环境（`up`）
 
@@ -132,17 +132,17 @@ export RUN_ID=lab01
 ./demo.sh watch "$RUN_ID"     # refreshes every 2 s; Ctrl-C to stop
 ```
 
-**预期画面**（实测，运行 `d1124`）
+**预期画面**（实测，运行 `<RUN_ID>`）
 
 ```text
-04:11:37 EKS workload identity — <CLUSTER>/wid-d1124  (Ctrl-C to stop)
+04:11:37 EKS workload identity — <CLUSTER>/wid-<RUN_ID>  (Ctrl-C to stop)
 
 COPY            CREDENTIALS    ROLE                           S3        AT
-orders-legacy   node (IMDS)    wid-d1124-node  ← node       allowed   04:11:36
-orders-irsa     node (IMDS)    wid-d1124-node  ← node       allowed   04:11:35
-orders-podid    node (IMDS)    wid-d1124-node  ← node       allowed   04:11:36
+orders-legacy   node (IMDS)    wid-<RUN_ID>-node  ← node    allowed   04:11:36
+orders-irsa     node (IMDS)    wid-<RUN_ID>-node  ← node    allowed   04:11:35
+orders-podid    node (IMDS)    wid-<RUN_ID>-node  ← node    allowed   04:11:36
 
-node role: wid-d1124-node   bucket object: invoices/2026-11.txt
+node role: wid-<RUN_ID>-node   bucket object: invoices/2026-11.txt
 ```
 
 **检查内容。** 三行都显示 `node (IMDS)`、`wid-<RUN_ID>-node ← node` 和 `allowed`，并且 `AT` 时间每 3 秒更新一次。此画面取自每个副本的最新 Pod 中最新的一行日志。你可以在终端 A 中查看原始 JSON：
@@ -173,12 +173,12 @@ Waiting for deployment "orders-irsa" rollout to finish: 1 old replicas are pendi
 deployment "orders-irsa" successfully rolled out
 ```
 
-在终端 B 中，`orders-irsa` 行会变为 `IRSA (STS)`、`wid-<RUN_ID>-irsa`、`allowed`；另外两行保持不变（实测，运行 `d1124`）。
+在终端 B 中，`orders-irsa` 行会变为 `IRSA (STS)`、`wid-<RUN_ID>-irsa`、`allowed`；另外两行保持不变（实测，运行 `<RUN_ID>`）。
 
 ```text
-orders-legacy   node (IMDS)    wid-d1124-node  ← node       allowed   04:11:59
-orders-irsa     IRSA (STS)     wid-d1124-irsa                 allowed   04:12:01
-orders-podid    node (IMDS)    wid-d1124-node  ← node       allowed   04:12:00
+orders-legacy   node (IMDS)    wid-<RUN_ID>-node  ← node    allowed   04:11:59
+orders-irsa     IRSA (STS)     wid-<RUN_ID>-irsa              allowed   04:12:01
+orders-podid    node (IMDS)    wid-<RUN_ID>-node  ← node    allowed   04:12:00
 ```
 
 **亲自检查。** 查看 Kubernetes 对象发生了哪些变化。
@@ -229,12 +229,12 @@ Waiting for deployment "orders-podid" rollout to finish: 1 old replicas are pend
 deployment "orders-podid" successfully rolled out
 ```
 
-在终端 B 中，`orders-podid` 行会变为 `Pod Identity`、`wid-<RUN_ID>-podid`、`allowed`（实测，运行 `d1124`）。
+在终端 B 中，`orders-podid` 行会变为 `Pod Identity`、`wid-<RUN_ID>-podid`、`allowed`（实测，运行 `<RUN_ID>`）。
 
 ```text
-orders-legacy   node (IMDS)    wid-d1124-node  ← node       allowed   04:12:27
-orders-irsa     IRSA (STS)     wid-d1124-irsa                 allowed   04:12:29
-orders-podid    Pod Identity   wid-d1124-podid                allowed   04:12:27
+orders-legacy   node (IMDS)    wid-<RUN_ID>-node  ← node    allowed   04:12:27
+orders-irsa     IRSA (STS)     wid-<RUN_ID>-irsa              allowed   04:12:29
+orders-podid    Pod Identity   wid-<RUN_ID>-podid             allowed   04:12:27
 ```
 
 **亲自检查**
@@ -320,12 +320,12 @@ $ aws iam delete-role-policy --role-name wid-t1121-node --policy-name OrdersRead
   orders-podid  allowed via wid-t1121-podid
 ```
 
-终端 B（实测，运行 `d1124`；在 `revoke` 执行后立即和 60 秒后结果相同）：
+终端 B（实测，运行 `<RUN_ID>`；在 `revoke` 执行后立即和 60 秒后结果相同）：
 
 ```text
-orders-legacy   node (IMDS)    wid-d1124-node  ← node       denied    04:12:56
-orders-irsa     IRSA (STS)     wid-d1124-irsa                 allowed   04:12:58
-orders-podid    Pod Identity   wid-d1124-podid                allowed   04:12:58
+orders-legacy   node (IMDS)    wid-<RUN_ID>-node  ← node    denied    04:12:56
+orders-irsa     IRSA (STS)     wid-<RUN_ID>-irsa              allowed   04:12:58
+orders-podid    Pod Identity   wid-<RUN_ID>-podid             allowed   04:12:58
 ```
 
 **检查内容**
@@ -351,22 +351,22 @@ kubectl -n "$NS" logs deploy/orders-legacy --since=10m | jq -r 'select(.s3=="all
 ./demo.sh status "$RUN_ID"      # in another terminal: nodegroup UPDATING → ACTIVE
 ```
 
-**预期输出**（实测，运行 `d1124`，878 秒）。脚本会将节点组更新为新的启动模板版本，并每隔 15 秒打印一个点，直到完成。
+**预期输出**（实测，运行 `<RUN_ID>`，878 秒）。脚本会将节点组更新为新的启动模板版本，并每隔 15 秒打印一个点，直到完成。
 
 ```text
 ==> block Pod access to IMDS on the demo node group (hop limit 1)
-$ aws eks update-nodegroup-version --cluster-name <CLUSTER> --nodegroup-name wid-d1124 --launch-template id=<LAUNCH_TEMPLATE_ID>\,version=2 --query update.id --output text
+$ aws eks update-nodegroup-version --cluster-name <CLUSTER> --nodegroup-name wid-<RUN_ID> --launch-template id=<LAUNCH_TEMPLATE_ID>\,version=2 --query update.id --output text
 ...
 deployment "orders-legacy" successfully rolled out
 ==> legacy copy now has no credentials at all; IRSA and Pod Identity are unaffected
 ```
 
-节点替换后的每个副本的最后一行日志（实测，运行 `d1124`）：
+节点替换后的每个副本的最后一行日志（实测，运行 `<RUN_ID>`）：
 
 ```text
 legacy: {"t":"04:00:27","src":"imds","role":"no-credentials","s3":"no-creds"}
-irsa: {"t":"04:00:26","src":"irsa","role":"wid-d1124-irsa","s3":"allowed"}
-podid: {"t":"04:00:27","src":"pod-identity","role":"wid-d1124-podid","s3":"allowed"}
+irsa: {"t":"04:00:26","src":"irsa","role":"wid-<RUN_ID>-irsa","s3":"allowed"}
+podid: {"t":"04:00:27","src":"pod-identity","role":"wid-<RUN_ID>-podid","s3":"allowed"}
 ```
 
 **检查内容**
@@ -423,7 +423,7 @@ kubectl -n "$NS" annotate sa orders-podid eks.amazonaws.com/role-arn-
 kubectl -n "$NS" get sa orders-podid -o jsonpath='{.metadata.annotations}{"\n"}'   # should be empty
 ```
 
-**检查内容。** 如果 7.3 只显示 Pod Identity 变量而没有 `AWS_ROLE_ARN`，则结果与工作手册一致。2026 年 11 月 21 日在运行 `d1124` 时实测：只有注解时，变量为 `AWS_ROLE_ARN` 和 `AWS_WEB_IDENTITY_TOKEN_FILE`；添加关联 5 秒后，只剩 `AWS_CONTAINER_CREDENTIALS_FULL_URI` 和 `AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE`；移除二者 2 秒后，不再有任何变量。试运行不会创建 Pod，因此不会影响正在运行的 `orders-podid`。
+**检查内容。** 如果 7.3 只显示 Pod Identity 变量而没有 `AWS_ROLE_ARN`，则结果与工作手册一致。2026 年 11 月 21 日在运行 `<RUN_ID>` 时实测：只有注解时，变量为 `AWS_ROLE_ARN` 和 `AWS_WEB_IDENTITY_TOKEN_FILE`；添加关联 5 秒后，只剩 `AWS_CONTAINER_CREDENTIALS_FULL_URI` 和 `AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE`；移除二者 2 秒后，不再有任何变量。试运行不会创建 Pod，因此不会影响正在运行的 `orders-podid`。
 
 **原因。** 如果 ServiceAccount 具有一个关联，即使存在 IRSA 注解，EKS Webhook 也会优先使用 Pod Identity 变量，不会注入 IRSA 变量。反过来，如果之后才添加关联，**已经在运行的** Pod 会继续保留 IRSA 变量，直到它们被重新创建。因此，切换方法时，应通过滚动更新重新创建 Pod，并移除未使用的注解，避免两种配置混用。
 
@@ -450,7 +450,7 @@ export PAGE_ZONE_ID=<public hosted zone ID for PAGE_DOMAIN>
 
 如果 `PAGE_DOMAIN` 已有记录且未指向本次运行的分配，脚本会停止，不会触碰 DNS。运行 `page-down` 后再运行 `page-up` 时，在此期间查询过该域名的解析器可能会缓存“域名不存在”的响应，最长达 15 分钟（托管区的 SOA 负缓存 TTL）。重新创建后，我们观察到只有工作主机的 VPC 解析器返回 NXDOMAIN（权威服务器和公共解析器均返回正确结果）；约 10 分钟后解析恢复正常。不要在演讲开始前立即重新创建页面。
 
-**预期画面**（实测，运行 `d1124`，每个步骤均通过截图检查）：标题行中的步骤会随演示进度变化。开始时显示“0 · 시작: 세 벌 모두 노드 역할”，并有三张标注为 node (IMDS) 的卡片；运行 `migrate-irsa` 后，orders-irsa 卡片切换到 IRSA；运行 `migrate-podid` 后，orders-podid 卡片切换到 Pod Identity 并列出注入的变量名称；运行 `revoke` 后，只有 orders-legacy 卡片变为红色并显示 `denied`。
+**预期画面**（实测，运行 `<RUN_ID>`，每个步骤均通过截图检查）：标题行中的步骤会随演示进度变化。开始时显示“0 · 시작: 세 벌 모두 노드 역할”，并有三张标注为 node (IMDS) 的卡片；运行 `migrate-irsa` 后，orders-irsa 卡片切换到 IRSA；运行 `migrate-podid` 后，orders-podid 卡片切换到 Pod Identity 并列出注入的变量名称；运行 `revoke` 后，只有 orders-legacy 卡片变为红色并显示 `denied`。
 
 **检查内容。** 卡片内容应与终端 `watch` 相符，顶部的 UTC 时间每 2 秒更新一次。要确认仪表板 Pod 无法访问 IMDS，请运行：
 
