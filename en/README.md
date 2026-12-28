@@ -216,6 +216,7 @@ This training content provides quizzes for each topic along with the learning ma
 ### Storage
 1. [Storage Overview](./storage/README.md)
 2. [EBS gp2 vs gp3 Measured Benchmark](./storage/01-ebs-gp2-gp3-benchmark.md) | [Quiz](./quizzes/storage/01-ebs-gp2-gp3-benchmark-quiz.md)
+3. [Amazon S3 Files Mounts: Sync, Read Path, Concurrency and Cost](./storage/02-s3-files-mount.md) | [Quiz](./quizzes/storage/02-s3-files-mount-quiz.md)
 
 ### Database
 1. [Databases on Kubernetes Overview](./database/README.md)

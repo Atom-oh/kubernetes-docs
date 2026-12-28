@@ -253,6 +253,7 @@
 
 * [Storage Overview](storage/README.md)
 * [EBS gp2 vs gp3 Measured Benchmark](storage/01-ebs-gp2-gp3-benchmark.md)
+* [Amazon S3 Files Mounts: Sync, Read Path, Concurrency and Cost](storage/02-s3-files-mount.md)
 
 ## Database
 
@@ -745,6 +746,7 @@
     * [Kernel Datapath Quiz](quizzes/service-mesh/vpc-lattice/07-kernel-datapath-quiz.md)
 * Storage
   * [EBS gp2 vs gp3 Measured Benchmark Quiz](quizzes/storage/01-ebs-gp2-gp3-benchmark-quiz.md)
+  * [Amazon S3 Files Mounts: Sync, Read Path, Concurrency and Cost Quiz](quizzes/storage/02-s3-files-mount-quiz.md)
 * Database
   * [ClickHouse on EKS Measured Benchmark Quiz](quizzes/database/01-clickhouse-on-eks-quiz.md)
 * Security & Policy

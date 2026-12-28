@@ -352,6 +352,7 @@ For exercises, check the guide’s versions, prerequisites and validation scope 
 ### Storage
 
 - [EBS gp2 vs gp3 Measured Benchmark Quiz](./storage/01-ebs-gp2-gp3-benchmark-quiz.md)
+- [Amazon S3 Files Mounts: Sync, Read Path, Concurrency and Cost Quiz](./storage/02-s3-files-mount-quiz.md)
 
 ### Blockchain
 

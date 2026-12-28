@@ -352,6 +352,7 @@
 ### 스토리지
 
 - [EBS gp2 vs gp3 실측 벤치마크 퀴즈](./storage/01-ebs-gp2-gp3-benchmark-quiz.md)
+- [Amazon S3 Files 마운트의 동기화, 읽기 경로, 동시 수정, 요금 퀴즈](./storage/02-s3-files-mount-quiz.md)
 
 ### 블록체인
 

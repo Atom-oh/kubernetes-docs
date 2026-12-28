@@ -253,6 +253,7 @@
 
 * [Storage 개요](storage/README.md)
 * [EBS gp2 vs gp3 실측 벤치마크](storage/01-ebs-gp2-gp3-benchmark.md)
+* [Amazon S3 Files 마운트의 동기화, 읽기 경로, 동시 수정, 요금](storage/02-s3-files-mount.md)
 
 ## Database
 
@@ -745,6 +746,7 @@
     * [커널 데이터패스 퀴즈](quizzes/service-mesh/vpc-lattice/07-kernel-datapath-quiz.md)
 * Storage
   * [EBS gp2 vs gp3 실측 벤치마크 퀴즈](quizzes/storage/01-ebs-gp2-gp3-benchmark-quiz.md)
+  * [Amazon S3 Files 마운트의 동기화, 읽기 경로, 동시 수정, 요금 퀴즈](quizzes/storage/02-s3-files-mount-quiz.md)
 * Database
   * [ClickHouse on EKS 실측 벤치마크 퀴즈](quizzes/database/01-clickhouse-on-eks-quiz.md)
 * Security & Policy
