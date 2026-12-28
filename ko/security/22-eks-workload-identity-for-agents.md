@@ -120,7 +120,7 @@ aws iam get-workload-identity-provider \
 | 수명 | 발급 서비스가 정함 | 60~3,600초 |
 | 상대가 확인하는 것 | key 일치 | `sub`(workload)와 `aud`(대상) |
 
-JWT-SVID는 [bearer token](https://spiffe.io/docs/latest/spiffe-specs/jwt-svid/)이라 가진 주체가 재사용할 수 있습니다. 수명을 짧게, `aud`를 하나로, TLS로 전송합니다.
+JWT-SVID는 [bearer token](https://spiffe.io/docs/latest/spiffe-specs/jwt-svid/)이라 가진 주체가 재사용할 수 있습니다. 수명은 짧게, `aud`는 하나로 지정하고 TLS로 전송합니다.
 
 ### token을 받는 두 경로
 

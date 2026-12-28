@@ -95,7 +95,7 @@ sequenceDiagram
 10대의 boot ID는 두 값뿐이었습니다(build가 Graviton3용, Graviton4용 2개였던 것과 관련 있어 보이나, 어떤 VM이 어느 build인지는 확인하지 못했습니다). 반면 `/run` hook에서 `secrets.token_hex(8)`로 만든 값은 모두 달랐습니다.
 
 - image build 시점에 만든 session ID, secret, random seed는 그 image의 모든 MicroVM이 공유합니다.
-- 사용자별 값은 `/run` hook 또는 첫 요청에서 만들고, 난수는 `/dev/urandom` 기반 CSPRNG를 사용합니다. OpenSSL을 쓰면 snapshot에 맞게 patch된 `al2023-minimal`을 안내합니다([snapshot과 고유성](https://docs.aws.amazon.com/lambda/latest/dg/microvms-images-snapshots.html)).
+- 사용자별 값은 `/run` hook 또는 첫 요청에서 만들고, 난수는 `/dev/urandom` 기반 CSPRNG를 사용합니다. 개발자 가이드는 OpenSSL을 쓰는 application이라면 snapshot에 맞게 patch된 OpenSSL이 든 `al2023-minimal` base image를 쓰라고 안내합니다([snapshot과 고유성](https://docs.aws.amazon.com/lambda/latest/dg/microvms-images-snapshots.html)).
 - suspend 전의 connection과 임시 자격 증명은 resume 후 만료되었을 수 있으므로 `/resume` hook에서 다시 만듭니다.
 
 ## 3. EKS Nitro Sandboxes
@@ -118,7 +118,7 @@ vpc:
 autoModeConfig: {enabled: true, nodePools: []}
 ```
 
-`nodePools: []`는 built-in NodePool 없이 cluster를 만듭니다. Sandbox용 NodeClass와 NodePool은 [EKS 설정 문서](https://docs.aws.amazon.com/eks/latest/userguide/sandboxing-isolated-setup.html)에 따라 따로 적용해야 node가 생깁니다.
+`nodePools: []`는 built-in NodePool 없이 cluster를 만듭니다. 일반적인 Auto Mode 구성처럼 NodeClass와 NodePool을 직접 만들어야 node가 생깁니다. Sandbox 설정 자체는 [EKS 설정 문서](https://docs.aws.amazon.com/eks/latest/userguide/sandboxing-isolated-setup.html)를 참고합니다.
 
 ```text
 $ kubectl get runtimeclass -o custom-columns=NAME:.metadata.name,OVERHEAD:.overhead.podFixed
