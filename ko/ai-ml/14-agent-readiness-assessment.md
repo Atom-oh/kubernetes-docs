@@ -9,16 +9,17 @@
 
 ## 1. 등급 규칙
 
-43개 질문의 지적은 High/Medium/Low로 표시되며, 등급은 High에 속하는 **BLOCKER와 RISK-SAFETY의 개수**만으로 정해집니다. Medium·Low는 몇 개든 반영되지 않습니다.
+공개 채점 기준의 질문별 지적은 High/Medium/Low로 표시되며, 등급은 High에 속하는 **BLOCKER와 RISK-SAFETY의 개수**만으로 정해집니다. Medium·Low는 몇 개든 반영되지 않습니다.
 
-```json
-"classification": {
-  "tier": "Agent-Ready",
-  "blocker_count": 0, "risk_safety_count": 0,
-  "risk_quality_count": 6, "info_count": 4,
-  "rule_matched": "0 BLOCKER, 0 RISK-SAFETY → Agent-Ready"
-}
-```
+| 등급 | BLOCKER | RISK-SAFETY |
+|---|---:|---:|
+| Agent-Ready | 0 | 0 |
+| Pilot-Ready | 0 | 1~2 |
+| Pilot-Ready (Safety Concerns) | 0 | 3 이상 |
+| Remediation Required | 1~2 | 무관 |
+| Not Agent-Integrable | 3 이상 | 무관 |
+
+질문 수는 공개 채점 기준이 43개, AWS 사용 설명서가 56개로 다르게 적고 있습니다.
 
 ## 2. 실행 구성
 
@@ -28,7 +29,7 @@ atx ct discovery scan --source shop
 atx ct analysis run --type agentic-readiness --source shop --repo shop::orders-api --wait --json
 ```
 
-명령은 local에서 돌지만 판단 model은 AWS에 있으므로 **읽은 코드가 전송됩니다**. 검사 중 test와 확인 코드가 실행됐습니다. 따라서 다음처럼 격리합니다.
+명령은 local에서 돌지만 판단 model은 AWS에 있으므로 **읽은 코드가 전송됩니다**. 검사는 저장소의 test와 확인 코드를 실행할 수 있습니다. 따라서 다음처럼 격리합니다.
 
 ```mermaid
 flowchart LR

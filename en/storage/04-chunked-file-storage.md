@@ -35,7 +35,7 @@ With a 64KiB target, 16KiB minimum and 256KiB maximum the real mean was 73.3KiB 
 | Overwrite in middle | 1.0GiB | 128KiB | 156KiB |
 
 - Less is sent, but finding boundaries **reads the whole file**. On a fast server a middle insert took 1.7 s either way. On a 100Mbps link it would be 86 s against 0.02 s (calculated).
-- Chunk the manifest too (a 1GiB list is 503KiB; bytes sent fall from 587KiB to 151KiB).
+- Chunk the manifest too (a 1GiB list is 503KiB; bytes sent are 587KiB with a whole manifest and 151KiB with a chunked one (calculated)).
 - S3 `UploadPartCopy` can also send only 5MiB, but you must know the edit position and it took 10.3 s.
 
 ## 3. Name copy and concurrency
@@ -51,6 +51,8 @@ self.write(("ConditionCheck", {"Key": {"name": {"S": name}}, "ConditionExpressio
 
 Chunk uploads use `IfNoneMatch="*"` and `ChecksumSHA256`. A conditional write **stops duplicate storage, not duplicate transfer**, and 412 responses are billed. Retry `TransactionConflict` with backoff; do not retry `ConditionalCheckFailed`.
 
+Replacing an existing name also needs a `root = :old` condition; in the test exactly one of 10 concurrent writers won each time. It only stops overlapping uploads, not overwriting a colleague's change with a file pulled earlier.
+
 ## 4. Delete and garbage collection
 
 - Deleting chunks with their source breaks copies with `NoSuchKey`. `rm` removes only the name, and `gc` removes **only chunks unreachable from every name**.
@@ -65,12 +67,12 @@ A service with constant uploads needs mark-then-delayed-delete on top. A multi-t
 
 ## 5. Cost, and when the benefit disappears
 
-The first PUT charge for 1GiB at 64KiB chunks, 6.4 cents, equals about 2.6 months of storage, and reading took 25.0 s (2.1 s for one object). Some storage classes bill objects under 128KB as 128KB. TiB prices are calculated, not taken from a bill.
+The first PUT charge for 1GiB at 64KiB chunks, 6.4 cents, equals about 2.6 months of storage, and reading took 25.0 s (2.1 s for one object). Some storage classes bill objects under 128KB as 128KB. All prices are calculated, not taken from a bill.
 
 | File (1KiB insert and so on) | Share uploaded again |
 |---|---:|
 | Uncompressed log | 0.04% |
-| Gzip then chunk | 90% |
+| Gzip then chunk (insert at the 10% position, share of the compressed file) | 90% |
 | Encrypt then chunk | 100% |
 | Linux kernel patch release `tar` | 65% |
 

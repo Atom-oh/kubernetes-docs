@@ -26,14 +26,16 @@ flowchart LR
 |---|---:|---:|
 | 10 skills | 150 | 149 |
 | All 1,000 | 148 | 150 |
-| Search top-5 | 129 | 88% |
-| Search top-20 | 140 | 93% |
+| Search top-5 | 129 | 132 |
+| Search top-20 | 140 | 140 |
 | Role (right department) | 150 | 150 |
 | Role (other department) | 0 | 0 |
 
+Haiku figures are majority votes over 3 runs (5 for the full list); Sonnet was asked once. Per call, Haiku missed 22 of 750 (2.9%) with the full list and 0 of 450 with the right department.
+
 Search failures were almost all "not in the list". Of the nine missed by top-20, eight surfaced only **siblings with the right object and the wrong action** (create vs cancel). Changing the model cannot select a skill that is not listed.
 
-On the 50 `NONE` questions Sonnet scored 50 and Haiku 38. Haiku picked a similar sibling or invented a name (17 of 250 calls with the full list). Verify names in code:
+On the 50 `NONE` questions Sonnet scored 50 and Haiku 38. Haiku picked a similar sibling or invented a name (with the full list, 17 of 250 calls invented a name and another 35 picked a wrong listed skill). Verify names in code:
 
 ```python
 picked = answer if answer in shown_names else "NONE"

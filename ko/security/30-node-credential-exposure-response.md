@@ -24,7 +24,7 @@ kubectl run imds-check --rm -i --restart=Never --image=public.ecr.aws/aws-cli/aw
   -- sts get-caller-identity --query Arn --output text
 ```
 
-켜진 Node의 `MetadataOptions`와 **앞으로 켤 Node**의 launch template, Karpenter `EC2NodeClass.spec.metadataOptions`를 함께 확인합니다. 글의 [점검 스크립트](https://github.com/Atom-oh/tech-blog/tree/main/assets/data/pod-node-credentials)는 `HttpTokens=required`이면서 `HttpPutResponseHopLimit=1`일 때만 막힘으로 셉니다(metadata endpoint를 끈 경우 제외). 값이 없으면 "모름"입니다.
+켜진 Node의 `MetadataOptions`와 **앞으로 켤 Node**의 launch template, Karpenter `EC2NodeClass.spec.metadataOptions`를 함께 확인합니다. 글의 [점검 스크립트](https://github.com/Atom-oh/tech-blog/tree/main/assets/data/pod-node-credentials)는 `HttpTokens=required`이면서 `HttpPutResponseHopLimit=1`일 때만 막힘으로 셉니다(metadata endpoint를 끈 경우 제외). 값이 없으면 "모름"입니다. 예외로 launch template 없이 만든 AL2023 managed node group은 문서 기본값을 믿고 막힘으로 셉니다.
 
 | 생성 방법 (AL2023) | hop limit 기본값 | 근거 |
 |---|---|---|
@@ -33,6 +33,8 @@ kubectl run imds-check --rm -i --restart=Never --image=public.ecr.aws/aws-cli/aw
 | custom AMI를 지정한 launch template | 2 | AWS 문서 |
 | Karpenter | 1 | Karpenter 문서 |
 | EKS Auto Mode | 1(변경 불가) | AWS 문서 |
+
+기본값은 생성 방법과 AMI에 따라 다르므로 기대지 말고 두 값을 launch template에 명시합니다.
 
 ## 2. 차단
 
@@ -43,7 +45,7 @@ aws ec2 modify-instance-metadata-options --instance-id <instance-id> \
   --http-tokens required --http-put-response-hop-limit 1
 ```
 
-앞으로 켤 Node는 launch template 새 버전에 같은 값을 적고 `aws eks update-nodegroup-version`으로 교체합니다. launch template 없이 만든 group은 새 group으로 옮겨야 합니다. 두 값은 **함께** 설정합니다. hop limit은 IMDSv2 token 응답의 제한이며, 측정에서 hop limit 1이어도 token 없는 GET의 응답(401)은 Pod까지 도달했습니다. IMDSv1을 허용한 Node에서의 동작은 측정하지 않았습니다. `hostNetwork` Pod는 hop limit으로 막히지 않습니다.
+앞으로 켤 Node는 launch template 새 버전에 같은 값을 적고 `aws eks update-nodegroup-version`으로 교체합니다. launch template 없이 만든 group은 새 group으로 옮겨야 합니다. eksctl로 새 group을 만들 때는 `disablePodIMDS: true`를 씁니다. 두 값은 **함께** 설정합니다. hop limit은 IMDSv2 token 응답의 제한이며, 측정에서 hop limit 1이어도 token 없는 GET의 응답(401)은 Pod까지 도달했습니다. IMDSv1을 허용한 Node에서의 동작은 측정하지 않았습니다. `hostNetwork` Pod는 hop limit으로 막히지 않습니다.
 
 | 설정 (IMDSv2 필수) | 일반 Pod | hostNetwork Pod |
 |---|---|---|
@@ -97,9 +99,9 @@ IAM은 eventual consistency라 즉시 끊기지 않습니다. 12분 관찰 4회,
 | ECR 로그인 | 35초 | 4분 37초 |
 | S3 읽기 | 9분 41초 | 9분 46초 |
 
-S3는 거부와 성공이 섞였고 10분 이후에는 성공이 없었습니다. 한 번의 `AccessDenied`를 완료로 보지 않고 CloudTrail을 계속 확인합니다. 다음도 별도로 처리합니다.
+S3는 거부와 성공이 섞였고 10분 이후에는 성공이 없었습니다. 한 번의 `AccessDenied`를 완료로 보지 않고 CloudTrail을 약 20분 동안 계속 확인합니다. S3 객체 읽기는 data event를 켠 경우에만 남습니다. 다음도 별도로 처리합니다.
 
-- `sts:GetCallerIdentity`는 거부 정책으로 막을 수 없고 EKS의 Node 인증이 이 호출을 씁니다. 만료까지 cluster API 접근 경로가 남을 수 있으므로(문서 기반 추론, 미측정) control plane audit log를 확인합니다.
+- `sts:GetCallerIdentity`는 거부 정책으로 막을 수 없고 EKS의 Node 인증이 이 호출을 씁니다. 만료까지 cluster API 접근 경로가 남을 수 있으므로(문서 기반 추론, 미측정) control plane audit log를 확인합니다. audit log는 기본으로 꺼져 있어 미리 켠 경우에만 남습니다.
 - 문제의 Pod가 쓰던 IRSA·Pod Identity role과, 그 자격 증명으로 assume한 다른 role의 세션은 각 role에서 따로 회수합니다.
 - 정책은 옛 자격 증명과 그것으로 받은 ECR 로그인(12시간)이 만료된 뒤에 제거합니다.
 

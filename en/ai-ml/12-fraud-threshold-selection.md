@@ -30,7 +30,7 @@ PARAMS = dict(objective="binary:logistic", tree_method="hist", max_depth=4,
 ROUNDS = 300  # fixed; no early stopping on the selection window
 ```
 
-First set a budget, "at most N legitimate transactions per 10,000", then pick the lowest threshold that respects it on the selection window. The rule is `score >= threshold`, so use `np.nextafter(g[N], inf)`, the next floating point number.
+First set a budget, "at most N legitimate transactions per 10,000", then pick the lowest threshold that respects it on the selection window. The rule is `score >= threshold`, so with `g` the legitimate selection-window scores sorted in descending order, use `np.nextafter(g[floor(N × len(g) / 10000)], inf)`, the next floating point number. For N=10 the index is 47.
 
 ## 3. Widening the budget
 

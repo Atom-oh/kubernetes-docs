@@ -44,7 +44,7 @@ The model finds evidence; code decides.
 **Answer: B) Re-measure both false blocks and caught wrong replies**
 
 **Explanation:**
-Blocks fell from 105 to 74 but 18 were newly blocked.
+Blocks fell from 105 to 74 but with Opus 18 were newly blocked.
 
 </details>
 

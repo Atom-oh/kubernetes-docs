@@ -50,12 +50,12 @@ Keeping the 80-byte record as read and **overwriting only the changed fields** a
 | Document only | 180/200 | 22.5 (16–26) | 57 s | 10.9k |
 
 - The 1.1-case difference between "document first" and "direct" had p = 25% in a permutation test, short of the preset 2.5%. That does not prove there is **no** difference.
-- Testing only ordinary inputs would have passed everything. Most of the 113 failures were about how COBOL stores numbers, not business rules.
+- For the three methods that saw the source, testing only ordinary inputs would have passed everything. Most of the 113 failures in their 30 runs were about how COBOL stores numbers, not business rules.
 - At the medium setting all four averaged 27.2–27.4. That was not the planned question and is one model's behavior.
 
 ## 4. Errors in the document become code
 
-Across ten documents, 246 of 280 cells were correct, 32 missing and 2 wrong. Two documents stated that the withdrawal counter underflows to `9`, and the two Java programs built from them computed `(cnt + 9) % 10` (the original gives 1). Reviewing the document cannot find this; only an input that **starts with a reversal and no withdrawal** exposes it. Direct translation made the same error in 2 of 10 runs.
+Across ten documents, 246 of 280 cells were correct, 32 missing and 2 wrong. Two documents stated that the withdrawal counter underflows to `9`, and the four Java programs built from them (two per document) computed `(cnt + 9) % 10` (the original gives 1). Reviewing the document cannot find this; only an input that **starts with a reversal and no withdrawal** exposes it. Direct translation made the same error in 2 of 10 runs.
 
 Attach to each rule sentence an input verified by running the original, and mark unverified sentences "needs verification against the original". On a small rule change (five pairs), having the document did not change the resulting Java, and once only the code was updated while the document stayed stale.
 

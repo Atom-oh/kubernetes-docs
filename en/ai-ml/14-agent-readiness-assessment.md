@@ -9,16 +9,17 @@ This grade asks about **safety when an agent calls a running system**. Whether a
 
 ## 1. Grading rule
 
-Findings from 43 questions are shown as High/Medium/Low, and the grade depends **only on the number of BLOCKER and RISK-SAFETY** items, both under High. Any number of Medium or Low findings does not count.
+Findings from the criteria questions are shown as High/Medium/Low, and the grade depends **only on the number of BLOCKER and RISK-SAFETY** items, both under High. Any number of Medium or Low findings does not count.
 
-```json
-"classification": {
-  "tier": "Agent-Ready",
-  "blocker_count": 0, "risk_safety_count": 0,
-  "risk_quality_count": 6, "info_count": 4,
-  "rule_matched": "0 BLOCKER, 0 RISK-SAFETY → Agent-Ready"
-}
-```
+| Grade | BLOCKER | RISK-SAFETY |
+|---|---:|---:|
+| Agent-Ready | 0 | 0 |
+| Pilot-Ready | 0 | 1–2 |
+| Pilot-Ready (Safety Concerns) | 0 | 3+ |
+| Remediation Required | 1–2 | any |
+| Not Agent-Integrable | 3+ | any |
+
+The question count differs by source: 43 in the public grading criteria, 56 in the AWS user guide.
 
 ## 2. Running it
 
@@ -28,7 +29,7 @@ atx ct discovery scan --source shop
 atx ct analysis run --type agentic-readiness --source shop --repo shop::orders-api --wait --json
 ```
 
-The command runs locally but the model is in AWS, so **the code it reads is sent there**. The run executed tests and check scripts, so isolate it:
+The command runs locally but the model is in AWS, so **the code it reads is sent there**. A run may execute the repository's tests and check scripts, so isolate it:
 
 ```mermaid
 flowchart LR

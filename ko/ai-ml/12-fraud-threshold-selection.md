@@ -30,7 +30,7 @@ PARAMS = dict(objective="binary:logistic", tree_method="hist", max_depth=4,
 ROUNDS = 300  # 고정. 선택 구간으로 early stopping 하지 않음
 ```
 
-"정상 1만 건 중 N건까지"라는 한도를 먼저 정하고, 선택 구간에서 그 한도를 지키는 가장 낮은 기준값을 고릅니다. 판정이 `score >= threshold`이므로 `np.nextafter(g[N], inf)`로 다음 부동소수점 수를 씁니다.
+"정상 1만 건 중 N건까지"라는 한도를 먼저 정하고, 선택 구간에서 그 한도를 지키는 가장 낮은 기준값을 고릅니다. 판정이 `score >= threshold`이므로 `g`를 선택 구간의 정상 점수를 높은 순으로 정렬한 배열이라 할 때 `np.nextafter(g[floor(N × len(g) / 10000)], inf)`, 즉 다음 부동소수점 수를 씁니다. N=10이면 index는 47입니다.
 
 ## 3. 한도를 넓힐 때
 

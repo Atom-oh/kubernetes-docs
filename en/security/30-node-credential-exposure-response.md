@@ -24,7 +24,7 @@ kubectl run imds-check --rm -i --restart=Never --image=public.ecr.aws/aws-cli/aw
   -- sts get-caller-identity --query Arn --output text
 ```
 
-Check `MetadataOptions` of running nodes **and of future nodes**: the launch template and Karpenter `EC2NodeClass.spec.metadataOptions`. The post's [check script](https://github.com/Atom-oh/tech-blog/tree/main/assets/data/pod-node-credentials) counts a node as blocked only with `HttpTokens=required` and `HttpPutResponseHopLimit=1` (or a disabled metadata endpoint). A missing value is "unknown".
+Check `MetadataOptions` of running nodes **and of future nodes**: the launch template and Karpenter `EC2NodeClass.spec.metadataOptions`. The post's [check script](https://github.com/Atom-oh/tech-blog/tree/main/assets/data/pod-node-credentials) counts a node as blocked only with `HttpTokens=required` and `HttpPutResponseHopLimit=1` (or a disabled metadata endpoint). A missing value is "unknown", except that an AL2023 managed node group created without a launch template is counted as blocked from its documented default.
 
 | How the node was created (AL2023) | Default hop limit | Evidence |
 |---|---|---|
@@ -33,6 +33,8 @@ Check `MetadataOptions` of running nodes **and of future nodes**: the launch tem
 | Launch template with a custom AMI | 2 | AWS documentation |
 | Karpenter | 1 | Karpenter documentation |
 | EKS Auto Mode | 1 (cannot be changed) | AWS documentation |
+
+Defaults differ by creation method and AMI, so do not rely on them: set both values explicitly in the launch template.
 
 ## 2. Block
 
@@ -43,7 +45,7 @@ aws ec2 modify-instance-metadata-options --instance-id <instance-id> \
   --http-tokens required --http-put-response-hop-limit 1
 ```
 
-For future nodes, put the same values in a new launch template version and replace nodes with `aws eks update-nodegroup-version`. A group created without a launch template has to be moved to a new group. Set both values **together**. The hop limit restricts the IMDSv2 token response; in the test, the response to a GET without a token (401) still reached the Pod at hop limit 1. Behavior on a node that allows IMDSv1 was not measured. The hop limit does not block `hostNetwork` Pods.
+For future nodes, put the same values in a new launch template version and replace nodes with `aws eks update-nodegroup-version`. A group created without a launch template has to be moved to a new group. For new eksctl groups, set `disablePodIMDS: true`. Set both values **together**. The hop limit restricts the IMDSv2 token response; in the test, the response to a GET without a token (401) still reached the Pod at hop limit 1. Behavior on a node that allows IMDSv1 was not measured. The hop limit does not block `hostNetwork` Pods.
 
 | Setting (IMDSv2 required) | Regular Pod | hostNetwork Pod |
 |---|---|---|
@@ -97,9 +99,9 @@ IAM is eventually consistent, so the cut is not immediate. Last successful call 
 | ECR login | 35 s | 4 min 37 s |
 | S3 read | 9 min 41 s | 9 min 46 s |
 
-S3 mixed denials and successes, with no success after 10 minutes. Do not treat one `AccessDenied` as done; keep watching CloudTrail. Handle these separately:
+S3 mixed denials and successes, with no success after 10 minutes. Do not treat one `AccessDenied` as done; keep watching CloudTrail for about 20 minutes. S3 object reads appear only if data events are enabled. Handle these separately:
 
-- A deny policy cannot block `sts:GetCallerIdentity`, and EKS authenticates nodes with that call. Cluster API access may remain until expiry (inferred from documentation, not measured), so check control plane audit logs.
+- A deny policy cannot block `sts:GetCallerIdentity`, and EKS authenticates nodes with that call. Cluster API access may remain until expiry (inferred from documentation, not measured), so check control plane audit logs. They are off by default and exist only if enabled beforehand.
 - Revoke sessions of the IRSA or Pod Identity role the affected Pod used, and of any role assumed with those credentials, on each of those roles.
 - Remove the policy only after the old credentials, and ECR logins obtained with them (12 hours), have expired.
 

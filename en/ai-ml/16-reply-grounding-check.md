@@ -29,7 +29,7 @@ r = client.converse(
     outputConfig={"textFormat": {"type": "json_schema", "structure": {"jsonSchema": {"name": "rows", "schema": json.dumps(schema(manual))}}}})
 ```
 
-Putting the manual IDs in the `enum` of `evidence` prevents invented IDs. "Exactly one row per sentence" is not enforced by the schema, so code checks it.
+Putting the manual IDs in the `enum` of `evidence` prevents invented IDs. Adding or removing a manual sentence creates a new schema whose first compilation can take about 90 seconds, so set the read timeout to 120 seconds or more and make one warm-up call after each change. "Exactly one row per sentence" is not enforced by the schema, so code checks it.
 
 Decision order: (1) every sentence number appears exactly once; (2) every evidence ID exists; (3) a "not a claim" label is plausible; (4) block a claim that is not `supported`; (5) block even a `supported` sentence whose menu name is not in the manual.
 
@@ -48,7 +48,9 @@ if not parts or sorted(r["n"] for r in rows) != list(range(1, len(parts) + 1)):
 | Guardrails Classic | 28 | 15 |
 | Guardrails Standard | 37 | 13 |
 
-Code alone blocked none of the ten replies that misdirected to an existing menu. But of 393 correct replies written by AI from the manual, Haiku blocked 94 (plus 8 "cannot verify") and Opus 105, mostly because of gaps in the manual and added remarks. Adding two sentences to the manual took Opus from 105 to 74 and Haiku from 94 to 78, **yet 18 previously passing replies were newly blocked**. The verdict for the same reply can change on re-check.
+Code alone blocked none of the ten replies that misdirected to an existing menu. But of 393 correct replies written by AI from the manual, Haiku blocked 94 (plus 8 "cannot verify") and Opus 105, mostly because of gaps in the manual and added remarks. Adding two sentences to the manual took Opus from 105 to 74 and Haiku from 94 to 78, **yet with Opus 18 previously passing replies were newly blocked**. The verdict for the same reply can change on re-check.
+
+The table uses the original rules fixed before measuring; the 393-reply figures below use the revised rules (under which Haiku blocks 49 wrong replies). On the same 393, Guardrails Standard blocked 44, but it passed 24 of 168 wrong replies written without the manual, all of which Haiku blocked.
 
 ## 3. Gaps and rule changes
 

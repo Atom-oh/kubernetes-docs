@@ -35,7 +35,7 @@ if h < limit:
 | 가운데 덮어쓰기 | 1.0GiB | 128KiB | 156KiB |
 
 - 보내는 양은 줄지만 경계를 찾으려면 **파일 전체를 읽습니다**. 빠른 server에서는 가운데 삽입 재업로드가 통째로와 같은 1.7초였습니다. 100Mbps 회선이라면 86초 대 0.02초입니다(계산).
-- manifest도 chunking합니다(1GiB 목록 503KiB → 전체 업로드 대비 587KiB가 151KiB).
+- manifest도 chunking합니다(1GiB 목록 503KiB → 목록을 통째로 올리면 587KiB, 나눠 올리면 151KiB(계산값)).
 - S3 `UploadPartCopy`로도 5MiB만 보낼 수 있지만 수정 위치를 알아야 하고 10.3초였습니다.
 
 ## 3. 이름 복사와 동시성
@@ -51,6 +51,8 @@ self.write(("ConditionCheck", {"Key": {"name": {"S": name}}, "ConditionExpressio
 
 chunk 업로드는 `IfNoneMatch="*"`와 `ChecksumSHA256`을 씁니다. 조건부 쓰기는 **중복 저장을 막을 뿐 중복 전송은 막지 않으며** 412 요청도 과금됩니다. `TransactionConflict`는 backoff 재시도하고 `ConditionalCheckFailed`는 재시도하지 않습니다.
 
+이름을 새 내용으로 바꿀 때도 `root = :old` 조건을 겁니다. 시험에서 동시 쓰기 10건 중 매번 1건만 성공했습니다. 이 조건은 겹친 upload만 막으며, 이전에 받은 파일로 동료의 변경을 덮어쓰는 것은 막지 못합니다.
+
 ## 4. 삭제와 garbage collection
 
 - 원본을 지우며 chunk를 지우면 복사본이 `NoSuchKey`가 됩니다. `rm`은 이름만 지우고 `gc`는 **모든 이름에서 닿지 않는 chunk만** 지웁니다.
@@ -65,12 +67,12 @@ self.gate("SET gc = :t", "attribute_not_exists(gc) AND attribute_not_exists(push
 
 ## 5. 비용과 효과가 사라지는 경우
 
-64KiB chunk 1GiB의 첫 PUT 요금 6.4센트는 약 2.6개월 저장료와 같고, 읽기는 25.0초(객체 1개 2.1초)였습니다. 128KB보다 작은 object는 일부 storage class에서 128KB로 계산됩니다. 1TiB 요금은 계산값이며 청구서로 확인하지 않았습니다.
+64KiB chunk 1GiB의 첫 PUT 요금 6.4센트는 약 2.6개월 저장료와 같고, 읽기는 25.0초(객체 1개 2.1초)였습니다. 128KB보다 작은 object는 일부 storage class에서 128KB로 계산됩니다. 요금은 모두 계산값이며 청구서로 확인하지 않았습니다.
 
 | 파일 (1KiB 삽입 등) | 새로 올릴 비율 |
 |---|---:|
 | 비압축 log | 0.04% |
-| gzip 후 chunking | 90% |
+| gzip 후 chunking(10% 위치 삽입, 압축 파일 대비) | 90% |
 | 암호화 후 chunking | 100% |
 | Linux kernel patch release `tar` | 65% |
 
