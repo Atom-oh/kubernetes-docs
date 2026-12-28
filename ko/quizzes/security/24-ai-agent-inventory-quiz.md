@@ -1,4 +1,4 @@
-# AI 에이전트 인벤토리와 책임자 관리 퀴즈
+# AI agent inventory와 책임자 관리 퀴즈
 
 1. 번역을 한 번 호출하는 함수와 agent를 CloudTrail의 `Converse` 기록만으로 구분할 수 있습니까?
    - A) region으로 구분한다
