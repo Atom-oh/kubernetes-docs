@@ -1,7 +1,7 @@
 # Aurora PostgreSQL 장애 조치 후 buffer cache와 Cluster Cache Management
 
 > **re:Invent 2026 시리즈 · 22편**\
-> **측정 환경**: 서울 리전, Aurora PostgreSQL 17.9, `db.r8g.large` writer·reader, 한 AZ, 주문 테이블 약 8 GB, 열린 루프 3,000 req/s(읽기 95%)\
+> **측정 환경**: 서울 리전, Aurora PostgreSQL 17.9, `db.r8g.large` writer·reader, 한 AZ, 주문 테이블 약 8 GB, open loop 3,000 req/s(읽기 95%)\
 > **측정일**: 2026년 12월 26일\
 > **마지막 업데이트**: 2026년 12월 28일
 
@@ -55,7 +55,7 @@ WHERE c.relkind IN ('r','i','m')
 GROUP BY c.relname, c.relpages ORDER BY pages DESC LIMIT 10;
 ```
 
-`CREATE EXTENSION pg_buffercache`가 필요하며 전체 cache를 훑으므로 한가할 때 실행합니다. CCM이 꺼져 있으면 `aurora_ccm_status()`는 오류를 내므로 감시에서 0으로 바꾸지 않습니다.
+Reader는 read-only이므로 writer에서 먼저 `CREATE EXTENSION pg_buffercache`를 한 번 실행해야 합니다. SQL은 전체 cache를 훑으므로 한가할 때 실행합니다. CCM이 꺼져 있으면 `aurora_ccm_status()`는 오류를 내므로 감시에서 0으로 바꾸지 않습니다.
 
 ## 4. Reader가 다른 부하를 처리하는 경우
 
@@ -84,7 +84,7 @@ Writer에서 table의 `heap_blks_hit + heap_blks_read` 증가율 r(page/s)과 �
 
 ## 한계
 
-한 AZ, `db.r8g.large`, cache에 들어가는 데이터, 균등 접근, 연결 64개로만 측정했습니다. 리더 여러 대, cache보다 큰 데이터, 실제 장애, 다른 엔진 버전은 확인하지 않았습니다.
+한 AZ, `db.r8g.large`, cache에 들어가는 데이터, 균등 접근, 연결 64개로만 측정했습니다. reader 여러 대, cache보다 큰 데이터, 실제 장애, 다른 엔진 버전은 확인하지 않았습니다.
 
 ## 참고 자료
 

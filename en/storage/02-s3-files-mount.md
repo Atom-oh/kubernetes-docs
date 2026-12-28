@@ -80,7 +80,7 @@ Watch CloudWatch [`PendingExports`, `ExportAge`, `ExportFailures`, `LostAndFound
 
 **Without locks, if two servers change one file and the first version is overwritten before export (about a minute), it is unrecoverable**: not in versions and not in `lost+found`.
 
-| Case (10 runs each) | Result |
+| Case (10 runs each; counter test 5 sets) | Result |
 |---|---|
 | Unexported folder change + S3 change | S3 wins; folder version moves to `.s3files-lost+found-*` (not exported, billed for storage) |
 | Two servers save 2 s apart | Only the later survives, no version of the earlier |
@@ -110,12 +110,19 @@ Because of NFS close-to-open, **close before unlock and open after lock**, and u
 For 1 MiB of 1 GiB, a folder partial read (0.09 s) or S3 range GET (0.10 s) beats downloading (13.1 s). At 512 MB parallel and direct reads were about the same; sequential reads reached 96 s.
 
 ```python
+import os
+from concurrent.futures import ThreadPoolExecutor
+
+MIB = 1 << 20
 fd = os.open(path, os.O_RDONLY)
 def piece(at):
     n = 0
     while n < 8 * MIB and (b := os.pread(fd, MIB, at + n)):
         n += len(b)
     return n
+
+with ThreadPoolExecutor(8) as ex:
+    total = sum(ex.map(piece, range(0, os.fstat(fd).st_size, 8 * MIB)))
 ```
 
 **Grant `s3:ListBucket`.** With only `GetObject`/`GetObjectVersion`, as in the [Lambda documentation example](https://docs.aws.amazon.com/lambda/latest/dg/configuration-filesystem-s3files.html), reads work but the mount helper's probe received 403 and direct S3 reads appeared to be disabled: S3 Files read charges in the same test went from about USD 0.2 to 30 (per 1,000 runs). Functions under 512 MB need `DirectS3Read` `ENABLED` (not measured). Check CloudWatch `DataReadBytes` is near 0 for large-file-only reads.
@@ -126,6 +133,7 @@ def piece(at):
 
 | 1 million x 4 KiB | S3 Files | Direct S3 |
 |---|---|---|
+| First import from S3 | USD 2.75 | n/a |
 | One read after import | USD 1.14 | USD 0.35 |
 | One write (including export) | USD 8.05 | USD 4.50 |
 | Storage per month | S3 + USD 3.15 | USD 0.10 |

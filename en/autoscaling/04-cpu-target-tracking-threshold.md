@@ -37,7 +37,7 @@ flowchart LR
 | 1 minute | 5 min 4 s |
 | [10-second CPU](https://aws.amazon.com/about-aws/whats-new/2026/11/ec2-performance-status-checks/) | 1 min 12 s |
 
-Most of it was detection; alarm to first response took 12–20 s (a single-binary app). Add your application's start time. Starting at 85% CPU with requests growing 5% per minute, `m9g` p99 doubled at 90–150 s and reached 0.4–1.9 s after five minutes.
+Most of it was detection; alarm to first response took 12–20 s (a single-binary app). Add your application's start time. Conditions: target 50%, one `m9g`, load around low-80s percent CPU; detection can take longer when load barely exceeds the target. Starting at 85% CPU with requests growing 5% per minute, `m9g` p99 doubled at 90–150 s and reached 0.4–1.9 s after five minutes.
 
 ```bash
 aws ec2 create-metric-category --metrics CPUUtilization10Sec   # returns mc-...
@@ -58,16 +58,25 @@ aws cloudwatch describe-alarms --alarm-name-prefix TargetTracking-my-asg \
 
 1. Set a p99 limit.
 2. Measure CPU 50–95% with an open loop (Poisson arrivals, latency from the scheduled time) and find the highest **request rate** within the limit.
-3. `rate ÷ (1 + growth per minute × minutes of waiting)`, and take the smaller of this and `× (N−1)/N` for losing one of N servers.
+3. Compute `min(R ÷ (1 + g×t), R × (N−1)/N)`: R is the highest request rate within the limit, g growth per minute, t minutes of waiting, and the second term covers losing one of N servers.
 4. The CPU at that rate is your target.
 
-Example (a single request lighter than the §2 web load, on one `m9g`): of seven steps (50–95%), the highest within a 10 ms p99 was 13,754 req/s (85% CPU); with 5 minutes at 5% per minute that is 11,003 req/s, a **69%** target. With the 10-second metric (1.3 min) it was 80%, and with a 5 ms limit 49%. For the §2 web load it was 65% with the 1-minute metric and 75% with the 10-second metric.
+Example (a single request lighter than the §2 web load, on one `m9g`): of seven steps (50–95%), the highest within a 10 ms p99 was 13,754 req/s (85% CPU); with 5 minutes at 5% per minute that is 11,003 req/s, a **69%** target. With the 10-second metric (1.3 min) it was 80%, and with a 5 ms limit 49%. For the §2 web load (`m9g`, 10 ms p99) it was 65% with the 1-minute metric and 75% with the 10-second metric.
 
 Verify the load generator too. A Go generator sent requests 1.8–2.3 ms late at p99 until `GOMAXPROCS` was raised, which looked like server latency. Record **on-schedule delivery**, not just generator CPU headroom. Do not run maximum-load tests on production servers.
 
 ## 5. When not to use 85%
 
-Tight latency limits, slow starts or sudden spikes, very few servers, disk, network or connections saturating before CPU, single-threaded load, or groups mixing SMT and physical-core servers. The first three rest on measurement and calculation, the last three on principle.
+At re:Invent 2026, AWS [CMP358](https://youtu.be/vXMzY7Bjr34) suggested that Graviton fleets can wait until 85–90% CPU to scale. Do not apply that as is with:
+
+- tight latency limits
+- slow starts or sudden spikes
+- very few servers
+- disk, network or connections saturating before CPU
+- single-threaded load
+- groups mixing SMT and physical-core servers
+
+The first three rest on measurement and calculation, the last three on principle.
 
 ## References
 

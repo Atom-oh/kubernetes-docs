@@ -1,7 +1,7 @@
 # Recall, Latency and Cost of DynamoDB Vector Search and S3 Vectors
 
 > **re:Invent 2026 Series · Part 20**\
-> **Test environment**: Seoul Region, 100,000 Wikipedia passages, bge-m3 (1,024 dimensions), cosine distance, top 10\
+> **Test environment**: Seoul Region, 100,000 passages from 2,492 English Wikipedia articles, bge-m3 (1,024 dimensions), cosine distance, top 10\
 > **Measured**: December 26, 2026\
 > **Last Updated**: December 28, 2026
 
@@ -30,8 +30,14 @@ flowchart TD
 With 100 matching items out of 100,000, the inline filter returned **6.8 items** on average with 15.7% recall, without error or warning. The same condition as a partition key found them all. With 5 matching items, on an index built after loading, 944 of 1,000 queries returned **nothing** (one index). This differs from AWS documentation and talks (matching items returned up to TopK); the cause was not determined.
 
 ```python
+import logging, boto3
+
+log = logging.getLogger(__name__)
+ddb = boto3.client("dynamodb", region_name="ap-northeast-2")
+TABLE, GROUP = "articles", "g5"  # g5: 5 of 100,000 items
+item = ddb.scan(TableName=TABLE, Limit=1)["Items"][0]  # used as the query vector
 r = ddb.search_vectors(
-    TableName=TABLE, IndexName="by-grp", TopK=10,
+    TableName=TABLE, IndexName="all", TopK=10,  # index with grp and topic as INLINE_FILTER
     SearchVector=item["emb"]["L"],
     SearchConditionExpression="grp = :g",
     ExpressionAttributeValues={":g": {"S": GROUP}},
@@ -66,7 +72,7 @@ ddb.update_table(
 - A partition-key index searches **one partition at a time**; global search needs another index. Items lacking the key are left out.
 - The partition key is [not a security boundary](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/VectorSearchWorkingWith.html); the application enforces tenant isolation.
 - Changing dimensions, distance, key, filters or projection requires a new index. Backfilling 100,000 items took 25 minutes (partition key) and 17 minutes (filter).
-- On-demand tables only ([requirements](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/VectorSearch.Requirements.html)). Each partition key value is limited to [1 GB/s search and 10 MB/s write](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/VectorSearchBestPractices.html), and search uses a dedicated endpoint (`search-dynamodb.<region>.api.aws`) that restricted egress must allow.
+- On-demand tables only ([requirements](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/VectorSearch.Requirements.html)). Each partition key value is limited to [1 GB/s search and 10 MB/s write](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/VectorSearchBestPractices.html), and search uses dedicated endpoints ([SDKs route to them automatically](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/VectorSearchWorkingWith.html)): account-based `<account-id>.search-ddb.<region>.amazonaws.com` and dual-stack `search-dynamodb.<region>.api.aws`. Restricted egress must allow the one you use.
 
 ## 4. Cost (Seoul prices checked December 26, 2026; estimated)
 
@@ -90,7 +96,7 @@ Estimated monthly search break-even: about 160,000 if the index is created first
 
 ## 6. Verify with your own data
 
-[`my_recall.py`](https://github.com/Atom-oh/tech-blog/tree/main/assets/data/dynamodb-vector-search-recall/scripts) reads the whole table to build brute-force answers and computes recall (read only; boto3 1.45.8+, Python 3.10+). At 100,000 items it used about 2 GB of memory and 50,792 RRUs. Score by **distance no worse than the true 10th**, not ID equality, and exclude the query item. Run it off-peak on production tables.
+[`my_recall.py`](https://github.com/Atom-oh/tech-blog/tree/main/assets/data/dynamodb-vector-search-recall/scripts) reads the whole table to build brute-force answers and computes recall (read only; boto3 1.45.8+, Python 3.10+). At 100,000 items it used about 2 GB of memory and 50,792 RRUs. Score by **distance no worse than the true 10th**, not ID equality, and exclude the query item. Run it off-peak on production tables. The script does not support partition-key indexes, more than 1 million vectors, or S3 Vectors.
 
 ## Limits
 

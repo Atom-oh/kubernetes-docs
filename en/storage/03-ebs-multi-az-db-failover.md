@@ -29,7 +29,7 @@ flowchart LR
 | M: EventBridge and Lambda (1 run) | 117.1 s | 74.4 s |
 | S: restart same instance | 142.2 s (129.0–188.8) | 89.7 s (87.0–95.0) |
 
-No setup lost an acknowledged write (one in-flight request per run had unknown outcome; check the ledger). M's RTO is **a fixed 10-odd seconds plus crash recovery proportional to remaining redo/WAL**.
+S was restarted immediately by the script, so its RTO includes zero detection time. No setup lost an acknowledged write (one in-flight request per run had unknown outcome; check the ledger). M's RTO is **a fixed 10-odd seconds plus crash recovery proportional to remaining redo/WAL**.
 
 | M phase (s) | PostgreSQL | MySQL |
 |---|---|---|
@@ -41,7 +41,7 @@ No setup lost an acknowledged write (one in-flight request per run had unknown o
 
 - Remaining redo was 432–540 MB (MySQL) and 2.0–2.2 GB WAL (PostgreSQL). Raising `max_wal_size`, `checkpoint_timeout` or `innodb_redo_log_capacity` also raises the worst case for M and S. The final checkpoint was bound by volume IOPS.
 - S had one `StartInstances` rejected with `InsufficientInstanceCapacity`.
-- Restoring S from a snapshot after losing an AZ gave data as of the **`CreateSnapshot` call**; creation took 16–32 minutes, which was lost. Lazy loading slows the restored volume ([initialization rate](https://docs.aws.amazon.com/ebs/latest/userguide/initalize-volume.html) can be set).
+- Restoring S from a snapshot after losing an AZ gave data as of the **`CreateSnapshot` call**; creation took 16–32 minutes, which was lost. Writes resumed 194–275 s after the AZ loss (PostgreSQL). Lazy loading slows the restored volume ([initialization rate](https://docs.aws.amazon.com/ebs/latest/userguide/initalize-volume.html) can be set).
 
 ## 3. Steady-state cost
 
@@ -50,7 +50,7 @@ No setup lost an acknowledged write (one in-flight request per run had unknown o
 | 4 KiB write + fsync, QD1 (per s) | 559 | 325 (−42%) |
 | 16 KiB write, QD16 IOPS | 6,100 | 6,091 |
 
-Cross-AZ ping 1.17 ms. MySQL `oltp_write_only` TPS at 16 threads: M −25%, R −11% (at 64 threads M −11%). PostgreSQL pgbench at 16 threads: M −7%, R −38% (the 1-thread result was excluded due to an unexplained inversion). **Measure with your own workload.**
+Cross-AZ ping 1.17 ms. Relative to S (single-AZ), MySQL `oltp_write_only` TPS at 16 threads: M −25%, R −11% (at 64 threads M −11%). PostgreSQL pgbench at 16 threads: M −7%, R −38% (the 1-thread result was excluded due to an unexplained inversion). **Measure with your own workload.**
 
 Seoul price (checked December 4, 2026): the volume above is USD 45.60 per month single-AZ and USD 91.20 Multi-AZ ([pricing](https://aws.amazon.com/ebs/pricing/)). [TRIM](https://docs.aws.amazon.com/ebs/latest/userguide/ebs-trim.html) and Adaptive Volumes (gp3a, io2a) are not available for Multi-AZ.
 
@@ -106,7 +106,7 @@ Reading `SourceActiveAvailabilityZone` from `DescribeVolumes` each time would **
 - **Fencing**: in a false failover the old primary's I/O failed with NVMe errors (`sc 0x82`), so data did not diverge. **Connections are not cut**, however: a PostgreSQL probe waited 300 s. Set client query timeouts and stop the old database.
 - `UPSERT` a 1 s TTL DNS record. Create new names before clients resolve them (default SOA negative cache 900 s).
 
-Give the standby role only `ec2:FailoverVolumes` on tagged volumes and instances, and limit Route 53 to the record name.
+The standby role needs `ec2:FailoverVolumes` on tagged volumes and instances, `ec2:DescribeVolumes` to read state, and `route53:ChangeResourceRecordSets` limited to the record name.
 
 ## 6. Restoring redundancy
 

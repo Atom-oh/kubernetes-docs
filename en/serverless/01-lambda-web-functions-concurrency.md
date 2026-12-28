@@ -5,7 +5,7 @@
 > **Measured**: December 26, 2026\
 > **Last Updated**: December 28, 2026
 
-An event function's execution environment handles one request at a time. [Lambda Web Functions](https://docs.aws.amazon.com/lambda/latest/dg/web-functions.html) accept several concurrent requests per environment (cap 1–128, default 64; 2 vCPU and 2 GB per environment).
+On default Lambda compute, an event function's execution environment handles one request at a time ([Managed Instances](./02-lambda-managed-instances-break-even.md) environments serve several). [Lambda Web Functions](https://docs.aws.amazon.com/lambda/latest/dg/web-functions.html) accept several concurrent requests per environment (cap 1–128, default 64; 2 vCPU and 2 GB per environment).
 
 ## 1. The dynamic limit
 
@@ -17,7 +17,7 @@ The configured cap is **not a guarantee**. Lambda [chooses the effective limit](
 | Freshly created Web Function | 59–73 |
 | After minutes of sustained load | 2–3 |
 
-The new function took 2 concurrent requests per environment and started 142–145 environments; after sustained load, 64 and 5. Capacity was about 1.4–1.6 times the request count, consistent with starting a new environment at about 70% occupancy (derived from results, not documented). The default Regional quota of 2,000 vCPUs is 1,000 environments, so a function limited to 2 would reach it near 1,400 concurrent requests (calculated).
+The new function took 2 concurrent requests per environment and started 142–145 environments; after sustained load, 64 and 5. Slot count (environments × concurrency per environment) was about 1.4–1.6 times the request count, consistent with starting a new environment at about 70% occupancy (derived from results, not documented). The default Regional quota of 2,000 vCPUs is 1,000 environments, so a function limited to 2 would reach it near 1,400 concurrent requests (calculated).
 
 `maxEnvironments` caps concurrency and `rateLimit` caps requests per second. Per documentation, a full function at its cap returns 429 without queueing, and a 503 without the `lambda-web-error-type` header is Lambda load shedding. Retry only idempotent requests, with backoff and jitter.
 
@@ -63,7 +63,7 @@ With `pbkdf2Sync` blocking the event loop, light requests took 149–321 ms; wit
 
 ## 5. Deployment and security
 
-- Use `AuthType: IamAuth`, CloudFront OAC and a policy limited by `aws:SourceArn` to your distribution. `aws lambda-web deploy` without an auth type creates an `ApplicationManaged` (public) endpoint.
+- Use `AuthType: IamAuth`, CloudFront OAC and a policy limited by `aws:SourceArn` to your distribution. This only restricts the path to CloudFront, so also authenticate users in the application (for example, verify a token). `aws lambda-web deploy` without an auth type creates an `ApplicationManaged` (public) endpoint.
 - A new revision inherits no settings; copy the current ones. Shift traffic with weighted revisions starting at 10%. Status turned `Successful` in 2.2–3.2 s, yet after moving to 100%, old-version responses still arrived up to 3.3–6.9 s (after rollback, v2 responses up to 8.2–8.6 s).
 - Revisions read the original code in S3, so deleting the artifact removes your rollback ([documentation](https://docs.aws.amazon.com/lambda/latest/dg/web-functions-code-s3.html)).
 - A streaming timeout leaves the 200 status and truncates the body, so verify an end marker. `SIGTERM` is not guaranteed; do not rely on shutdown to persist data.
