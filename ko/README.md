@@ -314,6 +314,7 @@
 14. [프롬프트 인젝션 검사 API의 통합 위치와 한계](./ai-ml/10-prompt-injection-detection.md) | [퀴즈](./quizzes/ai-ml/10-prompt-injection-detection-quiz.md)
 15. [AI 에이전트 tool 호출의 모델 외부 인가](./ai-ml/11-agent-tool-call-authorization.md) | [퀴즈](./quizzes/ai-ml/11-agent-tool-call-authorization-quiz.md)
 16. [오류 비용 기반의 사기 탐지 기준값 선택](./ai-ml/12-fraud-threshold-selection.md) | [퀴즈](./quizzes/ai-ml/12-fraud-threshold-selection-quiz.md)
+17. [AI로 옮긴 legacy 코드의 출력 동등성 검증](./ai-ml/13-legacy-code-migration-verification.md) | [퀴즈](./quizzes/ai-ml/13-legacy-code-migration-verification-quiz.md)
 
 ### Security & Policy
 1. [Kyverno를 사용한 정책 관리](./security/01-kyverno-policy-management.md) | [퀴즈](./quizzes/security/01-kyverno-policy-management-quiz.md)
