@@ -1,15 +1,15 @@
 # EKS Workload Identity: Issuance, Access Control and External API Authentication Quiz
 
 1. Three Pods of one ServiceAccount get identities from the default template. What is the result?
-   - A) All three get the same identity
-   - B) A different identity per Pod name
-   - C) A different identity per node
-   - D) No identity is issued
+   - A) No identity is issued
+   - B) All three get the same identity
+   - C) A different identity per Pod name
+   - D) A different identity per node
 
 <details>
 <summary>Show Answer</summary>
 
-**Answer: A) All three get the same identity**
+**Answer: B) All three get the same identity**
 
 **Explanation:**
 The default path is per ServiceAccount.
@@ -17,15 +17,15 @@ The default path is per ServiceAccount.
 </details>
 
 2. Which two condition keys should a bucket policy check together?
-   - A) `aws:OriginIdentity/Subject` and `aws:OriginIdentity/Issuer`
-   - B) `aws:SourceIp` and `aws:UserAgent`
-   - C) `aws:PrincipalArn` and `s3:prefix`
-   - D) `sts:RoleSessionName` and `aws:Region`
+   - A) `aws:PrincipalArn` and `s3:prefix`
+   - B) `sts:RoleSessionName` and `aws:Region`
+   - C) `aws:OriginIdentity/Subject` and `aws:OriginIdentity/Issuer`
+   - D) `aws:SourceIp` and `aws:UserAgent`
 
 <details>
 <summary>Show Answer</summary>
 
-**Answer: A) `aws:OriginIdentity/Subject` and `aws:OriginIdentity/Issuer`**
+**Answer: C) `aws:OriginIdentity/Subject` and `aws:OriginIdentity/Issuer`**
 
 **Explanation:**
 Names are unique only within a provider.
@@ -33,15 +33,15 @@ Names are unique only within a provider.
 </details>
 
 3. You excluded a workload from the attestation policy. What is true for running Pods?
-   - A) They can keep the identity up to 6 hours until renewal
-   - B) All tokens are revoked immediately
-   - C) Only JWTs fail immediately
-   - D) The Pods are deleted automatically
+   - A) All tokens are revoked immediately
+   - B) Only JWTs fail immediately
+   - C) The Pods are deleted automatically
+   - D) They can keep the identity up to 6 hours until renewal
 
 <details>
 <summary>Show Answer</summary>
 
-**Answer: A) They can keep the identity up to 6 hours until renewal**
+**Answer: D) They can keep the identity up to 6 hours until renewal**
 
 **Explanation:**
 Issued credentials cannot be revoked.
@@ -65,15 +65,15 @@ The other methods also affect AWS credentials.
 </details>
 
 5. A service verified the JWT signature. What else must it do?
-   - A) Check `iss`, `aud`, `exp` and `sub` to authorize
-   - B) Ask AWS each time
-   - C) Store the token in logs
-   - D) Request a CSR
+   - A) Request a CSR
+   - B) Check `iss`, `aud`, `exp` and `sub` to authorize
+   - C) Ask AWS each time
+   - D) Store the token in logs
 
 <details>
 <summary>Show Answer</summary>
 
-**Answer: A) Check `iss`, `aud`, `exp` and `sub` to authorize**
+**Answer: B) Check `iss`, `aud`, `exp` and `sub` to authorize**
 
 **Explanation:**
 A signature only shows it was issued.
