@@ -322,6 +322,7 @@
 17. [EKS 노드 IAM 권한을 IRSA와 Pod Identity로 이전하기](./security/17-eks-workload-identity-migration.md) | [퀴즈](./quizzes/security/17-eks-workload-identity-migration-quiz.md) | [실습](./labs/security/17-eks-workload-identity-migration-lab.md)
 18. [AWS Continuum: EKS 팀을 위한 검증 기반 노출 관리](./security/18-aws-continuum.md) | [퀴즈](./quizzes/security/18-aws-continuum-quiz.md)
 19. [컨테이너 이미지 속 패키지 목록의 원리](./security/19-image-package-records.md) | [퀴즈](./quizzes/security/19-image-package-records-quiz.md) | [실습](./labs/security/19-image-package-records-lab.md)
+20. [형식 검증된 VM 격리의 보장 범위](./security/21-verified-vm-isolation.md) | [퀴즈](./quizzes/security/21-verified-vm-isolation-quiz.md)
 
 ### GitOps
 1. [GitOps 개요](./gitops/README.md)

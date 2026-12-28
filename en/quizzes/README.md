@@ -306,6 +306,7 @@ For exercises, check the guide’s versions, prerequisites and validation scope 
 - [Kubescape Quiz](./security/11-kubescape-quiz.md)
 - [SPIFFE/SPIRE Quiz](./security/12-spiffe-spire-quiz.md)
 - [Principles of Package Lists in Container Images Quiz](./security/19-image-package-records-quiz.md)
+- [Guarantee Scope of Formally Verified VM Isolation Quiz](./security/21-verified-vm-isolation-quiz.md)
 
 ### Service Mesh
 
