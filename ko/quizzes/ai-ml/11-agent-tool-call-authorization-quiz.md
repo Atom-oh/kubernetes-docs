@@ -1,4 +1,4 @@
-# AI 에이전트 tool 호출의 모델 외부 인가 퀴즈
+# AI agent tool 호출의 모델 외부 인가 퀴즈
 
 1. Allow list 방식 정책에서 새로 추가한 환불 tool은 어떻게 됩니까?
    - A) permit을 추가할 때까지 거부된다
