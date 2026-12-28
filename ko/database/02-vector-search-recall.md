@@ -16,7 +16,7 @@ ANN 검색의 **recall@10**은 전부 비교해 만든 정답 10개 가운데 �
 | 1위를 놓친 사람 질문 | 0 / 799 | 28 / 799 |
 | 지연 중앙값 / p99 | 11 ms / 16.4 ms | 62 ms / 68.3 ms |
 
-DynamoDB 값은 **1만 벡터일 때 만든 인덱스를 10만으로 키운 상태**입니다. 데이터를 다 넣은 뒤 만든 인덱스로는 조건 없는 검색을 재지 않았습니다. S3 Vectors가 문단 질문에서 잘못 넣은 결과는 모두 실제 11~20위였습니다. 새로 쓴 항목은 200개 중 DynamoDB 197개, S3 Vectors 200개가 첫 검색에 보였습니다([DynamoDB의 index 반영은 eventually consistent](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/VectorSearchWorkingWith.html)).
+DynamoDB 값은 **1만 벡터일 때 만든 인덱스를 10만으로 키운 상태**입니다. 데이터를 다 넣은 뒤 만든 인덱스로는 조건 없는 검색을 재지 않았습니다. S3 Vectors가 문단 질문에서 잘못 넣은 결과는 모두 실제 11~20위였습니다. 새로 쓴 항목은 200개 중 DynamoDB 197개, S3 Vectors 200개가 첫 검색에 보였습니다([DynamoDB의 인덱스 반영은 eventually consistent](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/VectorSearchWorkingWith.html)).
 
 ## 2. 조건 검색: 인라인 필터와 파티션 키
 
@@ -34,16 +34,16 @@ import logging, boto3
 
 log = logging.getLogger(__name__)
 ddb = boto3.client("dynamodb", region_name="ap-northeast-2")
-TABLE, GROUP = "articles", "g5"  # g5: 10만 개 중 5개 항목
-item = ddb.scan(TableName=TABLE, Limit=1)["Items"][0]  # 질문 vector로 사용
+TABLE, GROUP, MATCHES = "articles", "g5", 5  # g5: 10만 개 중 5개 항목
+item = ddb.scan(TableName=TABLE, Limit=1)["Items"][0]  # 질문 벡터로 사용
 r = ddb.search_vectors(
-    TableName=TABLE, IndexName="all", TopK=10,  # grp, topic을 INLINE_FILTER로 둔 index
+    TableName=TABLE, IndexName="all", TopK=10,  # grp, topic을 INLINE_FILTER로 둔 인덱스
     SearchVector=item["emb"]["L"],
     SearchConditionExpression="grp = :g",
     ExpressionAttributeValues={":g": {"S": GROUP}},
     ReturnConsumedCapacity="TOTAL",
 )
-if len(r["SearchResults"]) < 10:
+if len(r["SearchResults"]) < min(10, MATCHES):
     log.warning("short result: %s bytes",
                 r["ConsumedCapacity"]["VectorSearchRequestBytes"])
 ```
@@ -72,7 +72,7 @@ ddb.update_table(
 - 파티션 키 인덱스는 **한 번에 한 파티션**만 검색합니다. 전체 검색이 필요하면 인덱스가 하나 더 필요합니다. 키 값이 없는 항목은 인덱스에서 빠집니다.
 - 파티션 키는 [보안 경계가 아닙니다](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/VectorSearchWorkingWith.html). 테넌트 격리는 애플리케이션 책임입니다.
 - 차원·거리·키·필터·projection 변경은 재생성이 필요합니다. 10만 개 backfill은 파티션 키 인덱스 25분, 필터 인덱스 17분이었습니다.
-- On-demand 테이블에서만 지원합니다([요구 사항](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/VectorSearch.Requirements.html)). [파티션 키 값마다 검색 1 GB/s·쓰기 10 MB/s](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/VectorSearchBestPractices.html) 한도가 있고, 검색은 전용 endpoint를 사용합니다([SDK가 자동으로 연결](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/VectorSearchWorkingWith.html)). 계정 기반 `<account-id>.search-ddb.<region>.amazonaws.com`과 dual-stack `search-dynamodb.<region>.api.aws`이므로 egress 제한 환경은 해당 endpoint를 허용해야 합니다.
+- On-demand 테이블에서만 지원합니다([요구 사항](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/VectorSearch.Requirements.html)). [파티션 키 값마다 검색 1 GB/s·쓰기 10 MB/s](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/VectorSearchBestPractices.html) 한도가 있고, 검색은 전용 endpoint를 사용합니다([SDK가 자동으로 연결](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/VectorSearchWorkingWith.html)). 계정 기반 `<account-id>.search-ddb.<region>.amazonaws.com`과 dual-stack `search-dynamodb.<region>.api.aws` 두 가지이며, egress를 제한한 환경은 사용하는 endpoint를 허용해야 합니다.
 
 ## 4. 비용(서울 단가, 2026-12-26 확인, 추정)
 
@@ -96,7 +96,7 @@ ddb.update_table(
 
 ## 6. 자기 데이터로 검증
 
-원문의 [`my_recall.py`](https://github.com/Atom-oh/tech-blog/tree/main/assets/data/dynamodb-vector-search-recall/scripts)는 테이블을 전부 읽어 brute-force 정답을 만들고 recall을 계산합니다(읽기 전용, boto3 1.45.8 이상·Python 3.10 이상). 10만 개에서 약 2 GB 메모리, 50,792 RRU를 썼습니다. 정답은 ID 일치가 아니라 **진짜 10번째 거리 이내**로 채점하고, 질문 자신은 제외합니다. 운영 테이블에서는 한가한 시간에 실행합니다. 이 script는 파티션 키 index, 100만 개를 넘는 vector, S3 Vectors를 지원하지 않습니다.
+원문의 [`my_recall.py`](https://github.com/Atom-oh/tech-blog/tree/main/assets/data/dynamodb-vector-search-recall/scripts)는 테이블을 전부 읽어 brute-force 정답을 만들고 recall을 계산합니다(읽기 전용, boto3 1.45.8 이상·Python 3.10 이상). 10만 개에서 약 2 GB 메모리, 50,792 RRU를 썼습니다. 정답은 ID 일치가 아니라 **진짜 10번째 거리 이내**로 채점하고, 질문 자신은 제외합니다. 운영 테이블에서는 한가한 시간에 실행합니다. 이 script는 파티션 키 인덱스, 100만 개를 넘는 벡터, S3 Vectors를 지원하지 않습니다. 또 저장된 항목 200개를 질문으로 쓰므로 실제 질문보다 쉬워 recall이 높게 나올 수 있습니다. 실제 질문의 임베딩으로도 확인합니다.
 
 ## 한계
 

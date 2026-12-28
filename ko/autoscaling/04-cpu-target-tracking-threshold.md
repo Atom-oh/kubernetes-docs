@@ -37,7 +37,7 @@ flowchart LR
 | 1분 | 5분 4초 |
 | [10초 CPU](https://aws.amazon.com/about-aws/whats-new/2026/11/ec2-performance-status-checks/) | 1분 12초 |
 
-대부분은 감지 시간이고 경보 뒤 첫 응답은 12~20초였습니다(앱이 단일 binary). 앱 기동이 길면 더합니다. 조건은 목표 50%, `m9g` 1대, 부하 CPU 80%대 초반입니다. 부하가 목표를 조금만 넘으면 감지가 더 길어질 수 있습니다. CPU 85%에서 분당 5%씩 요청이 늘자 `m9g` p99는 90~150초에 두 배가 됐고 5분 뒤 0.4~1.9초였습니다.
+대부분은 감지 시간이고 경보 뒤 첫 응답은 12~20초였습니다(앱이 단일 binary). 앱 기동이 길면 더합니다. 조건은 목표 50%, `m9g` 1대, 부하 CPU 80%대 초반(추정)입니다. 부하가 목표를 조금만 넘으면 감지가 더 길어질 수 있습니다. CPU 85%에서 분당 5%씩 요청이 늘자 `m9g` p99는 90~150초에 두 배가 됐고 5분 뒤 0.4~1.9초였습니다.
 
 ```bash
 aws ec2 create-metric-category --metrics CPUUtilization10Sec   # mc-... 반환
@@ -74,7 +74,7 @@ AWS는 re:Invent 2026 [CMP358](https://youtu.be/vXMzY7Bjr34)에서 Graviton은 C
 - 서버가 몇 대뿐일 때
 - CPU보다 disk, network, connection이 먼저 막힐 때
 - single thread 부하
-- SMT와 물리 core 서버를 섞은 group
+- SMT와 물리 core 서버를 섞은 그룹
 
 앞의 셋은 측정·계산, 뒤의 셋은 원리에 근거한 판단입니다.
 
