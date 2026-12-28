@@ -65,7 +65,7 @@ Place an endpoint in each AZ.
 </details>
 
 5. What does this not block?
-   - A) External DNS on UDP 53
+   - A) A UDP 53 query to an external DNS IP that was never looked up
    - B) Access to another tenant's bucket via the allowed S3 endpoint
    - C) Direct IP connection without lookup
    - D) SNI spoofing with another name (with name condition)

@@ -5,7 +5,7 @@
 > **측정일**: 2026년 12월 26일\
 > **마지막 업데이트**: 2026년 12월 28일
 
-[S3 Files](https://aws.amazon.com/about-aws/whats-new/2026/04/amazon-s3-files/)([Lambda 지원](https://aws.amazon.com/about-aws/whats-new/2026/04/aws-lambda-amazon-s3/))는 S3 bucket을 file system으로 마운트합니다. Bucket이 원본이고, 중간의 **high-performance storage**가 최근 file의 사본과 아직 내보내지 않은 수정을 담습니다. 이 service는 AWS API를 쓰는 구성이며, EKS 연동은 이 문서의 범위가 아닙니다.
+[S3 Files](https://aws.amazon.com/about-aws/whats-new/2026/04/amazon-s3-files/)([Lambda 지원](https://aws.amazon.com/about-aws/whats-new/2026/04/aws-lambda-amazon-s3/))는 S3 bucket을 file system으로 마운트합니다. Bucket이 원본이고, 중간의 **high-performance storage**가 최근 file의 사본과 아직 내보내지 않은 수정을 담습니다. EKS 연동은 이 문서의 범위가 아닙니다.
 
 ## 1. 구조
 
@@ -66,7 +66,7 @@ while "result.txt" not in os.listdir(folder):
     time.sleep(1)
 ```
 
-`noac,lookupcache=none` 조합으로 바꾸면 요청이 늘고(`noac`는 쓰기가 동기화) 0.9~1.5초였습니다.
+`noac,lookupcache=none` 조합으로 바꾸면 요청이 늘고(`noac`는 쓰기를 synchronous로 바꿈) 0.9~1.5초였습니다.
 
 - 첫 export와 영구 실패는 extended attribute로 확인합니다(저절로 재시도하는 실패는 나오지 않음).
 
@@ -80,7 +80,7 @@ CloudWatch [`PendingExports`, `ExportAge`, `ExportFailures`, `LostAndFoundFiles`
 
 **Lock 없이 두 server가 같은 file을 고치면, 앞선 내용이 S3로 나가기 전(약 1분)에 덮일 경우 복구할 수 없습니다.** Version에도 `lost+found`에도 남지 않습니다.
 
-| 상황(각 10회) | 결과 |
+| 상황(각 10회, 증가 시험은 5세트) | 결과 |
 |---|---|
 | Folder 수정 미export + S3 수정 | S3 것이 남고 folder 것은 `.s3files-lost+found-*`로(S3로 내보내지 않으며 저장 요금) |
 | 두 server가 2초 간격으로 저장 | 뒤의 것만 남음, 앞의 것은 version 없음 |
@@ -110,15 +110,22 @@ NFS의 close-to-open 때문에 **close 후 unlock, lock 후 open** 순서를 지
 1 MiB만 필요하면 1 GiB download(13.1초)보다 folder 부분 읽기(0.09초)나 S3 range GET(0.10초)이 낫습니다. 512 MB에서는 병렬·직접 읽기는 거의 같고 순차 읽기는 최대 96초였습니다.
 
 ```python
+import os
+from concurrent.futures import ThreadPoolExecutor
+
+MIB = 1 << 20
 fd = os.open(path, os.O_RDONLY)
 def piece(at):
     n = 0
     while n < 8 * MIB and (b := os.pread(fd, MIB, at + n)):
         n += len(b)
     return n
+
+with ThreadPoolExecutor(8) as ex:
+    total = sum(ex.map(piece, range(0, os.fstat(fd).st_size, 8 * MIB)))
 ```
 
-**IAM에 `s3:ListBucket`을 반드시 넣습니다.** [Lambda 문서의 예시](https://docs.aws.amazon.com/lambda/latest/dg/configuration-filesystem-s3files.html)처럼 `GetObject`/`GetObjectVersion`만 주면 오류 없이 느껴지지만 mount helper의 점검이 403을 받아 S3 직접 읽기가 꺼진 것으로 보였고, 같은 시험에서 S3 Files read 요금이 약 USD 0.2 → 30(1,000회)이 됐습니다. 512 MB 미만 함수는 `DirectS3Read`를 `ENABLED`로 바꿔야 합니다(미측정). CloudWatch `DataReadBytes`가 큰 file만 읽을 때 0에 가까운지 확인합니다.
+**IAM에 `s3:ListBucket`을 반드시 넣습니다.** [Lambda 문서의 예시](https://docs.aws.amazon.com/lambda/latest/dg/configuration-filesystem-s3files.html)처럼 `GetObject`/`GetObjectVersion`만 주면 오류 없이 읽히는 것처럼 보이지만 mount helper의 점검이 403을 받아 S3 직접 읽기가 꺼진 것으로 보였고, 같은 시험에서 S3 Files read 요금이 약 USD 0.2 → 30(1,000회)이 됐습니다. 512 MB 미만 함수는 `DirectS3Read`를 `ENABLED`로 바꿔야 합니다(미측정). CloudWatch `DataReadBytes`가 큰 file만 읽을 때 0에 가까운지 확인합니다.
 
 ## 6. 요금
 
@@ -126,6 +133,7 @@ def piece(at):
 
 | 4 KiB × 100만 | S3 Files | S3 직접 |
 |---|---|---|
+| S3에서 처음 import | USD 2.75 | 해당 없음 |
 | 끌어온 뒤 읽기 1회 | USD 1.14 | USD 0.35 |
 | 쓰기 1회(export 포함) | USD 8.05 | USD 4.50 |
 | 저장 월 | S3 + USD 3.15 | USD 0.10 |

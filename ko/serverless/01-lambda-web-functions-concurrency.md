@@ -5,7 +5,7 @@
 > **측정일**: 2026년 12월 26일\
 > **마지막 업데이트**: 2026년 12월 28일
 
-이벤트 함수는 실행 환경 하나가 한 번에 요청 하나를 처리합니다. [Lambda Web Functions](https://docs.aws.amazon.com/lambda/latest/dg/web-functions.html)는 한 환경이 여러 요청을 동시에 받습니다(상한 1~128, 기본 64, 환경당 2 vCPU·2 GB).
+기본 Lambda의 이벤트 함수는 실행 환경 하나가 한 번에 요청 하나를 처리합니다([Managed Instances](./02-lambda-managed-instances-break-even.md)는 환경 하나가 여러 요청을 처리합니다). [Lambda Web Functions](https://docs.aws.amazon.com/lambda/latest/dg/web-functions.html)는 한 환경이 여러 요청을 동시에 받습니다(상한 1~128, 기본 64, 환경당 2 vCPU·2 GB).
 
 ## 1. 동적 한도
 
@@ -17,7 +17,7 @@
 | 갓 만든 Web Function | 59~73 |
 | 분 단위 지속 부하 뒤 | 2~3 |
 
-갓 만든 함수의 환경당 동시 처리는 2개였고 켜진 환경은 142~145개였습니다. 지속 부하 뒤에는 64개, 환경 5개였습니다. 자리 수가 동시 요청의 약 1.4~1.6배였으므로 약 70% 점유에서 새 환경을 켠 것과 맞는 숫자입니다(결과에서 역산한 값, 문서에 없음). 리전 기본 vCPU 할당량 2,000개는 환경 1,000개이므로, 한도 2인 함수는 동시 1,400개 안팎에서 할당량에 닿는다는 계산이 나옵니다.
+갓 만든 함수의 환경당 동시 처리는 2개였고 켜진 환경은 142~145개였습니다. 지속 부하 뒤에는 64개, 환경 5개였습니다. slot 수(환경 수 × 환경당 concurrency)가 동시 요청의 약 1.4~1.6배였으므로 약 70% 점유에서 새 환경을 켠 것과 맞는 숫자입니다(결과에서 역산한 값, 문서에 없음). 리전 기본 vCPU 할당량 2,000개는 환경 1,000개이므로, 한도 2인 함수는 동시 1,400개 안팎에서 할당량에 닿는다는 계산이 나옵니다.
 
 `maxEnvironments`는 동시 처리량을, `rateLimit`은 초당 요청 수를 막습니다. 문서상 상한에 닿고 모두 차면 대기 없이 429이고, `lambda-web-error-type` header가 없는 503은 Lambda의 부하 차단입니다. 재시도는 idempotent 요청에만 backoff와 jitter로 합니다.
 
@@ -63,7 +63,7 @@ app.get('/me', async (req, res) => {
 
 ## 5. 배포와 보안
 
-- Endpoint는 `AuthType: IamAuth`로 두고 CloudFront OAC와 `aws:SourceArn`이 지정한 배포만 허용합니다. 인증을 지정하지 않는 `aws lambda-web deploy`는 `ApplicationManaged`(공개) endpoint를 만듭니다.
+- Endpoint는 `AuthType: IamAuth`로 두고 CloudFront OAC와 `aws:SourceArn`이 지정한 배포만 허용합니다. 이는 호출 경로를 CloudFront로 제한할 뿐이므로 application 수준 인증(token 검증 등)을 함께 둡니다. 인증을 지정하지 않는 `aws lambda-web deploy`는 `ApplicationManaged`(공개) endpoint를 만듭니다.
 - 새 revision은 설정을 상속하지 않으므로 기존 설정을 복사합니다. Weighted revision으로 10%부터 전환합니다. `Successful`은 2.2~3.2초에 됐지만 100% 전환 뒤에도 이전 버전 응답이 3.3~6.9초까지 왔습니다(rollback 뒤 v2 응답은 8.2~8.6초까지).
 - Revision은 S3 원본 code를 참조하므로 artifact를 지우면 rollback할 수 없습니다([문서](https://docs.aws.amazon.com/lambda/latest/dg/web-functions-code-s3.html)).
 - Streaming timeout은 200이 유지된 채 내용만 끊기므로 종료 표식을 확인합니다. 환경 종료 시 `SIGTERM` 보장이 없으니 종료 시점 저장에 의존하지 않습니다.

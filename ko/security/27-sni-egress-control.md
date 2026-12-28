@@ -50,7 +50,7 @@ SNI를 허용 domain으로 적고 다른 server에 연결했습니다(60회).
 | SNI + policy 검증, 대상 server의 진짜 이름을 1번 조회한 뒤 | **30/30** |
 | SNI + rule의 조회 이름 조건 | 0/60 |
 
-Policy 검증만 켜면 **IP를 code에 직접 적은 연결**을 막는 층이고, SNI 위조는 이름 조건 rule이 막습니다. 반대로 SNI 없이 IP 조건만 쓰면 같은 IP를 공유하는 다른 이름이 통과합니다(CDN). 조회 기록은 rule group이 연결된 모든 VPC가 [공유](https://docs.aws.amazon.com/network-firewall/latest/developerguide/route53-resolved-ip-validation-how-it-works.html)합니다. Alert log의 `route53_resolved_ip: true`는 "어떤 이름으로든 조회됨"일 뿐 정상 판정이 아닙니다.
+Policy 검증은 **IP를 code에 직접 적은 연결**을 막는 층이고, SNI 위조는 이름 조건 rule이 막습니다. 반대로 SNI 없이 IP 조건만 쓰면 같은 IP를 공유하는 다른 이름이 통과합니다(CDN). 조회 기록은 rule group이 연결된 모든 VPC가 [공유](https://docs.aws.amazon.com/network-firewall/latest/developerguide/route53-resolved-ip-validation-how-it-works.html)합니다. Alert log의 `route53_resolved_ip: true`는 "어떤 이름으로든 조회됨"일 뿐 정상 판정이 아닙니다. `REJECT`로 켜면 조회되지 않은 IP는 TLS가 아닌 연결도 거부되며, UDP 53으로 `8.8.8.8`에 보낸 조회도 pass rule이 있었지만 차단됐습니다.
 
 ## 3. 정상인데 끊기는 연결
 

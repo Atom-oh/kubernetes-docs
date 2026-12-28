@@ -26,7 +26,7 @@ API constraints confirmed by calls: `access` in `CheckAccessNotGranted` takes on
 
 ```python
 allowed = document((listed(current) if current else []) + listed(low_risk))   # current policy + low-risk list
-c.check_no_new_access(existingPolicyDocument=existing, newPolicyDocument=proposed, policyType=policy_type(kind))
+c.check_no_new_access(existingPolicyDocument=allowed, newPolicyDocument=proposed, policyType=policy_type(kind))
 c.check_access_not_granted(policyDocument=proposed, policyType=policy_type(kind), access=[access])
 c.check_no_public_access(policyDocument=proposed, resourceType=RESOURCE_TYPE[kind])
 ```
@@ -84,7 +84,7 @@ For 36 changes to a fictional order app (13 auto-approve, 12 review, 11 reject),
 - The low-risk list is itself an IAM policy (conditions included). The forbidden list names 16 actions and 3 resources.
 - Approving on `ValidatePolicy` alone auto-approves 19 of the 23 changes that should be stopped. It raised no security warning for `s3:*` on everything or a public bucket policy. "No warning" does not mean "safe".
 - `CheckNoNewAccess` against the low-risk reference missed 4 (2 removed Denies, 2 not decidable from the document).
-- The five-check combination wrongly approved nothing among the 34 cases answerable from documents alone, missed 2 (see limits) and over-blocked 2.
+- The five-check combination got 31 of 36 cases right. The 2 wrong approvals were cases that documents alone cannot answer (see limits), 2 were over-blocked, and 1 was sent to review instead of rejected. Among the 34 cases answerable from documents alone it wrongly approved nothing.
 - A permission missing from the forbidden list **passes**; one missing from the low-risk list goes to **human review**, for example the right to change production Lambda code.
 - Median combined time 0.24s (0.10–0.55), mean cost $0.0063 per change.
 

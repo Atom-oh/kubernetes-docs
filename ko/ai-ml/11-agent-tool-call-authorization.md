@@ -82,7 +82,7 @@ allow(["bedrock-agentcore:AuthorizeAction",           # 호출 판정
 
 ## 5. 누적 한도는 tool의 ledger에서
 
-정책은 **이번 호출만** 평가합니다. 누적 합계는 실제로 돈을 움직이는 tool이 조건부 쓰기로 **확인과 기록을 한 요청**에 처리합니다.
+이 문서의 Cedar 정책은 **이번 호출만** 평가합니다. 누적 합계는 실제로 돈을 움직이는 tool이 조건부 쓰기로 **확인과 기록을 한 요청**에 처리합니다.
 
 ```python
 limits = {":room": order["paidKrw"] - amount, ":a": amount, ":s": amount if small else 0,

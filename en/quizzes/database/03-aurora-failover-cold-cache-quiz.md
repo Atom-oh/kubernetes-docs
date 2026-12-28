@@ -76,7 +76,7 @@ It solves h⁸ = 0.5.
 **Answer: D) Smaller initial hit but recovery barely faster**
 
 **Explanation:**
-Cache contention appears to be the cause.
+The cause of the slow recovery was not established. Cache contention appears to explain only why the reader cache was 73% full.
 
 </details>
 

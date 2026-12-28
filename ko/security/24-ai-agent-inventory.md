@@ -74,7 +74,7 @@ jq '{eventTime, eventName,
      model: .requestParameters.modelId}'
 ```
 
-AgentCore Runtime은 `AgentCore-`로 시작하는 session name만 믿지 않습니다(흉내 낼 수 있음). `invokedBy == "bedrock-agentcore.amazonaws.com"`인 `AssumeRole` record의 role, session name, 발급 시각이 모두 같아야 Runtime 호출로 판정합니다. 만든 사람은 `CreateFunction*` event에서 찾되, 기록은 90일까지이며 배포 도구가 만들었다면 도구 이름이 나옵니다. **만든 사람은 책임자가 아니라 물어볼 첫 사람**입니다.
+AgentCore Runtime 호출은 `AgentCore-`로 시작하는 session name만으로 판정하지 않습니다(흉내 낼 수 있음). `invokedBy == "bedrock-agentcore.amazonaws.com"`인 `AssumeRole` record의 role, session name, 발급 시각이 모두 같아야 Runtime 호출로 판정합니다. 만든 사람은 `CreateFunction*` event에서 찾되, 기록은 90일까지이며 배포 도구가 만들었다면 도구 이름이 나옵니다. **만든 사람은 책임자가 아니라 물어볼 첫 사람**입니다.
 
 ## 5. 책임자 관리
 
@@ -95,7 +95,7 @@ aws agent-registry-control list-registry-records --region ap-northeast-1 --regis
   --query "registryRecords[?customMetadataSchemaComplianceStatus=='NON_COMPLIANT']"
 ```
 
-자동 발견되지 않는 Lambda는 `create_registry_record`(`recordType="CUSTOM"`) → `submit_registry_record_for_approval` → `update_registry_record_status(status="APPROVED")`로 직접 등록합니다. 등록자와 승인자의 권한을 분리할 수 있습니다(시험하지 않음). `provenance`는 AWS만 쓰며, 사람이 적는 `source_arn`은 자동 발견 기록을 덮어쓰지 못하게 AWS 값을 우선합니다. Lambda에는 이 보호가 없으므로 승인자가 ARN과 책임자를 확인합니다.
+자동 발견되지 않는 Lambda는 `create_registry_record`(`recordType="CUSTOM"`) → `submit_registry_record_for_approval` → `update_registry_record_status(status="APPROVED")`로 직접 등록합니다. 등록자와 승인자의 권한을 분리할 수 있습니다(시험하지 않음). `provenance`는 AWS만 씁니다. `find-agents.py`는 AWS가 적은 `provenance`를 사람이 적는 `source_arn`보다 우선합니다(Registry가 강제하는 것은 아닙니다). Lambda에는 이 보호가 없으므로 승인자가 ARN과 책임자를 확인합니다.
 
 ## 6. 계정에서 실행하기
 

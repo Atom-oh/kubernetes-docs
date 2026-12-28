@@ -29,7 +29,7 @@ flowchart LR
 | M: EventBridge·Lambda(1회) | 117.1초 | 74.4초 |
 | S: 같은 instance 재시작 | 142.2초 (129.0~188.8) | 89.7초 (87.0~95.0) |
 
-세 구성 모두 응답받은 쓰기를 잃지 않았습니다(실행마다 in-flight 1건은 결과 불명이므로 ledger에서 확인). M의 RTO는 **10여 초의 고정 비용 + 남은 redo·WAL에 비례하는 crash recovery**입니다.
+S는 script가 바로 재시작했으므로 RTO에 감지 시간이 0입니다. 세 구성 모두 응답받은 쓰기를 잃지 않았습니다(실행마다 in-flight 1건은 결과 불명이므로 ledger에서 확인). M의 RTO는 **10여 초의 고정 비용 + 남은 redo·WAL에 비례하는 crash recovery**입니다.
 
 | M 구간(초) | PostgreSQL | MySQL |
 |---|---|---|
@@ -41,7 +41,7 @@ flowchart LR
 
 - 남은 redo는 MySQL 432~540 MB, PostgreSQL WAL 2.0~2.2 GB였습니다. `max_wal_size`, `checkpoint_timeout`, `innodb_redo_log_capacity`를 키우면 M·S의 최악 RTO도 늘어납니다. 복구 종료 checkpoint는 volume IOPS에 묶였습니다.
 - S의 `StartInstances`가 한 번 `InsufficientInstanceCapacity`로 거부됐습니다.
-- S가 AZ를 잃어 snapshot을 복원하면 data는 `CreateSnapshot` **호출 시점** 기준이었고 생성에 16~32분이 걸려 그만큼 유실됐습니다. 복원 뒤 지연 로딩이 있습니다([초기화 속도](https://docs.aws.amazon.com/ebs/latest/userguide/initalize-volume.html) 지정 가능).
+- S가 AZ를 잃어 snapshot을 복원하면 data는 `CreateSnapshot` **호출 시점** 기준이었고 생성에 16~32분이 걸려 그만큼 유실됐습니다. AZ를 잃은 뒤 쓰기 재개까지는 PostgreSQL 기준 194~275초였습니다. 복원 뒤 지연 로딩이 있습니다([초기화 속도](https://docs.aws.amazon.com/ebs/latest/userguide/initalize-volume.html) 지정 가능).
 
 ## 3. 평상시 비용
 
@@ -50,7 +50,7 @@ flowchart LR
 | 4 KiB write + fsync, QD1(회/초) | 559 | 325(−42%) |
 | 16 KiB write, QD16 IOPS | 6,100 | 6,091 |
 
-AZ 간 ping 1.17 ms. MySQL `oltp_write_only` TPS는 16 thread에서 M −25%, R −11%(64 thread M −11%), PostgreSQL pgbench 16 thread는 M −7%, R −38%였습니다(PostgreSQL 1 thread는 원인 미상의 역전이 있어 제외). **자기 workload로 측정하세요.**
+AZ 간 ping 1.17 ms. S(단일 AZ) 대비 MySQL `oltp_write_only` TPS는 16 thread에서 M −25%, R −11%(64 thread M −11%), PostgreSQL pgbench 16 thread는 M −7%, R −38%였습니다(PostgreSQL 1 thread는 원인 미상의 역전이 있어 제외). **자기 workload로 측정하세요.**
 
 서울 가격(2026-12-04 조회): 위 volume은 단일 AZ 월 USD 45.60, Multi-AZ USD 91.20([pricing](https://aws.amazon.com/ebs/pricing/)). [TRIM](https://docs.aws.amazon.com/ebs/latest/userguide/ebs-trim.html)과 Adaptive Volumes(gp3a·io2a)는 Multi-AZ에서 쓸 수 없습니다.
 
@@ -106,7 +106,7 @@ def maz_failover(ec2, instance_id, source_az, retry_s=60):
 - **Fencing**: 오판 전환 시 옛 primary의 I/O는 NVMe 오류(`sc 0x82`)로 실패해 data 분기는 없었습니다. 그러나 **연결은 끊기지 않아** PostgreSQL probe는 300초 대기했습니다. Client query timeout을 두고 옛 node의 DB를 정지합니다.
 - DNS는 TTL 1초 record를 `UPSERT`합니다. 새 이름은 client보다 먼저 만듭니다(SOA negative cache 기본 900초).
 
-IAM은 standby role에 해당 tag의 volume·instance에 대한 `ec2:FailoverVolumes`만 주고, Route 53은 record 이름으로 제한합니다.
+Standby role에는 해당 tag의 volume·instance에 대한 `ec2:FailoverVolumes`, 상태를 읽는 `ec2:DescribeVolumes`, record 이름으로 제한한 `route53:ChangeResourceRecordSets`가 필요합니다.
 
 ## 6. 재이중화
 

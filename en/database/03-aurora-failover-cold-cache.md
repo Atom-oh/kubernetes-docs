@@ -55,7 +55,7 @@ WHERE c.relkind IN ('r','i','m')
 GROUP BY c.relname, c.relpages ORDER BY pages DESC LIMIT 10;
 ```
 
-It needs `CREATE EXTENSION pg_buffercache` and scans the whole cache, so run it off-peak. With CCM off `aurora_ccm_status()` raises an error; do not map that to zero in monitoring.
+The reader is read-only, so run `CREATE EXTENSION pg_buffercache` once on the writer first. The query scans the whole cache, so run it off-peak. With CCM off `aurora_ccm_status()` raises an error; do not map that to zero in monitoring.
 
 ## 4. A reader that serves other load
 

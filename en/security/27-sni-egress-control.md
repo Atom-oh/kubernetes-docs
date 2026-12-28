@@ -50,7 +50,7 @@ SNI set to an allowed domain while connecting to a different server (60 attempts
 | SNI + policy check, after resolving the target's real name once | **30/30** |
 | SNI + name condition in rule | 0/60 |
 
-The policy check alone is a layer against **hard-coded IP connections**; SNI spoofing is stopped by the name-condition rule. Using only the IP condition without SNI lets other names sharing the IP pass (CDNs). Lookup records are [shared](https://docs.aws.amazon.com/network-firewall/latest/developerguide/route53-resolved-ip-validation-how-it-works.html) by every VPC associated with the rule group. `route53_resolved_ip: true` in the alert log means "resolved under some name", not "legitimate".
+The policy check alone is a layer against **hard-coded IP connections**; SNI spoofing is stopped by the name-condition rule. Using only the IP condition without SNI lets other names sharing the IP pass (CDNs). Lookup records are [shared](https://docs.aws.amazon.com/network-firewall/latest/developerguide/route53-resolved-ip-validation-how-it-works.html) by every VPC associated with the rule group. `route53_resolved_ip: true` in the alert log means "resolved under some name", not "legitimate". With `REJECT`, connections to IPs that were never looked up are refused even when not TLS; a UDP 53 query to `8.8.8.8` was blocked despite a pass rule.
 
 ## 3. Legitimate connections that break
 
