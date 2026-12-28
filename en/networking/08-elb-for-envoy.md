@@ -400,7 +400,7 @@ You are done when you can explain, with sources, what AWS patches and what you s
 > **Source**: [ELB for Envoy and the Istio Ingress Gateway](https://blog.atomai.click/elb-envoy-istio-gateway/) (November 26, 2026, updated December 27, 2026) and its [public raw data](https://github.com/Atom-oh/tech-blog/tree/main/assets/data/elb-envoy-tokyo)\
 > **Scope**: The numbers here are the measurements, translations and local reproductions of that post. This chapter did not re-measure them, and Tokyo results are not generalized to other Regions, versions or loads.
 
-The measured entry path was `CloudFront → internal NLB → internal ELB for Envoy`, with Envoy 1.40 sending to an HTTP server on EC2, an ECS Fargate task and a Pod on EKS 1.37 (Istio 1.30.2 sidecar). As [section 5](#edge-gap) concludes, AWS documentation does not describe putting an NLB in front of the proxy. Treat it as observed behavior, not as a supported design.
+The measured entry path was `CloudFront → internal NLB → internal ELB for Envoy`, with Envoy 1.40 sending to an HTTP server on EC2, an ECS Fargate task and a Pod on EKS 1.37 (Istio 1.30.2 sidecar). As [section 5](#edge-gap) concludes, the AWS documentation this chapter read on December 15, 2026 does not describe putting an NLB in front of the proxy. Treat it as observed behavior, not as a supported design.
 
 ### Results and the kind of evidence
 

@@ -400,7 +400,7 @@ AWS가 패치하는 것과 내가 여전히 책임지는 것, 구성이 프록�
 > **출처**: [ELB for Envoy와 Istio Ingress Gateway](https://blog.atomai.click/elb-envoy-istio-gateway/)(2026-11-26, 2026-12-27 갱신)와 [공개 원자료](https://github.com/Atom-oh/tech-blog/tree/main/assets/data/elb-envoy-tokyo)\
 > **범위**: 이 부록의 수치는 위 글의 측정·번역·로컬 재현 결과입니다. 이 장에서 다시 측정하지 않았고, 도쿄 리전 결과를 다른 리전·버전·부하로 일반화하지 않습니다.
 
-측정 진입 경로는 `CloudFront → internal NLB → internal ELB for Envoy`였고, Envoy 1.40에서 EC2 HTTP 서버, ECS Fargate 태스크, EKS 1.37의 Pod(Istio 1.30.2 사이드카)를 업스트림으로 썼습니다. 이 NLB 연결 구성은 [5절](#edge-gap)의 판정처럼 AWS 문서에 설명이 없습니다. 동작을 관측한 사례이며 지원되는 설계로 채택하지 않습니다.
+측정 진입 경로는 `CloudFront → internal NLB → internal ELB for Envoy`였고, Envoy 1.40에서 EC2 HTTP 서버, ECS Fargate 태스크, EKS 1.37의 Pod(Istio 1.30.2 사이드카)를 업스트림으로 썼습니다. 이 NLB 연결 구성은 [5절](#edge-gap)의 판정처럼 이 장이 2026년 12월 15일에 읽은 AWS 문서에는 설명이 없습니다. 동작을 관측한 사례이며 지원되는 설계로 채택하지 않습니다.
 
 ### 항목별 결과와 근거의 종류
 
