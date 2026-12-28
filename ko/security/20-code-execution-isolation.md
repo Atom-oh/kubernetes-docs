@@ -118,7 +118,7 @@ vpc:
 autoModeConfig: {enabled: true, nodePools: []}
 ```
 
-`nodePools: []`는 built-in NodePool 없이 cluster를 만듭니다. 일반적인 Auto Mode 구성처럼 NodeClass와 NodePool을 직접 만들어야 node가 생깁니다. Sandbox 설정 자체는 [EKS 설정 문서](https://docs.aws.amazon.com/eks/latest/userguide/sandboxing-isolated-setup.html)를 참고합니다.
+`nodePools: []`는 built-in NodePool 없이 cluster를 만듭니다. 이 구성에서는 NodeClass와 NodePool을 직접 만들어야 node가 생깁니다. Sandbox 설정 자체는 [EKS 설정 문서](https://docs.aws.amazon.com/eks/latest/userguide/sandboxing-isolated-setup.html)를 참고합니다.
 
 ```text
 $ kubectl get runtimeclass -o custom-columns=NAME:.metadata.name,OVERHEAD:.overhead.podFixed
