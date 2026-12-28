@@ -138,7 +138,7 @@ note: recommendation not met: value may be out of range of the target type …
 
 | 유형 | 변형 | `--no-cheating` | 무작위 시험 10억 번 |
 |---|---|---|---|
-| A. 명세 누락 | 할당 사후 조건과 invariant에서 "0으로 채움"을 빼고 scrub 제거 | 통과 | 원문에 결과 없음(`peek` 명령으로 누출 재현) |
+| A. 명세 누락 | 할당 사후 조건과 invariant에서 "0으로 채움"을 빼고 scrub 제거 | 통과 | 두 방식 모두 시드 5개에서 검출(16~88번째 동작) |
 | B. 잘못된 신뢰 가정 | 16 word를 지운다고 `external_body`로 선언하고 8 word만 지움 | **거부** | 두 방식 모두 통과(호출 경로에 도달하지 않음) |
 | C. 모형 밖의 channel | 쓴 적 없는 페이지는 scrub 생략 | 통과 | 통과 |
 
@@ -159,7 +159,7 @@ VM 1이 읽은 내용: VM0-secret-key-0123456789-abcdef
 | 쓴 페이지만 scrub(C) | 24,999 / 25,000 |
 | 항상 scrub(정상) | 12,824 / 25,000 (51.3%) |
 
-C의 median 시간 예는 "안 씀" 0.7µs와 "씀" 92.5µs이며, 다른 작업이 도는 장비라 절대값보다 두 분포가 갈린다는 점만 의미가 있습니다. 정상 코드의 51.3%는 시드 단위로 다시 계산하면 t≈2.1로, 약한 치우침의 원인은 확인하지 못했습니다. 한 프로그램 안에서의 측정이며 VM 사이를 잰 것이 아닙니다.
+C의 시간은 "안 씀"이 약 0.7µs, "씀"이 대개 약 52µs이며(가끔 90µs 이상), 다른 작업이 도는 장비라 절대값보다 두 분포가 갈린다는 점만 의미가 있습니다. 정상 코드의 51.3%는 시드 단위로 다시 계산하면 t≈2.1로, 실제 치우침일 가능성은 있으나 강한 근거는 아니며 원인은 확인하지 못했습니다. 한 프로그램 안에서의 측정이며 VM 사이를 잰 것이 아닙니다.
 
 두 명세를 모두 지켜도 **안전성 이외의 성질**은 따로 적어야 합니다. 페이지가 1개일 때 "남은 페이지가 없다"는 응답만으로 VM 0이 VM 1에 값을 전달할 수 있었고, 반납 후 `owner`를 되돌리지 않는 코드는 `13 verified`를 받고도 세 번째 할당부터 실패했습니다.
 
@@ -170,13 +170,13 @@ C의 median 시간 예는 "안 씀" 0.7µs와 "씀" 92.5µs이며, 다른 작업
 | 구분 | 문서의 내용 | 보완 수단(문서) |
 |---|---|---|
 | 명세 | 명세가 의도와 같다고 가정. 허용하는 정보 흐름을 너무 넓게 적으면 증명은 되지만 보장이 약해짐 | 개발팀과 검증팀이 명세를 공유하고 declassification 항목을 명시 |
-| 신뢰 가정 | Rust compiler, Graviton5 hardware, bootloader와 firmware, Isabelle kernel과 runtime, Rust→µRust 수작업 번역, page table bit layout 단순화 | 실제 binary의 실행 기록을 모형에 대입하는 시험 |
+| 신뢰 가정 | Rust compiler, Graviton5 hardware, bootloader와 firmware, Isabelle kernel과 runtime, Rust→µRust 수작업 번역, page table bit layout 단순화 | compiler·번역·page table은 실제 binary의 실행 기록을 모형에 대입하는 시험(hardware는 일부만). bootloader·firmware는 옳다고 가정 |
 | 모형 밖 | cache, branch prediction, speculative execution | 비밀을 엔진 주소 공간에서 제외(해당 VM을 실행하는 구간은 예외), L1 cache 비공유 |
-| 범위 | VM 생성·설정, vCPU와 메모리 관리. abort 처리는 일부. 장치 관리, virtual interrupt, live update와 migration은 미포함. 다중 CPU 동시 실행은 모형에 없음 | 일반 시험, lock 규칙. lock은 Iris와 Verus로 별도 증명 |
+| 범위 | VM 생성·설정, vCPU와 메모리 관리. abort 처리는 일부. 장치 관리, virtual interrupt, live update와 migration은 미포함. 다중 CPU 동시 실행은 모형에 없음 | 일반 시험, lock 규칙. lock은 Iris와 Verus로 별도 증명. 다만 모형 밖 코드의 오류는 증명을 무효화할 수 있음 |
 
 문서가 말하는 성질은 confidentiality와 integrity, functional correctness, runtime error 부재, memory safety입니다. **availability는 포함되지 않습니다.** 다룬 동작이 종료하고 lock에서 deadlock이 없다는 것과 "server가 멈추지 않는다"는 다릅니다. guest 안의 취약점이나 security group 설정도 이 증명과 무관합니다.
 
-백서는 scrub-before-reuse가 항상 수행된다고 적었습니다. 증명한 명세가 "scrub 동작이 일어난다"인지 "새 owner가 보는 내용이 0이다"인지는 문서의 문장만으로 가릴 수 없었습니다. 후자라면 유형 C와 같은 생략 코드도 통과할 수 있습니다(이 부분은 해석입니다). 처리 시간 자체로 새는 channel을 어떻게 다루는지는 백서에서 찾지 못했습니다.
+백서는 scrub-before-reuse가 항상 수행되고, scrub이 끝나기 전에는 새 owner가 page를 볼 수 없음을 증명했다고 적습니다. 글자 그대로면 이미 0인 page도 건너뛰지 않습니다. 증명한 명세가 "scrub 동작이 일어난다"인지 "새 owner가 보는 내용이 0이다"인지는 문서의 문장만으로 가릴 수 없었습니다. 후자라면 유형 C와 같은 생략 코드도 통과할 수 있습니다(이 부분은 해석입니다). 처리 시간 자체로 새는 channel을 어떻게 다루는지는 백서에서 찾지 못했습니다.
 
 ## 7. "형식 검증됨"을 평가하는 점검 항목
 

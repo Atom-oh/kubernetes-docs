@@ -45,11 +45,11 @@ EKS verifies the cluster name and ARN, namespace, ServiceAccount, Pod name and U
 
 The default template path in the EKS console is per ServiceAccount.
 
-```
+```text
 {aws:RequestedRegion}/eks/{ClusterName}/ns/{Namespace}/sa/{ServiceAccount}
 ```
 
-Pods of one ServiceAccount get the same identity, so give each workload its own ServiceAccount. To split by Pod name, UID or node, create a custom template with keys such as `{aws:WorkloadAttestation/aws/eks/PodName}` via the IAM console, CLI or CloudFormation. A Deployment Pod changes name and UID on replacement, breaking policies that list a specific Pod, so per-Pod templates fit StatefulSets whose names persist. For a provider shared across an organization, the account is [added at the front of the path](https://docs.aws.amazon.com/IAM/latest/UserGuide/workload-identity-templates.html). If account, Region or cluster is missing from the name, different workloads share one name and its permissions. A template path cannot be changed after creation.
+Pods of one ServiceAccount get the same identity, so give each workload its own ServiceAccount. To split by Pod name, UID or node, create a custom template with keys such as `{aws:WorkloadAttestation/aws/eks/PodName}` via the IAM console, CLI or CloudFormation. A Deployment Pod changes name and UID on replacement, breaking policies that list a specific Pod, so Pod-**name** templates fit StatefulSets whose names persist (the UID still changes on recreation). For a provider shared across an organization, the account is [added at the front of the path](https://docs.aws.amazon.com/IAM/latest/UserGuide/workload-identity-templates.html). If account, Region or cluster is missing from the name, different workloads share one name and its permissions. A template path cannot be changed after creation.
 
 The trust domain is set when the provider is created (default or typed) and [cannot be changed](https://docs.aws.amazon.com/IAM/latest/UserGuide/workload-identity-manage-providers.html#wi-mp-scheme-domain). The EKS example and the IAM getting-started example show different values, so use your provider's `WorkloadIdentityDomain` in policies.
 
@@ -94,6 +94,8 @@ Names are unique only within a provider, so [check both keys](https://docs.aws.a
 ## 4. CloudTrail records
 
 The name [appears](https://docs.aws.amazon.com/IAM/latest/UserGuide/workload-identity-logging-monitoring.html) in `userIdentity.onBehalfOf` of the `AssumeRole` event and of events that session makes against AWS services.
+
+The CloudTrail example below uses a different provider domain and Region from the policy in section 3. Your policy values must match the `subject` and `issuer` of your own events exactly.
 
 ```json
 "onBehalfOf": {
@@ -158,7 +160,7 @@ Cluster and namespace are not separate claims; they are inside `sub`.
 
 The provider publishes an [OIDC discovery document and JWKS](https://docs.aws.amazon.com/IAM/latest/UserGuide/workload-identity-signing-trust-bundle.html#wi-sign-trust-bundle); verification needs no AWS credentials. Check signature (`kid`), `iss`, `aud`, `exp` and `sub`. A signature only proves issuance; **authorization is the `sub` and `aud` decision**. During key rotation the JWKS holds two keys of one algorithm. The relying party must pre-register the issuer URL, allowed `sub`/`aud` and the account or role to map to. Direct federation into other clouds' identity systems is not supported yet.
 
-If the peer only accepts OAuth client secrets or API keys, consider the [IAM Credential Broker](https://docs.aws.amazon.com/IAM/latest/UserGuide/credential-broker.html), also in preview. In API key mode the Pod receives the key, so it is not secretless. For peers that accept JWTs the documentation points to [outbound identity federation](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_providers_outbound_getting_started.html), a separate feature from workload identity.
+If the peer only accepts OAuth client secrets or API keys, consider the [IAM Credential Broker](https://docs.aws.amazon.com/IAM/latest/UserGuide/credential-broker.html), also in preview. In API key mode the Pod receives the key, so it is not secretless. If the peer can accept AWS JWTs, the documentation points to [outbound identity federation](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_providers_outbound_getting_started.html) instead of Credential Broker. It is a separate feature and is not needed for the JWT-SVIDs above.
 
 X.509-SVIDs require an attached AWS Private CA and `sts:GetCertificate`. The [Private CA guide](https://docs.aws.amazon.com/privateca/latest/userguide/PcaWorkloadIdentity.html) says to create the IAM-for-agents CA in us-east-1 and replicate it to workload Regions. STS ignores a different name in the CSR and inserts the session's SPIFFE ID.
 
@@ -172,10 +174,11 @@ X.509-SVIDs require an attached AWS Private CA and `sts:GetCertificate`. The [Pr
 | Delete the template | Stops issuance for all its identities | Sessions cannot renew |
 | Disable identity on the association | AWS credentials yes, identity no | Unchanged until recreated |
 
-- After an attestation change, running Pods keep the identity for up to 6 hours (59 minutes when the association has a target role). Restart Pods to apply it sooner. Renewal re-evaluates the policy, so do not assume AWS calls keep working for Pods you did not restart.
+- After an attestation change, running Pods keep the identity for up to 6 hours (59 minutes when the association has a target role). Restarting a Pod applies it immediately, but **a restarted Pod gets no AWS credentials either**. Renewal also re-evaluates the policy, so do not assume Pods you did not restart keep their AWS access after renewal. To block only JWTs and keep AWS calls, `Deny` `sts:GetWebIdentityToken`.
 - **Issued credentials cannot be revoked.** JWT-SVIDs are valid up to 1 hour, EKS X.509-SVIDs 12 hours, so lifetime is exposure time. Cap it with the `sts:DurationSeconds` condition.
 - Deleting the provider is not an emergency stop: public keys remain for 12 hours, it cannot be restored, and deletion fails while templates exist.
-- The documentation says the first three methods usually take effect within a minute.
+- The documentation says the first three methods usually take effect within a minute (for attestation changes, for new Pods).
+- On a shared role, condition the `Deny` on `aws:OriginIdentity/Subject` and `aws:OriginIdentity/Issuer`. An unconditioned `Deny` blocks every workload using that role.
 
 ## 7. Enabling it and permissions
 
@@ -184,7 +187,8 @@ Prerequisites ([EKS guide](https://docs.aws.amazon.com/eks/latest/userguide/pod-
 - Pod Identity Agent add-on `v1.5.0-eksbuild.3` or later (Auto Mode: AMI from November 18, 2026)
 - AL2023-based EKS optimized AMI or Bottlerocket (no Amazon Linux 2), `sts:GetTrustBundles` on the node role
 - IMDS hop limit 1; restart Pods after changing associations
-- Unsupported: Istio ambient, Nitro Sandbox, cross-account role through this path. Commercial Regions except Bahrain and UAE
+- Unsupported: Istio ambient, Nitro Sandbox, cross-account role through this path
+- Supported Regions: commercial Regions except Bahrain and UAE
 - No extra charge during preview (X.509 incurs Private CA charges)
 
 ```bash
@@ -200,7 +204,7 @@ aws eks update-pod-identity-association \
 
 | When | Permissions required |
 |---|---|
-| Create or update the association | `eks:Create/UpdatePodIdentityAssociation`, `iam:PassRole`, `iam:GetRole` |
+| Create or update the association | `eks:CreatePodIdentityAssociation`, `eks:UpdatePodIdentityAssociation`, `iam:PassRole`, `iam:GetRole` |
 | Specify a template | `iam:PassWorkloadIdentityTemplate` (`iam:PassedToService`=`pods.eks.amazonaws.com`), read access to the template, its attestation policy and the provider |
 | Issuance | Attestation policy allows `sts:IssueWorkloadIdentityContext` to `pods.eks.amazonaws.com` |
 

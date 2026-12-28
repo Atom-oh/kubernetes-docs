@@ -138,7 +138,7 @@ All three variants report `13 verified, 0 errors`.
 
 | Type | Variant | `--no-cheating` | Random testing, 1 billion operations |
 |---|---|---|---|
-| A. Missing specification | Removes "zero-filled" from the allocation postcondition and invariant, then removes the scrub | Passes | No result reported (leak reproduced with `peek`) |
+| A. Missing specification | Removes "zero-filled" from the allocation postcondition and invariant, then removes the scrub | Passes | Both modes caught it on all 5 seeds (operations 16–88) |
 | B. Wrong trust assumption | Declares with `external_body` that 16 words are cleared, clears 8 | **Rejected** | Both pass (the path is never reached) |
 | C. Channel outside the model | Skips scrubbing pages that were never written | Passes | Passes |
 
@@ -161,7 +161,7 @@ The program prints in Korean: "VM 1 received a new page" and "contents VM 1 read
 | Scrubs written pages only (C) | 24,999 / 25,000 |
 | Always scrubs (correct) | 12,824 / 25,000 (51.3%) |
 
-An example median for C is 0.7µs when nothing was written and 92.5µs when it was. The machine also ran other work, so only the separation of the two distributions is meaningful, not the absolute values. Recomputed per seed, the 51.3% of the correct code is t≈2.1; the cause of that weak bias was not identified. This was measured inside one program, not between VMs.
+For C the call takes about 0.7µs when nothing was written and usually about 52µs when it was (occasionally above 90µs). The machine also ran other work, so only the separation of the two distributions is meaningful, not the absolute values. Recomputed per seed, the 51.3% of the correct code is t≈2.1; a real bias is likely but this is not strong evidence, and its cause was not identified. This was measured inside one program, not between VMs.
 
 Even with both properties met, **properties beyond them must be written separately**. With one page, the answer "no page left" was enough for VM 0 to signal a value to VM 1, and code that does not reset `owner` on release got `13 verified` yet failed from the third allocation.
 
@@ -172,13 +172,13 @@ The following restates AWS documents and was not verified independently (checked
 | Area | What the documents say | Mitigation (documents) |
 |---|---|---|
 | Specification | Assumed to match intent. If allowed information flows are written too broadly, the proof holds but the guarantee is weaker | Development and verification teams share the specification; declassification items are listed explicitly |
-| Trust assumptions | Rust compiler, Graviton5 hardware, bootloader and firmware, Isabelle kernel and runtime, manual Rust→µRust translation, simplified page table bit layout | Testing that replays traces of the real binary against the model |
+| Trust assumptions | Rust compiler, Graviton5 hardware, bootloader and firmware, Isabelle kernel and runtime, manual Rust→µRust translation, simplified page table bit layout | For compiler, translation and page table: replaying traces of the real binary against the model (hardware only partly). Bootloader and firmware are assumed correct |
 | Outside the model | Cache, branch prediction, speculative execution | Secrets kept out of the engine's address space (except while running that VM), no shared L1 cache |
-| Scope | VM creation and configuration, vCPU and memory management. Abort handling partly. Device management, virtual interrupts, live update and migration not included. Concurrent multi-CPU execution not in the model | Conventional testing and locking rules; the lock is proven separately with Iris and Verus |
+| Scope | VM creation and configuration, vCPU and memory management. Abort handling partly. Device management, virtual interrupts, live update and migration not included. Concurrent multi-CPU execution not in the model | Conventional testing and locking rules; the lock is proven separately with Iris and Verus. Errors in code outside the model can still invalidate the proof |
 
 The properties named are confidentiality and integrity, functional correctness, absence of runtime errors, and memory safety. **Availability is not among them.** That covered operations terminate and locks do not deadlock is different from "the server never stops". Vulnerabilities inside a guest and security group settings are unrelated to this proof.
 
-The whitepaper states that scrub-before-reuse always happens. From that sentence alone it could not be determined whether the proven property is "a scrub operation occurs" or "the contents the new owner sees are zero". In the latter case, skipping code like type C could also pass (this is interpretation). No treatment of channels that leak through processing time itself was found in the whitepaper.
+The whitepaper states that scrub-before-reuse always happens and that the new owner cannot see a page before the scrub completes. Read literally, already-zero pages are not skipped either. From that sentence alone it could not be determined whether the proven property is "a scrub operation occurs" or "the contents the new owner sees are zero". In the latter case, skipping code like type C could also pass (this is interpretation). No treatment of channels that leak through processing time itself was found in the whitepaper.
 
 ## 7. Checklist for "formally verified"
 

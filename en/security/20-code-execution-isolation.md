@@ -75,7 +75,7 @@ sequenceDiagram
     Cl->>VM: GET / (token)
     VM-->>Cl: 200
     Cl->>API: SuspendMicrovm
-    Note over VM: memory and disk kept, no compute charge
+    Note over VM: memory and disk kept, snapshot storage billed instead of compute
     Cl->>API: ResumeMicrovm (or auto resume on request)
 ```
 
@@ -88,7 +88,7 @@ sequenceDiagram
 | Request to a suspended VM to response (auto resume) | 10 | 0.663s | 0.651–0.672s |
 | `ResumeMicrovm` to first 200 (suspended 120s) | 3 | 0.743s | 0.536–0.750s |
 
-Guest uptime at the first response was about 23 seconds, because execution continues from a snapshot taken after boot and initialization. In all 10 suspend/resume runs the in-memory counter, `/tmp` file, PID and boot ID survived. The guest kernel was `6.1.189-236.400.amzn2023.aarch64.microvm`. With a 2 GB / 1 vCPU baseline the guest saw 4 CPUs and about 7.8 GiB (use up to 4× the baseline, billed only for the time used).
+Guest uptime at the first response was about 23 seconds, because execution continues from a snapshot taken after boot and initialization. In all 10 suspend/resume runs the in-memory counter, `/tmp` file, PID and boot ID survived. The guest kernel was `6.1.189-236.400.amzn2023.aarch64.microvm`. With a 2 GB / 1 vCPU baseline the guest saw 4 CPUs and about 7.8 GiB (use up to 4× the baseline; usage above the baseline is billed only while used).
 
 ### 2.3 Design constraints from a shared snapshot
 
@@ -118,6 +118,8 @@ vpc:
 autoModeConfig: {enabled: true, nodePools: []}
 ```
 
+`nodePools: []` creates the cluster without built-in NodePools. No node appears until you apply a NodeClass and NodePool for sandboxes as described in the [EKS setup guide](https://docs.aws.amazon.com/eks/latest/userguide/sandboxing-isolated-setup.html).
+
 ```text
 $ kubectl get runtimeclass -o custom-columns=NAME:.metadata.name,OVERHEAD:.overhead.podFixed
 NAME                   OVERHEAD
@@ -145,6 +147,8 @@ The difference is presumably VM creation and guest kernel boot; the intervals we
 
 ### 3.3 Performance (1 vCPU, 2 GiB, median of 5)
 
+fio ran with direct I/O at iodepth 16.
+
 | Measure | Regular Pod | Sandbox default | Sandbox, throttles off |
 |---|---|---|---|
 | CPU `stress-ng matrixprod` (bogo ops/s) | 66.18 | 62.98 (−4.8%) | 63.19 (−4.5%) |
@@ -155,7 +159,7 @@ The difference is presumably VM creation and guest kernel boot; the intervals we
 | fio 4k random write (IOPS) | 3,193 | 1,659 | 35,750 |
 | fio 4k random read (IOPS) | 3,197 | 1,582 | 111,263 |
 
-- **Default network throttles** are 100 Mbps and 1,500 packets/s each for ingress and egress. At MTU 9001, 1,500 pps is about 102 Mbps, so 0.11 Gbps is that limit. Bandwidth and pps are separate token buckets; raising one alone has no effect.
+- **Default network throttles** are 100 Mbps and 1,500 packets/s each for ingress and egress. At MTU 9001, 1,500 pps is about 108 Mbps, so 0.11 Gbps is that limit. Bandwidth and pps are separate token buckets; raising one alone has no effect.
 - **Disk columns are not comparable.** The regular Pod's `emptyDir` is on the node's EBS volume, the sandbox's on a 10 GiB virtual disk in the guest. Default caps are 1,500 IOPS and 50 MBps. The 30,000–140,000 IOPS with caps off exceeds the EBS limit, so it probably reflects a node-side cache and is not real disk performance.
 - The 11% advantage for `get`-type system calls has no identified cause; do not generalize it to system calls in general.
 
@@ -176,12 +180,12 @@ The defaults protect neighboring workloads; use `"disabled"` only for trusted on
 
 ### 3.4 Restricting a key by attestation
 
-A `confidential-sandbox` Pod carries a Cedar policy in the `sandbox.amazonaws.com/policy` annotation. The guest agent measures the policy into PCR17; the policy pins image digest, command, environment and mounts. The KMS key policy conditions on PCR17.
+A `confidential-sandbox` Pod carries a Cedar policy in the `sandbox.amazonaws.com/policy` annotation. The guest agent measures the policy into PCR17; the policy pins image digest, command, environment and mounts. The KMS key policy conditions on PCR17. The `Condition` below is part of the `Allow` statement. The [full policy used](https://github.com/Atom-oh/tech-blog/blob/main/assets/data/ai-code-isolation-microvm-nitro/eks/attest/key-policy.json) also explicitly denies `kms:Decrypt` and `kms:ReEncryptFrom` when PCR17 or `PCR8:ServiceName` does not match; without that `Deny`, another policy or grant could allow decryption without attestation.
 
 ```json
 "Condition": {
   "StringEqualsIgnoreCase": {
-    "kms:RecipientAttestation:PCR17": "<expected PCR17 from policy generator>",
+    "kms:RecipientAttestation:PCR17": "<PCR17 from eks-nitro-sandbox-genpolicy>",
     "kms:RecipientAttestation:PCR8:ServiceName": "eks.amazonaws.com"
   }
 }
@@ -201,7 +205,7 @@ The Pod Identity credentials, which are also reachable from the node, were not e
 
 | Symptom | What was observed | Action |
 |---|---|---|
-| `policy denied ... CreateContainer` | The policy listed `AWS_DEFAULT_REGION`; the container, whose manifest set only `AWS_REGION`, did not have it (causality not confirmed) | Set `AWS_DEFAULT_REGION` in the manifest. The generator also required `enableServiceLinks: false` |
+| `policy denied ... CreateContainer` | The policy listed `AWS_DEFAULT_REGION`; the container, whose manifest set only `AWS_REGION`, did not have it (causality not confirmed) | Set `AWS_DEFAULT_REGION` in the manifest. The policy generator (`eks-nitro-sandbox-genpolicy` 0.1.4682.0) also required `enableServiceLinks: false` |
 | `CreateLaunchTemplateAuthCheckFailed` | NodeClass used custom tags | Add the documented tag permissions to the cluster IAM role |
 | Node remained after deleting the NodePool | `metrics-server` PDB blocked drain on a single-node cluster | Removed the PDB just before deletion |
 
@@ -222,7 +226,7 @@ The last two rows are the [EC2 user guide](https://docs.aws.amazon.com/AWSEC2/la
 ## 5. Measurement conditions and limits
 
 - All times are client-side, and the three environments use different regions and call paths (MicroVMs over HTTPS from Seoul to Tokyo, EKS through SSM port forwarding). Account for round trips when comparing absolute values. Lambda MicroVMs has been available in the Seoul region since November 2026.
-- Container `docker run` to HTTP 200 was 0.44s (10 runs, 0.35–0.68s), and `docker unpause` 0.03–0.04s in 4 of 5 runs. Memory stays on the host while paused.
+- On an r8g.4xlarge host, container `docker run` to HTTP 200 was 0.44s (10 runs, 0.35–0.68s), and `docker unpause` 0.03–0.04s in 4 of 5 runs. Memory stays on the host while paused.
 - CPU/memory overhead and network performance of MicroVMs were not measured, nor was suspend for Nitro Sandboxes.
 - MicroVM snapshot size and M9g support for Nitro Sandboxes were not checked.
 - Prices depend on region and date; see [Lambda pricing](https://aws.amazon.com/lambda/pricing/). Nitro Sandboxes itself has no additional charge.
