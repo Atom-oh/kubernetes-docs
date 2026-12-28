@@ -130,6 +130,10 @@ python3 scripts/check_policy.py --type identity --current current.json --propose
 종료 코드는 승인 0, 검토 10, 거절 20입니다. 적용은 **승인된 그 파일**만 붙입니다.
 
 ```bash
+# ROLE: 역할 이름, W: 임시 폴더
+ROLE=<role-name>; W=$(mktemp -d)
+aws iam get-role-policy --role-name $ROLE --policy-name app --query PolicyDocument --output json > "$W/current.json"
+python3 scripts/make_policy.py intents/A01.json --current "$W/current.json" > "$W/proposed.json"
 if python3 scripts/check_policy.py --type identity --current "$W/current.json" --proposed "$W/proposed.json"; then
   aws iam put-role-policy --role-name $ROLE --policy-name app --policy-document "file://$W/proposed.json"
 fi

@@ -34,8 +34,7 @@ flowchart TB
 ```
 
 ```text
-pass tls $HOME_NET any -> any 443 (tls.sni; content:"example.com"; nocase; startswith; endswith;
-  aws_route_53_resolved_domain:"example.com"; flow:to_server,established; sid:20;)
+pass tls $HOME_NET any -> any 443 (tls.sni; content:"example.com"; nocase; startswith; endswith; aws_route_53_resolved_domain:"example.com"; flow:to_server,established; sid:20;)
 ```
 
 Domain list rule groups use `"TargetTypes": ["TLS_SNI", "AWS_ROUTE_53_RESOLVED_DOMAIN"]`. The DNS Firewall rule group is only the channel for lookup records: it may be empty but must be associated with the VPC.
@@ -85,11 +84,11 @@ find fwlogs -path '*flow*' -name '*.gz' -exec zcat {} + \
       | [.src_ip, .dest_ip, .dest_port, .proto] | @tsv' | sort | uniq -c | sort -rn
 ```
 
-4. Add the name condition to rules. **Rules block immediately even while the policy is `ALERT`.**
+4. First confirm CloudWatch `DnsAzUnavailableFlows` is 0: in an unsupported AZ the name rule drops traffic even while the policy is `ALERT`. Then add the name condition to rules. **Rules block immediately even while the policy is `ALERT`.**
 5. Switch the policy to `REJECT` and verify with real connections; a few seconds after a change can mix old behavior.
 6. To roll back, **remove the rule's name condition first**, then remove the setting.
 
-`BypassDestinationValidationIPRanges` (destinations to skip) and `SourceIPRanges` (sources to check) have opposite meanings, and `SourceIPRanges: []` [checks nothing](https://docs.aws.amazon.com/network-firewall/latest/APIReference/API_Route53ResolvedIPValidation.html) (only storage of the setting was verified). Check CloudWatch `DnsAzUnavailableFlows` is 0 and alarm on `DnsUnresolvedFlows`. Connections blocked at SYN by the policy check leave no alert log, and flow logs appeared more than 10 minutes late. The read-only [`check-egress.py`](https://github.com/Atom-oh/tech-blog/tree/main/assets/data/sni-spoofing-egress) finds rules trusting names alone.
+`BypassDestinationValidationIPRanges` (destinations to skip) and `SourceIPRanges` (sources to check) have opposite meanings, and `SourceIPRanges: []` [checks nothing](https://docs.aws.amazon.com/network-firewall/latest/APIReference/API_Route53ResolvedIPValidation.html) (only storage of the setting was verified). If `SourceIPRanges` is omitted, only the CIDRs of the firewall's VPC and attached VPCs are validated, so a central Transit Gateway firewall must list every client range plus its own. Alarm on `DnsUnresolvedFlows`. Connections blocked at SYN by the policy check leave no alert log, and flow logs appeared more than 10 minutes late. The read-only [`check-egress.py`](https://github.com/Atom-oh/tech-blog/tree/main/assets/data/sni-spoofing-egress) finds rules trusting names alone.
 
 ## 6. Operating example
 

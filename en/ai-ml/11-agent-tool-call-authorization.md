@@ -125,7 +125,7 @@ Checking only HTTP status counts denials as success. Handle JSON-RPC `error`, `i
 
 | Situation | Legitimate calls | Calls to block |
 |---|---|---|
-| Cannot reach engine, `ENFORCE` | blocked | blocked |
+| Engine permission missing, `ENFORCE` | blocked | blocked |
 | Permission OK, `LOG_ONLY` | run | **run** |
 | Permission missing, `LOG_ONLY` | run | **run, with no denial recorded** |
 

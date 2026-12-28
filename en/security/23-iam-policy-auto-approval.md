@@ -130,6 +130,10 @@ python3 scripts/check_policy.py --type identity --current current.json --propose
 Exit codes: approve 0, review 10, reject 20. Apply **only the exact file that was approved**.
 
 ```bash
+# ROLE: role name, W: temporary folder
+ROLE=<role-name>; W=$(mktemp -d)
+aws iam get-role-policy --role-name $ROLE --policy-name app --query PolicyDocument --output json > "$W/current.json"
+python3 scripts/make_policy.py intents/A01.json --current "$W/current.json" > "$W/proposed.json"
 if python3 scripts/check_policy.py --type identity --current "$W/current.json" --proposed "$W/proposed.json"; then
   aws iam put-role-policy --role-name $ROLE --policy-name app --policy-document "file://$W/proposed.json"
 fi

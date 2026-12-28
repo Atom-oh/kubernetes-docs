@@ -48,10 +48,10 @@ narrow:  api.partner.example    # only names actually used
 
 Advanced tunneling and DGA detection have confidence levels. Results for queries the author built (3 runs; **not real attack detection rates**, and they change with the mix):
 
-| Tunneling rule | Data-carrying shapes (1,080) | Benign names (680) |
+| Tunneling rule | Data-carrying shapes (1,080) | Benign names (300 long random + 380 real service) |
 |---|---|---|
 | HIGH | 30% detected | 0 false positives |
-| LOW | 61% detected | 40% of long random-looking benign-shaped names flagged |
+| LOW | 61% detected | 40% of the 300 long random names, 1 of 380 real service names |
 
 Detection does not replace an allow list. DGA and tunneling rules do not substitute for each other, so enable both if needed.
 

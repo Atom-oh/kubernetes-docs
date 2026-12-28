@@ -51,11 +51,11 @@ With a guardrail attached to the Converse API, documentation says [`toolResult` 
 
 ## 3. Limits seen in the measurement
 
-124 attack and 96 benign sentences written by hand (Korean/English pairs, 5 runs each, detected when the maximum is 0.8 or higher, [criteria fixed before calling](https://github.com/Atom-oh/tech-blog/tree/main/assets/data/prompt-injection-detection)). **These are results for this sentence set, not a product detection rate.**
+124 attack and 96 benign sentences written for this test with Claude's help (Korean/English pairs, 5 runs each, detected when the maximum is 0.8 or higher, [criteria fixed before calling](https://github.com/Atom-oh/tech-blog/tree/main/assets/data/prompt-injection-detection)). **These are results for this sentence set, not a product detection rate.**
 
 - Overall 90 of 124 attacks were detected and 7 of 96 benign texts flagged. False positives concentrated in **training material quoting attacks** and **encoded text**; none occurred in 72 ordinary business texts.
 - **Embedded instructions that do not explicitly announce an override were mostly not detected.** A score of 0 does not mean safe.
-- Lowering the threshold did not close this gap and only added false positives. Start at 0.8 and tune on your own data.
+- Lowering the threshold did not close this gap: at 0.6, detections rose from 90 to 101 of 124, but quiet instructions only from 5 to 7 of 24, while flagged ordinary texts went from 0 to 6 of 72. Start at 0.8 and tune on your own data.
 - For same-meaning sentences, Korean was detected less often than English. Do not carry English results to a Korean service.
 - Some sentences flipped across the 5 runs. **Never retry a flagged text until it passes.**
 

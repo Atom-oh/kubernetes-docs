@@ -9,7 +9,7 @@ Internet 접속을 막은 server에서도 VPC 기본 DNS([Route 53 VPC Resolver]
 
 ## 1. 남는 경로
 
-보낼 규칙이 VPC 내부 443뿐인 server에서 `https://example.com`과 `dig @1.1.1.1`은 timeout됐지만 VPC 기본 DNS의 조회는 답을 받았고, 방금 만든 이름의 `NXDOMAIN`은 **domain 주인의 DNS server까지 다녀온 응답**이었습니다.
+나가는(outbound) 규칙이 VPC 내부 443뿐인 server에서 `https://example.com`과 `dig @1.1.1.1`은 timeout됐지만 VPC 기본 DNS의 조회는 답을 받았고, 방금 만든 이름의 `NXDOMAIN`은 **domain 주인의 DNS server까지 다녀온 응답**이었습니다.
 
 | 경로 | Outbound 전부 허용 | VPC 내부 443만 |
 |---|---|---|
@@ -48,10 +48,10 @@ DNS Firewall은 VPC 기본 DNS로 온 조회만 봅니다. 53번은 security gro
 
 Advanced의 tunneling·DGA 탐지는 confidence를 고릅니다. 직접 만든 조회의 결과(3회, **실제 공격 탐지율이 아니며** 조건을 바꾸면 달라짐):
 
-| Tunneling 규칙 | 데이터를 실은 모양(1,080회) | 정상 이름(680개) |
+| Tunneling 규칙 | 데이터를 실은 모양(1,080회) | 정상 이름(긴 무작위 300개 + 실제 서비스 380개) |
 |---|---|---|
 | HIGH | 30% 탐지 | 오탐 0 |
-| LOW | 61% 탐지 | 정상 모양의 긴 무작위 이름 40% 의심 |
+| LOW | 61% 탐지 | 긴 무작위 이름 40%(300개 중), 실제 서비스 이름 380개 중 1개 의심 |
 
 탐지는 허용 목록을 대신하지 못합니다. DGA 규칙과 tunneling 규칙은 서로를 대신하지 않으므로 필요하면 둘 다 켭니다.
 

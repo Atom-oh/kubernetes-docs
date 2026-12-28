@@ -51,7 +51,7 @@ With small budgets (1–5%) EPSS caught more over the whole period, but not conf
 
 This is the **author's judgment** from the measurements and official guidance.
 
-1. **KEV entries first**, even low-scored ([FIRST also says to prioritize them regardless of EPSS](https://www.first.org/epss/using-epss)).
+1. **KEV entries first** (exception: a non-KEV flaw that is internet-exposed, automatable and gives total control goes ahead of internal-server KEV entries with a 14-day deadline), even low-scored ([FIRST also says to prioritize them regardless of EPSS](https://www.first.org/epss/using-epss)).
 2. Within them, **internet-exposed servers** first.
 3. For the rest, **alternate** between CVSS order and EPSS order. An extra computation caught 115 at the Critical-count budget, no worse than 112 from one source (at 1%, EPSS alone was better: 38 vs 34).
 4. On exposed servers, fix Medium items in the same image swap or restart (effect not measured).

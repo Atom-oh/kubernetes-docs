@@ -34,8 +34,7 @@ flowchart TB
 ```
 
 ```text
-pass tls $HOME_NET any -> any 443 (tls.sni; content:"example.com"; nocase; startswith; endswith;
-  aws_route_53_resolved_domain:"example.com"; flow:to_server,established; sid:20;)
+pass tls $HOME_NET any -> any 443 (tls.sni; content:"example.com"; nocase; startswith; endswith; aws_route_53_resolved_domain:"example.com"; flow:to_server,established; sid:20;)
 ```
 
 Domain list rule group은 `"TargetTypes": ["TLS_SNI", "AWS_ROUTE_53_RESOLVED_DOMAIN"]`을 씁니다. DNS Firewall rule group은 조회 기록을 받는 통로이므로 비어 있어도 되지만 VPC에 연결돼 있어야 합니다.
@@ -85,11 +84,11 @@ find fwlogs -path '*flow*' -name '*.gz' -exec zcat {} + \
       | [.src_ip, .dest_ip, .dest_port, .proto] | @tsv' | sort | uniq -c | sort -rn
 ```
 
-4. 이름 조건을 rule에 추가합니다. **Policy가 `ALERT`여도 rule은 즉시 차단**합니다.
+4. 먼저 CloudWatch `DnsAzUnavailableFlows`가 0인지 확인합니다. 지원하지 않는 AZ에서는 policy가 `ALERT`여도 이름 rule이 traffic을 버립니다. 그다음 이름 조건을 rule에 추가합니다. **Policy가 `ALERT`여도 rule은 즉시 차단**합니다.
 5. Policy를 `REJECT`로 바꾸고 실제 연결로 확인합니다. 변경 직후 수 초는 이전 동작이 섞일 수 있었습니다.
 6. 되돌릴 때는 **rule의 이름 조건을 먼저 제거**한 뒤 설정을 지웁니다.
 
-예외 범위 `BypassDestinationValidationIPRanges`(제외 목적지)와 `SourceIPRanges`(검증 출발지)는 반대 의미이며, `SourceIPRanges: []`는 [아무것도 검증하지 않습니다](https://docs.aws.amazon.com/network-firewall/latest/APIReference/API_Route53ResolvedIPValidation.html)(설정 저장만 확인). CloudWatch `DnsAzUnavailableFlows`가 0인지 확인하고, 빠른 경보는 `DnsUnresolvedFlows`에 겁니다. Policy 검증(SYN)에서 막힌 연결은 alert log가 없고 flow log도 10분 넘게 늦게 나타났습니다. 설정 점검 [`check-egress.py`](https://github.com/Atom-oh/tech-blog/tree/main/assets/data/sni-spoofing-egress)(읽기 전용)가 이름만 믿는 rule을 찾습니다.
+예외 범위 `BypassDestinationValidationIPRanges`(제외 목적지)와 `SourceIPRanges`(검증 출발지)는 반대 의미이며, `SourceIPRanges: []`는 [아무것도 검증하지 않습니다](https://docs.aws.amazon.com/network-firewall/latest/APIReference/API_Route53ResolvedIPValidation.html)(설정 저장만 확인). `SourceIPRanges`를 아예 적지 않으면 firewall의 VPC와 추가로 연결한 VPC 대역만 검증하므로, Transit Gateway 중앙 firewall은 모든 client 대역과 firewall VPC 대역을 직접 적어야 합니다. 빠른 경보는 `DnsUnresolvedFlows`에 겁니다. Policy 검증(SYN)에서 막힌 연결은 alert log가 없고 flow log도 10분 넘게 늦게 나타났습니다. 설정 점검 [`check-egress.py`](https://github.com/Atom-oh/tech-blog/tree/main/assets/data/sni-spoofing-egress)(읽기 전용)가 이름만 믿는 rule을 찾습니다.
 
 ## 6. 운영 사례
 

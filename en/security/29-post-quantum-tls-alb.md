@@ -5,7 +5,7 @@
 > **Measured on**: December 22, 2026\
 > **Last Updated**: December 28, 2026
 
-The answer to "harvest now, decrypt later" is moving key exchange to the hybrid **X25519MLKEM768** (X25519 + FIPS 203 ML-KEM-768). It is negotiated only when **both client and server support it; otherwise the connection silently uses the old method.** It exists only in TLS 1.3. This page covers verifying and enabling it.
+Ciphertext stored today could be decrypted later by a quantum computer ("harvest now, decrypt later"). The answer is moving key exchange to the hybrid **X25519MLKEM768** (X25519 + FIPS 203 ML-KEM-768). It is negotiated only when **both client and server support it; otherwise the connection silently uses the old method.** It exists only in TLS 1.3. This page covers verifying and enabling it.
 
 ## 1. Connection segments
 
