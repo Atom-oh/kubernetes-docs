@@ -1,4 +1,4 @@
-"""Budgeted, journaled SageMaker execution using the samples assumed role.
+"""Budgeted, journaled SageMaker execution with a configured assumed role.
 
 This entry is independent of the blocked historical PyTorch 2.8 experiment.
 All cloud calls require an explicit profile and identity check (QWEN_AWS_* variables).
