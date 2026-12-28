@@ -312,7 +312,7 @@
 12. [LLM 게이트웨이(Inference Gateway) 딥다이브](./ai-ml/08-llm-gateway.md) | [퀴즈](./quizzes/ai-ml/08-llm-gateway-quiz.md)
 13. [EKS에서 Agent Sandbox 운영하기](./ai-ml/09-agent-sandbox.md) | [퀴즈](./quizzes/ai-ml/09-agent-sandbox-quiz.md)
 14. [프롬프트 인젝션 검사 API의 통합 위치와 한계](./ai-ml/10-prompt-injection-detection.md) | [퀴즈](./quizzes/ai-ml/10-prompt-injection-detection-quiz.md)
-15. [AI 에이전트 tool 호출의 모델 외부 인가](./ai-ml/11-agent-tool-call-authorization.md) | [퀴즈](./quizzes/ai-ml/11-agent-tool-call-authorization-quiz.md)
+15. [AI agent tool 호출의 모델 외부 인가](./ai-ml/11-agent-tool-call-authorization.md) | [퀴즈](./quizzes/ai-ml/11-agent-tool-call-authorization-quiz.md)
 
 ### Security & Policy
 1. [Kyverno를 사용한 정책 관리](./security/01-kyverno-policy-management.md) | [퀴즈](./quizzes/security/01-kyverno-policy-management-quiz.md)
@@ -336,9 +336,9 @@
 19. [컨테이너 이미지 속 패키지 목록의 원리](./security/19-image-package-records.md) | [퀴즈](./quizzes/security/19-image-package-records-quiz.md) | [실습](./labs/security/19-image-package-records-lab.md)
 20. [신뢰할 수 없는 코드의 실행 격리 경계 선택](./security/20-code-execution-isolation.md) | [퀴즈](./quizzes/security/20-code-execution-isolation-quiz.md)
 21. [형식 검증된 VM 격리의 보장 범위](./security/21-verified-vm-isolation.md) | [퀴즈](./quizzes/security/21-verified-vm-isolation-quiz.md)
-22. [EKS 워크로드 ID의 발급, 접근 제어와 외부 API 인증](./security/22-eks-workload-identity-for-agents.md) | [퀴즈](./quizzes/security/22-eks-workload-identity-for-agents-quiz.md)
+22. [EKS workload ID의 발급, 접근 제어와 외부 API 인증](./security/22-eks-workload-identity-for-agents.md) | [퀴즈](./quizzes/security/22-eks-workload-identity-for-agents-quiz.md)
 23. [IAM 정책 변경의 자동 승인 기준](./security/23-iam-policy-auto-approval.md) | [퀴즈](./quizzes/security/23-iam-policy-auto-approval-quiz.md)
-24. [AI 에이전트 인벤토리와 책임자 관리](./security/24-ai-agent-inventory.md) | [퀴즈](./quizzes/security/24-ai-agent-inventory-quiz.md)
+24. [AI agent inventory와 책임자 관리](./security/24-ai-agent-inventory.md) | [퀴즈](./quizzes/security/24-ai-agent-inventory-quiz.md)
 25. [CVSS, EPSS, KEV를 결합한 취약점 패치 우선순위](./security/25-patch-prioritization.md) | [퀴즈](./quizzes/security/25-patch-prioritization-quiz.md)
 26. [DNS 조회를 통한 데이터 유출의 차단과 탐지](./security/26-dns-exfiltration-firewall.md) | [퀴즈](./quizzes/security/26-dns-exfiltration-firewall-quiz.md)
 27. [Network Firewall의 SNI 위조 차단과 Resolved IP Validation](./security/27-sni-egress-control.md) | [퀴즈](./quizzes/security/27-sni-egress-control-quiz.md)

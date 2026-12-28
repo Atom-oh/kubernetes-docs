@@ -1,4 +1,4 @@
-# AI 에이전트 tool 호출의 모델 외부 인가
+# AI agent tool 호출의 모델 외부 인가
 
 > **re:Invent 2026 시리즈 · 12편**\
 > **측정 환경**: 서울 리전(Nova Lite 모델만 도쿄), Amazon Bedrock AgentCore Gateway·Policy, boto3 1.45.8, cedarpy 4.12.3, AWS CLI 2.35.11\
