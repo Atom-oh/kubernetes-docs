@@ -50,7 +50,7 @@ if not parts or sorted(r["n"] for r in rows) != list(range(1, len(parts) + 1)):
 
 Code alone blocked none of the ten replies that misdirected to an existing menu. But of 393 correct replies written by AI from the manual, Haiku blocked 94 (plus 8 "cannot verify") and Opus 105, mostly because of gaps in the manual and added remarks. Adding two sentences to the manual took Opus from 105 to 74 and Haiku from 94 to 78, **yet with Opus 18 previously passing replies were newly blocked**. The verdict for the same reply can change on re-check.
 
-The table uses the original rules fixed before measuring; the 393-reply figures above use the revised rules (under which Haiku blocks 49 wrong replies). On the same 393, Guardrails Standard blocked 44, but it passed 24 of 168 wrong replies written without the manual, all of which Haiku blocked.
+The **original rules**, fixed before measuring, verify against the manual only the sentences the model labels as claims. The **revised rules**, added after seeing results, also block a sentence labeled "does not know" that is neither a negation nor a greeting, and a greeting-labeled sentence containing a menu or number absent from the manual. The table uses the original rules; the 393-reply figures above use the revised rules (under which Haiku blocks 49 wrong replies). On the same 393, Guardrails Standard blocked 44, but it passed 24 of 168 wrong replies written without the manual, all of which Haiku blocked.
 
 ## 3. Gaps and rule changes
 

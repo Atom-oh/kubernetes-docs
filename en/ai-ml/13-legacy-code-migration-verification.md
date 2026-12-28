@@ -49,11 +49,12 @@ Keeping the 80-byte record as read and **overwriting only the changed fields** a
 | Translate then re-review | 200/200 | 24.8 (23–26) | 73 s | 14.9k |
 | Document only | 180/200 | 22.5 (16–26) | 57 s | 10.9k |
 
+- The time and tokens for "document only" do not include writing the document.
 - The 1.1-case difference between "document first" and "direct" had p = 25% in a permutation test, short of the preset 2.5%. That does not prove there is **no** difference.
 - For the three methods that saw the source, testing only ordinary inputs would have passed everything. Most of the 113 failures in their 30 runs were about how COBOL stores numbers, not business rules.
 - At the medium setting all four averaged 27.2–27.4. That was not the planned question and is one model's behavior.
 
-## 4. Errors in the document become code
+## 4. Document errors carried into code
 
 Across ten documents, 246 of 280 cells were correct, 32 missing and 2 wrong. Two documents stated that the withdrawal counter underflows to `9`, and the four Java programs built from them (two per document) computed `(cnt + 9) % 10` (the original gives 1). Reviewing the document cannot find this; only an input that **starts with a reversal and no withdrawal** exposes it. Direct translation made the same error in 2 of 10 runs.
 
@@ -63,11 +64,18 @@ Attach to each rule sentence an input verified by running the original, and mark
 
 1. Run the original and keep input/output pairs (mask personal data).
 2. For each field include 0, max, max+1 and negatives; add reversed, leap-year and year-end dates, an empty file and shuffled order.
-3. Give the agent one practice input only and hide the scoring inputs; also block reads outside the sandbox.
+3. Give the agent only one practice input with its expected output and hide the scoring inputs and answers; also block reads outside the sandbox.
 4. Compare bytes and exit code.
 5. Record the cause of each difference and fix code and document together.
 
 ```bash
+# The wrong Java from section 4. Needs Java 21 and Python 3 (no COBOL compiler)
+git clone --depth 1 https://github.com/Atom-oh/tech-blog.git
+cd tech-blog/assets/data/cobol-spec-migration
+mkdir -p ~/cobol-lab/java ~/cobol-lab/new
+javac -d ~/cobol-lab/java measured/runs/low/spec-01/Intpost.java
+cp cases/boundary/b04-reversal-first/*IN ~/cobol-lab/new
+java -cp ~/cobol-lab/java Intpost ~/cobol-lab/new
 python3 scripts/compare-output.py cases/boundary/b04-reversal-first/ACCTOUT ~/cobol-lab/new/ACCTOUT \
   --lrecl 80 --fields account:1:8,balance:21:11   # exit 0 same, 1 different, 2 cannot compare
 ```

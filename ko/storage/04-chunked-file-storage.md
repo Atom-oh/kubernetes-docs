@@ -34,8 +34,8 @@ if h < limit:
 | 가운데 삽입 | 1.0GiB | 591MiB | 193KiB |
 | 가운데 덮어쓰기 | 1.0GiB | 128KiB | 156KiB |
 
-- 보내는 양은 줄지만 경계를 찾으려면 **파일 전체를 읽습니다**. 빠른 server에서는 가운데 삽입 재업로드가 통째로와 같은 1.7초였습니다. 100Mbps 회선이라면 86초 대 0.02초입니다(계산).
-- manifest도 chunking합니다(1GiB 목록 503KiB → 목록을 통째로 올리면 587KiB, 나눠 올리면 151KiB(계산값)).
+- 보내는 양은 줄지만 경계를 찾으려면 **파일 전체를 읽습니다**. 빠른 server에서는 가운데 삽입 재업로드가 통째로와 같은 1.7초였습니다. 100Mbps 회선이라면 전송 시간만 86초 대 0.02초입니다(계산값이며 경계 탐색과 hash 시간은 제외).
+- manifest도 chunking합니다. 1GiB의 chunk 목록은 503KiB입니다. 가운데 삽입 때 새 chunk까지 합친 전송량은 목록을 통째로 올리면 587KiB, 나눠 올리면 151KiB입니다(20회 계산의 중앙값).
 - S3 `UploadPartCopy`로도 5MiB만 보낼 수 있지만 수정 위치를 알아야 하고 10.3초였습니다.
 
 ## 3. 이름 복사와 동시성
@@ -67,7 +67,7 @@ self.gate("SET gc = :t", "attribute_not_exists(gc) AND attribute_not_exists(push
 
 ## 5. 비용과 효과가 사라지는 경우
 
-64KiB chunk 1GiB의 첫 PUT 요금 6.4센트는 약 2.6개월 저장료와 같고, 읽기는 25.0초(객체 1개 2.1초)였습니다. 128KB보다 작은 object는 일부 storage class에서 128KB로 계산됩니다. 요금은 모두 계산값이며 청구서로 확인하지 않았습니다.
+64KiB chunk 1GiB의 첫 PUT 요금 6.4센트는 약 2.6개월 저장료와 같고, 읽기는 25.0초(객체 1개 2.1초)였습니다. 샘플은 CPU 1개로 초당 500~600개 요청을 만드는 데 그쳤고, 1MiB chunk는 3.2초였습니다. 128KB보다 작은 object는 일부 storage class에서 128KB로 계산됩니다. 요금은 모두 계산값이며 청구서로 확인하지 않았습니다.
 
 | 파일 (1KiB 삽입 등) | 새로 올릴 비율 |
 |---|---:|
@@ -81,6 +81,8 @@ self.gate("SET gc = :t", "attribute_not_exists(gc) AND attribute_not_exists(push
 ```bash
 python3 measure_diff.py tar yesterday.pak today.pak
 ```
+
+[scripts 폴더](https://github.com/Atom-oh/tech-blog/tree/main/assets/data/chunked-file-copy/scripts)에서 `pip install boto3 numpy` 뒤 실행합니다. `tar`는 두 파일 비교 subcommand 이름이며 어떤 형식에도 씁니다. 출력의 `chunk_bytes` ÷ `size`가 다시 올릴 비율입니다.
 
 ## 6. 한계
 

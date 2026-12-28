@@ -5,7 +5,7 @@
 > **Scope**: AWS documentation marks the `agentic-readiness-analysis` definition **Early access**, so the post's run results (grades, finding counts, time and cost measurements) are not reproduced here.\
 > **Last Updated**: December 28, 2026
 
-This grade asks about **safety when an agent calls a running system**. Whether a coding agent works well in the repository is a different question.
+The grade from the AWS Transform CLI (`atx ct`) check asks about **safety when an agent calls a running system**. Whether a coding agent works well in the repository is a different question.
 
 ## 1. Grading rule
 

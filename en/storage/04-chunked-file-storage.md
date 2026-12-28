@@ -34,8 +34,8 @@ With a 64KiB target, 16KiB minimum and 256KiB maximum the real mean was 73.3KiB 
 | Insert in middle | 1.0GiB | 591MiB | 193KiB |
 | Overwrite in middle | 1.0GiB | 128KiB | 156KiB |
 
-- Less is sent, but finding boundaries **reads the whole file**. On a fast server a middle insert took 1.7 s either way. On a 100Mbps link it would be 86 s against 0.02 s (calculated).
-- Chunk the manifest too (a 1GiB list is 503KiB; bytes sent are 587KiB with a whole manifest and 151KiB with a chunked one (calculated)).
+- Less is sent, but finding boundaries **reads the whole file**. On a fast server a middle insert took 1.7 s either way. On a 100Mbps link the transfer alone would be 86 s against 0.02 s (calculated; boundary search and hashing excluded).
+- Chunk the manifest too. The chunk list for 1GiB is 503KiB. On a middle insert, the total sent including new chunks is 587KiB with a whole manifest and 151KiB with a chunked one (median of 20 calculated runs).
 - S3 `UploadPartCopy` can also send only 5MiB, but you must know the edit position and it took 10.3 s.
 
 ## 3. Name copy and concurrency
@@ -67,7 +67,7 @@ A service with constant uploads needs mark-then-delayed-delete on top. A multi-t
 
 ## 5. Cost, and when the benefit disappears
 
-The first PUT charge for 1GiB at 64KiB chunks, 6.4 cents, equals about 2.6 months of storage, and reading took 25.0 s (2.1 s for one object). Some storage classes bill objects under 128KB as 128KB. All prices are calculated, not taken from a bill.
+The first PUT charge for 1GiB at 64KiB chunks, 6.4 cents, equals about 2.6 months of storage, and reading took 25.0 s (2.1 s for one object). The sample, limited to one CPU, issued only 500–600 requests per second; 1MiB chunks took 3.2 s. Some storage classes bill objects under 128KB as 128KB. All prices are calculated, not taken from a bill.
 
 | File (1KiB insert and so on) | Share uploaded again |
 |---|---:|
@@ -81,6 +81,8 @@ The first PUT charge for 1GiB at 64KiB chunks, 6.4 cents, equals about 2.6 month
 ```bash
 python3 measure_diff.py tar yesterday.pak today.pak
 ```
+
+Run it in the [scripts folder](https://github.com/Atom-oh/tech-blog/tree/main/assets/data/chunked-file-copy/scripts) after `pip install boto3 numpy`. `tar` is only the subcommand name for comparing two files of any format. `chunk_bytes` ÷ `size` in the output is the share you would upload again.
 
 ## 6. Limits
 

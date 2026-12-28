@@ -17,7 +17,7 @@ flowchart LR
 
 ## 1. 점검
 
-아래 명령은 읽기 전용 확인입니다. Node role의 ARN이 나오면 열려 있고, `Unable to locate credentials`면 그 Node에서는 막힌 것입니다. 결과는 Pod가 배치된 Node에 따라 다를 수 있습니다.
+아래 명령은 확인용 임시 Pod를 만들 뿐, 설정은 바꾸지 않습니다. Node role의 ARN이 나오면 열려 있고, `Unable to locate credentials`면 그 Node에서는 막힌 것입니다. 결과는 Pod가 배치된 Node에 따라 다를 수 있습니다.
 
 ```bash
 kubectl run imds-check --rm -i --restart=Never --image=public.ecr.aws/aws-cli/aws-cli:2.35.11 \
@@ -102,7 +102,7 @@ IAM은 eventual consistency라 즉시 끊기지 않습니다. 12분 관찰 4회,
 S3는 거부와 성공이 섞였고 10분 이후에는 성공이 없었습니다. 한 번의 `AccessDenied`를 완료로 보지 않고 CloudTrail을 약 20분 동안 계속 확인합니다. S3 객체 읽기는 data event를 켠 경우에만 남습니다. 다음도 별도로 처리합니다.
 
 - `sts:GetCallerIdentity`는 거부 정책으로 막을 수 없고 EKS의 Node 인증이 이 호출을 씁니다. 만료까지 cluster API 접근 경로가 남을 수 있으므로(문서 기반 추론, 미측정) control plane audit log를 확인합니다. audit log는 기본으로 꺼져 있어 미리 켠 경우에만 남습니다.
-- 문제의 Pod가 쓰던 IRSA·Pod Identity role과, 그 자격 증명으로 assume한 다른 role의 세션은 각 role에서 따로 회수합니다.
+- 문제의 Pod가 쓰던 IRSA·Pod Identity role의 세션을 회수합니다. 훔친 Node 자격 증명이나 그 role로 assume한 다른 role의 세션도 각 role에서 따로 회수합니다.
 - 정책은 옛 자격 증명과 그것으로 받은 ECR 로그인(12시간)이 만료된 뒤에 제거합니다.
 
 ## 4. 회수 뒤 정상 Node의 장애와 복구
@@ -113,7 +113,7 @@ Node는 계속 `Ready`로 보이고, 고장은 새 Pod를 띄울 때 드러납�
 |---|---|---|
 | 새 Pod IP | `failed to assign an IP address to container` | 약 22분 |
 | Pod Identity | 자격 증명 실패 | 약 60분 |
-| Image pull | `403` | 4시간 18분(같은 image 기준) |
+| Image pull | `403` | 4시간 18분(같은 image 기준. 처음 받는 다른 repository의 image는 관찰을 마친 4시간 22분까지 `403`) |
 | Node role을 쓰는 앱 | 거부 지속 | 관찰 종료(4시간 22분)까지 |
 
 kubelet과 agent가 캐시한 자격 증명을 계속 쓰기 때문입니다. **Node 재부팅(2대, 1~3분)과 새 Node 추가는 바로 정상화됐습니다.** 같은 instance profile 재연결은 효과가 없었고, system Pod 재시작은 `imagePullPolicy: Always`인 agent가 `ImagePullBackOff`에 빠져 더 나빠졌습니다.

@@ -17,7 +17,7 @@ flowchart LR
 
 ## 1. Check
 
-The command below is a read-only check. A node role ARN means the path is open; `Unable to locate credentials` means it is blocked on that node. The answer can differ by the node the Pod lands on.
+The command below creates a temporary Pod for the check and changes no settings. A node role ARN means the path is open; `Unable to locate credentials` means it is blocked on that node. The answer can differ by the node the Pod lands on.
 
 ```bash
 kubectl run imds-check --rm -i --restart=Never --image=public.ecr.aws/aws-cli/aws-cli:2.35.11 \
@@ -102,7 +102,7 @@ IAM is eventually consistent, so the cut is not immediate. Last successful call 
 S3 mixed denials and successes, with no success after 10 minutes. Do not treat one `AccessDenied` as done; keep watching CloudTrail for about 20 minutes. S3 object reads appear only if data events are enabled. Handle these separately:
 
 - A deny policy cannot block `sts:GetCallerIdentity`, and EKS authenticates nodes with that call. Cluster API access may remain until expiry (inferred from documentation, not measured), so check control plane audit logs. They are off by default and exist only if enabled beforehand.
-- Revoke sessions of the IRSA or Pod Identity role the affected Pod used, and of any role assumed with those credentials, on each of those roles.
+- Revoke sessions of the IRSA or Pod Identity role the affected Pod used. Sessions of other roles assumed with the stolen node credentials, or with those Pod roles, must be revoked separately on each role.
 - Remove the policy only after the old credentials, and ECR logins obtained with them (12 hours), have expired.
 
 ## 4. Failures on healthy nodes after revocation, and recovery
@@ -113,7 +113,7 @@ Nodes stay `Ready`; the failure shows when a new Pod starts (one observation on 
 |---|---|---|
 | New Pod IP | `failed to assign an IP address to container` | About 22 minutes |
 | Pod Identity | Credential failures | About 60 minutes |
-| Image pull | `403` | 4 h 18 min (for the same image) |
+| Image pull | `403` | 4 h 18 min (same image; an image from another repository, never pulled before, still got `403` when observation ended at 4 h 22 min) |
 | App using the node role | Denied | Not recovered by the end of observation (4 h 22 min) |
 
 The kubelet and agents keep using cached credentials. **Rebooting a node (two nodes, 1–3 minutes) or adding a new node recovered at once.** Reattaching the same instance profile had no effect, and restarting system Pods made it worse: the agent with `imagePullPolicy: Always` went into `ImagePullBackOff`.

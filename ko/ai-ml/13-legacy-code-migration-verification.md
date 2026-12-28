@@ -49,11 +49,12 @@ wsDays = Math.abs(wsTxnDay - wsLastDay) % 1000;                                 
 | 변환 후 재검토 | 200/200 | 24.8 (23~26) | 73초 | 14.9k |
 | 문서만 보고 | 180/200 | 22.5 (16~26) | 57초 | 10.9k |
 
+- "문서만 보고"의 시간과 token에는 문서를 쓴 몫이 들어 있지 않습니다.
 - "문서 먼저"와 "바로"의 차이 1.1건은 permutation test에서 p=25%로 사전 기준(2.5%)에 못 미쳤습니다. 차이가 **없다**는 증명은 아닙니다.
 - 원본을 본 세 방법은 평범한 입력만 시험했다면 모두 통과했을 것입니다. 이 세 방법 30회의 실패 113건 대부분은 업무 규칙이 아니라 COBOL의 숫자 저장 방식이었습니다.
 - medium으로 올리면 네 방법 평균이 27.2~27.4였습니다. 사전 질문이 아니었고 한 모델의 관찰입니다.
 
-## 4. 문서의 오류는 코드로 옮겨집니다
+## 4. 코드로 옮겨진 문서의 오류
 
 문서 10벌의 280칸 중 246칸이 맞고 32칸이 빠지고 2칸이 틀렸습니다. 두 벌이 출금 횟수 underflow를 `9`라고 단정했고, 두 문서에서 각각 두 개씩 나온 Java 네 개가 `(cnt + 9) % 10`으로 같은 오류를 냈습니다(원본은 1). 문서 검토만으로는 찾을 수 없고, **출금 없이 취소부터 있는 입력**이 있어야 드러납니다. 문서 없이 변환한 쪽도 10회 중 2회 같은 오류가 있었습니다.
 
@@ -63,11 +64,18 @@ wsDays = Math.abs(wsTxnDay - wsLastDay) % 1000;                                 
 
 1. 원본을 실행해 입력·출력 쌍을 보관합니다(개인정보는 가립니다).
 2. field마다 0, max, max+1, 음수, 날짜 역순·윤년·연말, 빈 파일, 순서 섞기를 입력에 넣습니다.
-3. agent에게는 연습 입력 한 건만 주고 채점 입력은 숨깁니다. sandbox 밖 파일을 읽는지도 막습니다.
+3. agent에게는 연습 입력 한 건과 그 예시 정답만 주고 채점 입력과 정답은 숨깁니다. sandbox 밖 파일은 읽지 못하게 막습니다.
 4. byte와 exit code를 비교합니다.
 5. 차이마다 원인을 기록하고 code와 문서를 함께 고칩니다.
 
 ```bash
+# 5장의 틀린 Java 예시. Java 21, Python 3 필요(COBOL compiler 불필요)
+git clone --depth 1 https://github.com/Atom-oh/tech-blog.git
+cd tech-blog/assets/data/cobol-spec-migration
+mkdir -p ~/cobol-lab/java ~/cobol-lab/new
+javac -d ~/cobol-lab/java measured/runs/low/spec-01/Intpost.java
+cp cases/boundary/b04-reversal-first/*IN ~/cobol-lab/new
+java -cp ~/cobol-lab/java Intpost ~/cobol-lab/new
 python3 scripts/compare-output.py cases/boundary/b04-reversal-first/ACCTOUT ~/cobol-lab/new/ACCTOUT \
   --lrecl 80 --fields 계좌:1:8,잔액:21:11   # 같으면 0, 다르면 1, 비교 불가면 2
 ```
