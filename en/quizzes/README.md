@@ -23,6 +23,7 @@ For exercises, check the guide’s versions, prerequisites and validation scope 
 - [LLM Gateway Quiz](./ai-ml/08-llm-gateway-quiz.md)
 - [Integration Points and Limits of a Prompt Injection Check API Quiz](./ai-ml/10-prompt-injection-detection-quiz.md)
 - [Authorizing AI Agent Tool Calls Outside the Model Quiz](./ai-ml/11-agent-tool-call-authorization-quiz.md)
+- [Choosing a Fraud Detection Threshold by Error Cost Quiz](./ai-ml/12-fraud-threshold-selection-quiz.md)
 - [Kubeflow Architecture and Installation on EKS Quiz](./ai-ml/kubeflow/01-architecture-installation-quiz.md)
 - [Kubeflow Pipelines Quiz](./ai-ml/kubeflow/02-pipelines-quiz.md)
 - [Kubeflow Notebooks Quiz](./ai-ml/kubeflow/03-notebooks-quiz.md)

@@ -313,6 +313,7 @@ This training content provides quizzes for each topic along with the learning ma
 13. [Agent Sandbox on EKS](./ai-ml/09-agent-sandbox.md) | [Quiz](./quizzes/ai-ml/09-agent-sandbox-quiz.md)
 14. [Integration Points and Limits of a Prompt Injection Check API](./ai-ml/10-prompt-injection-detection.md) | [Quiz](./quizzes/ai-ml/10-prompt-injection-detection-quiz.md)
 15. [Authorizing AI Agent Tool Calls Outside the Model](./ai-ml/11-agent-tool-call-authorization.md) | [Quiz](./quizzes/ai-ml/11-agent-tool-call-authorization-quiz.md)
+16. [Choosing a Fraud Detection Threshold by Error Cost](./ai-ml/12-fraud-threshold-selection.md) | [Quiz](./quizzes/ai-ml/12-fraud-threshold-selection-quiz.md)
 
 ### Security & Policy
 1. [Policy Management with Kyverno](./security/01-kyverno-policy-management.md) | [Quiz](./quizzes/security/01-kyverno-policy-management-quiz.md)
