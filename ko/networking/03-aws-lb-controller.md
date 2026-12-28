@@ -332,6 +332,8 @@ alb.ingress.kubernetes.io/load-balancer-attributes: routing.http.x_amzn_tls_kx.e
 
 이런 ALB는 VPC 오리진을 쓰는 CloudFront를 통해서만 공개합니다([CDN과 엣지 전송](./expert/08-cdn-edge-delivery.md#edge-origin-path)). 이 설계에서는 뷰어 TLS 세션이 CloudFront에서 끝나므로, 이 헤더와 리스너 정책은 최종 사용자의 연결이 아니라 CloudFront에서 ALB까지의 구간을 나타냅니다. 뷰어 구간은 CloudFront의 `CloudFront-Viewer-TLS-Details` 헤더로 확인합니다.
 
+ALB의 기본 정책 차이(콘솔·CLI·CDK)와 `X25519MLKEM768` 협상 확인 방법은 [ALB와 AWS API의 양자내성 TLS 확인](../security/29-post-quantum-tls-alb.md)을 참고합니다.
+
 ### 경로 기반 라우팅
 
 ```yaml

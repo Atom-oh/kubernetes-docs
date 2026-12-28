@@ -369,6 +369,7 @@
 * [Blocking and Detecting Data Exfiltration Through DNS Lookups](security/26-dns-exfiltration-firewall.md)
 * [Blocking SNI Spoofing with Route 53 Resolved IP Validation](security/27-sni-egress-control.md)
 * [GuardDuty From Detection to Alert: Latency, Aggregation and Gap Checks](security/28-guardduty-detection-alerting.md)
+* [Verifying Post-Quantum TLS on ALB and AWS APIs](security/29-post-quantum-tls-alb.md)
 
 ## GitOps
 
@@ -775,6 +776,7 @@
   * [Blocking and Detecting Data Exfiltration Through DNS Lookups Quiz](quizzes/security/26-dns-exfiltration-firewall-quiz.md)
   * [Blocking SNI Spoofing with Route 53 Resolved IP Validation Quiz](quizzes/security/27-sni-egress-control-quiz.md)
   * [GuardDuty From Detection to Alert: Latency, Aggregation and Gap Checks Quiz](quizzes/security/28-guardduty-detection-alerting-quiz.md)
+  * [Verifying Post-Quantum TLS on ALB and AWS APIs Quiz](quizzes/security/29-post-quantum-tls-alb-quiz.md)
 * Container Registry
   * [Docker Hub Quiz](quizzes/container-registry/01-docker-hub-quiz.md)
   * [Amazon ECR Quiz](quizzes/container-registry/02-amazon-ecr-quiz.md)
