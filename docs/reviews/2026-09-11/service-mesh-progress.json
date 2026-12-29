@@ -41,7 +41,6 @@
   },
   "nextDomainQueue": "docs/reviews/2026-09-11/worker-domain-queue.json",
   "validationPolicy": "Offline syntax/schema/compiled examples are not production or live-cluster tests; document complex lab prerequisites explicitly.",
-  "checkpointFile": "docs/reviews/2026-09-11/service-mesh-worker-checkpoint.json",
   "currentPendingValidation": [],
   "retryTestRegression": "resolved; latestdocs:test118/118",
   "currentFile": null,
