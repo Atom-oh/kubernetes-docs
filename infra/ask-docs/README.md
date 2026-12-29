@@ -22,12 +22,13 @@ cluster; do not commit VPC, subnet, route-table or security-group identifiers,
 the demo CIDR or the cluster name. Do not replace missing infrastructure by
 creating another VPC. Keep real values in a permission-restricted JSON file
 outside the repository and pass them explicitly as CDK `-c key=value` arguments.
-The tracked `cdk.context.json` is not a private configuration file and must not be
+The generated `cdk.context.json` is not a private configuration file and must not be
 edited to store these values.
 
 | Context | Used for |
 | --- | --- |
-| `account` | Account for all stacks |
+| `account` | Account for all stacks; not committed |
+| `deployRoleName` | Name of the GitHub Actions deploy role (edge stack only); not committed. Changing it replaces the role |
 | `originDomainName` | Origin certificate and alias record name, inside the `appZoneId` zone; not committed |
 | `demoVpcId`, `demoVpcCidr` | Existing demo VPC and its IPv4 CIDR |
 | `demoIsolatedSubnetA`, `demoIsolatedSubnetB` | Existing isolated subnets, respectively in `ap-northeast-2a` and `ap-northeast-2b` (the ALB runs here) |
@@ -38,7 +39,11 @@ edited to store these values.
 | `publicZoneId` | Existing `atomai.click` hosted zone for the CloudFront certificate and site DNS |
 | `modelId` | Backend model identifier, currently `global.anthropic.claude-haiku-5-5` |
 
-The existing account and hosted-zone settings remain in `cdk.json`. The demo
+The CI publish job (`.github/workflows/deploy.yml`) reads the repository secrets
+`DEPLOY_ROLE_ARN`, `SITE_BUCKET`, `DISTRIBUTION_ID` and `INDEX_BUCKET`; after
+replacing any of those resources, update the secrets from the stack outputs.
+
+The hosted-zone settings remain in `cdk.json`. The demo
 inputs are required even when synthesizing the edge stack because CDK constructs
 the network/data/app stacks before selecting the requested output.
 
@@ -118,7 +123,7 @@ Do not commit `node_modules`, `cdk.out`, generated index archives or personal
 ## Private context for a deployment review
 
 Create a JSON file outside every Git worktree, readable only by its owner
-(mode `0600`). Its keys are the eight required `demo*` keys from the table above plus `originDomainName`;
+(mode `0600`). Its keys are the eight required `demo*` keys from the table above plus `account` and `originDomainName`;
 values come from verified read-only inventory, not the offline fixtures.
 This file and any synthesized templates containing its values are local
 deployment inputs: do not add them to Git, PR text, shared logs or public
@@ -141,7 +146,7 @@ keys = (
     "demoVpcId", "demoVpcCidr",
     "demoIsolatedSubnetA", "demoIsolatedSubnetB",
     "demoIsolatedRouteTableA", "demoIsolatedRouteTableB",
-    "demoClusterName", "demoClusterSg", "originDomainName",
+    "demoClusterName", "demoClusterSg", "account", "originDomainName",
 )
 values = json.loads(Path(sys.argv[1]).read_text())
 args = [
@@ -230,13 +235,14 @@ npx cdk synth AskDocsEdge --no-lookups --quiet --output /tmp/ask-docs-edge-synth
   -c demoClusterSg=sg-03333333333333333 \
   -c albArn=arn:aws:elasticloadbalancing:ap-northeast-2:111111111111:loadbalancer/app/ask-fixture/1111111111111111 \
   -c albSecurityGroupId=sg-04444444444444444 \
+  -c deployRoleName=fixture-deploy-role \
   -c albDnsName=internal-ask-fixture.ap-northeast-2.elb.amazonaws.com \
   -c vpcId=vpc-0123456789abcdef0
 ```
 
 For a real edge review, the private-context wrapper must instead select
 `AskDocsEdge` and append explicit `-c` arguments for `albArn`,
-`albSecurityGroupId`, `albDnsName` and `vpcId` from the verified new app.
+`albSecurityGroupId`, `albDnsName`, `vpcId` and `deployRoleName` from the verified app.
 Do not use synthetic values for cutover.
 
 The origin certificate and DNS name come from the required `originDomainName`

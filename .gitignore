@@ -17,3 +17,4 @@ public/llms/
 build/ask-index/
 infra/ask-docs/cdk.out/
 infra/ask-docs/dist/
+infra/ask-docs/cdk.context.json
