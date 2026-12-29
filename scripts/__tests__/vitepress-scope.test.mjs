@@ -65,7 +65,7 @@ test('an unpublished VitePress build locale is rejected', () => {
   )
 })
 
-test('VitePress keeps internal review and asset documentation out of the published page graph', async () => {
+test('VitePress keeps internal asset documentation out of the published page graph', async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'vitepress-page-scope-'))
   try {
     for (const file of ['index.md', 'ko/topic.md', 'en/topic.md', 'cn/topic.md', 'assets/diagrams/_parked/README.md']) {
