@@ -1,12 +1,11 @@
 # 종료된 검토 세션의 로컬 기록
 
-2026-09-13에 종료된 문서 검토 세션의 미커밋 작업 기록 8개를 원본 바이트 그대로 보존합니다. 보존 작업은 2026-09-14에 수행했습니다. 각 파일의 원래 경로, SHA-256, 크기는 [manifest.json](manifest.json)에 있습니다.
+2026-09-13에 종료된 문서 검토 세션의 미커밋 작업 기록을 원본 바이트 그대로 보존합니다. 작업자 상태 파일 1개는 이후 삭제해 7개가 남아 있습니다. 보존 작업은 2026-09-14에 수행했습니다. 각 파일의 원래 경로, SHA-256, 크기는 [manifest.json](manifest.json)에 있습니다.
 
 현재 문서의 검토·배포 상태는 [최종 검토 안내](../../README.md)와 [전체 검증 보고서](../../full-audit-verification.json)를 기준으로 확인합니다. 이 폴더의 기록은 과거 작업 상태이며, 새로운 내용 검토나 실행 검증의 결과가 아닙니다.
 
 | 기록 | 원래 역할 |
 | --- | --- |
-| [service-mesh-worker-checkpoint.json](service-mesh-worker-checkpoint.json) | 검토 작업자의 진행·인계 상태 |
 | [worker-domain-queue.json](worker-domain-queue.json) | 작업 범위와 담당 구분 |
 | [worker-render-compilation.json](worker-render-compilation.json) | 당시의 Markdown 컴파일 결과 |
 | [batches/observability-metrics.json](batches/observability-metrics.json) | 메트릭 문서별 검토 기록 |
