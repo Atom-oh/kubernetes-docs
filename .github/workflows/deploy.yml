@@ -98,15 +98,15 @@ jobs:
         env:
           SITE_BUCKET: ${{ secrets.SITE_BUCKET }}
           DISTRIBUTION_ID: ${{ secrets.DISTRIBUTION_ID }}
+          INDEX_BUCKET: ${{ secrets.INDEX_BUCKET }}
         run: |
           # an unset secret is an empty string; stop before sync --delete
-          : "${SITE_BUCKET:?}" "${DISTRIBUTION_ID:?}"
+          : "${SITE_BUCKET:?}" "${DISTRIBUTION_ID:?}" "${INDEX_BUCKET:?}"
           aws s3 sync site "s3://$SITE_BUCKET/kubernetes-docs/" --delete --only-show-errors
           aws cloudfront create-invalidation --distribution-id "$DISTRIBUTION_ID" --paths '/kubernetes-docs/*' --query 'Invalidation.Id' --output text
       - name: Publish the docs Q&A index
         env:
           INDEX_BUCKET: ${{ secrets.INDEX_BUCKET }}
         run: |
-          : "${INDEX_BUCKET:?}"
           node scripts/build-ask-index.mjs
           aws s3 cp build/ask-index/chunks.json.gz "s3://$INDEX_BUCKET/index/chunks.json.gz" --sse AES256 --region ap-northeast-2 --only-show-errors

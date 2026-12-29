@@ -114,8 +114,8 @@ PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s test -p 'test_*.py' -v
 The Python tests mock AWS clients and use a localhost HTTP server; they do not
 invoke Bedrock or modify AWS resources. `--no-lookups` prevents CDK resource
 lookups. These checks do not establish deployed connectivity or streaming.
-Running synth without `originDomainName` or the eight `demo*` values fails with a
-missing-context error. These offline commands also override the account with a synthetic
+Running synth without `account`, `originDomainName` or the eight `demo*` values fails
+with a missing-context error. These offline commands pass a synthetic
 account number; no fixture account or network is queried.
 Do not commit `node_modules`, `cdk.out`, generated index archives or personal
 `.codex/config.toml` settings.
@@ -211,8 +211,10 @@ and CDK diff, then use this order:
 3. Apply `k8s/ask-docs.yaml` and verify the pods and the target group, then obtain
    the app stack's `AlbArn`, `AlbSecurityGroupId` and `VpcId` outputs. Obtain that
    ALB's DNS name from read-only inventory; it is not currently a stack output.
-4. Pass all four edge context values below from the ALB. The edge stack is
-   instantiated only when all four are supplied. First synth and review its
+4. Pass all four edge context values below from the ALB, plus `deployRoleName`: the
+   role name in the live edge stack's `DeployRoleArn` output (a different name
+   replaces the role and leaves the `DEPLOY_ROLE_ARN` secret stale). The edge stack
+   is instantiated only when all four ALB values are supplied. First synth and review its
    diff; then deploy the edge change after the new origin is active.
 5. Verify `docs.atomai.click` serves the site and that streamed answers,
    citations and conversation follow-ups work through CloudFront. Preserve the
@@ -242,7 +244,8 @@ npx cdk synth AskDocsEdge --no-lookups --quiet --output /tmp/ask-docs-edge-synth
 
 For a real edge review, the private-context wrapper must instead select
 `AskDocsEdge` and append explicit `-c` arguments for `albArn`,
-`albSecurityGroupId`, `albDnsName`, `vpcId` and `deployRoleName` from the verified app.
+`albSecurityGroupId`, `albDnsName` and `vpcId` from the verified app, and for
+`deployRoleName` from the live edge stack's `DeployRoleArn` output.
 Do not use synthetic values for cutover.
 
 The origin certificate and DNS name come from the required `originDomainName`
