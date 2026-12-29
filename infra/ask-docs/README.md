@@ -22,12 +22,14 @@ cluster; do not commit VPC, subnet, route-table or security-group identifiers,
 the demo CIDR or the cluster name. Do not replace missing infrastructure by
 creating another VPC. Keep real values in a permission-restricted JSON file
 outside the repository and pass them explicitly as CDK `-c key=value` arguments.
-The tracked `cdk.context.json` is not a private configuration file and must not be
+The generated `cdk.context.json` is not a private configuration file and must not be
 edited to store these values.
 
 | Context | Used for |
 | --- | --- |
-| `account` | Account for all stacks |
+| `account` | Account for all stacks; not committed |
+| `deployRoleName` | Name of the GitHub Actions deploy role (edge stack only); not committed. Changing it replaces the role |
+| `originDomainName` | Origin certificate and alias record name, inside the `appZoneId` zone; not committed |
 | `demoVpcId`, `demoVpcCidr` | Existing demo VPC and its IPv4 CIDR |
 | `demoIsolatedSubnetA`, `demoIsolatedSubnetB` | Existing isolated subnets, respectively in `ap-northeast-2a` and `ap-northeast-2b` (the ALB runs here) |
 | `demoIsolatedRouteTableA`, `demoIsolatedRouteTableB` | Route tables associated with those subnets, in the same order |
@@ -37,7 +39,11 @@ edited to store these values.
 | `publicZoneId` | Existing `atomai.click` hosted zone for the CloudFront certificate and site DNS |
 | `modelId` | Backend model identifier, currently `global.anthropic.claude-haiku-5-5` |
 
-The existing account and hosted-zone settings remain in `cdk.json`. The demo
+The CI publish job (`.github/workflows/deploy.yml`) reads the repository secrets
+`DEPLOY_ROLE_ARN`, `SITE_BUCKET`, `DISTRIBUTION_ID` and `INDEX_BUCKET`; after
+replacing any of those resources, update the secrets from the stack outputs.
+
+The hosted-zone settings remain in `cdk.json`. The demo
 inputs are required even when synthesizing the edge stack because CDK constructs
 the network/data/app stacks before selecting the requested output.
 
@@ -93,6 +99,7 @@ npm ci
 npm run build
 npm run synth -- --no-lookups --quiet --output /tmp/ask-docs-base-synth \
   -c account=111111111111 \
+  -c originDomainName=origin.example.com \
   -c demoVpcId=vpc-0123456789abcdef0 \
   -c demoVpcCidr=10.123.0.0/16 \
   -c demoIsolatedSubnetA=subnet-01111111111111111 \
@@ -107,8 +114,8 @@ PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s test -p 'test_*.py' -v
 The Python tests mock AWS clients and use a localhost HTTP server; they do not
 invoke Bedrock or modify AWS resources. `--no-lookups` prevents CDK resource
 lookups. These checks do not establish deployed connectivity or streaming.
-Running synth without the eight context values fails with a required-context
-error. These offline commands also override the account with a synthetic
+Running synth without `account`, `originDomainName` or the eight `demo*` values fails
+with a missing-context error. These offline commands pass a synthetic
 account number; no fixture account or network is queried.
 Do not commit `node_modules`, `cdk.out`, generated index archives or personal
 `.codex/config.toml` settings.
@@ -116,7 +123,7 @@ Do not commit `node_modules`, `cdk.out`, generated index archives or personal
 ## Private context for a deployment review
 
 Create a JSON file outside every Git worktree, readable only by its owner
-(mode `0600`). Its keys are the eight required `demo*` keys from the table above;
+(mode `0600`). Its keys are the eight required `demo*` keys from the table above plus `account` and `originDomainName`;
 values come from verified read-only inventory, not the offline fixtures.
 This file and any synthesized templates containing its values are local
 deployment inputs: do not add them to Git, PR text, shared logs or public
@@ -139,7 +146,7 @@ keys = (
     "demoVpcId", "demoVpcCidr",
     "demoIsolatedSubnetA", "demoIsolatedSubnetB",
     "demoIsolatedRouteTableA", "demoIsolatedRouteTableB",
-    "demoClusterName", "demoClusterSg",
+    "demoClusterName", "demoClusterSg", "account", "originDomainName",
 )
 values = json.loads(Path(sys.argv[1]).read_text())
 args = [
@@ -204,8 +211,10 @@ and CDK diff, then use this order:
 3. Apply `k8s/ask-docs.yaml` and verify the pods and the target group, then obtain
    the app stack's `AlbArn`, `AlbSecurityGroupId` and `VpcId` outputs. Obtain that
    ALB's DNS name from read-only inventory; it is not currently a stack output.
-4. Pass all four edge context values below from the ALB. The edge stack is
-   instantiated only when all four are supplied. First synth and review its
+4. Pass all four edge context values below from the ALB, plus `deployRoleName`: the
+   role name in the live edge stack's `DeployRoleArn` output (a different name
+   replaces the role and leaves the `DEPLOY_ROLE_ARN` secret stale). The edge stack
+   is instantiated only when all four ALB values are supplied. First synth and review its
    diff; then deploy the edge change after the new origin is active.
 5. Verify `docs.atomai.click` serves the site and that streamed answers,
    citations and conversation follow-ups work through CloudFront. Preserve the
@@ -217,6 +226,7 @@ inputs and four synthetic ALB inputs. This command also performs synth only:
 ```sh
 npx cdk synth AskDocsEdge --no-lookups --quiet --output /tmp/ask-docs-edge-synth \
   -c account=111111111111 \
+  -c originDomainName=origin.example.com \
   -c demoVpcId=vpc-0123456789abcdef0 \
   -c demoVpcCidr=10.123.0.0/16 \
   -c demoIsolatedSubnetA=subnet-01111111111111111 \
@@ -227,16 +237,20 @@ npx cdk synth AskDocsEdge --no-lookups --quiet --output /tmp/ask-docs-edge-synth
   -c demoClusterSg=sg-03333333333333333 \
   -c albArn=arn:aws:elasticloadbalancing:ap-northeast-2:111111111111:loadbalancer/app/ask-fixture/1111111111111111 \
   -c albSecurityGroupId=sg-04444444444444444 \
+  -c deployRoleName=fixture-deploy-role \
   -c albDnsName=internal-ask-fixture.ap-northeast-2.elb.amazonaws.com \
   -c vpcId=vpc-0123456789abcdef0
 ```
 
 For a real edge review, the private-context wrapper must instead select
 `AskDocsEdge` and append explicit `-c` arguments for `albArn`,
-`albSecurityGroupId`, `albDnsName` and `vpcId` from the verified new app.
+`albSecurityGroupId`, `albDnsName` and `vpcId` from the verified app, and for
+`deployRoleName` from the live edge stack's `DeployRoleArn` output.
 Do not use synthetic values for cutover.
 
-The origin certificate and DNS name are `ask-origin-demo.aws.atomai.click`.
+The origin certificate and DNS name come from the required `originDomainName`
+context value (for example `origin.example.com`); it is not committed, and synth
+fails without it. Pass the name already on the live certificate for real runs.
 `DemoVpcOrigin` is its own CloudFront VPC-origin resource: a VPC origin cannot be
 updated while a distribution uses it, so moving to another ALB means a new
 resource, the distribution switching its reference, and the old origin being

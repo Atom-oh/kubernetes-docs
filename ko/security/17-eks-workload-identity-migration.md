@@ -145,15 +145,16 @@ cd examples/security/eks-workload-identity
 export AWS_REGION=ap-northeast-2
 export CLUSTER=<클러스터 이름> VPC_NAME=<클러스터 VPC의 Name 태그> \
   SUBNET_NAMES=<Private 서브넷 Name 태그 1>,<Private 서브넷 Name 태그 2>
-./demo.sh up d1124            # 발표 전: 노드 그룹, 역할, 버킷, 앱 세 벌
-./demo.sh watch d1124         # 두 번째 터미널: 실시간 표
-./demo.sh migrate-irsa d1124  # ServiceAccount 주석 + rollout
-./demo.sh migrate-podid d1124 # association 생성 + 주입 확인 + rollout
-./demo.sh diff d1124          # 주입 변수·토큰·신뢰 정책 비교
-./demo.sh revoke d1124        # 노드 역할에서 S3 권한 삭제
-./demo.sh harden d1124        # (선택, 약 15분) hop limit 1로 노드 교체
-./demo.sh restore d1124       # 처음 상태로 (리허설 반복)
-./demo.sh down d1124          # 정리
+export RUN_ID=lab01  # 소문자·숫자 4~12자
+./demo.sh up "$RUN_ID"              # 발표 전: 노드 그룹, 역할, 버킷, 앱 세 벌
+./demo.sh watch "$RUN_ID"           # 두 번째 터미널(RUN_ID 다시 export): 실시간 표
+./demo.sh migrate-irsa "$RUN_ID"    # ServiceAccount 주석 + rollout
+./demo.sh migrate-podid "$RUN_ID"   # association 생성 + 주입 확인 + rollout
+./demo.sh diff "$RUN_ID"            # 주입 변수·토큰·신뢰 정책 비교
+./demo.sh revoke "$RUN_ID"          # 노드 역할에서 S3 권한 삭제
+./demo.sh harden "$RUN_ID"          # (선택, 약 15분) hop limit 1로 노드 교체
+./demo.sh restore "$RUN_ID"         # 처음 상태로 (리허설 반복)
+./demo.sh down "$RUN_ID"            # 정리
 ```
 
 청중에게는 `page-up`으로 읽기 전용 실시간 페이지를 공유할 수 있습니다. 경로는 CloudFront → VPC origin → internal ALB → 대시보드 Pod이고, ALB 보안 그룹은 CloudFront VPC origin만 받습니다. 대시보드 Pod에는 IAM 역할이 없고, 이 namespace의 Pod와 로그를 읽는 Role만 있습니다. 데모 노드는 hop limit 2라서 NetworkPolicy로 이 Pod가 IMDS와 Pod Identity Agent에 닿지 못하게 막습니다. 이 격리는 VPC CNI 네트워크 정책(`enableNetworkPolicy`)이 켜져 있어야 동작하므로 `page-up`이 먼저 확인합니다.
@@ -178,7 +179,7 @@ export CLUSTER=<클러스터 이름> VPC_NAME=<클러스터 VPC의 Name 태그> 
 | --- | --- | --- |
 | 주입된 환경 변수 | `AWS_ROLE_ARN`, `AWS_WEB_IDENTITY_TOKEN_FILE`, `AWS_STS_REGIONAL_ENDPOINTS` | `AWS_CONTAINER_CREDENTIALS_FULL_URI`, `AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE`, `AWS_STS_REGIONAL_ENDPOINTS` |
 | 토큰 `aud` | `sts.amazonaws.com` | `pods.eks.amazonaws.com` |
-| 토큰 `sub` | `system:serviceaccount:wid-d1124:orders-irsa` | `system:serviceaccount:wid-d1124:orders-podid` |
+| 토큰 `sub` | `system:serviceaccount:wid-<RUN_ID>:orders-irsa` | `system:serviceaccount:wid-<RUN_ID>:orders-podid` |
 | 토큰 수명 | 86,400초 (24시간) | 약 22~24시간 (웹훅이 수명에 무작위 편차를 줌. 실측 79,636초와 86,171초) |
 | 역할 신뢰 principal | `Federated`: 클러스터 OIDC provider, 조건 `aud`·`sub` | `Service`: `pods.eks.amazonaws.com`, 조건 요청 태그 3개 |
 

@@ -21,8 +21,8 @@ concurrency:
 
 jobs:
   digest:
-    # Dedicated EKS ARC runner for this repo (Pod Identity: claude-runner ->
-    # mall-apne2-mgmt-ci-runner grants Bedrock access, no OIDC needed) — see
+    # Dedicated EKS ARC runner for this repo (its Pod Identity role
+    # grants Bedrock access, no OIDC needed) — see
     # AWS-Demo-Platform/argocd-apps/system/appset-helm-runner-claude-arm-kubernetes-docs.yaml
     runs-on: kubernetes-docs-claude-arm
     env:

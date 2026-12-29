@@ -30,7 +30,7 @@
 | 节点操作系统 | Amazon Linux 2023.12.20260817，内核 `6.18.41-94.142.amzn2023.x86_64`，containerd 2.2.5，kubelet v1.36.3-eks-cb19647 |
 | CNI | Amazon VPC CNI `v1.21.1-eksbuild.8`（+ network-policy-agent v1.3.4）；`ENABLE_PREFIX_DELEGATION=false`、`ENABLE_POD_ENI=false`、`AWS_VPC_K8S_CNI_EXTERNALSNAT=false`、`NETWORK_POLICY_ENFORCING_MODE=standard`、`WARM_ENI_TARGET=1`、`WARM_IP_TARGET=3` |
 | kube-proxy | `v1.35.3-eksbuild.5`，`mode: "iptables"` |
-| CoreDNS | `v1.14.2-eksbuild.4`，2 个副本，每个 AZ 各一个（`10.0.2.106` / 2a、`10.0.3.14` / 2b）；Service `kube-dns` ClusterIP `172.20.0.10`；Corefile `kubernetes cluster.local … { pods insecure }`、`forward . /etc/resolv.conf`、`cache 30`、`loadbalance`；**未启用 NodeLocal DNSCache**，未启用 `autopath` 插件 |
+| CoreDNS | `v1.14.2-eksbuild.4`，2 个副本，每个 AZ 各一个（`10.0.x.x` / 2a、`10.0.x.x` / 2b）；Service `kube-dns` ClusterIP `172.20.0.10`；Corefile `kubernetes cluster.local … { pods insecure }`、`forward . /etc/resolv.conf`、`cache 30`、`loadbalance`；**未启用 NodeLocal DNSCache**，未启用 `autopath` 插件 |
 | Pod resolv.conf（默认） | `search bench-net.svc.cluster.local svc.cluster.local cluster.local ap-northeast-2.compute.internal` / `nameserver 172.20.0.10` / `options ndots:5` |
 | Pod 网卡 | eth0 MTU **9001**（巨型帧），TCP 拥塞控制 `cubic`，iperf3 `tcp_mss_default: 8949` |
 | EC2 网络规格 | m5.xlarge“最高 10 Gigabit”：基线 **1.25 Gbps**、峰值 **10 Gbps**、4 vCPU（对比：m5.large 基线 0.75 Gbps、峰值 10 Gbps、2 vCPU）。通过 `aws ec2 describe-instance-types` 验证；需要 ENA |
@@ -347,7 +347,7 @@ iperf3 3.19、TCP、每次运行 20 s、`-J`、客户端 `cli`。CPU 列是 iper
 | 1.21 | `sts.ap-northeast-2.amazonaws.com.svc.cluster.local.` | 2.01 / 2.26 时返回 NXDOMAIN |
 | 2.32 | `sts.ap-northeast-2.amazonaws.com.cluster.local.` | 3.15 / 3.41 时返回 NXDOMAIN |
 | 3.47 | `sts.ap-northeast-2.amazonaws.com.ap-northeast-2.compute.internal.` | 3.68 / 3.93 时返回 NXDOMAIN（转发到 VPC 解析器，非权威响应） |
-| 3.99 | `sts.ap-northeast-2.amazonaws.com.` | 4.37 时返回 **A 10.0.3.84、A 10.0.2.129**（AAAA：无数据） |
+| 3.99 | `sts.ap-northeast-2.amazonaws.com.` | 4.37 时返回 **A 10.0.x.x、A 10.0.x.x**（AAAA：无数据） |
 
 表中记录了 10 次查询和 8 次 NXDOMAIN。**4.37 ms** 是从第一个查询到报告的 A 响应之间的时间；未列出 AAAA 完成时间，因此这不是进程首次调用的完整 6.22 ms。各候选名称的 RTT 并非都为 0.8–1.1 ms：第四组查询耗时 0.21 / 0.46 ms，最后一个 A 查询耗时 0.38 ms。kube-proxy iptables 会为新的 conntrack 流选择一个端点，而不是为每个数据包独立选择；A/AAAA 请求可能共享同一流。若两个端点被等概率选中，那么一半新流会落到其中一个端点，这只是说明性预期，**并非实测的跨 AZ DNS 查询比例**。显示 Service VIP `172.20.0.10` 的 Pod 抓包无法确定所选后端的 AZ。原始报告将两个 STS 私有地址归因于接口端点 ENI，并记录了集群 FQDN 的转发候选名称耗时 2.2 ms / 网络传输过程耗时 5.6 ms，而名称末尾加点时为 0.4–0.5 ms；这些是不同的观测结果。
 

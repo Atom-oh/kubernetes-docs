@@ -186,7 +186,7 @@
       "from": "vpc",
       "to": "coredns",
       "y": 635,
-      "label": "A 10.0.3.84 · A 10.0.2.129 — STS interface endpoint, one ENI per AZ",
+      "label": "A 10.0.x.x · A 10.0.x.x — STS interface endpoint, one ENI per AZ",
       "variant": "return"
     },
     {
@@ -194,7 +194,7 @@
       "from": "coredns",
       "to": "app",
       "y": 671,
-      "label": "4.37 ms · A 10.0.3.84, A 10.0.2.129 · AAAA no data — answer in the last 0.38 ms",
+      "label": "4.37 ms · A 10.0.x.x, A 10.0.x.x · AAAA no data — answer in the last 0.38 ms",
       "variant": "return"
     },
     {
@@ -218,7 +218,7 @@
       "from": "vpc",
       "to": "coredns",
       "y": 817,
-      "label": "A 10.0.3.84 · A 10.0.2.129",
+      "label": "A 10.0.x.x · A 10.0.x.x",
       "variant": "return"
     },
     {

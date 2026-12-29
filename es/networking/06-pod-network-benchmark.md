@@ -30,7 +30,7 @@ El diagrama muestra esta topología de prueba. Los +0.21 ms son la diferencia en
 | SO del nodo | Amazon Linux 2023.12.20260817, kernel `6.18.41-94.142.amzn2023.x86_64`, containerd 2.2.5, kubelet v1.36.3-eks-cb19647 |
 | CNI | Amazon VPC CNI `v1.21.1-eksbuild.8` (+ network-policy-agent v1.3.4); `ENABLE_PREFIX_DELEGATION=false`, `ENABLE_POD_ENI=false`, `AWS_VPC_K8S_CNI_EXTERNALSNAT=false`, `NETWORK_POLICY_ENFORCING_MODE=standard`, `WARM_ENI_TARGET=1`, `WARM_IP_TARGET=3` |
 | kube-proxy | `v1.35.3-eksbuild.5`, `mode: "iptables"` |
-| CoreDNS | `v1.14.2-eksbuild.4`, 2 réplicas, uno por AZ (`10.0.2.106` / 2a, `10.0.3.14` / 2b); ClusterIP del Service `kube-dns`: `172.20.0.10`; Corefile `kubernetes cluster.local … { pods insecure }`, `forward . /etc/resolv.conf`, `cache 30`, `loadbalance`; **sin NodeLocal DNSCache ni plugin `autopath`** |
+| CoreDNS | `v1.14.2-eksbuild.4`, 2 réplicas, uno por AZ (`10.0.x.x` / 2a, `10.0.x.x` / 2b); ClusterIP del Service `kube-dns`: `172.20.0.10`; Corefile `kubernetes cluster.local … { pods insecure }`, `forward . /etc/resolv.conf`, `cache 30`, `loadbalance`; **sin NodeLocal DNSCache ni plugin `autopath`** |
 | resolv.conf del Pod (predeterminado) | `search bench-net.svc.cluster.local svc.cluster.local cluster.local ap-northeast-2.compute.internal` / `nameserver 172.20.0.10` / `options ndots:5` |
 | NIC del Pod | eth0, MTU **9001** (tramas jumbo), control de congestión TCP `cubic`, iperf3 `tcp_mss_default: 8949` |
 | Especificación de red de EC2 | m5.xlarge «Hasta 10 Gigabit»: línea base **1.25 Gbps**, pico **10 Gbps**, 4 vCPU (como referencia: m5.large, línea base 0.75 Gbps, pico 10 Gbps, 2 vCPU). Verificado con `aws ec2 describe-instance-types`; se requiere ENA |
@@ -347,7 +347,7 @@ Los tiempos informados de la primera consulta en un proceso fueron: predetermina
 | 1.21 | `sts.ap-northeast-2.amazonaws.com.svc.cluster.local.` | NXDomain a 2.01 / 2.26 |
 | 2.32 | `sts.ap-northeast-2.amazonaws.com.cluster.local.` | NXDomain a 3.15 / 3.41 |
 | 3.47 | `sts.ap-northeast-2.amazonaws.com.ap-northeast-2.compute.internal.` | NXDomain (reenviado al resolvedor de la VPC, no autoritativo) a 3.68 / 3.93 |
-| 3.99 | `sts.ap-northeast-2.amazonaws.com.` | **A 10.0.3.84, A 10.0.2.129** a 4.37 (AAAA: sin datos) |
+| 3.99 | `sts.ap-northeast-2.amazonaws.com.` | **A 10.0.x.x, A 10.0.x.x** a 4.37 (AAAA: sin datos) |
 
 La tabla registra 10 consultas y 8 respuestas NXDOMAIN. Los **4.37 ms** van desde la primera consulta hasta la respuesta A informada; no aparece el tiempo de finalización de AAAA, así que no son los 6.22 ms de la llamada inicial completa. Los RTT de los candidatos no son uniformemente de 0.8–1.1 ms: el cuarto par tardó 0.21 / 0.46 ms y la A final, 0.38 ms. kube-proxy en modo iptables selecciona un extremo para un flujo conntrack nuevo, no de forma independiente para cada paquete; las solicitudes A/AAAA pueden compartir ese flujo. Con dos extremos seleccionados por igual, cabría esperar que la mitad de los flujos nuevos use uno; es una expectativa ilustrativa, **no una fracción medida de consultas DNS entre AZ**. La captura en el Pod que muestra la VIP `172.20.0.10` no permite identificar la AZ del backend elegido. El informe original atribuye las dos IP privadas de STS a las ENI de endpoints de interfaz y registra, en otra observación, un candidato reenviado de 2.2 ms / un recorrido en red de 5.6 ms para el FQDN del clúster, frente a 0.4–0.5 ms con punto final.
 

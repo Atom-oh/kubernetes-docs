@@ -12,6 +12,8 @@ import * as wafv2 from 'aws-cdk-lib/aws-wafv2'
 import { Construct } from 'constructs'
 
 export interface EdgeStackProps extends cdk.StackProps {
+  deployRoleName: string
+  originDomainName: string
   albArn: string
   albSgId: string
   albDnsName: string
@@ -20,7 +22,6 @@ export interface EdgeStackProps extends cdk.StackProps {
 
 const DOMAIN = 'docs.atomai.click'
 const SITE_PREFIX = 'kubernetes-docs'
-const INDEX_BUCKET = 'atomai-ask-docs-180294183052-ap-northeast-2'
 const GITHUB_REPO = 'Atom-oh/kubernetes-docs'
 
 // docs.atomai.click: CloudFront (global) with WAF. The static site comes from a private S3 bucket
@@ -148,8 +149,8 @@ function handler(event) {
       vpcOriginName: 'ask-docs-demo-vpc-alb',
     })
     const apiOrigin = origins.VpcOrigin.withVpcOrigin(vpcOrigin, {
-      // The ALB certificate is for ask-origin-demo.aws.atomai.click, so CloudFront connects with that name.
-      domainName: 'ask-origin-demo.aws.atomai.click',
+      // The ALB certificate is for this name, so CloudFront connects with it.
+      domainName: props.originDomainName,
     })
 
     // Forward only what the API reads: the viewer's other headers and cookies never reach the origin.
@@ -201,7 +202,7 @@ function handler(event) {
 
     // GitHub Actions (main branch only) deploys the built site and the Q&A index with OIDC, no keys.
     const deployRole = new iam.Role(this, 'GithubDeployRole', {
-      roleName: 'kubernetes-docs-github-deploy',
+      roleName: props.deployRoleName,
       assumedBy: new iam.WebIdentityPrincipal(
         `arn:aws:iam::${this.account}:oidc-provider/token.actions.githubusercontent.com`,
         {
@@ -219,7 +220,7 @@ function handler(event) {
       })
     )
     deployRole.addToPolicy(
-      new iam.PolicyStatement({ actions: ['s3:PutObject'], resources: [`arn:aws:s3:::${INDEX_BUCKET}/index/*`] })
+      new iam.PolicyStatement({ actions: ['s3:PutObject'], resources: [`arn:aws:s3:::atomai-ask-docs-${this.account}-ap-northeast-2/index/*`] })
     )
     deployRole.addToPolicy(
       new iam.PolicyStatement({

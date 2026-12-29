@@ -59,16 +59,48 @@ def test_modified_budget_cannot_expand_user_authorization():
         live.check_budget(cfg, [], 3600)
 
 
-def test_wrong_identity_is_rejected():
-    with pytest.raises(ValueError):
-        live.verify_identity({"Account": "180294183052", "Arn": "anything"})
+@pytest.fixture(autouse=True)
+def lab_identity(monkeypatch):
+    monkeypatch.setattr(live, "ACCOUNT", "111122223333")
+    monkeypatch.setattr(live, "PROFILE", "lab")
+    monkeypatch.setattr(live, "ROLE_NAME", "lab-role")
+    monkeypatch.setattr(live, "ROLE_PREFIX", "arn:aws:sts::111122223333:assumed-role/lab-role/")
 
 
-def test_wrong_role_in_correct_account_is_rejected():
-    with pytest.raises(ValueError):
+@pytest.mark.parametrize("name", ["ACCOUNT", "PROFILE", "ROLE_NAME"])
+def test_unconfigured_identity_fails_closed(lab_identity, monkeypatch, name):
+    monkeypatch.setattr(live, name, "")
+    with pytest.raises(ValueError, match="QWEN_AWS"):
         live.verify_identity({
-            "Account": "061525506239",
-            "Arn": "arn:aws:sts::061525506239:assumed-role/Other/test",
+            "Account": "111122223333",
+            "Arn": "arn:aws:sts::111122223333:assumed-role/lab-role/test",
+        })
+
+
+def test_unconfigured_provision_writes_nothing(monkeypatch, tmp_path):
+    monkeypatch.setattr(live, "ACCOUNT", "")
+    with pytest.raises(ValueError, match="QWEN_AWS"):
+        live.provision(SimpleNamespace(evidence=tmp_path), config())
+    assert not list(tmp_path.iterdir())
+
+
+def test_configured_identity_is_accepted(lab_identity):
+    live.verify_identity({
+        "Account": "111122223333",
+        "Arn": "arn:aws:sts::111122223333:assumed-role/lab-role/test",
+    })
+
+
+def test_wrong_identity_is_rejected(lab_identity):
+    with pytest.raises(ValueError, match="mismatch"):
+        live.verify_identity({"Account": "999900001111", "Arn": "anything"})
+
+
+def test_wrong_role_in_correct_account_is_rejected(lab_identity):
+    with pytest.raises(ValueError, match="mismatch"):
+        live.verify_identity({
+            "Account": "111122223333",
+            "Arn": "arn:aws:sts::111122223333:assumed-role/Other/test",
         })
 
 
@@ -80,7 +112,7 @@ def test_supported_image_expires_fail_closed():
 def test_request_is_single_instance_bounded_and_uses_immutable_image():
     cfg = config()
     inv = {"experiment_id": "qwen-pii-20260916-test", "bucket": "owned",
-           "role_arn": "arn:aws:iam::061525506239:role/owned"}
+           "role_arn": "arn:aws:iam::111122223333:role/owned"}
     req = live.build_request(cfg, inv, "smoke", "qwen-pii-20260916-test-smoke-01",
                              3600, 4, "a" * 64)
     assert req["StoppingCondition"] == {"MaxRuntimeInSeconds": 3600}

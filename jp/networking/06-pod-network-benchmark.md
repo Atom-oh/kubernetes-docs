@@ -30,7 +30,7 @@
 | ノード OS | Amazon Linux 2023.12.20260817、kernel `6.18.41-94.142.amzn2023.x86_64`、containerd 2.2.5、kubelet v1.36.3-eks-cb19647 |
 | CNI | Amazon VPC CNI `v1.21.1-eksbuild.8`（+ network-policy-agent v1.3.4）。`ENABLE_PREFIX_DELEGATION=false`、`ENABLE_POD_ENI=false`、`AWS_VPC_K8S_CNI_EXTERNALSNAT=false`、`NETWORK_POLICY_ENFORCING_MODE=standard`、`WARM_ENI_TARGET=1`、`WARM_IP_TARGET=3` |
 | kube-proxy | `v1.35.3-eksbuild.5`、`mode: "iptables"` |
-| CoreDNS | `v1.14.2-eksbuild.4`、2 replica（AZ ごとに1つ、`10.0.2.106` / 2a、`10.0.3.14` / 2b）。Service `kube-dns` の ClusterIP は `172.20.0.10`。Corefile は `kubernetes cluster.local … { pods insecure }`、`forward . /etc/resolv.conf`、`cache 30`、`loadbalance`。**NodeLocal DNSCache はなし**、`autopath` plugin もなし |
+| CoreDNS | `v1.14.2-eksbuild.4`、2 replica（AZ ごとに1つ、`10.0.x.x` / 2a、`10.0.x.x` / 2b）。Service `kube-dns` の ClusterIP は `172.20.0.10`。Corefile は `kubernetes cluster.local … { pods insecure }`、`forward . /etc/resolv.conf`、`cache 30`、`loadbalance`。**NodeLocal DNSCache はなし**、`autopath` plugin もなし |
 | Pod の resolv.conf（デフォルト） | `search bench-net.svc.cluster.local svc.cluster.local cluster.local ap-northeast-2.compute.internal` / `nameserver 172.20.0.10` / `options ndots:5` |
 | Pod NIC | eth0 MTU **9001**（jumbo frame）、TCP congestion control `cubic`、iperf3 `tcp_mss_default: 8949` |
 | EC2 ネットワーク仕様 | m5.xlarge「Up to 10 Gigabit」: baseline **1.25 Gbps**、peak **10 Gbps**、4 vCPU（比較: m5.large は baseline 0.75 Gbps、peak 10 Gbps、2 vCPU）。`aws ec2 describe-instance-types` で確認。ENA が必要 |
@@ -347,7 +347,7 @@ iperf3 3.19、TCP、1回20 s、`-J`、client は `cli`。CPU 列は iperf3 自�
 | 1.21 | `sts.ap-northeast-2.amazonaws.com.svc.cluster.local.` | NXDOMAIN 2.01 / 2.26 |
 | 2.32 | `sts.ap-northeast-2.amazonaws.com.cluster.local.` | NXDOMAIN 3.15 / 3.41 |
 | 3.47 | `sts.ap-northeast-2.amazonaws.com.ap-northeast-2.compute.internal.` | NXDOMAIN（VPC resolver に転送、非権威応答）3.68 / 3.93 |
-| 3.99 | `sts.ap-northeast-2.amazonaws.com.` | **A 10.0.3.84、A 10.0.2.129** 4.37（AAAA: data なし）|
+| 3.99 | `sts.ap-northeast-2.amazonaws.com.` | **A 10.0.x.x、A 10.0.x.x** 4.37（AAAA: data なし）|
 
 表は10 query と8 NXDOMAIN を記録しています。**4.37 ms** は最初の query から報告された A 応答までの時間です。AAAA の完了時間は記録されていないため、process 起動後の最初の呼び出し 6.22 ms 全体を示すものではありません。候補ごとの RTT は一律0.8～1.1 msではありません。4番目の A/AAAA は0.21 / 0.46 ms、最後の A は0.38 msでした。kube-proxy iptables は新しい conntrack flow に対して endpoint を選び、各 packet ごとには選びません。A/AAAA request が同じ flow を共有することもあります。2つの endpoint が均等に選ばれる場合は新規 flow の半分というのが例示的な期待値ですが、**クロス AZ DNS query の割合を測定したものではありません。** Service VIP `172.20.0.10` を写した Pod capture だけでは、選ばれた backend の AZ は分かりません。元の報告は2つの STS private address を interface endpoint ENI に割り当てており、cluster FQDN の候補転送は2.2 ms / wire 全体は5.6 ms、末尾 dot ありでは0.4～0.5 ms と記録しています。これらは別の観測値です。
 

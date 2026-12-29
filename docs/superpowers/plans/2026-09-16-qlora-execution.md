@@ -4,7 +4,7 @@ The user authorized real training on September 16, 2026 with a total budget of
 USD 500. The existing model remains Qwen/Qwen3-30B-A3B-Instruct-2507.
 This is an execution and bounded migration of the existing experiment.
 
-- [x] Verify samples-atomoh resolves to account 061525506239 and role atomoh.
+- [x] Verify the lab CLI profile resolves to the expected account and role.
 - [x] Isolate changes from the concurrent Hybrid Nodes documentation branch.
 - [x] Retrieve current training quota, price, model revision, and supported DLC.
 - [ ] Build a separate reproducible synthetic dataset with family separation,

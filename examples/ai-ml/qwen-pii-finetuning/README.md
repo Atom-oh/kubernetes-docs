@@ -61,7 +61,9 @@ The smoke and full reservations total USD 199.2944375 against the user's USD 500
 authorization; reservations include a two-hour overhead and USD 5 incidental
 allowance per job and are not actual spending.
 
-The dated launcher is restricted to `samples-atomoh` and one canonical ledger
+The dated launcher runs only as the identity named by `QWEN_AWS_ACCOUNT_ID`,
+`QWEN_AWS_PROFILE` and `QWEN_AWS_ROLE_NAME` (it refuses to run if any is unset),
+and keeps one canonical ledger
 under the primary checkout's `.vitepress/cache/qlora-execution-20260916/evidence/run`.
 It is this account owner's execution record, not an unrestricted deployment
 script for another account. A different evidence path cannot reset the budget.

@@ -145,15 +145,16 @@ cd examples/security/eks-workload-identity
 export AWS_REGION=ap-northeast-2
 export CLUSTER=<cluster name> VPC_NAME=<Name tag of the cluster VPC> \
   SUBNET_NAMES=<private subnet Name tag 1>,<private subnet Name tag 2>
-./demo.sh up d1124            # before the talk: node group, roles, bucket, three copies
-./demo.sh watch d1124         # second terminal: live table
-./demo.sh migrate-irsa d1124  # ServiceAccount annotation + rollout
-./demo.sh migrate-podid d1124 # association + injection check + rollout
-./demo.sh diff d1124          # compare injected variables, tokens, trust policies
-./demo.sh revoke d1124        # remove the S3 permission from the node role
-./demo.sh harden d1124        # (optional, ~15 min) roll the nodes to hop limit 1
-./demo.sh restore d1124       # back to the start (rehearse again)
-./demo.sh down d1124          # clean up
+export RUN_ID=lab01  # 4-12 lowercase letters or digits
+./demo.sh up "$RUN_ID"              # before the talk: node group, roles, bucket, three copies
+./demo.sh watch "$RUN_ID"           # second terminal: live table (export RUN_ID)
+./demo.sh migrate-irsa "$RUN_ID"    # ServiceAccount annotation + rollout
+./demo.sh migrate-podid "$RUN_ID"   # association + injection check + rollout
+./demo.sh diff "$RUN_ID"            # compare injected variables, tokens, trust policies
+./demo.sh revoke "$RUN_ID"          # remove the S3 permission from the node role
+./demo.sh harden "$RUN_ID"          # (optional, ~15 min) roll the nodes to hop limit 1
+./demo.sh restore "$RUN_ID"         # back to the start (rehearse again)
+./demo.sh down "$RUN_ID"            # clean up
 ```
 
 使用 `page-up` 可以与观众分享一个只读的实时页面。请求路径为 CloudFront → VPC 源站 → 内部 ALB → dashboard Pod，ALB 安全组只允许来自 CloudFront VPC 源站的流量。Dashboard Pod 没有 IAM 角色，只有一个可读取此命名空间内 Pod 和日志的 Role；由于演示节点的跳数限制为 2，NetworkPolicy 会阻止它访问 IMDS 或 Pod Identity Agent。此隔离需要启用 VPC CNI 网络策略执行（`enableNetworkPolicy`），`page-up` 会先检查这一设置。
@@ -178,7 +179,7 @@ export CLUSTER=<cluster name> VPC_NAME=<Name tag of the cluster VPC> \
 | --- | --- | --- |
 | 注入的变量 | `AWS_ROLE_ARN`、`AWS_WEB_IDENTITY_TOKEN_FILE`、`AWS_STS_REGIONAL_ENDPOINTS` | `AWS_CONTAINER_CREDENTIALS_FULL_URI`、`AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE`、`AWS_STS_REGIONAL_ENDPOINTS` |
 | 令牌 `aud` | `sts.amazonaws.com` | `pods.eks.amazonaws.com` |
-| 令牌 `sub` | `system:serviceaccount:wid-d1124:orders-irsa` | `system:serviceaccount:wid-d1124:orders-podid` |
+| 令牌 `sub` | `system:serviceaccount:wid-<RUN_ID>:orders-irsa` | `system:serviceaccount:wid-<RUN_ID>:orders-podid` |
 | 令牌有效期 | 86,400 秒（24 小时） | 约 22–24 小时（webhook 会加入随机偏移；测得的值为 79,636 秒和 86,171 秒） |
 | 角色信任主体 | `Federated`：集群 OIDC 提供程序，条件为 `aud` 和 `sub` | `Service`：`pods.eks.amazonaws.com`，三个请求标签条件 |
 
