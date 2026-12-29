@@ -7,7 +7,7 @@ This chapter separates provisioning, consolidation, drift and expiration. Use th
 
 No cluster, workload or latency benchmark was run during this audit. Configurations and diagnostic transformations were checked locally; validate admission, IAM, scheduling and disruption behavior in a controlled environment before production.
 
-Tested first-hand on AWS, separately from this audit: see [scale-out, Balanced consolidation and drift measured on matching EKS Auto Mode and Karpenter 1.15 clusters](https://blog.atomai.click/eks-automode-karpenter/) (in Korean).
+Tested first-hand on AWS, separately from this audit: see [scale-out, consolidation (Balanced on Auto Mode only) and drift measured on matching EKS Auto Mode and Karpenter 1.15 clusters](https://blog.atomai.click/eks-automode-karpenter/) (in Korean).
 
 ## From an Unschedulable Pod to Capacity
 
