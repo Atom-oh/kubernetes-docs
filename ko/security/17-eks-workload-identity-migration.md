@@ -6,6 +6,8 @@
 
 이 문서는 그 권한을 워크로드 단위로 옮기는 두 방법인 IRSA(IAM Roles for Service Accounts)와 EKS Pod Identity가 각각 어떻게 동작하는지 비교합니다. 그런 다음 운영 클러스터에서 이전하는 순서를 정리하고, 같은 앱 세 벌로 이전 과정을 직접 실행한 라이브 데모 결과를 보여 줍니다.
 
+같은 실험을 정리한 글: [EKS 노드 역할의 앱 권한을 IRSA와 Pod Identity로 옮길 때의 동작 원리와 eventual consistency 함정](https://blog.atomai.click/eks-workload-identity-migration/).
+
 ## 자격 증명은 어디서 오는가
 
 ![세 Pod가 자격 증명을 받는 경로. 노드 역할 Pod는 IMDSv2에서, IRSA Pod는 STS AssumeRoleWithWebIdentity에서, Pod Identity Pod는 같은 노드의 Pod Identity Agent와 EKS Auth를 거쳐 임시 자격 증명을 받고, 각자 받은 자격 증명으로 S3 요청에 서명한다.](../.gitbook/assets/ko-security-17-eks-workload-identity-migration-anim-0.svg)

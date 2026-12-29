@@ -6,6 +6,8 @@ When an application's S3 permission is attached to the EC2 node's instance profi
 
 This workbook compares the two ways to move that permission to a per-workload identity: IRSA (IAM Roles for Service Accounts) and EKS Pod Identity. It then lays out a migration order for production clusters and shows a live demo that migrates three copies of the same app side by side.
 
+The blog write-up of this experiment: [moving app permissions off the EKS node role to IRSA and Pod Identity, and the eventual consistency traps](https://blog.atomai.click/eks-workload-identity-migration/) (in Korean).
+
 ## Where credentials come from
 
 ![Three Pods get credentials on three paths. The node-role Pod gets them from IMDSv2, the IRSA Pod from STS AssumeRoleWithWebIdentity, and the Pod Identity Pod through the Pod Identity Agent on its node and EKS Auth. Each Pod signs its S3 request with the credentials it received.](../.gitbook/assets/en-security-17-eks-workload-identity-migration-anim-0.svg)

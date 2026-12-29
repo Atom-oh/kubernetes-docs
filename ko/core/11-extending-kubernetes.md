@@ -329,6 +329,9 @@ make deploy IMG="$OPERATOR_IMAGE"
 5. **OpenTelemetry Operator**: Jaeger v2 배포에 사용하며 기존 Jaeger Operator는 지원 종료된 v1 전용
 6. **Strimzi Kafka Operator**: Apache Kafka 클러스터 관리
 7. **Istio in-cluster Operator(1.24에서 제거)**: 과거 예시이며 지원되는 Helm/istioctl 설치 절차 사용
+
+직접 만들어 시험한 결과: [Controller를 작업 중에 강제 종료해도 CRD status로 남은 일을 이어받는지 잰 실험](https://blog.atomai.click/eks-crd-controller/)은 진행 상태를 메모리에 둔 경우와 status에 먼저 적은 경우를 비교합니다.
+
 ## 어드미션 컨트롤러
 
 어드미션 컨트롤러는 Kubernetes API 서버에 대한 요청을 가로채고 수정하거나 검증하는 플러그인입니다.

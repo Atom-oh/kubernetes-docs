@@ -5,6 +5,8 @@
 > **Validation baseline**: Gateway/chart 1.0.2; use an EKS-supported Kubernetes version and an AWS-maintained Cilium release meeting the gateway prerequisites.
 > **Last Updated**: October 18, 2026
 
+Tested first-hand: [EKS Hybrid Nodes gateway leader failover, cloud bursting and on-premises GPU inference](https://blog.atomai.click/eks-hybrid-nodes-demos/) (in Korean), run on a cluster that simulates on-premises.
+
 ---
 
 ## Overview

@@ -44,6 +44,8 @@ Karpenter is an open-source node autoscaler. This chapter uses its AWS provider,
 
 > **Note**: EKS added Managed Node Group warm-pool support on April 8, 2026. Pre-initialized instances can reduce repeated initialization work; Stopped and Running modes have different transition time and cost, and reuse on scale-in is optional. Cluster Autoscaler integration needs no additional configuration according to AWS. Resume, node readiness and application startup still take time. This is an EKS Managed Node Group/Auto Scaling feature, not a Karpenter-managed pool.
 
+Tested first-hand: [EKS Auto Mode vs. Karpenter 1.15 scale-out, consolidation and drift, plus Spot interruption on Karpenter](https://blog.atomai.click/eks-automode-karpenter/) (in Korean).
+
 ## Architecture
 
 Karpenter operates as a Kubernetes controller, detecting unschedulable pods and provisioning appropriate nodes.

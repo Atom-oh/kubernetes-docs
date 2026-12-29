@@ -14,6 +14,8 @@
 
 > 이 문서는 복합 아키텍처 제안이며 inferplane·LiteLLM·Envoy AI Gateway·Gateway API Inference Extension의 제품 기능 명세가 아닙니다. 공개 API라고 명시한 부분 외의 정책 YAML·헤더·설정 이름은 개념 예시입니다. 선택한 릴리스·선택적 프로파일·한계를 확인해야 하며 참고 링크가 이 설계 전체의 구현을 보장하지는 않습니다.
 
+관련 글: [LLM 게이트웨이가 필요한 이유를 Amazon Bedrock Gateway(프리뷰)의 달러 한도, 로그, 개인정보 마스킹 위치로 정리한 글](https://blog.atomai.click/llm-gateway-bedrock/)은 공개 문서를 바탕으로 공공·금융 규제 확인 항목까지 다룹니다.
+
 ---
 
 ## 1. API 게이트웨이와 무엇이 다른가

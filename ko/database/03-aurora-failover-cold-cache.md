@@ -7,6 +7,8 @@
 
 Writer와 reader는 storage를 공유하지만 **buffer cache는 따로**입니다. Failover 뒤 쓰기가 곧 성공해도 새 writer의 cache가 비어 있으면 조회는 storage를 읽습니다. 따라서 훈련에서는 **쓰기 중단 시간**과 **지연이 평소로 돌아오는 시간**을 따로 재야 합니다. 진짜 장애와 AZ 간 failover는 시험하지 않았습니다.
 
+Aurora MySQL은 [Aurora MySQL 수동·자동 Failover의 차이, Writer Endpoint 재접속과 Multi-AZ가 지켜 주는 범위](https://blog.atomai.click/aurora-mysql-failover/)를 다룬 글을 보세요.
+
 ## 1. Cluster Cache Management(CCM) 동작
 
 ```mermaid

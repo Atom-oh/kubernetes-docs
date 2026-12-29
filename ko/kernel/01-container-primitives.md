@@ -77,6 +77,8 @@ feature gate는 `UserNamespacesSupport`이며 kubelet과 kube-apiserver에 적�
 위 성숙도는 Kubernetes 업스트림 기준입니다. **EKS가 해당 버전을 제공하는지, 그리고 사용 중인 컨테이너 런타임과 CSI 드라이버가 idmapped mounts를 지원하는지는 별개**입니다. 도입 전에 EKS 지원 버전과 런타임·스토리지 조합을 확인하십시오.
 :::
 
+클러스터가 아닌 리눅스에서 직접 시험한 결과: [같은 경로를 연 두 프로세스가 다른 파일을 읽는 이유를 mount namespace로 확인하고 EKS Pod의 ConfigMap에 적용한 글](https://blog.atomai.click/eks-root-user-mode/)을 함께 보세요.
+
 ## cgroup: 얼마나 쓸 수 있는가
 
 cgroup(control group)은 프로세스 그룹의 **자원 사용을 측정하고 제한**합니다. Kubernetes의 `requests`/`limits`가 최종적으로 도달하는 곳입니다.

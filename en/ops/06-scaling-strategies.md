@@ -11,6 +11,8 @@ Separate custom-metric HPA, KEDA, VPA and Spot placement. **One autoscaler must 
 
 KEDA 2.21's official deployment docs list a tested Kubernetes range of 1.34–1.36. Check that range, and separately validate newer distributions. Native-object checks here used Kubernetes 1.36.2 OpenAPI; that is not a live compatibility test.
 
+Tested first-hand on AWS: see [EKS scale-out signals (CPU vs. in-flight requests), DB connection limits and search node bottlenecks](https://blog.atomai.click/eks-scaling-signals/) (in Korean).
+
 ## 1. HPA and Custom Metrics
 
 ![Scraped metric values, adapter query responses, API aggregation and the HPA controller's Deployment scale update.](../.gitbook/assets/en-ops-06-scaling-strategies-0.png)
