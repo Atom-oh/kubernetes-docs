@@ -8,12 +8,6 @@
   "authoritativeAudit": "../../full-audit-verification.json",
   "files": [
     {
-      "path": "service-mesh-worker-checkpoint.json",
-      "sourcePath": "docs/reviews/2026-09-11/service-mesh-worker-checkpoint.json",
-      "sha256": "7208e46f1ce6a62d79da00674c860656bc74cc5813e94b631b2d169152bfc97d",
-      "bytes": 88378
-    },
-    {
       "path": "worker-domain-queue.json",
       "sourcePath": "docs/reviews/2026-09-11/worker-domain-queue.json",
       "sha256": "351e4cbdffaeb204368019bca4c2d46dee4616768267d3dc6af6ffa44af0cadc",
