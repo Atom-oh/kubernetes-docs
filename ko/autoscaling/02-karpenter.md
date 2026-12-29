@@ -44,7 +44,7 @@ Karpenter는 오픈 소스 노드 오토스케일러입니다. 이 장은 호환
 
 > **참고**: EKS는 2026년4월8일 Managed Node Group warm pool 지원을 추가했습니다. 사전 초기화된 인스턴스는 반복 초기화 작업을 줄이며 Stopped·Running 상태는 전환 시간과 비용이 다르고 scale-in 재사용은 선택 사항입니다. AWS 발표에 따르면 Cluster Autoscaler 추가 설정은 필요하지 않습니다. 재개·노드 준비·애플리케이션 시작에는 여전히 시간이 필요합니다. EKS Managed Node Group/Auto Scaling 기능이며 Karpenter가 관리하는 풀은 아닙니다.
 
-직접 시험한 결과: [EKS Auto Mode와 Karpenter 1.15의 스케일 아웃, consolidation, Drift, Spot 중단 비교 실측](https://blog.atomai.click/eks-automode-karpenter/)을 함께 보세요.
+직접 시험한 결과: [EKS Auto Mode와 Karpenter 1.15의 스케일 아웃, consolidation, Drift 비교와 Karpenter의 Spot 중단 처리 실측](https://blog.atomai.click/eks-automode-karpenter/)을 함께 보세요.
 
 ## 아키텍처
 

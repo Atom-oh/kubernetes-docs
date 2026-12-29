@@ -7,7 +7,7 @@
 
 이번 감사에서 클러스터, 워크로드나 지연 시간 벤치마크를 실행하지 않았습니다. 구성과 진단 변환은 로컬에서 검사했으며, 프로덕션 적용 전에 통제된 환경에서 admission, IAM, 배치와 중단 동작을 검증해야 합니다.
 
-AWS에서 직접 시험한 결과: [같은 조건의 Auto Mode와 Karpenter 1.15 클러스터에서 스케일 아웃, Balanced consolidation, Drift를 잰 비교](https://blog.atomai.click/eks-automode-karpenter/)를 함께 보세요.
+이 감사와 별도로 AWS에서 직접 시험한 결과: [같은 조건의 Auto Mode와 Karpenter 1.15 클러스터에서 스케일 아웃, Balanced consolidation, Drift를 잰 비교](https://blog.atomai.click/eks-automode-karpenter/)를 함께 보세요.
 
 ## 스케줄 불가능한 Pod에서 용량 확보까지
 

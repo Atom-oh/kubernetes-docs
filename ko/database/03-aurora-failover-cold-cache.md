@@ -91,6 +91,5 @@ Writer에서 table의 `heap_blks_hit + heap_blks_read` 증가율 r(page/s)과 �
 ## 참고 자료
 
 - [원문](https://blog.atomai.click/aurora-failover-cold-cache/) · [script와 원자료](https://github.com/Atom-oh/tech-blog/tree/main/assets/data/aurora-cold-cache)
-
 - [CCM 권장 가이드](https://docs.aws.amazon.com/prescriptive-guidance/latest/ccm-and-qpm-aurora-postgresql/cluster-cache-management.html) · [pg_buffercache](https://www.postgresql.org/docs/17/pgbuffercache.html)
 - [퀴즈](../quizzes/database/03-aurora-failover-cold-cache-quiz.md)

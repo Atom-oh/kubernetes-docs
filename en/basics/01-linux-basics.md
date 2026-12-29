@@ -90,6 +90,8 @@ User space is the memory region where regular applications run. User space progr
 | `socket()`  | Create network socket | `netstat`, `ss`     |
 | `clone()`   | Create namespace      | `unshare`, `docker` |
 
+A traced walkthrough: [following the openat, read and write system calls with strace while cat reads one line of a file](https://blog.atomai.click/linux-file-read/) (in Korean) shows file descriptors and permission checks in action.
+
 ### Linux Kernel Architecture
 
 ![Linux kernel architecture in layers: applications and the shell enter the kernel through system libraries and the system call interface, and the kernel subsystems drive the hardware through device drivers.](../.gitbook/assets/en-basics-01-linux-basics-1.png)
@@ -259,8 +261,6 @@ df -h
 # Unmount file system
 umount <mount-point>
 ```
-
-A traced walkthrough: [following the openat, read and write system calls with strace while cat reads one line of a file](https://blog.atomai.click/linux-file-read/) (in Korean) shows file descriptors and permission checks in action.
 
 ## Networking Basics
 

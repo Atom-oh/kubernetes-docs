@@ -77,7 +77,7 @@ The feature gate is `UserNamespacesSupport`, applying to kubelet and kube-apiser
 Those maturity stages are upstream Kubernetes. **Whether EKS offers that version, and whether your container runtime and CSI drivers support idmapped mounts, are separate questions.** Confirm the EKS supported version and your runtime/storage combination before adopting.
 :::
 
-Tested first-hand: [why Pods on the same node see different ConfigMap files at the same path, shown with mount namespace experiments](https://blog.atomai.click/eks-root-user-mode/) (in Korean).
+Tested first-hand on Linux, not on a cluster: [how mount namespaces let two processes open the same path and read different files, applied to ConfigMap volumes in EKS Pods](https://blog.atomai.click/eks-root-user-mode/) (in Korean).
 
 ## cgroups: How Much Can It Use
 

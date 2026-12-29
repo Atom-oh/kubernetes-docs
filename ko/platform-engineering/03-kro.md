@@ -2,7 +2,7 @@
 
 > **마지막 업데이트**: 2026년 10월 23일 · **기준 버전**: kro 0.9.4
 
-직접 시험한 결과: [kro로 묶은 앱을 버전 한 줄로 AZ마다 순차 배포하고 되돌린 EKS 실측](https://blog.atomai.click/eks-kro-zonal-rollout/)에서 canary, AZ별 승격, 되돌리기를 확인할 수 있습니다.
+직접 시험한 결과: [kro로 묶은 앱을 버전 한 줄로 AZ마다 순차 배포하고 되돌린 EKS 실측](https://blog.atomai.click/eks-kro-zonal-rollout/)은 kro 0.10.0을 썼고, AZ 순서는 kro가 아닌 별도 Controller가 정합니다.
 
 ## 개념과 적용 범위
 

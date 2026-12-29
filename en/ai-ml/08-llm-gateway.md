@@ -14,7 +14,7 @@ This chapter does not treat an LLM gateway as "an API gateway with a few model n
 
 > This is a proposed composite architecture, not a feature specification for inferplane, LiteLLM, Envoy AI Gateway or Gateway API Inference Extension. Policy YAML, headers and configuration names are illustrative unless identified as a published API. Verify each selected release, optional profile and limitation; a reference link does not establish support for this entire design.
 
-Related reading: [why you need an LLM gateway, seen through Amazon Bedrock dollar limits, logs and where to mask personal data](https://blog.atomai.click/llm-gateway-bedrock/) (in Korean), based on public documentation, including regulatory checks for the public and financial sectors.
+Related reading: [why you need an LLM gateway, seen through Amazon Bedrock Gateway (preview) dollar limits, logs and where to mask personal data](https://blog.atomai.click/llm-gateway-bedrock/) (in Korean), based on public documentation, including regulatory checks for the public and financial sectors.
 
 ---
 
