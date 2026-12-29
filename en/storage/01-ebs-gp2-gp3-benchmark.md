@@ -22,6 +22,8 @@ The AWS one-liner, "move gp2 to gp3, save 20%, get equal or better performance",
 
 One sentence: **for the same capacity, gp2 sells you 33 minutes of 3,000 IOPS at a 25% higher price.**
 
+For gp3a, the next cost option after gp3, see [EBS gp3 vs. gp3a: time bought and cost break-even when EKS node logs surge](https://blog.atomai.click/ebs-gp3a-eks-logs/) (in Korean) and [how much EBS cost gp3a saves on EKS StatefulSet volumes](https://blog.atomai.click/eks-statefulset-gp3a/) (in Korean).
+
 ## Test Environment
 
 | Item | Value |

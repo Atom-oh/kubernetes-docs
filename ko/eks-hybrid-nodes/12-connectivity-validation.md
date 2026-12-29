@@ -7,6 +7,8 @@
 
 시험 환경은 온프레미스를 **시뮬레이션한 구성**입니다. 두 번째 VPC를 Transit Gateway(TGW)로 연결하고, 그 안의 EC2를 hybrid node로 등록했습니다. EC2를 hybrid node로 쓰는 것은 지원되지 않으며 hybrid node 요금이 부과됩니다. 수치는 2026년 10월 19일 1회 측정값입니다. 실제 온프레미스(DX 또는 VPN) 구성에서는 다시 확인해야 합니다.
 
+관련 실측 글: [SNAT 없는 hybrid Pod 연결, PrivateLink, 링크 단절 시 CoreDNS를 직접 시험한 EKS Hybrid Nodes 기록](https://blog.atomai.click/eks-hybrid-nodes-demos/).
+
 ## 먼저 알아야 할 지원 범위
 
 [CNI 구성 문서](https://docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-cni.html)의 "Supported capabilities" 표에서 AWS가 지원하는 Cilium **Networking Mode는 "VXLAN encapsulation"뿐**입니다. 같은 문서는 masquerade를 끌 수 있다고 설명하며, 이때 Pod CIDR이 온프레미스 네트워크에서 라우팅 가능해야 하고 이를 위해 Cilium BGP Control Plane을 권장합니다.

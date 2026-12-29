@@ -7,6 +7,8 @@ This chapter separates provisioning, consolidation, drift and expiration. Use th
 
 No cluster, workload or latency benchmark was run during this audit. Configurations and diagnostic transformations were checked locally; validate admission, IAM, scheduling and disruption behavior in a controlled environment before production.
 
+Tested first-hand on AWS: see [scale-out, Balanced consolidation and drift measured on matching EKS Auto Mode and Karpenter 1.15 clusters](https://blog.atomai.click/eks-automode-karpenter/) (in Korean).
+
 ## From an Unschedulable Pod to Capacity
 
 Auto Mode observes Pods the scheduler cannot place on existing capacity. A suitable NodePool/NodeClass, compatible constraints, available quota and EC2 capacity must exist before provisioning can succeed. Requests, affinity, taints, topology, volume placement and architecture all matter. HPA/KEDA or another application controller is responsible for increasing replicas; node automation is not an application CPU-utilization autoscaler.

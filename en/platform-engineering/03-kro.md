@@ -2,6 +2,8 @@
 
 > **Last Updated**: October 23, 2026 · **Baseline**: kro 0.9.4
 
+Tested first-hand: [AZ-by-AZ rollout and rollback of a kro-bundled app on EKS by changing one version line](https://blog.atomai.click/eks-kro-zonal-rollout/) (in Korean) covers canary, per-AZ promotion and rollback.
+
 ## Concepts and Scope
 
 The official name is Kube Resource Orchestrator, a Kubernetes SIG Cloud Provider subproject. A ResourceGraphDefinition (RGD) defines input schemas, relationships and status across Kubernetes resources. After validation and compilation, kro dynamically reconciles instances of the generated CRD.

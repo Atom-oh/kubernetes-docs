@@ -7,6 +7,8 @@
 
 Writer와 reader는 storage를 공유하지만 **buffer cache는 따로**입니다. Failover 뒤 쓰기가 곧 성공해도 새 writer의 cache가 비어 있으면 조회는 storage를 읽습니다. 따라서 훈련에서는 **쓰기 중단 시간**과 **지연이 평소로 돌아오는 시간**을 따로 재야 합니다. 진짜 장애와 AZ 간 failover는 시험하지 않았습니다.
 
+Aurora MySQL은 [Aurora MySQL 수동·자동 Failover의 차이, Writer Endpoint 재접속과 Multi-AZ가 지켜 주는 범위](https://blog.atomai.click/aurora-mysql-failover/)를 다룬 글을 보세요.
+
 ## 1. Cluster Cache Management(CCM) 동작
 
 ```mermaid
@@ -89,5 +91,6 @@ Writer에서 table의 `heap_blks_hit + heap_blks_read` 증가율 r(page/s)과 �
 ## 참고 자료
 
 - [원문](https://blog.atomai.click/aurora-failover-cold-cache/) · [script와 원자료](https://github.com/Atom-oh/tech-blog/tree/main/assets/data/aurora-cold-cache)
+
 - [CCM 권장 가이드](https://docs.aws.amazon.com/prescriptive-guidance/latest/ccm-and-qpm-aurora-postgresql/cluster-cache-management.html) · [pg_buffercache](https://www.postgresql.org/docs/17/pgbuffercache.html)
 - [퀴즈](../quizzes/database/03-aurora-failover-cold-cache-quiz.md)

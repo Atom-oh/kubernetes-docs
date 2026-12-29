@@ -7,6 +7,8 @@ Some firewalls must identify on-premises Pods by **Pod IP**, not by node IP. Thi
 
 The test environment **simulates on-premises**. A second VPC is attached through a Transit Gateway (TGW) and its EC2 instances are registered as hybrid nodes. Running hybrid nodes on EC2 is not supported and is billed at the hybrid node rate. The numbers come from a single run on October 19, 2026. Re-validate them on a real on-premises network over Direct Connect or VPN.
 
+Related test write-up: [EKS Hybrid Nodes tests of SNAT-free Pod connectivity, PrivateLink and CoreDNS during a link outage](https://blog.atomai.click/eks-hybrid-nodes-demos/) (in Korean).
+
 ## Support Scope First
 
 In the "Supported capabilities" table of [Configure CNI for hybrid nodes](https://docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-cni.html), the only Cilium **Networking Mode supported by AWS is "VXLAN encapsulation"**. The same page explains that masquerading can be disabled, in which case Pod CIDRs must be routable on the on-premises network, and recommends the Cilium BGP Control Plane to make them routable.

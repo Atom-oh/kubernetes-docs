@@ -8,6 +8,8 @@
 
 부록은 명확한 코드·설정 결함을 고친 **후속 실험 예시**입니다. 기존 수치를 생성한 정확한 절차로 설명하면 안 됩니다. 새 측정에는 실제 소프트웨어, 이미지 digest, 정책과 산출물을 보관하고, 기존 결과의 버전을 Istio 1.31 등으로 바꾸지 않습니다.
 
+AWS에서 직접 시험한 결과: [EKS에서 Istio sidecar와 ambient의 지연, 프록시 CPU, 롤아웃 실패, L7 정책 함정을 잰 글](https://blog.atomai.click/istio-on-eks/)은 이 보고서와 별도로 EKS 1.36, Istio 1.31.2에서 측정했습니다.
+
 ## 선택 요약
 
 | 요구사항 | Sidecar | Ambient (L4, waypoint 미사용) | Ambient (L7, waypoint 사용) | Cilium |

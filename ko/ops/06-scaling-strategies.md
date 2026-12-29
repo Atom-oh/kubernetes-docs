@@ -11,6 +11,8 @@
 
 KEDA 2.21 공식 배포 문서는 Kubernetes 테스트 범위 1.34–1.36을 명시합니다. 이 범위를 확인하고, 더 새로운 배포판은 별도로 검증합니다. 이 장의 native 객체 검증은 Kubernetes 1.36.2 OpenAPI를 사용했으며 실제 클러스터 호환성 시험을 대신하지 않습니다.
 
+AWS에서 직접 시험한 결과: [EKS scale-out 신호를 CPU와 in-flight 요청으로 바꿔 가며 DB 연결 한도와 search Node 병목까지 잰 기록](https://blog.atomai.click/eks-scaling-signals/)을 함께 보세요.
+
 ## 1. HPA와 커스텀 메트릭
 
 ![Prometheus의 스크랩 값, Adapter의 질의 응답, Kubernetes API 집계와 HPA의 Deployment scale 갱신 경로.](../.gitbook/assets/ko-ops-06-scaling-strategies-0.png)

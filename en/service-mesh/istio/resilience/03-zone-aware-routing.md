@@ -4,6 +4,8 @@
 
 Zone Aware Routing is a feature that optimizes traffic by recognizing Kubernetes Availability Zones. It reduces latency and cross-AZ data transfer costs by prioritizing communication within the same AZ.
 
+Tested first-hand on AWS: [how much same-AZ routing on EKS cuts cross-AZ traffic cost, and how requests fail when load concentrates in one AZ](https://blog.atomai.click/eks-locality-network-cost/) (in Korean), measured with VPC flow logs.
+
 ## Table of Contents
 
 1. [Overview](#overview)

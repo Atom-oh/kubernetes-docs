@@ -7,6 +7,8 @@ This document preserves the reported mTLS, NetworkPolicy, latency and rollout me
 
 The appendix is now a **revised lab illustration** correcting concrete script/configuration defects. It must not be described as the exact source of the historical numbers. Keep actual software, image digests, policies and artifacts with any new measurements; do not relabel these results as Istio 1.31 or another version.
 
+Tested first-hand on AWS: [Istio sidecar vs. ambient on EKS: latency, proxy CPU, rollout failures and L7 policy pitfalls](https://blog.atomai.click/istio-on-eks/) (in Korean) was measured separately from this report, on EKS 1.36 and Istio 1.31.2.
+
 ## Decision Summary
 
 | Requirement | Sidecar | Ambient (L4, no waypoint) | Ambient (L7, waypoint) | Cilium |

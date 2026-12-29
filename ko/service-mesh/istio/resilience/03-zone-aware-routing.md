@@ -4,6 +4,8 @@
 
 Zone Aware Routing은 Kubernetes 가용 영역(Availability Zone)을 인식하여 트래픽을 최적화하는 기능입니다. 같은 AZ 내 통신을 우선하여 지연시간을 줄이고 크로스 AZ 데이터 전송 비용을 절감합니다.
 
+AWS에서 직접 시험한 결과: [EKS 같은 AZ 라우팅이 AZ 간 통신 비용을 줄이는 양과 한 AZ에 부하가 몰릴 때의 실패율](https://blog.atomai.click/eks-locality-network-cost/)을 VPC flow log로 쟀습니다.
+
 ## 목차
 
 1. [개요](#개요)

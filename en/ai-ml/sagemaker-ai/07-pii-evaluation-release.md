@@ -8,6 +8,8 @@ A falling training loss does not establish good PII removal. A model may find na
 
 Read the [QLoRA workshop](05-qlora-finetuning-workshop.md) and [augmentation workshop](06-data-augmentation-workshop.md) first. Commands start at the repository root and use Python 3.12.
 
+Tested first-hand: see [PII masking models and leak-check decision models compared before and after fine-tuning on synthetic Korean financial OCR documents](https://blog.atomai.click/pii-masking-decision-models/) (in Korean).
+
 ## 1. Separate model and processing responsibilities
 
 The example model emits `TYPE<TAB>ORIGINAL` candidates rather than rewriting the entire document.

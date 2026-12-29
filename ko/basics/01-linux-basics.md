@@ -260,6 +260,8 @@ df -h
 umount <마운트포인트>
 ```
 
+직접 따라가 본 기록: [cat으로 파일 한 줄을 읽을 때 리눅스 커널의 openat·read·write 시스템 콜을 strace로 추적한 글](https://blog.atomai.click/linux-file-read/)에서 파일 디스크립터와 권한 검사가 실제로 어떻게 움직이는지 볼 수 있습니다.
+
 ## 네트워킹 기초
 
 ### 네트워크 인터페이스

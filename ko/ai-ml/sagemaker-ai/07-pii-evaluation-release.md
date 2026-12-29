@@ -8,6 +8,8 @@
 
 먼저 [QLoRA 학습 실습](05-qlora-finetuning-workshop.md)과 [데이터 증강 실습](06-data-augmentation-workshop.md)을 읽습니다. 명령은 저장소 루트에서 실행하며 Python 3.12를 사용합니다.
 
+직접 시험한 결과: [합성 한국어 금융 OCR 문서에서 개인정보 마스킹 모델과 유출 검사 판정 모델을 미세 조정 전후로 비교한 실측](https://blog.atomai.click/pii-masking-decision-models/)을 함께 보세요.
+
 ## 1. 모델의 책임과 처리 코드의 책임
 
 이 예제의 모델은 완성된 비식별 문서를 생성하지 않습니다. 문서에서 찾은 후보를 `TYPE<TAB>ORIGINAL`로 출력합니다.

@@ -22,6 +22,8 @@
 
 한 줄 요약: **같은 값을 내고 gp2를 쓰면, 33분짜리 시한부 3,000 IOPS를 25% 더 비싸게 사는 것입니다.**
 
+gp3 다음의 비용 선택지인 gp3a는 다음 글에서 계산했습니다. [EKS 노드 로그가 폭증할 때 EBS gp3와 gp3a의 대응 시간과 비용 손익분기점](https://blog.atomai.click/ebs-gp3a-eks-logs/), [EKS StatefulSet PVC를 gp3a로 바꿀 때의 EBS 비용 절감액 계산](https://blog.atomai.click/eks-statefulset-gp3a/).
+
 ## 테스트 환경
 
 | 항목 | 값 |

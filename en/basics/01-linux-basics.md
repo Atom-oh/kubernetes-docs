@@ -260,6 +260,8 @@ df -h
 umount <mount-point>
 ```
 
+A traced walkthrough: [following the openat, read and write system calls with strace while cat reads one line of a file](https://blog.atomai.click/linux-file-read/) (in Korean) shows file descriptors and permission checks in action.
+
 ## Networking Basics
 
 ### Network Interfaces

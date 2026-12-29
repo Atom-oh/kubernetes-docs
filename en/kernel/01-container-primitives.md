@@ -77,6 +77,8 @@ The feature gate is `UserNamespacesSupport`, applying to kubelet and kube-apiser
 Those maturity stages are upstream Kubernetes. **Whether EKS offers that version, and whether your container runtime and CSI drivers support idmapped mounts, are separate questions.** Confirm the EKS supported version and your runtime/storage combination before adopting.
 :::
 
+Tested first-hand: [why Pods on the same node see different ConfigMap files at the same path, shown with mount namespace experiments](https://blog.atomai.click/eks-root-user-mode/) (in Korean).
+
 ## cgroups: How Much Can It Use
 
 cgroups (control groups) **measure and limit resource use for a group of processes.** This is where Kubernetes `requests`/`limits` ultimately land.

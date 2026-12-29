@@ -7,6 +7,8 @@
 
 이 문서에서는 EKS Hybrid Nodes Gateway의 아키텍처, 설치, 구성, 운영 방법을 다룹니다. Hybrid Nodes Gateway는 EKS 클러스터 VPC의 Pod와 온프레미스 Hybrid Node의 Pod 간 네트워크 연결을 VXLAN 터널로 자동화하는 오픈소스 솔루션입니다.
 
+직접 시험한 결과: [EKS Hybrid Nodes gateway 리더 전환, 클라우드 bursting, 온프렘 GPU 추론을 돌려 본 실측](https://blog.atomai.click/eks-hybrid-nodes-demos/)은 온프렘을 시뮬레이션한 클러스터에서 진행했습니다.
+
 ---
 
 ## 개요 및 학습 목표

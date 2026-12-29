@@ -2,6 +2,8 @@
 
 > **마지막 업데이트**: 2026년 10월 23일 · **기준 버전**: kro 0.9.4
 
+직접 시험한 결과: [kro로 묶은 앱을 버전 한 줄로 AZ마다 순차 배포하고 되돌린 EKS 실측](https://blog.atomai.click/eks-kro-zonal-rollout/)에서 canary, AZ별 승격, 되돌리기를 확인할 수 있습니다.
+
 ## 개념과 적용 범위
 
 kro의 공식 이름은 Kube Resource Orchestrator입니다. Kubernetes SIG Cloud Provider의 하위 프로젝트이며 ResourceGraphDefinition(RGD)으로 여러 Kubernetes 리소스의 입력 schema, 참조 관계와 상태를 정의합니다. RGD를 검증·컴파일한 뒤 생성한 CRD의 인스턴스를 동적으로 reconcile합니다.

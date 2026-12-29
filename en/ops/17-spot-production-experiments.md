@@ -12,6 +12,8 @@ The [original experiment report and workload mapping](#phase-aware-workloads) li
 
 The current decision is **HOLD production expansion: address errors during reclamation/transition, version compatibility, and interruption handling**. These synthetic HTTP measurements diagnose the installed configuration; they do not establish uninterrupted operation for a business service or a supported-version configuration.
 
+Related first-hand tests in the Seoul Region: [what happens to long requests and PDBs when Karpenter loses three Spot nodes at once](https://blog.atomai.click/eks-karpenter-spot-surge/) (in Korean), and [failure rate and data loss when a whole application runs on Spot in EKS](https://blog.atomai.click/eks-all-spot-stability/) (in Korean).
+
 ## 1. Behavior and limits to verify
 
 | Topic | Documented behavior or constraint | Experiment evidence |

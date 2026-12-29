@@ -329,6 +329,9 @@ Popular open source operators:
 5. **OpenTelemetry Operator**: Deploys Jaeger v2; the former Jaeger Operator supports retired Jaeger v1 only.
 6. **Strimzi Kafka Operator**: Manages Apache Kafka clusters
 7. **Istio in-cluster Operator (removed in 1.24)**: Historical example; use supported Helm/istioctl installation workflows.
+
+Built and tested first-hand: [whether a CRD controller resumes its work from status after being killed midway](https://blog.atomai.click/eks-crd-controller/) (in Korean) compares keeping progress in memory with writing it to status first.
+
 ## Admission Controllers
 
 Admission controllers are plugins that intercept requests to the Kubernetes API server and modify or validate them.

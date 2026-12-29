@@ -7,6 +7,8 @@
 
 이번 감사에서 클러스터, 워크로드나 지연 시간 벤치마크를 실행하지 않았습니다. 구성과 진단 변환은 로컬에서 검사했으며, 프로덕션 적용 전에 통제된 환경에서 admission, IAM, 배치와 중단 동작을 검증해야 합니다.
 
+AWS에서 직접 시험한 결과: [같은 조건의 Auto Mode와 Karpenter 1.15 클러스터에서 스케일 아웃, Balanced consolidation, Drift를 잰 비교](https://blog.atomai.click/eks-automode-karpenter/)를 함께 보세요.
+
 ## 스케줄 불가능한 Pod에서 용량 확보까지
 
 Auto Mode는 스케줄러가 기존 용량에 배치하지 못하는 Pod를 관찰합니다. 적합한 NodePool/NodeClass, 호환되는 제약, 할당량과 EC2 용량이 있어야 프로비저닝이 성공할 수 있습니다. Requests, affinity, taint, topology, 볼륨 위치와 아키텍처가 모두 영향을 줍니다. 복제본 증가는 HPA/KEDA 등 애플리케이션 컨트롤러의 역할이며 노드 자동화가 애플리케이션 CPU 사용률 autoscaler를 대신하지 않습니다.

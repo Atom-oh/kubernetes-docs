@@ -7,6 +7,8 @@
 
 Writer and reader share storage but **not the buffer cache**. Writes may succeed right after failover while the new writer's cache is cold and reads go to storage. A drill must therefore measure **write downtime** and **time until latency returns** separately. Real failures and cross-AZ failover were not tested.
 
+For Aurora MySQL, see [manual vs. automatic Aurora MySQL failover, writer endpoint reconnection and what Multi-AZ protects](https://blog.atomai.click/aurora-mysql-failover/) (in Korean).
+
 ## 1. How Cluster Cache Management (CCM) works
 
 ```mermaid
@@ -89,5 +91,6 @@ One AZ, `db.r8g.large`, data that fits in cache, uniform access and 64 connectio
 ## References
 
 - [Source article (Korean)](https://blog.atomai.click/aurora-failover-cold-cache/) · [Scripts and raw data](https://github.com/Atom-oh/tech-blog/tree/main/assets/data/aurora-cold-cache)
+
 - [CCM recommendations](https://docs.aws.amazon.com/prescriptive-guidance/latest/ccm-and-qpm-aurora-postgresql/cluster-cache-management.html) · [pg_buffercache](https://www.postgresql.org/docs/17/pgbuffercache.html)
 - [Quiz](../quizzes/database/03-aurora-failover-cold-cache-quiz.md)
