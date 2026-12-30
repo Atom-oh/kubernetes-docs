@@ -45,7 +45,7 @@ aws ec2 create-route --route-table-id rtb-EXAMPLE \
 ```
 
 - attachment subnet에 IPv6 CIDR이 있어야 합니다. IPv6-only subnet으로는 attachment를 만들 수 없습니다([VPC attachments](https://docs.aws.amazon.com/vpc/latest/tgw/tgw-vpc-attachments.html)).
-- 기존 attachment에 IPv6를 뒤늦게 추가하면 ENI에 IPv6 주소가 자동 할당되지 않을 수 있습니다. IPv6 support 설정과 ENI 주소를 확인합니다.
+- 기존 attachment에 IPv6를 뒤늦게 추가했다면 IPv6 support 설정과 함께 transit gateway ENI에 IPv6 주소가 실제로 할당됐는지 확인합니다. 모든 경우에 자동 할당되는지는 확인하지 못했습니다.
 - transit gateway peering은 IPv6 routing을 지원하며 peering 구간의 route는 static입니다.
 - Transit Gateway가 Packet Too Big을 생성하는 것은 VPC와 Connect attachment로 들어오는 트래픽입니다. VPN, Direct Connect, peering attachment에서는 PMTUD를 지원하지 않습니다([quotas](https://docs.aws.amazon.com/vpc/latest/tgw/transit-gateway-quotas.html)).
 

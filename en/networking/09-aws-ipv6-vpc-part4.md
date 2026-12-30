@@ -36,7 +36,7 @@ If nodes sit in a subnet with DNS64 enabled, IPv4-only names resolve into `64:ff
 ### Security points
 
 - **NetworkPolicy does not apply** to traffic on the IPv4 secondary interface; policy applies to the Pod's primary interface ([network policy](https://docs.aws.amazon.com/eks/latest/userguide/cni-network-policy.html)). Do not assume an IPv6 policy blocks external traffic.
-- If you do not need IPv4 egress, set `ENABLE_V4_EGRESS` in the VPC CNI, or [`enableV4Egress` in the EKS Auto Mode NodeClass](https://docs.aws.amazon.com/eks/latest/userguide/create-node-class.html), to `false`. The default allows it. Check IPv4 dependencies first. `ENABLE_V4_EGRESS` needs VPC CNI v1.15.1 or later and affects **only newly created Pods**, so reboot or replace nodes to apply it to running Pods ([VPC CNI README](https://github.com/aws/amazon-vpc-cni-k8s/blob/master/README.md)).
+- If you do not need IPv4 egress, set `ENABLE_V4_EGRESS` in the VPC CNI, or [`enableV4Egress` in the EKS Auto Mode NodeClass](https://docs.aws.amazon.com/eks/latest/userguide/create-node-class.html), to `false`. The default allows it. Check IPv4 dependencies first. `ENABLE_V4_EGRESS` needs VPC CNI v1.15.1 or later and affects **only newly created Pods**, so rebooting (or replacing) nodes to recreate Pods is recommended ([VPC CNI README](https://github.com/aws/amazon-vpc-cni-k8s/blob/master/README.md)).
 - Pod traffic leaving over IPv4 appears with the node address in Flow Logs and external logs. IPv6 traffic keeps the Pod address, so record Pod lifetimes to trace it.
 
 ```yaml

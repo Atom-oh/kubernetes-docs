@@ -45,7 +45,7 @@ aws ec2 create-route --route-table-id rtb-EXAMPLE \
 ```
 
 - Attachment subnets need IPv6 CIDRs, and you cannot create an attachment with IPv6-only subnets ([VPC attachments](https://docs.aws.amazon.com/vpc/latest/tgw/tgw-vpc-attachments.html)).
-- When adding IPv6 to an existing attachment, the ENI may not receive an IPv6 address automatically. Check both the IPv6 support setting and the ENI addresses.
+- After adding IPv6 to an existing attachment, check both the IPv6 support setting and that the transit gateway ENI actually has an IPv6 address. We did not confirm that it is always assigned automatically.
 - Transit gateway peering supports IPv6 routing, with static routes across the peering.
 - Transit Gateway generates Packet Too Big for traffic entering VPC and Connect attachments. It does not support PMTUD on VPN, Direct Connect or peering attachments ([quotas](https://docs.aws.amazon.com/vpc/latest/tgw/transit-gateway-quotas.html)).
 

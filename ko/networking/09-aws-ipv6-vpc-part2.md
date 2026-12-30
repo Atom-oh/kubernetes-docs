@@ -24,7 +24,7 @@ IPv6-only subnet의 instance에도 IPv4 link-local 주소(`169.254.0.0/16`)가 �
 
 | 서비스 | IPv6 주소 | 비고 |
 |---|---|---|
-| Instance Metadata Service | `fd00:ec2::254` | instance에서 IMDS IPv6 endpoint를 켜야 함(실행 중인 instance는 `--http-protocol-ipv6 enabled`, 시작 시에는 `HttpProtocolIpv6=enabled`) ([IMDS](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configuring-IMDS-new-instances.html)) |
+| Instance Metadata Service | `fd00:ec2::254` | instance에서 IMDS IPv6 endpoint를 켜야 함(실행 중인 instance는 `--http-protocol-ipv6 enabled`, 시작 시에는 `HttpProtocolIpv6=enabled`) ([신규 instance](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configuring-IMDS-new-instances.html), [기존 instance](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configuring-IMDS-existing-instances.html)) |
 | Route 53 Resolver | `fd00:ec2::253` | Nitro instance |
 | Amazon Time Sync Service | `fd00:ec2::123` | Nitro instance ([문서](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configure-ec2-ntp.html)) |
 
@@ -116,7 +116,7 @@ aws ec2 modify-subnet-attribute --subnet-id subnet-EXAMPLE --enable-dns64
 ### ICMPv6
 
 - **NACL**은 stateless이므로 ICMPv6(protocol 58) rule이 필요합니다. 최소한 Packet Too Big(type 2)을 inbound와 outbound에 허용하세요. 제한적인 custom NACL은 응답의 ephemeral port와 함께 이 rule을 빠뜨리기 쉽습니다. AWS의 [PMTUD와 NACL 문서](https://docs.aws.amazon.com/vpc/latest/userguide/path_mtu_discovery.html)는 rule 추가 절차를 IPv4 예로만 설명합니다.
-- **Security group**은 [EC2 MTU 문서](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/network_mtu.html)에 따르면, 연결이 자동 추적(NAT gateway, load balancer, egress-only internet gateway 등)되거나 untracked이거나 inbound ICMP rule이 있으면 PMTUD 응답을 받을 수 있습니다. 명시 rule이 필요한 경우에는 VPC CIDR이나 on-premises prefix처럼 좁은 source를 씁니다. security group을 `::/0`에 여는 rule은 만들지 않습니다.
+- **Security group**은 [EC2 MTU 문서](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/network_mtu.html)에 따르면, 연결이 자동 추적(NAT gateway, load balancer, egress-only internet gateway 등)되거나 untracked이거나 inbound ICMP rule이 있으면 PMTUD 응답을 받을 수 있습니다. 명시 rule이 필요한 경우에는 VPC CIDR이나 on-premises prefix처럼 좁은 source를 씁니다. security group을 `::/0`에 여는 rule은 만들지 않습니다. egress-only internet gateway의 자동 추적은 [connection tracking 문서](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/security-group-connection-tracking.html)에 있습니다(load balancer 중에서는 Network Load Balancer를 명시).
 - SG와 NACL은 Amazon DNS, DHCP, instance metadata, Amazon Time Sync Service, VPC router가 쓰는 예약 주소와의 트래픽을 필터링하지 않습니다([security groups](https://docs.aws.amazon.com/vpc/latest/userguide/vpc-security-groups.html), [network ACLs](https://docs.aws.amazon.com/vpc/latest/userguide/vpc-network-acls.html)). 문서는 "DHCP"라고만 적어 DHCPv6를 따로 명시하지 않습니다. NDP에 어떻게 적용되는지는 확인하지 못했습니다.
 
 ## 6. 보안 점검 항목 (blue team)

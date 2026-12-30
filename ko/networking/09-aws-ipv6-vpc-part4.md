@@ -36,7 +36,7 @@ DNS64를 켠 subnet에 EKS node를 두면 IPv4 전용 이름이 `64:ff9b::/96`�
 ### 보안에서 확인할 점
 
 - IPv4 보조 interface의 트래픽에는 **NetworkPolicy가 적용되지 않습니다**. policy는 Pod의 primary interface에 적용됩니다([network policy](https://docs.aws.amazon.com/eks/latest/userguide/cni-network-policy.html)). IPv6 policy만으로 외부 통신이 차단된다고 가정하면 안 됩니다.
-- IPv4 egress가 필요 없으면 VPC CNI의 `ENABLE_V4_EGRESS`를, EKS Auto Mode는 [NodeClass의 `enableV4Egress`](https://docs.aws.amazon.com/eks/latest/userguide/create-node-class.html)를 `false`로 설정합니다. 기본값은 허용입니다. 먼저 IPv4 의존성을 확인합니다. `ENABLE_V4_EGRESS`는 VPC CNI v1.15.1 이상이며 **새로 만드는 Pod에만** 반영되므로, 변경 후 node를 reboot하거나 교체해야 실행 중인 Pod에도 적용됩니다([VPC CNI README](https://github.com/aws/amazon-vpc-cni-k8s/blob/master/README.md)).
+- IPv4 egress가 필요 없으면 VPC CNI의 `ENABLE_V4_EGRESS`를, EKS Auto Mode는 [NodeClass의 `enableV4Egress`](https://docs.aws.amazon.com/eks/latest/userguide/create-node-class.html)를 `false`로 설정합니다. 기본값은 허용입니다. 먼저 IPv4 의존성을 확인합니다. `ENABLE_V4_EGRESS`는 VPC CNI v1.15.1 이상이며 **새로 만드는 Pod에만** 반영되므로, 변경 후 node를 reboot(또는 교체)해 Pod를 다시 만드는 것이 권장됩니다([VPC CNI README](https://github.com/aws/amazon-vpc-cni-k8s/blob/master/README.md)).
 - IPv4로 나가는 Pod 트래픽은 Flow Logs와 외부 로그에서 node 주소로 보입니다. IPv6 트래픽은 Pod 주소 그대로 보이므로 Pod 재생성 시점까지 함께 기록해야 추적할 수 있습니다.
 
 ```yaml

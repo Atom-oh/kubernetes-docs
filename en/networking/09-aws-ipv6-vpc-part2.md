@@ -24,7 +24,7 @@ Instances in an IPv6-only subnet still get IPv4 link-local addresses (`169.254.0
 
 | Service | IPv6 address | Note |
 |---|---|---|
-| Instance Metadata Service | `fd00:ec2::254` | Enable the IMDS IPv6 endpoint on the instance (`--http-protocol-ipv6 enabled` on a running instance, `HttpProtocolIpv6=enabled` at launch) ([IMDS](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configuring-IMDS-new-instances.html)) |
+| Instance Metadata Service | `fd00:ec2::254` | Enable the IMDS IPv6 endpoint on the instance (`--http-protocol-ipv6 enabled` on a running instance, `HttpProtocolIpv6=enabled` at launch) ([new instances](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configuring-IMDS-new-instances.html), [existing instances](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configuring-IMDS-existing-instances.html)) |
 | Route 53 Resolver | `fd00:ec2::253` | Nitro instances |
 | Amazon Time Sync Service | `fd00:ec2::123` | Nitro instances ([docs](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configure-ec2-ntp.html)) |
 
@@ -114,7 +114,7 @@ Rules are evaluated per IP version. A `0.0.0.0/0` rule does not permit IPv6, and
 ### ICMPv6
 
 - **NACLs** are stateless, so they need ICMPv6 (protocol 58) rules. Allow at least Packet Too Big (type 2) inbound and outbound. A restrictive custom NACL easily misses this along with response ephemeral ports. The AWS [PMTUD and NACL page](https://docs.aws.amazon.com/vpc/latest/userguide/path_mtu_discovery.html) shows the rule steps with IPv4 examples only.
-- **Security groups**: according to the [EC2 MTU page](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/network_mtu.html), you can receive PMTUD responses if the connection is automatically tracked (NAT gateway, load balancer, egress-only internet gateway and so on), is untracked, or inbound ICMP is allowed. When an explicit rule is needed, use a narrow source such as the VPC CIDR or on-premises prefix. Do not open a security group to `::/0`.
+- **Security groups**: according to the [EC2 MTU page](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/network_mtu.html), you can receive PMTUD responses if the connection is automatically tracked (NAT gateway, load balancer, egress-only internet gateway and so on), is untracked, or inbound ICMP is allowed. When an explicit rule is needed, use a narrow source such as the VPC CIDR or on-premises prefix. Do not open a security group to `::/0`. Automatic tracking for egress-only internet gateways is listed on the [connection tracking page](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/security-group-connection-tracking.html), which names Network Load Balancers among load balancers.
 - SGs and NACLs do not filter traffic to and from Amazon DNS, DHCP, instance metadata, the Amazon Time Sync Service and the reserved addresses used by the VPC router ([security groups](https://docs.aws.amazon.com/vpc/latest/userguide/vpc-security-groups.html), [network ACLs](https://docs.aws.amazon.com/vpc/latest/userguide/vpc-network-acls.html)). The pages say "DHCP" and do not name DHCPv6. We did not confirm how they apply to NDP.
 
 ## 6. Security checks (blue team)

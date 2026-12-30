@@ -90,7 +90,7 @@
 
 **정답: D) dualstack ALB, 또는 TCP/TLS listener의 NLB + IPv4 target group**
 
-**설명:** client 쪽 IP type과 target group IP type은 별개입니다. `ipv6` target group은 dualstack load balancer가 필요합니다.
+**설명:** client 쪽 IP type과 target group IP type은 별개입니다. dualstack NLB의 UDP listener에는 IPv4 target group을 쓸 수 없습니다. `ipv6` target group은 dualstack load balancer가 필요합니다.
 
 </details>
 

@@ -90,7 +90,7 @@ Back to the [chapter](../../networking/09-aws-ipv6-vpc-part3.md). Choose one ans
 
 **Answer: D) A dualstack ALB, or NLB with a TCP/TLS listener, with an IPv4 target group**
 
-**Explanation:** The client-side IP type and the target group IP type are independent. An `ipv6` target group needs a dualstack load balancer.
+**Explanation:** The client-side IP type and the target group IP type are independent. A UDP listener on a dualstack NLB cannot use an IPv4 target group. An `ipv6` target group needs a dualstack load balancer.
 
 </details>
 
