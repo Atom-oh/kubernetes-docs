@@ -182,7 +182,12 @@ This training content provides quizzes for each topic along with the learning ma
 11. [Gateway API](./networking/04-gateway-api.md) | [Quiz](./quizzes/networking/04-gateway-api-quiz.md)
 12. [ELB for Envoy](./networking/08-elb-for-envoy.md) | [Quiz](./quizzes/networking/08-elb-for-envoy-quiz.md)
 13. [Cross-Org VPC Connectivity](./networking/05-cross-org-vpc-connectivity.md) | [Quiz](./quizzes/networking/05-cross-org-vpc-connectivity-quiz.md)
-14. [Pod Network Benchmark](./networking/06-pod-network-benchmark.md) | [Quiz](./quizzes/networking/06-pod-network-benchmark-quiz.md)
+14. AWS IPv6 and VPC Connectivity
+    - [Part 1: IPv6 Addressing and Protocols](./networking/09-aws-ipv6-vpc-part1.md) | [Quiz](./quizzes/networking/09-aws-ipv6-vpc-part1-quiz.md)
+    - [Part 2: IPv6 in a VPC](./networking/09-aws-ipv6-vpc-part2.md) | [Quiz](./quizzes/networking/09-aws-ipv6-vpc-part2-quiz.md)
+    - [Part 3: VPC, Hybrid and Service Connectivity](./networking/09-aws-ipv6-vpc-part3.md) | [Quiz](./quizzes/networking/09-aws-ipv6-vpc-part3-quiz.md)
+    - [Part 4: EKS IPv6 Clusters](./networking/09-aws-ipv6-vpc-part4.md) | [Quiz](./quizzes/networking/09-aws-ipv6-vpc-part4-quiz.md)
+15. [Pod Network Benchmark](./networking/06-pod-network-benchmark.md) | [Quiz](./quizzes/networking/06-pod-network-benchmark-quiz.md)
 
 ### Service Mesh
 1. [Istio](./service-mesh/istio/README.md) | [Quiz](./quizzes/service-mesh/02-istio-quiz.md)

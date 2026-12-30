@@ -294,6 +294,8 @@ aws ec2 create-subnet --region "$EKS_REGION" --vpc-id "$VPC_ID" \
 
 ### IPv6 클러스터 구성
 
+VPC와 EKS의 IPv6 동작 전체는 [AWS IPv6와 VPC 연결 Part 4](09-aws-ipv6-vpc-part4.md)를 참고하세요.
+
 IP family는 생성 시 선택하고 이후 변경할 수 없습니다. 공식 `eksctl` 인터페이스는 `--ip-family` 플래그가 아닌 **설정 파일**입니다. 스키마 예제는 다음과 같습니다.
 
 ```yaml

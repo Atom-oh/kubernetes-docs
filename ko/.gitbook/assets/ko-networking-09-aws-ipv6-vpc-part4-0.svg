@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 740 272" width="740" height="272" role="img" aria-labelledby="title desc" font-family="system-ui,-apple-system,'Noto Sans KR','Apple SD Gothic Neo',sans-serif">
+<title id="title">EKS IPv6 cluster에서 Pod의 두 가지 outbound 경로</title><desc id="desc">node 안의 Pod는 VPC CNI prefix에서 받은 IPv6 주소와 host-local IPv4 주소를 가진다. IPv6 목적지는 Pod의 IPv6 주소를 유지한 채 egress-only internet gateway로 나간다. IPv4 목적지는 host-local IPv4 주소가 node의 primary ENI IPv4 주소로 SNAT된 뒤 NAT gateway로 나간다.</desc>
+<style>
+  svg{--paper:#f7f1e3;--ink:#2b2724;--soft:#5f574f;--accent:#b93a0a;--blue:#1864ab;--green:#2b6e3f;--wash:#eadfc5}
+  @media (prefers-color-scheme:dark){svg{--paper:#1e2240;--ink:#ece6d6;--soft:#b3b9d2;--accent:#ff8b5e;--blue:#8cc8ff;--green:#8fdba6;--wash:#2b3160}}
+  .paper{fill:var(--paper)} .wash{fill:var(--wash)}
+  .card{fill:var(--paper);stroke:var(--ink);stroke-width:2;stroke-linejoin:round}
+  .card.bl{stroke:var(--blue)} .card.acc{stroke:var(--accent)} .card.gr{stroke:var(--green)}
+  .zone{fill:none;stroke:var(--soft);stroke-width:1.5;stroke-dasharray:5 5}
+  .line{fill:none;stroke:var(--ink);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+  .line.bl{stroke:var(--blue)} .line.acc{stroke:var(--accent)} .line.gr{stroke:var(--green)}
+  .head{fill:var(--ink)} .head.bl{fill:var(--blue)} .head.acc{fill:var(--accent)} .head.gr{fill:var(--green)}
+  .h{fill:var(--ink);font-size:18px;font-weight:700}
+  .t{fill:var(--ink);font-size:15px;font-weight:600} .s{fill:var(--soft);font-size:13px}
+  .m{fill:var(--ink);font-size:17px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+</style>
+<rect class="paper" width="740" height="272"/>
+<rect class="zone" x="16" y="34" width="440" height="220" rx="10"/>
+<text class="h" x="30" y="24" text-anchor="start">EKS node (dual-stack subnet)</text>
+<rect class="card bl" x="36" y="90" width="200" height="100" rx="7"/><text class="t" x="136.0" y="126.0" text-anchor="middle">Pod</text><text class="s" x="136.0" y="145.0" text-anchor="middle">eth0: IPv6 (/80 prefix)</text><text class="s" x="136.0" y="164.0" text-anchor="middle">보조: host-local IPv4</text>
+<rect class="card acc" x="290" y="160" width="146" height="66" rx="7"/><text class="t" x="363.0" y="188.5" text-anchor="middle">node SNAT</text><text class="s" x="363.0" y="207.5" text-anchor="middle">primary ENI IPv4</text>
+<rect class="card gr" x="520" y="52" width="200" height="66" rx="7"/><text class="t" x="620.0" y="80.5" text-anchor="middle">Egress-only IGW</text><text class="s" x="620.0" y="99.5" text-anchor="middle">Pod IPv6 주소 유지</text>
+<rect class="card acc" x="520" y="160" width="200" height="66" rx="7"/><text class="t" x="620.0" y="188.5" text-anchor="middle">NAT gateway</text><text class="s" x="620.0" y="207.5" text-anchor="middle">IPv4 주소 변환</text>
+<path class="line gr" d="M236 108 L262 108 L262 85 L520 85"/><path class="head gr" d="M520 85 l-11 -6 l0 12 z"/>
+<path class="line acc" d="M236 183 L290 183"/><path class="head acc" d="M290 183 l-11 -6 l0 12 z"/>
+<path class="line acc" d="M436 193 L520 193"/><path class="head acc" d="M520 193 l-11 -6 l0 12 z"/>
+<text class="s" x="350" y="74" text-anchor="middle">IPv6 목적지</text>
+<text class="s" x="363" y="248" text-anchor="middle">IPv4 목적지</text>
+</svg>

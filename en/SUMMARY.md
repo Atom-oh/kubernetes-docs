@@ -172,6 +172,11 @@
 * [Gateway API](networking/04-gateway-api.md)
 * [ELB for Envoy](networking/08-elb-for-envoy.md)
 * [Cross-Org VPC Connectivity](networking/05-cross-org-vpc-connectivity.md)
+* [AWS IPv6 and VPC Connectivity](networking/09-aws-ipv6-vpc-part1.md)
+  * [Part 1: IPv6 Addressing and Protocols](networking/09-aws-ipv6-vpc-part1.md)
+  * [Part 2: IPv6 in a VPC](networking/09-aws-ipv6-vpc-part2.md)
+  * [Part 3: VPC, Hybrid and Service Connectivity](networking/09-aws-ipv6-vpc-part3.md)
+  * [Part 4: EKS IPv6 Clusters](networking/09-aws-ipv6-vpc-part4.md)
 * [Pod Network Benchmark](networking/06-pod-network-benchmark.md)
 
 ## Service Mesh
@@ -735,6 +740,10 @@
   * [Gateway API Quiz](quizzes/networking/04-gateway-api-quiz.md)
   * [ELB for Envoy Quiz](quizzes/networking/08-elb-for-envoy-quiz.md)
   * [Cross-Org VPC Connectivity Quiz](quizzes/networking/05-cross-org-vpc-connectivity-quiz.md)
+  * [AWS IPv6 and VPC Connectivity Part 1 Quiz](quizzes/networking/09-aws-ipv6-vpc-part1-quiz.md)
+  * [AWS IPv6 and VPC Connectivity Part 2 Quiz](quizzes/networking/09-aws-ipv6-vpc-part2-quiz.md)
+  * [AWS IPv6 and VPC Connectivity Part 3 Quiz](quizzes/networking/09-aws-ipv6-vpc-part3-quiz.md)
+  * [AWS IPv6 and VPC Connectivity Part 4 Quiz](quizzes/networking/09-aws-ipv6-vpc-part4-quiz.md)
   * [Pod Network Benchmark Quiz](quizzes/networking/06-pod-network-benchmark-quiz.md)
 * Service Mesh
   * [Istio Quiz](quizzes/service-mesh/02-istio-quiz.md)

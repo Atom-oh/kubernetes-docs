@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 390" width="760" height="390" role="img" aria-labelledby="title desc" font-family="system-ui,-apple-system,'Noto Sans KR','Apple SD Gothic Neo',sans-serif">
+<title id="title">VPC를 다른 network와 서비스에 연결하는 IPv6 경로</title><desc id="desc">가운데 dual-stack VPC에서 네 방향으로 연결한다. VPC 간은 peering, Transit Gateway, Cloud WAN. on-premises는 Site-to-Site VPN과 Direct Connect. 서비스는 VPC endpoint와 PrivateLink. client는 Elastic Load Balancing과 Route 53을 거친다.</desc>
+<style>
+  svg{--paper:#f7f1e3;--ink:#2b2724;--soft:#5f574f;--accent:#b93a0a;--blue:#1864ab;--green:#2b6e3f;--wash:#eadfc5}
+  @media (prefers-color-scheme:dark){svg{--paper:#1e2240;--ink:#ece6d6;--soft:#b3b9d2;--accent:#ff8b5e;--blue:#8cc8ff;--green:#8fdba6;--wash:#2b3160}}
+  .paper{fill:var(--paper)} .wash{fill:var(--wash)}
+  .card{fill:var(--paper);stroke:var(--ink);stroke-width:2;stroke-linejoin:round}
+  .card.bl{stroke:var(--blue)} .card.acc{stroke:var(--accent)} .card.gr{stroke:var(--green)}
+  .zone{fill:none;stroke:var(--soft);stroke-width:1.5;stroke-dasharray:5 5}
+  .line{fill:none;stroke:var(--ink);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+  .line.bl{stroke:var(--blue)} .line.acc{stroke:var(--accent)} .line.gr{stroke:var(--green)}
+  .head{fill:var(--ink)} .head.bl{fill:var(--blue)} .head.acc{fill:var(--accent)} .head.gr{fill:var(--green)}
+  .h{fill:var(--ink);font-size:18px;font-weight:700}
+  .t{fill:var(--ink);font-size:15px;font-weight:600} .s{fill:var(--soft);font-size:13px}
+  .m{fill:var(--ink);font-size:17px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+</style>
+<rect class="paper" width="760" height="390"/>
+<rect class="card bl" x="270" y="160" width="220" height="70" rx="7"/><text class="t" x="380.0" y="190.5" text-anchor="middle">Dual-stack VPC</text><text class="s" x="380.0" y="209.5" text-anchor="middle">route table에 IPv6 route</text>
+<rect class="card gr" x="16" y="24" width="290" height="82" rx="7"/><text class="t" x="161.0" y="51.0" text-anchor="middle">다른 VPC</text><text class="s" x="161.0" y="70.0" text-anchor="middle">Peering / TGW / Cloud WAN</text><text class="s" x="161.0" y="89.0" text-anchor="middle">TGW attachment: IPv6 support 켜기</text>
+<rect class="card acc" x="454" y="24" width="290" height="82" rx="7"/><text class="t" x="599.0" y="51.0" text-anchor="middle">On-premises</text><text class="s" x="599.0" y="70.0" text-anchor="middle">Site-to-Site VPN / Direct Connect</text><text class="s" x="599.0" y="89.0" text-anchor="middle">IPv6 VPN은 TGW·Cloud WAN에서만</text>
+<rect class="card gr" x="16" y="284" width="290" height="82" rx="7"/><text class="t" x="161.0" y="311.0" text-anchor="middle">AWS·partner 서비스</text><text class="s" x="161.0" y="330.0" text-anchor="middle">VPC endpoint / PrivateLink</text><text class="s" x="161.0" y="349.0" text-anchor="middle">IP address type: ipv6·dualstack</text>
+<rect class="card acc" x="454" y="284" width="290" height="82" rx="7"/><text class="t" x="599.0" y="311.0" text-anchor="middle">Client</text><text class="s" x="599.0" y="330.0" text-anchor="middle">ELB dualstack + Route 53 AAAA</text><text class="s" x="599.0" y="349.0" text-anchor="middle">target group은 IPv4 또는 IPv6</text>
+<path class="line gr" d="M310 160 L310 132 L160 132 L160 106"/><path class="head gr" d="M160 106 l-6 11 l12 0 z"/><path class="head gr" d="M310 160 l-6 -11 l12 0 z"/>
+<path class="line acc" d="M450 160 L450 132 L600 132 L600 106"/><path class="head acc" d="M600 106 l-6 11 l12 0 z"/><path class="head acc" d="M450 160 l-6 -11 l12 0 z"/>
+<path class="line gr" d="M310 230 L310 258 L160 258 L160 284"/><path class="head gr" d="M160 284 l-6 -11 l12 0 z"/><path class="head gr" d="M310 230 l-6 11 l12 0 z"/>
+<path class="line acc" d="M450 230 L450 258 L600 258 L600 284"/><path class="head acc" d="M600 284 l-6 -11 l12 0 z"/><path class="head acc" d="M450 230 l-6 11 l12 0 z"/>
+</svg>

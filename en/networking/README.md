@@ -29,7 +29,7 @@ Build from protocol concepts to observations, then connect them to container, cl
 | Docker and container networking | Locate namespace boundaries | Linux packet paths and basic diagnosis | Explain bridge networking, published ports, and container name resolution | [Container Technology](../basics/03-container-technology.md) |
 | Kubernetes Service, DNS, Ingress | Map cluster abstractions | Container networking | Trace a name through a Service to its endpoints and identify the ingress role | [Services and Networking](../core/03-services-networking.md) · [Lab](../labs/core/03-services-networking-lab.md) |
 | eBPF, CNI, policy | Compare implementation responsibilities | Pod and Service paths | Distinguish packet forwarding, policy enforcement, and observability | [eBPF Fundamentals](../basics/05-ebpf-fundamentals.md) · [Cilium](cilium/README.md) · [Calico](calico/README.md) |
-| AWS network boundaries and performance | Apply the model to cloud paths | CNI concepts and measurement skills | Identify VPC, node, and AZ boundaries and interpret measurements in context | [VPC CNI](01-vpc-cni.md) · [AWS Load Balancer Controller](03-aws-lb-controller.md) · [ELB for Envoy](08-elb-for-envoy.md) · [Cross-Org VPC Connectivity](05-cross-org-vpc-connectivity.md) · [Pod Network Benchmark](06-pod-network-benchmark.md) |
+| AWS network boundaries and performance | Apply the model to cloud paths | CNI concepts and measurement skills | Identify VPC, node, and AZ boundaries and interpret measurements in context | [VPC CNI](01-vpc-cni.md) · [AWS Load Balancer Controller](03-aws-lb-controller.md) · [ELB for Envoy](08-elb-for-envoy.md) · [Cross-Org VPC Connectivity](05-cross-org-vpc-connectivity.md) · [Pod Network Benchmark](06-pod-network-benchmark.md) · [AWS IPv6 and VPC Connectivity](09-aws-ipv6-vpc-part1.md) |
 | WAN, hybrid and edge | Design paths between on-premises, cloud and users | Routing policy, AWS network boundaries | Use evidence to explain hybrid paths and failover, where a CDN answers, and where WAF and DDoS defenses act | [WAN and Hybrid](expert/07-wan-hybrid-connectivity.md) · [CDN and Edge](expert/08-cdn-edge-delivery.md) · [Edge Security](expert/09-edge-security-waf-ddos.md) · [WAF Rule Engineering](expert/11-waf-rule-engineering.md) |
 
 ## Kubernetes Networking Model
@@ -680,6 +680,7 @@ After the [beginner course](beginner/README.md), continue with the [Kernel Netwo
 6. [Gateway API](04-gateway-api.md) - Next-generation ingress
 7. [Cross-Org VPC Connectivity](05-cross-org-vpc-connectivity.md) - Connecting VPCs across AWS Organizations (field-verified)
 8. [Pod Network Benchmark](06-pod-network-benchmark.md) - Measured latency and throughput per node/AZ boundary
+9. [AWS IPv6 and VPC Connectivity](09-aws-ipv6-vpc-part1.md) - Four parts on addressing, VPCs, connectivity and EKS
 
 ---
 

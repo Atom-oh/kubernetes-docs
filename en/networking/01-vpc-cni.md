@@ -294,6 +294,8 @@ The subnet also needs its intended route table, security rules and CNI selection
 
 ### IPv6 Cluster Configuration
 
+For how IPv6 works across the VPC and EKS, see [AWS IPv6 and VPC Connectivity Part 4](09-aws-ipv6-vpc-part4.md).
+
 IP family is selected at cluster creation and cannot be changed afterward. The official `eksctl` interface uses a **configuration file**, not an `--ip-family` flag. A schema example is:
 
 ```yaml
