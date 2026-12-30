@@ -172,6 +172,11 @@
 * [Gateway API](networking/04-gateway-api.md)
 * [ELB for Envoy](networking/08-elb-for-envoy.md)
 * [Cross-Org VPC 연결](networking/05-cross-org-vpc-connectivity.md)
+* [AWS IPv6와 VPC 연결](networking/09-aws-ipv6-vpc-part1.md)
+  * [Part 1: IPv6 주소와 프로토콜](networking/09-aws-ipv6-vpc-part1.md)
+  * [Part 2: VPC의 IPv6](networking/09-aws-ipv6-vpc-part2.md)
+  * [Part 3: VPC 간·hybrid·서비스 연결](networking/09-aws-ipv6-vpc-part3.md)
+  * [Part 4: EKS IPv6 cluster](networking/09-aws-ipv6-vpc-part4.md)
 * [Pod 네트워크 실측 벤치마크](networking/06-pod-network-benchmark.md)
 
 ## Service Mesh
@@ -735,6 +740,10 @@
   * [Gateway API 퀴즈](quizzes/networking/04-gateway-api-quiz.md)
   * [ELB for Envoy 퀴즈](quizzes/networking/08-elb-for-envoy-quiz.md)
   * [Cross-Org VPC 연결 퀴즈](quizzes/networking/05-cross-org-vpc-connectivity-quiz.md)
+  * [AWS IPv6와 VPC 연결 Part 1 퀴즈](quizzes/networking/09-aws-ipv6-vpc-part1-quiz.md)
+  * [AWS IPv6와 VPC 연결 Part 2 퀴즈](quizzes/networking/09-aws-ipv6-vpc-part2-quiz.md)
+  * [AWS IPv6와 VPC 연결 Part 3 퀴즈](quizzes/networking/09-aws-ipv6-vpc-part3-quiz.md)
+  * [AWS IPv6와 VPC 연결 Part 4 퀴즈](quizzes/networking/09-aws-ipv6-vpc-part4-quiz.md)
   * [Pod 네트워크 실측 벤치마크 퀴즈](quizzes/networking/06-pod-network-benchmark-quiz.md)
 * Service Mesh
   * [Istio 퀴즈](quizzes/service-mesh/02-istio-quiz.md)

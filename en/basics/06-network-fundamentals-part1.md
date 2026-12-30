@@ -147,7 +147,7 @@ For a routed packet, the Ethernet destination is the gateway's MAC while the IP 
 
 **In practice:** IPv6 is not backward-compatible with IPv4, so real deployments run dual stack, which means maintaining two sets of firewall rules and security policies. Missing rules on the IPv6 path are a common security gap. A global IPv6 address does not by itself make a workload internet-reachable. AWS still requires routing and permitted security-group/NACL traffic; an egress-only internet gateway can allow outbound IPv6 without unsolicited inbound connections.
 
-**Transition mechanisms:** There are three practical ways to coexist with IPv4: **dual stack** (run both side by side; most common, at the cost of duplicated policy), **tunneling** (wrap IPv6 packets in IPv4 to cross v4-only segments), and **NAT64/DNS64** (translate so IPv6-only clients can reach IPv4 servers; mobile carriers use this at scale as 464XLAT). Kubernetes supports dual-stack Services too, so cluster CIDR design can account for an IPv6 range from the start.
+**Transition mechanisms:** There are three practical ways to coexist with IPv4: **dual stack** (run both side by side; most common, at the cost of duplicated policy), **tunneling** (wrap IPv6 packets in IPv4 to cross v4-only segments), and **NAT64/DNS64** (translate so IPv6-only clients can reach IPv4 servers; mobile carriers use this at scale as 464XLAT). Kubernetes supports dual-stack Services too, so cluster CIDR design can account for an IPv6 range from the start. Address formats, NDP and SLAAC, and their use in VPCs and EKS are covered in [AWS IPv6 and VPC Connectivity](../networking/09-aws-ipv6-vpc-part1.md).
 
 ### ICMP
 

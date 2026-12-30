@@ -29,7 +29,7 @@ Linux나 네트워크를 처음 접한다면 [입문 과정](beginner/README.md)
 | Docker·컨테이너 네트워킹 | 네임스페이스 경계 파악 | Linux 패킷 경로와 기본 진단 | 브리지 네트워킹·포트 게시·컨테이너 이름 해석 설명 | [컨테이너 기술](../basics/03-container-technology.md) |
 | Kubernetes Service·DNS·Ingress | 클러스터 추상화 연결 | 컨테이너 네트워킹 | 이름에서 Service와 엔드포인트까지 추적하고 진입점 역할 구분 | [Service와 네트워킹](../core/03-services-networking.md) · [실습](../labs/core/03-services-networking-lab.md) |
 | eBPF·CNI·정책 | 구현별 역할 비교 | Pod와 Service 경로 | 패킷 전달·정책 강제·관측성 구분 | [eBPF 기초](../basics/05-ebpf-fundamentals.md) · [Cilium](cilium/README.md) · [Calico](calico/README.md) |
-| AWS 네트워크 경계·성능 | 클라우드 경로에 모델 적용 | CNI 개념과 측정 방법 | VPC·노드·AZ 경계를 구분하고 측정 조건에 맞게 결과 해석 | [VPC CNI](01-vpc-cni.md) · [AWS Load Balancer Controller](03-aws-lb-controller.md) · [ELB for Envoy](08-elb-for-envoy.md) · [Cross-Org VPC 연결](05-cross-org-vpc-connectivity.md) · [Pod 네트워크 실측 벤치마크](06-pod-network-benchmark.md) |
+| AWS 네트워크 경계·성능 | 클라우드 경로에 모델 적용 | CNI 개념과 측정 방법 | VPC·노드·AZ 경계를 구분하고 측정 조건에 맞게 결과 해석 | [VPC CNI](01-vpc-cni.md) · [AWS Load Balancer Controller](03-aws-lb-controller.md) · [ELB for Envoy](08-elb-for-envoy.md) · [Cross-Org VPC 연결](05-cross-org-vpc-connectivity.md) · [Pod 네트워크 실측 벤치마크](06-pod-network-benchmark.md) · [AWS IPv6와 VPC 연결](09-aws-ipv6-vpc-part1.md) |
 | WAN·하이브리드·엣지 | 온프레미스와 클라우드, 사용자 사이의 경로 설계 | 라우팅 정책, AWS 네트워크 경계 | 하이브리드 경로·전환, CDN 응답 위치, WAF·DDoS 방어 위치를 증거로 설명 | [WAN과 하이브리드](expert/07-wan-hybrid-connectivity.md) · [CDN과 엣지](expert/08-cdn-edge-delivery.md) · [엣지 보안](expert/09-edge-security-waf-ddos.md) · [WAF 규칙 엔지니어링](expert/11-waf-rule-engineering.md) |
 
 ## Kubernetes 네트워킹 모델
@@ -680,6 +680,7 @@ spec:
 6. [Gateway API](04-gateway-api.md) - 차세대 인그레스
 7. [Cross-Org VPC 연결](05-cross-org-vpc-connectivity.md) - 서로 다른 AWS Organization 간 VPC 연결 (실측 기반)
 8. [Pod 네트워크 실측 벤치마크](06-pod-network-benchmark.md) - 노드·AZ 경계별 실측 레이턴시와 처리량
+9. [AWS IPv6와 VPC 연결](09-aws-ipv6-vpc-part1.md) - IPv6 주소, VPC, 연결, EKS를 다루는 4편
 
 ---
 

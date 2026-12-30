@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 248" width="720" height="248" role="img" aria-labelledby="title desc" font-family="system-ui,-apple-system,'Noto Sans KR','Apple SD Gothic Neo',sans-serif">
+<title id="title">IPv6 주소의 prefix, subnet ID, interface ID</title><desc id="desc">128 bit 주소 2001:db8:1234:1a01::15를 나눈 그림. 앞 56 bit는 VPC CIDR, 다음 8 bit는 subnet ID, 뒤 64 bit는 interface ID다. /56 하나에서 /64 subnet 256개가 나온다.</desc>
+<style>
+  svg{--paper:#f7f1e3;--ink:#2b2724;--soft:#5f574f;--accent:#b93a0a;--blue:#1864ab;--green:#2b6e3f;--wash:#eadfc5}
+  @media (prefers-color-scheme:dark){svg{--paper:#1e2240;--ink:#ece6d6;--soft:#b3b9d2;--accent:#ff8b5e;--blue:#8cc8ff;--green:#8fdba6;--wash:#2b3160}}
+  .paper{fill:var(--paper)} .wash{fill:var(--wash)}
+  .card{fill:var(--paper);stroke:var(--ink);stroke-width:2;stroke-linejoin:round}
+  .card.bl{stroke:var(--blue)} .card.acc{stroke:var(--accent)} .card.gr{stroke:var(--green)}
+  .zone{fill:none;stroke:var(--soft);stroke-width:1.5;stroke-dasharray:5 5}
+  .line{fill:none;stroke:var(--ink);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+  .line.bl{stroke:var(--blue)} .line.acc{stroke:var(--accent)} .line.gr{stroke:var(--green)}
+  .head{fill:var(--ink)} .head.bl{fill:var(--blue)} .head.acc{fill:var(--accent)} .head.gr{fill:var(--green)}
+  .h{fill:var(--ink);font-size:18px;font-weight:700}
+  .t{fill:var(--ink);font-size:15px;font-weight:600} .s{fill:var(--soft);font-size:13px}
+  .m{fill:var(--ink);font-size:17px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+</style>
+<rect class="paper" width="720" height="248"/>
+<rect class="card bl" x="30" y="50" width="290" height="60" rx="7"/><text class="t" x="175.0" y="85.0" text-anchor="middle">2001:db8:1234:1a</text>
+<rect class="card acc" x="320" y="50" width="120" height="60" rx="7"/><text class="t" x="380.0" y="85.0" text-anchor="middle">01</text>
+<rect class="card gr" x="440" y="50" width="250" height="60" rx="7"/><text class="t" x="565.0" y="85.0" text-anchor="middle">0000:0000:0000:0015</text>
+<text class="s" x="175" y="36" text-anchor="middle">VPC CIDR /56</text>
+<text class="s" x="380" y="36" text-anchor="middle">subnet ID 8 bit</text>
+<text class="s" x="565" y="36" text-anchor="middle">interface ID 64 bit</text>
+<path class="line" d="M30 124 v10 H440 v-10"/>
+<text class="t" x="235" y="158" text-anchor="middle">앞 64 bit = subnet prefix (/64)</text>
+<text class="m" x="360" y="196" text-anchor="middle">2001:db8:1234:1a01::15/64</text>
+<text class="s" x="360" y="226" text-anchor="middle">/56 → /64 subnet 2^8 = 256개 (1a00 … 1aff)</text>
+</svg>
