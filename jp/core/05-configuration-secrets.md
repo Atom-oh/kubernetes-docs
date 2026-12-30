@@ -1,17 +1,17 @@
-# 設定と Secret
+# 設定とシークレット
 
 > **サポート対象バージョン**: Kubernetes 1.35、1.36、1.37
-> **最終更新**: 2026年10月16日
+> **最終更新日**: 2026年12月22日
 
-Kubernetes では、設定管理はアプリケーション設定をコードから分離して管理するうえで重要な要素です。この章では、ConfigMap、Secret、環境変数、Volume を通じた設定のマウントなど、Kubernetes の設定管理方法を詳しく説明します。
+Kubernetesでは、設定管理はアプリケーションの設定をコードから分離して管理するうえで重要な要素です。この章では、ConfigMap、Secret、環境変数、ボリュームを介した設定のマウントなど、Kubernetesの設定管理方法について詳しく説明します。
 
-## Lab 環境のセットアップ
+## ラボ環境のセットアップ
 
-このドキュメントの例に沿って進めるには、次のツールと環境が必要です。
+このドキュメントの例を実行するには、次のツールと環境が必要です。
 
 ### 必要なツール
-- API サーバーとのマイナーバージョン差が 1 以内の kubectl
-- 動作する Kubernetes クラスター（EKS、minikube、kind など）
+- APIサーバーと同じマイナーバージョン、または1つ以内のマイナーバージョンのkubectl
+- 動作するKubernetesクラスター（EKS、minikube、kindなど）
 
 ### 設定例のセットアップ
 
@@ -62,7 +62,7 @@ kubectl -n config-demo logs config-test-pod
 
 ## 設定管理の概要
 
-![クラスター管理者、GitOps パイプライン、外部システムが ConfigMap と Secret を作成し、Pod はそれらを環境変数、Volume マウント、image pull secret として使用します。また、高度な機能として ConfigMap は sidecar の自動リロードに、Secret は KSOPS 暗号化および Vault Injector の動的インジェクションに使用されます。](../.gitbook/assets/en-core-05-configuration-secrets-0.png)
+![クラスター管理者、GitOpsパイプライン、外部システムがConfigMapとSecretを作成し、Podはそれらを環境変数、ボリュームマウント、イメージプルシークレットとして使用します。また、高度な機能として、ConfigMapはサイドカーによる自動再読み込みに、SecretはKSOPSによる暗号化やVault Injectorによる動的な注入に利用されます。](../.gitbook/assets/en-core-05-configuration-secrets-0.png)
 
 [🔍 インタラクティブな図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-core-05-configuration-secrets-0.html)
 
@@ -71,31 +71,31 @@ kubectl -n config-demo logs config-test-pod
 1. [ConfigMap](#configmap)
 2. [Secret](#secret)
 3. [環境変数](#environment-variables)
-4. [Volume を通じた設定のマウント](#mounting-configuration-through-volumes)
-5. [設定のベストプラクティス](#configuration-best-practices)
-6. [Amazon EKS での設定管理](#configuration-management-in-amazon-eks)
+4. [ボリュームを介した設定のマウント](#mounting-configuration-through-volumes)
+5. [設定管理のベストプラクティス](#configuration-best-practices)
+6. [Amazon EKSでの設定管理](#configuration-management-in-amazon-eks)
 
 ## ConfigMap
 
-> **重要な概念**: ConfigMap は設定データをキーと値のペアで保存し、アプリケーションコードと設定を分離します。
+> **重要な概念**: ConfigMapは設定データをキーと値のペアで保存し、アプリケーションのコードと設定を分離します。
 
-ConfigMap は、設定データをキーと値のペアで保存する API オブジェクトです。ConfigMap を使用すると、設定データをコンテナイメージから分離でき、アプリケーションの可搬性が向上します。
+ConfigMapは、設定データをキーと値のペアで保存するAPIオブジェクトです。ConfigMapを利用すると、設定データをコンテナイメージから分離できるため、アプリケーションの移植性が高まります。
 
-### ConfigMap と Secret の比較
+### ConfigMapとSecretの比較
 
 | 機能 | ConfigMap | Secret |
 |---------|-----------|--------|
 | **目的** | 一般的な設定データ | 機密性の高い設定データ |
-| **API 表現** | UTF-8 の `data` または Base64 の `binaryData` | Base64 の `data`。書き込み時は `stringData` も使用可能 |
+| **APIでの表現** | UTF-8の`data`またはbase64の`binaryData` | base64の`data`。書き込み時には`stringData`も使用可能 |
 | **サイズ上限** | 1 MiB | 1 MiB |
-| **保存時の暗号化** | API サーバーまたはプラットフォームの設定による | API サーバーまたはプラットフォームの設定による |
-| **Volume タイプ** | configMap | secret |
-| **ユースケース** | 環境変数、設定ファイル | パスワード、トークン、証明書 |
-| **自動更新** | Volume としてマウント時に遅延する可能性あり | Volume としてマウント時に遅延する可能性あり |
+| **保存時の暗号化** | APIサーバー／プラットフォームの設定による | APIサーバー／プラットフォームの設定による |
+| **ボリュームタイプ** | configMap | secret |
+| **用途** | 環境変数、設定ファイル | パスワード、トークン、証明書 |
+| **自動更新** | ボリュームとしてマウントした場合、遅延する可能性がある | ボリュームとしてマウントした場合、遅延する可能性がある |
 
-### ConfigMap の作成方法
+### ConfigMapの作成方法
 
-ConfigMap はさまざまな方法で作成できます。
+ConfigMapはさまざまな方法で作成できます。
 
 1. **命令型の作成**:
 
@@ -132,11 +132,11 @@ data:
       enabled: true
 ```
 
-### ConfigMap の使用方法
+### ConfigMapの利用方法
 
-ConfigMap は次の方法で使用できます。
+ConfigMapは次の方法で利用できます。
 
-1. **環境変数として使用**:
+1. **環境変数として利用する**:
 
 ```yaml
 apiVersion: v1
@@ -160,13 +160,13 @@ spec:
         name: my-config
 ```
 
-![ConfigMap のキーと値のデータ（key1、key2、config.properties）は、環境変数、マウントされた Volume、コマンドライン引数という 3 つの方法で Pod により使用されます。環境変数のパスは env.key1/env.key2 に、Volume のパスはコンテナ内の /etc/config 配下のファイルに解決されます。](../.gitbook/assets/en-core-05-configuration-secrets-1.png)
+![ConfigMapのキーと値のデータ（key1、key2、config.properties）は、Podで3通りに利用できます。環境変数、マウントしたボリューム、コマンドライン引数です。環境変数を使う方法ではenv.key1/env.key2に、ボリュームを使う方法ではコンテナ内の/etc/config以下のファイルに対応します。](../.gitbook/assets/en-core-05-configuration-secrets-1.png)
 
 [🔍 インタラクティブな図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-core-05-configuration-secrets-1.html)
 
-### ConfigMap の作成
+### ConfigMapの作成
 
-ConfigMap はさまざまな方法で作成できます。
+ConfigMapはさまざまな方法で作成できます。
 
 #### 命令型
 
@@ -204,11 +204,11 @@ data:
     }
 ```
 
-### ConfigMap の使用
+### ConfigMapの利用
 
-ConfigMap は Pod 内で次の方法により使用できます。
+ConfigMapはPod内で次の方法により利用できます。
 
-#### 環境変数として使用
+#### 環境変数として利用する
 
 ```yaml
 apiVersion: v1
@@ -234,7 +234,7 @@ spec:
   restartPolicy: Never
 ```
 
-#### Volume としてマウント
+#### ボリュームとしてマウントする
 
 ```yaml
 apiVersion: v1
@@ -256,7 +256,7 @@ spec:
   restartPolicy: Never
 ```
 
-#### 特定のキーのみをマウント
+#### 特定のキーのみをマウントする
 
 ```yaml
 apiVersion: v1
@@ -281,9 +281,9 @@ spec:
   restartPolicy: Never
 ```
 
-### ConfigMap の更新
+### ConfigMapの更新
 
-変更可能な ConfigMap と Secret を通常の Volume としてマウントした場合、内容は最終的に更新されます。反映までの時間は kubelet の同期間隔と変更検出・キャッシュの設定によって異なります。アプリケーション側でファイルを読み直すか再読み込みする必要があります。`subPath` マウントには更新が反映されません。実行中プロセスの環境変数は変わらないため、新しい値を使うには Deployment のロールアウトなどで Pod を再作成します。
+変更可能なConfigMapとSecretをボリューム全体としてマウントした場合、最終的には更新されます。遅延の長さは、kubeletの同期や変更検出／キャッシュの設定によって異なります。アプリケーションはファイルを読み直すか、再読み込みする必要があります。`subPath`マウントには更新が反映されません。実行中のプロセスの環境変数は変わらないため、新しい値を使うにはPodを再作成します（たとえば、Deploymentのロールアウトを実行します）。[ConfigMapボリュームの更新とファイル参照の仕組み](../kernel/05-configmap-volume-file-reference.md)では、inodeとファイルディスクリプターを使って、これらのケースで違いが生じる理由を説明しています。
 
 ```bash
 kubectl edit configmap my-config
@@ -307,28 +307,28 @@ kubectl apply -f updated-configmap.yaml
 
 ## Secret
 
-Secret は、パスワード、OAuth トークン、SSH キーなどの機密情報を保存する API オブジェクトです。Secret は ConfigMap と似ていますが、機密データの保存に追加のセキュリティ機能を提供します。
+Secretは、パスワード、OAuthトークン、SSHキーなどの機密情報を保存するAPIオブジェクトです。SecretはConfigMapに似ていますが、機密データを保存するための追加のセキュリティ機能を備えています。
 
-![Kubernetes Secret のサポートタイプ（Opaque、TLS、dockerconfigjson、basic-auth）、その Base64 エンコードとオプションの etcd 暗号化ストレージ、そして Pod が環境変数、マウントされた Volume、image pull secret として使用する 3 つの方法を示しています。](../.gitbook/assets/en-core-05-configuration-secrets-2.png)
+![Kubernetes Secretでサポートされるタイプ（Opaque、TLS、dockerconfigjson、basic-auth）と、base64エンコードおよびオプションのetcd暗号化ストレージを示しています。また、PodがSecretを利用する3つの方法、すなわち環境変数、マウントしたボリューム、イメージプルシークレットも示しています。](../.gitbook/assets/en-core-05-configuration-secrets-2.png)
 
 [🔍 インタラクティブな図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-core-05-configuration-secrets-2.html)
 
-### Secret のタイプ
+### Secretのタイプ
 
-Kubernetes はさまざまなタイプの Secret を提供しています。
+Kubernetesには、さまざまなタイプのSecretが用意されています。
 
-- **Opaque**: デフォルトタイプで、任意のユーザー定義データを保存します。
-- **kubernetes.io/service-account-token**: ServiceAccount トークンを保存します。
-- **kubernetes.io/dockercfg**: `.dockercfg` ファイルのシリアライズ形式を保存します。
-- **kubernetes.io/dockerconfigjson**: `.docker/config.json` ファイルのシリアライズ形式を保存します。
-- **kubernetes.io/basic-auth**: Basic 認証の認証情報を保存します。
-- **kubernetes.io/ssh-auth**: SSH 認証の認証情報を保存します。
-- **kubernetes.io/tls**: TLS 証明書とキーを保存します。
-- **bootstrap.kubernetes.io/token**: Bootstrap トークンデータを保存します。
+- **Opaque**: デフォルトのタイプで、任意のユーザー定義データを保存します。
+- **kubernetes.io/service-account-token**: ServiceAccountトークンを保存します。
+- **kubernetes.io/dockercfg**: `.dockercfg`ファイルのシリアライズ形式を保存します。
+- **kubernetes.io/dockerconfigjson**: `.docker/config.json`ファイルのシリアライズ形式を保存します。
+- **kubernetes.io/basic-auth**: Basic認証の認証情報を保存します。
+- **kubernetes.io/ssh-auth**: SSH認証の認証情報を保存します。
+- **kubernetes.io/tls**: TLS証明書とキーを保存します。
+- **bootstrap.kubernetes.io/token**: ブートストラップトークンのデータを保存します。
 
-### Secret の作成
+### Secretの作成
 
-Secret はさまざまな方法で作成できます。
+Secretはさまざまな方法で作成できます。
 
 #### 命令型
 
@@ -364,7 +364,7 @@ data:
   password: c2VjcmV0  # secret
 ```
 
-または、`stringData` フィールドを使用してエンコードされていない値を指定できます。
+また、`stringData`フィールドを使って、エンコードしていない値を指定することもできます。
 
 ```yaml
 apiVersion: v1
@@ -378,11 +378,11 @@ stringData:
   password: secret
 ```
 
-### Secret の使用
+### Secretの利用
 
-Secret は Pod 内で次の方法により使用できます。
+SecretはPod内で次の方法により利用できます。
 
-#### 環境変数として使用
+#### 環境変数として利用する
 
 ```yaml
 apiVersion: v1
@@ -408,7 +408,7 @@ spec:
   restartPolicy: Never
 ```
 
-#### Volume としてマウント
+#### ボリュームとしてマウントする
 
 ```yaml
 apiVersion: v1
@@ -430,7 +430,7 @@ spec:
   restartPolicy: Never
 ```
 
-#### Image Pull Secret
+#### イメージプルシークレット
 
 ```yaml
 apiVersion: v1
@@ -445,18 +445,18 @@ spec:
   - name: my-registry-secret
 ```
 
-### Secret のセキュリティに関する考慮事項
+### Secretのセキュリティに関する考慮事項
 
-Secret はデフォルトで Base64 エンコードされていますが、これは暗号化ではありません。Secret のセキュリティを強化するには、次の方法を検討してください。
+Secretはデフォルトでbase64エンコードされますが、これは暗号化ではありません。Secretのセキュリティを強化するには、次の方法を検討してください。
 
-1. **etcd 暗号化**: etcd に保存される Secret を暗号化します。
-2. **RBAC**: Secret へのアクセスを制限します。
-3. **NetworkPolicy**: 対応する環境では、API や外部ストアへのネットワークアクセスを制限します。Secret オブジェクトへの認可は NetworkPolicy ではなく RBAC で制御します。
-4. **外部 Secret 管理ツール**: AWS Secrets Manager、HashiCorp Vault などの外部 Secret 管理ツールを使用します。
+1. **etcdの暗号化**: etcdに保存されるSecretを暗号化します。
+2. **RBAC**: Secretへのアクセスを制限します。
+3. **ネットワークポリシー**: 対応している場合、APIや外部ストアへのネットワークアクセスを制限します。Secretオブジェクトへの認可はNetworkPolicyではなくRBACによって適用されます。
+4. **外部シークレット管理ツール**: AWS Secrets Manager、HashiCorp Vaultなどの外部シークレット管理ツールを使用します。
 
-ここに示す認証情報はすべて学習用のダミー値です。Secret の内容や Base64 化した実値をログに出したり、コミットしたりしないでください。CLI 引数に値を直接記述するのではなく、保護された入力ファイルまたは外部の Secret 管理サービスを使用します。Secret を使う Pod を作成できるユーザーは、Secret を直接読み取る権限がなくても、その値を取得できる場合があります。
+ここに示す認証情報はすべて、学習用のダミー値です。Secretの内容をログに記録したり、実際の値やbase64に変換した値をコミットしたりしないでください。CLI引数に値を直接記述するのではなく、保護された入力ファイルまたは外部シークレットマネージャーを使用してください。Secretを使うPodを作成できるユーザーは、Secretを直接読み取る権限がなくても、その内容を取得できる可能性があります。
 
-#### etcd 暗号化の設定
+#### etcdの暗号化設定
 
 ```yaml
 apiVersion: apiserver.config.k8s.io/v1
@@ -472,19 +472,17 @@ resources:
     - identity: {}
 ```
 
-セルフマネージドクラスターでは、このファイルを `--encryption-provider-config` で読み込み、暗号化キーを保護したうえで、既存の Secret を再書き込みして暗号化します。この設定ファイルは `kubectl apply` で適用する Kubernetes リソースではありません。EKS の暗号化は AWS が管理します（以下を参照）。
-
-<span id="environment-variables"></span>
+セルフマネージドクラスターでは、このファイルを`--encryption-provider-config`で読み込み、暗号化キーを保護し、既存のSecretを書き換えて暗号化してください。これは`kubectl apply`で適用するリソースではありません。EKSでは独自の暗号化が管理されます（後述）。
 
 ## 環境変数
 
-環境変数は、設定情報をコンテナに渡すシンプルな方法です。Kubernetes は環境変数を設定する複数の方法を提供しています。
+環境変数は、コンテナに設定情報を渡す簡単な方法です。Kubernetesでは、環境変数を設定する方法がいくつか用意されています。
 
-![Kubernetes が Container の環境変数を設定できる 4 つのソース、すなわち直接指定する静的値、ConfigMap のキーまたは完全な envFrom 参照、Secret のキーまたは完全な envFrom 参照、そして Downward API のフィールドまたはリソース参照を示しています。](../.gitbook/assets/en-core-05-configuration-secrets-3.png)
+![KubernetesがContainerの環境変数に値を設定する4つのソースを示しています。直接指定する静的な値、ConfigMapのキーまたはenvFromによる全項目の参照、SecretのキーまたはenvFromによる全項目の参照、そしてDownward APIのフィールド参照またはリソース参照です。](../.gitbook/assets/en-core-05-configuration-secrets-3.png)
 
 [🔍 インタラクティブな図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-core-05-configuration-secrets-3.html)
 
-### 直接設定
+### 直接設定する
 
 ```yaml
 apiVersion: v1
@@ -504,7 +502,7 @@ spec:
   restartPolicy: Never
 ```
 
-### ConfigMap から設定
+### ConfigMapから設定する
 
 ```yaml
 apiVersion: v1
@@ -525,7 +523,7 @@ spec:
   restartPolicy: Never
 ```
 
-### Secret から設定
+### Secretから設定する
 
 ```yaml
 apiVersion: v1
@@ -546,9 +544,9 @@ spec:
   restartPolicy: Never
 ```
 
-### Downward API を通じた設定
+### Downward APIを介して設定する
 
-Downward API を使用すると、Pod とコンテナの情報を環境変数として公開できます。
+Downward APIを使用すると、Podとコンテナの情報を環境変数として公開できます。
 
 ```yaml
 apiVersion: v1
@@ -587,17 +585,15 @@ spec:
   restartPolicy: Never
 ```
 
-<span id="mounting-configuration-through-volumes"></span>
+## ボリュームを介した設定のマウント
 
-## Volume を通じた設定のマウント
+ボリュームを介して設定ファイルをコンテナにマウントすると、環境変数よりも柔軟に設定を管理できます。
 
-Volume を通じて設定ファイルをコンテナにマウントする方法は、環境変数よりも柔軟な設定管理方法を提供します。
-
-![Pod は ConfigMap または Secret をバックエンドとする Volume を定義し、その Container はそれらの Volume を参照する Volume Mount を介してマウントします。完全な Volume マウント、特定のキーのみ（items）、読み取り専用（readOnly）、subPath マウントという 4 つのマウントオプションがあります。](../.gitbook/assets/en-core-05-configuration-secrets-4.png)
+![PodはConfigMapまたはSecretを基にしたボリュームを定義し、Containerはそれらのボリュームを参照するVolume Mountsを介してマウントします。マウント方法には、ボリューム全体のマウント、特定のキーのみのマウント（items）、読み取り専用（readOnly）、subPathによるマウントの4種類があります。](../.gitbook/assets/en-core-05-configuration-secrets-4.png)
 
 [🔍 インタラクティブな図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-core-05-configuration-secrets-4.html)
 
-### ConfigMap Volume
+### ConfigMapボリューム
 
 ```yaml
 apiVersion: v1
@@ -619,7 +615,7 @@ spec:
   restartPolicy: Never
 ```
 
-### Secret Volume
+### Secretボリューム
 
 ```yaml
 apiVersion: v1
@@ -641,7 +637,7 @@ spec:
   restartPolicy: Never
 ```
 
-### 特定ファイルのマウント
+### 特定のファイルをマウントする
 
 ```yaml
 apiVersion: v1
@@ -666,7 +662,7 @@ spec:
   restartPolicy: Never
 ```
 
-### 読み取り専用マウント
+### 読み取り専用でマウントする
 
 ```yaml
 apiVersion: v1
@@ -689,7 +685,7 @@ spec:
   restartPolicy: Never
 ```
 
-### SubPath マウント
+### SubPathマウント
 
 ```yaml
 apiVersion: v1
@@ -712,19 +708,17 @@ spec:
   restartPolicy: Never
 ```
 
-<span id="configuration-best-practices"></span>
+## 設定管理のベストプラクティス
 
-## 設定のベストプラクティス
-
-Kubernetes で設定を管理するときは、次のベストプラクティスを検討してください。
+Kubernetesで設定を管理する際は、次のベストプラクティスを検討してください。
 
 ### 1. 設定をコードから分離する
 
-アプリケーションコードと設定を別々に管理します。これにより、設定変更時にアプリケーションを再ビルドする必要がなくなります。
+アプリケーションのコードと設定を別々に管理します。こうすることで、設定を変更するたびにアプリケーションを再ビルドする必要がなくなります。
 
-### 2. 環境別の設定管理
+### 2. 環境ごとに設定を管理する
 
-開発、テスト、本番など、異なる環境の設定を別々に管理します。namespace を使用して環境を分離し、環境ごとに異なる ConfigMap と Secret を使用できます。
+開発、テスト、本番など、環境ごとに設定を分けて管理します。環境の分離にはnamespaceを使用し、各環境で異なるConfigMapとSecretを利用できます。
 
 ```yaml
 apiVersion: v1
@@ -746,13 +740,13 @@ data:
   log_level: INFO
 ```
 
-### 3. 機密情報には Secret を使用する
+### 3. 機密情報にはSecretを使用する
 
-パスワード、API キー、証明書などの機密情報を保存するには、常に Secret を使用してください。ConfigMap は機密でない設定データにのみ使用します。
+パスワード、APIキー、証明書などの機密情報は必ずSecretに保存します。ConfigMapは機密性のない設定データにのみ使用してください。
 
-### 4. イミュータビリティを維持する
+### 4. 不変性を維持する
 
-設定を変更する場合は、既存のものを変更するのではなく新しいバージョンを作成します。これによりロールバックが容易になり、設定変更履歴を追跡できます。
+設定を変更する際は、既存の設定を変更するのではなく、新しいバージョンを作成します。これにより、ロールバックが容易になり、設定変更の履歴も追跡できます。
 
 ```yaml
 apiVersion: v1
@@ -774,9 +768,9 @@ data:
   # Updated configuration data
 ```
 
-### 5. 設定変更時に Pod を再起動する
+### 5. 設定変更時にPodを再起動する
 
-環境変数として使用する設定を更新するには、Pod の再起動が必要です。Deployment を使用してローリングアップデートを実行してください。
+環境変数として利用している設定を更新するには、Podの再起動が必要です。Deploymentを使ってローリングアップデートを実行してください。
 
 ```bash
 kubectl rollout restart deployment/my-deployment
@@ -784,29 +778,29 @@ kubectl rollout restart deployment/my-deployment
 
 ### 6. 設定を検証する
 
-適用する前に設定を検証します。無効な設定はアプリケーションの障害を引き起こす可能性があります。
+適用する前に設定を検証してください。無効な設定はアプリケーションの障害を引き起こす可能性があります。
 
 ### 7. 設定を文書化する
 
-設定オプションとその影響を文書化します。これはチームメンバーが設定を理解し、管理するのに役立ちます。
+設定項目とその影響を文書化してください。チームメンバーが設定を理解し、管理するうえで役立ちます。
 
-### リソース要求と QoS
+### リソースリクエストとQoS
 
-リソース要求はスケジューリングと実行時の割り当てを導きますが、アプリケーションがその量を必ず消費するという意味ではありません。CPU limit は CPU 使用を抑制し、memory limit は OOM による終了を引き起こすことがあります。クイズのコンテナ単位の例では、Guaranteed になるにはすべてのコンテナで CPU と memory の request/limit がそれぞれ等しくなければなりません。BestEffort ではどちらも設定せず、それ以外は Burstable です。Pod 単位のリソース設定も QoS に影響する場合があります。ノードのメモリ逼迫による退避では、priority と request に対する使用量も考慮されます。[リソース管理](https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/)と [Pod QoS](https://kubernetes.io/docs/concepts/workloads/pods/pod-qos/)を参照してください。
+リクエストはスケジューリングと実行時のリソース割り当ての指針になりますが、アプリケーションにその量のリソースを必ず消費させるものではありません。CPU制限はCPU使用量を抑制し、メモリー制限はOOMによる終了を引き起こすことがあります。クイズにあるコンテナレベルの例では、すべてのコンテナでCPUとメモリーのリクエストと制限が等しい場合にGuaranteedとなります。どちらも設定されていない場合はBestEffort、それ以外の設定はBurstableです。Podレベルのリソース設定もQoSに影響することがあります。ノードのリソース圧迫による退避では、優先度やリクエストに対する使用量も考慮されます。[リソース管理](https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/)と[Pod QoS](https://kubernetes.io/docs/concepts/workloads/pods/pod-qos/)を参照してください。
 
-## Amazon EKS における設定管理 {#configuration-management-in-amazon-eks}
+## Amazon EKSでの設定管理
 
-Amazon EKS では、Kubernetes の基本的な設定管理機能に加えて、AWS のさまざまなサービスを使用し、設定と Secret を管理できます。このセクションでは、EKS で設定を管理するさまざまな方法と AWS サービスとの統合について説明します。
+Amazon EKSでは、Kubernetesの基本的な設定管理機能に加えて、AWSのさまざまなサービスを利用して設定やSecretを管理できます。このセクションでは、EKSで設定を管理する方法や、AWSサービスとの統合について説明します。
 
-![Amazon EKS クラスターでは、ネイティブ Kubernetes ConfigMap と Secret を使用するとともに、AWS Secrets Manager、Parameter Store、AppConfig、KMS、IAM と統合します。External Secrets Operator、ASCP、IRSA、ACK などの統合ツールは Secret を作成またはマウントし、KMS で暗号化して、Pod にスコープを限定した IAM 権限を付与します。](../.gitbook/assets/en-core-05-configuration-secrets-5.png)
+![Amazon EKSクラスターでは、Kubernetes標準のConfigMapとSecretを使用しながら、AWS Secrets Manager、Parameter Store、AppConfig、KMS、IAMと統合します。External Secrets Operator、ASCP、IRSA、ACKなどの統合ツールにより、Secretの作成やマウント、KMSによる暗号化、Podへの範囲を限定したIAM権限の付与を行います。](../.gitbook/assets/en-core-05-configuration-secrets-5.png)
 
 [🔍 インタラクティブな図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-core-05-configuration-secrets-5.html)
 
-### AWS Secrets Manager との統合
+### AWS Secrets Managerとの統合
 
-AWS Secrets Manager は、データベース認証情報、API キー、その他の Secret を安全に保存・管理するサービスです。External Secrets Operator は Kubernetes Secret の状態を調整し、Secrets Store CSI Driver と組み合わせた ASCP は外部の値をファイルとしてマウントします。Kubernetes Secret への同期と自動ローテーションには、CSI Driver のオプション設定が必要です。
+AWS Secrets Managerは、データベース認証情報、APIキー、その他のシークレット情報を安全に保存して管理できるサービスです。External Secrets OperatorはKubernetes Secretを調整します。ASCPとSecrets Store CSI Driverを組み合わせると、外部の値をファイルとしてマウントできます。Kubernetes Secretとの同期や自動ローテーションには、ドライバーのオプション設定が必要です。
 
-#### External Secrets Operator のインストール
+#### External Secrets Operatorのインストール
 
 ```bash
 # Install External Secrets Operator using Helm
@@ -816,7 +810,7 @@ helm install external-secrets external-secrets/external-secrets \
   --create-namespace
 ```
 
-#### SecretStore を作成する
+#### SecretStoreの作成
 
 ```yaml
 apiVersion: external-secrets.io/v1
@@ -835,7 +829,7 @@ spec:
             name: my-serviceaccount
 ```
 
-#### ExternalSecret を作成する
+#### ExternalSecretの作成
 
 ```yaml
 apiVersion: external-secrets.io/v1
@@ -861,9 +855,9 @@ spec:
       property: password
 ```
 
-#### IRSA（IAM Roles for Service Accounts）のセットアップ
+#### IRSA（ServiceAccount用IAMロール）の設定
 
-External Secrets Operator には AWS Secrets Manager にアクセスするための適切な IAM 権限が必要です。IRSA を使用して、IAM ロールを Kubernetes ServiceAccount に関連付けられます。
+External Secrets OperatorがAWS Secrets Managerにアクセスするには、適切なIAM権限が必要です。IRSAを使ってIAMロールをKubernetes ServiceAccountに関連付けることができます。
 
 ```bash
 # Create OIDC provider
@@ -880,11 +874,11 @@ eksctl create iamserviceaccount \
   --approve
 ```
 
-まず `prod/db/credentials` の完全な ARN に対象を限定し、`secretsmanager:GetSecretValue` と `secretsmanager:DescribeSecret` を許可する `ReadAppDatabaseSecret` policy を作成します。カスタマー管理キーが必要な場合に限り、対象を絞った `kms:Decrypt` を追加してください。IAM trust policy は、このクラスター、namespace、ServiceAccount に一致させます。SecretStore を作成する前に、ESO と v1 CRD、namespace、ServiceAccount を用意します。
+まず、`prod/db/credentials`の完全なARNに対象を限定し、`secretsmanager:GetSecretValue`と`secretsmanager:DescribeSecret`を許可する`ReadAppDatabaseSecret`を作成してください。カスタマー管理キーが必要とする場合に限り、対象を限定した`kms:Decrypt`を追加します。IAM信頼ポリシーでは、このクラスター、namespace、ServiceAccountを指定する必要があります。SecretStoreを作成する前に、ESOとそのv1 CRDをインストールし、namespaceとServiceAccountを作成してください。
 
-### AWS Parameter Store の使用
+### AWS Parameter Storeの利用
 
-AWS Systems Manager Parameter Store は、設定データと Secret 値を階層的に保存・管理するサービスです。ローテーション、ライフサイクル、アクセス要件に応じて Parameter Store と Secrets Manager を選択してください。料金はパラメータの tier と API 使用量によって異なります。
+AWS Systems Manager Parameter Storeは、設定データやシークレット値を階層的に保存・管理できるサービスです。ローテーション、ライフサイクル、アクセス要件に基づいて、Parameter StoreとSecrets Managerのどちらを使うか選択してください。料金はパラメーターの階層とAPIの使用量によって異なります。
 
 #### ASCP（AWS Secrets and Configuration Provider）のインストール
 
@@ -898,7 +892,7 @@ helm install csi-secrets-store secrets-store-csi-driver/secrets-store-csi-driver
 kubectl apply -f https://raw.githubusercontent.com/aws/secrets-store-csi-driver-provider-aws/main/deployment/aws-provider-installer.yaml
 ```
 
-#### SecretProviderClass を作成する
+#### SecretProviderClassの作成
 
 ```yaml
 apiVersion: secrets-store.csi.x-k8s.io/v1
@@ -916,7 +910,7 @@ spec:
         objectType: ssmparameter
 ```
 
-#### Pod で Parameter Store の値を使用する
+#### PodでのParameter Store値の利用
 
 ```yaml
 apiVersion: v1
@@ -942,15 +936,15 @@ spec:
         secretProviderClass: aws-parameters
 ```
 
-`parameter-reader` には、2 つの parameter ARN に対する `ssm:GetParameters` を許可する IRSA ロールまたは Pod Identity の関連付けを設定し、必要な場合は対象を絞った KMS 復号権限を付与します。先ほどの Secrets Manager ロールには SSM 権限がありません。ASCP が利用できるのは対応するノードとアドオンの組み合わせに限られ、CSI マウントは Fargate では動作しません。Hybrid Nodes では、明示的にサポートされたアドオンのバージョンと認証情報の設定が必要です。
+`parameter-reader`にはIRSAロールまたはPod Identityの関連付けを設定し、2つのパラメーターARNに対する`ssm:GetParameters`と、必要に応じて範囲を限定したKMS復号を許可してください。先ほどのSecrets Manager用ロールではSSMの権限は付与されません。ASCPを利用するには、対応するノード／アドオンの組み合わせが必要です。FargateではCSIマウントは動作しません。Hybrid Nodesでは、明示的にサポートされているアドオンのバージョンと認証情報の設定が必要です。
 
-### AWS AppConfig による動的設定
+### AWS AppConfigによる動的設定
 
-AWS AppConfig はアプリケーション設定を管理およびデプロイするサービスです。AppConfig を使用すると、アプリケーションを再デプロイせずに設定を動的に更新できます。
+AWS AppConfigは、アプリケーションの設定を管理し、デプロイするサービスです。AppConfigを使用すると、アプリケーションを再デプロイせずに設定を動的に更新できます。
 
-#### AppConfig Agent の Sidecar パターン
+#### AppConfig Agentのサイドカーパターン
 
-アプリケーションは agent のローカル HTTP endpoint から設定を取得し、定期的に再取得して反映する必要があります。共有 `emptyDir` を用意するだけでは、agent は `/config/config.json` に書き込みません。先に application、environment、configuration profile、deployment を作成し、対象の設定に対する `appconfig:StartConfigurationSession` と `appconfig:GetLatestConfiguration` を Pod の IAM identity に許可します。
+アプリケーションはAgentのローカルHTTPエンドポイントから設定を取得し、更新の確認と再読み込みを行う必要があります。共有のemptyDirだけでは、Agentが`/config/config.json`に書き込むことはできません。まず、アプリケーション、環境、設定プロファイル、デプロイを作成し、必要な設定に対する`appconfig:StartConfigurationSession`と`appconfig:GetLatestConfiguration`をPodのアイデンティティに許可してください。
 
 ```yaml
 apiVersion: apps/v1
@@ -992,11 +986,13 @@ spec:
           value: MyApp:Production:MyConfig
 ```
 
-アプリケーション image は `CONFIG_URL` からの設定取得と、sidecar の起動中に再試行する処理を実装している必要があります。デプロイ前に `appconfig-reader` と権限を絞った AWS identity を作成し、本番ではテスト済みの agent バージョンまたは digest を固定してください。ここに示すのはコンテナ agent の設定であり、Lambda extension の環境変数ではありません。
+アプリケーションイメージではCONFIG_URLからの取得を実装し、サイドカーの起動中にリトライする必要があります。デプロイ前に`appconfig-reader`と範囲を限定したAWSアイデンティティを作成してください。本番環境では、テスト済みのAgentバージョンまたはダイジェストを固定してください。これらはコンテナAgentの設定であり、Lambda拡張機能の環境変数ではありません。
 
-### EKS Fargate Profile による設定
+### EKS Fargateプロファイルによる設定
 
-EKS Fargate を使用すると、ノードを管理せずに Kubernetes Pod を実行できます。Fargate Profile は EKS API リソースであり、Kubernetes ネイティブのオブジェクトではありません。次の `eksctl` 設定では、プライベートサブネット ID と Pod execution role を置き換え、`eksctl create fargateprofile -f fargate-profile.yaml` で作成します。
+EKS Fargateを利用すると、ノードを管理せずにKubernetes Podを実行できます。Fargateプロファイルを使って、Podの実行環境を設定できます。
+
+FargateプロファイルはEKS APIリソースであり、Kubernetes標準のオブジェクトではありません。たとえば、プライベートサブネットのIDと実行ロールを置き換えたうえで、`eksctl create fargateprofile -f fargate-profile.yaml`を実行する際に、次の`eksctl`設定を使用します。
 
 ```yaml
 apiVersion: eksctl.io/v1alpha5
@@ -1016,13 +1012,11 @@ fargateProfiles:
   - subnet-0abcdef1234567890
 ```
 
-### AWS KMS による Secret の暗号化
+### AWS KMSによるSecretの暗号化
 
-<span id="secret-encryption-with-aws-kms"></span>
+Kubernetes 1.28以降のEKSクラスターでは、AWS所有キーを使用して、SecretやConfigMapを含むすべてのKubernetes APIデータが[デフォルトでエンベロープ暗号化](https://docs.aws.amazon.com/eks/latest/userguide/envelope-encryption.html)されます。カスタマー管理KMSキーの利用は任意であり、暗号化を有効にするために必須ではありません。
 
-Kubernetes 1.28 以降の EKS クラスターでは、Secret と ConfigMap を含むすべての Kubernetes API データが、AWS 所有キーを使って[デフォルトで envelope encryption により暗号化](https://docs.aws.amazon.com/eks/latest/userguide/envelope-encryption.html)されます。カスタマー管理 KMS キーは任意であり、暗号化を有効にするために必須ではありません。
-
-対象となる既存クラスターにカスタマー管理キーを関連付けるには、`update-cluster-config` ではなく `associate-encryption-config` を使用します。適用前にキーのリージョン、policy、権限、関連付けの制約を確認してください。次の例ではキーを 1 つ作成し、返された ARN を再利用します。
+対象となる既存クラスターにカスタマー管理キーを関連付けるには、`update-cluster-config`ではなく`associate-encryption-config`を使用します。適用する前に、キーのリージョン、ポリシー、権限、関連付けの制限を確認してください。次の例ではキーを1つ作成し、返されたARNを再利用します。
 
 ```bash
 set -eu
@@ -1037,13 +1031,13 @@ aws eks associate-encryption-config --region us-west-2 \
   --encryption-config "resources=secrets,provider={keyArn=$KEY_ARN}"
 ```
 
-更新 ID を使って `aws eks describe-update` で完了を確認し、`aws eks describe-cluster --name my-cluster --region us-west-2 --query cluster.encryptionConfig` の結果も確認します。カスタマー管理設定が表示されないことは、デフォルト暗号化が無効であることを意味しません。
+返された更新IDを使って`aws eks describe-update`を実行し、完了を確認します。また、`aws eks describe-cluster --name my-cluster --region us-west-2 --query cluster.encryptionConfig`を調べてください。カスタマー管理の設定が存在しないからといって、デフォルトの暗号化が無効であるとは限りません。
 
-### AWS IAM による Secret アクセス制御
+### AWS IAMによるSecretへのアクセス制御
 
-IRSA（IAM Roles for Service Accounts）を使って IAM ロールを Kubernetes ServiceAccount に関連付けると、Pod は AWS サービスに安全にアクセスできます。
+IRSA（ServiceAccount用IAMロール）を使ってIAMロールをKubernetes ServiceAccountに関連付けると、PodからAWSサービスに安全にアクセスできます。
 
-#### ServiceAccount を作成する
+#### ServiceAccountの作成
 
 ```yaml
 apiVersion: v1
@@ -1055,7 +1049,7 @@ metadata:
     eks.amazonaws.com/role-arn: arn:aws:iam::123456789012:role/my-iam-role
 ```
 
-#### Pod で ServiceAccount を使用する
+#### PodでのServiceAccountの利用
 
 ```yaml
 apiVersion: v1
@@ -1070,31 +1064,31 @@ spec:
     image: my-app:latest
 ```
 
-### EKS 設定のベストプラクティス
+### EKS設定管理のベストプラクティス
 
-EKS で設定を管理するときは、次のベストプラクティスを検討してください。
+EKSで設定を管理する際は、次のベストプラクティスを検討してください。
 
-1. **ワークロード ID を使用する**: 対応するコンピューティング環境では EKS Pod Identity または IRSA を使い、権限を必要最小限にします。Fargate アプリケーションには IRSA を使用します。Pod execution role はインフラストラクチャ用であり、アプリケーションの認証情報には使いません。
+1. **ワークロードアイデンティティを使用する**: 対応するコンピューティング環境ではEKS Pod Identityを、またはIRSAを使用し、権限の範囲を限定してください。FargateアプリケーションではIRSAを使います。Pod実行ロールはインフラストラクチャ用であり、アプリケーションの認証情報には使用しません。
 
-2. **Secret を暗号化する**: KMS を使用して EKS クラスター内の Secret を暗号化します。
+2. **Secretを暗号化する**: EKSクラスター内のSecretの暗号化にはKMSを使用します。
 
-3. **外部 Secret 管理**: AWS Secrets Manager や Parameter Store などの外部 Secret 管理サービスを使用して機密情報を管理します。
+3. **外部シークレット管理**: AWS Secrets ManagerやParameter Storeなどの外部シークレット管理サービスを使って、機密情報を管理します。
 
-4. **設定のバージョン管理**: AWS AppConfig または Parameter Store を使用して設定バージョンを管理します。
+4. **設定バージョンを管理する**: AWS AppConfigまたはParameter Storeを使用して、設定のバージョンを管理します。
 
-5. **環境別の設定分離**: 開発、テスト、本番環境の設定を別々に管理します。Kubernetes namespace と AWS リソースタグを使用します。
+5. **環境ごとに設定を分離する**: 開発、テスト、本番環境の設定を分けて管理します。KubernetesのnamespaceとAWSリソースタグを利用してください。
 
-6. **IAM ポリシーを最小化する**: AWS サービスへアクセスする際は、最小権限の原則に従います。
+6. **IAMポリシーを最小限にする**: AWSサービスへのアクセスには最小権限の原則を適用します。
 
-7. **設定の自動化**: AWS CloudFormation、AWS CDK、Terraform などのツールを使用して設定管理を自動化します。
+7. **設定管理を自動化する**: AWS CloudFormation、AWS CDK、Terraformなどのツールを使って、設定管理を自動化します。
 
-### EKS 設定管理ツール
+### EKSの設定管理ツール
 
-EKS で設定を管理するのに役立つツールを見ていきましょう。
+EKSで設定を管理するためのツールを見てみましょう。
 
 #### AWS Controllers for Kubernetes（ACK）
 
-ACK は Kubernetes から AWS リソースを管理できるツールです。ACK を使用すると、Kubernetes マニフェストを通じて AWS リソースを作成および管理できます。
+ACKは、KubernetesからAWSリソースを管理できるツールです。ACKを使うと、Kubernetesマニフェストを通じてAWSリソースを作成・管理できます。
 
 ```yaml
 apiVersion: secretsmanager.services.k8s.aws/v1alpha1
@@ -1109,11 +1103,11 @@ spec:
   recoveryWindowInDays: 30
 ```
 
-ACK Secrets Manager controller と、それに必要な IAM ロールおよび CRD を先にインストールしてください。この manifest が管理するのは Secrets Manager の Secret コンテナの metadata であり、password の生成や Kubernetes Secret の作成は行いません。管理された Secret の運用手順を通じて値を登録してください。
+ACK Secrets Managerコントローラーと、そのIAMロール／CRDを先にインストールしてください。このマニフェストが管理するのはSecretのコンテナメタデータであり、パスワードを生成したり、Kubernetes標準のSecretを作成したりするものではありません。管理されたシークレット管理手順を通じて、Secretの値を設定してください。
 
 #### eksctl
 
-eksctl は EKS クラスターを作成および管理するためのコマンドラインツールです。eksctl を使用してクラスター設定を管理できます。
+eksctlは、EKSクラスターの作成と管理に使うコマンドラインツールです。eksctlを使ってクラスター設定を管理できます。
 
 ```yaml
 # cluster.yaml
@@ -1132,9 +1126,9 @@ eksctl create cluster -f cluster.yaml
 
 #### AWS CDK
 
-AWS CDK（Cloud Development Kit）は、プログラミング言語を使用して AWS リソースを定義するためのツールです。CDK を使用して EKS クラスターと関連リソースを定義できます。
+AWS CDK（Cloud Development Kit）は、プログラミング言語を使ってAWSリソースを定義するツールです。CDKを使ってEKSクラスターと関連リソースを定義できます。
 
-この補助関数は既存の CDK EKS cluster と Secret construct を使用し、その Secret の読み取り権限だけを付与します。namespace は事前に作成し、クラスターには互換性のある kubectl provider を設定してください。
+このヘルパーは、既存のCDK EKSクラスターとSecretコンストラクトを対象とし、そのSecretへの読み取りアクセスのみを許可します。namespaceはあらかじめ存在している必要があり、クラスターには互換性のあるkubectlプロバイダーが設定されている必要があります。
 
 ```typescript
 import * as eks from 'aws-cdk-lib/aws-eks';
@@ -1155,31 +1149,31 @@ export function addSecretReader(
 
 ## まとめ
 
-この章では、Kubernetes の設定管理方法について学びました。ConfigMap と Secret はアプリケーション設定を管理する基本的な方法を提供し、この設定を環境変数と Volume を通じてコンテナに渡すことができます。また、設定管理のベストプラクティスと外部設定管理ツールについても説明しました。
+この章では、Kubernetesの設定管理方法について学びました。ConfigMapとSecretはアプリケーションの設定を管理する基本的な方法であり、環境変数やボリュームを通じてコンテナに設定を渡せます。また、設定管理のベストプラクティスと外部設定管理ツールについても説明しました。
 
-Amazon EKS 環境では、Kubernetes の基本的な設定管理機能と AWS サービスを併用することで、より強力で安全な設定管理を実現できます。AWS Secrets Manager、Parameter Store、KMS、IAM などのサービスと統合して Secret を安全に管理し、IRSA を通じて Pod に最小限の権限を付与できます。さらに、AWS AppConfig を使用すると、アプリケーションを再デプロイせずに設定を動的に更新できます。
+Amazon EKS環境では、Kubernetesの基本的な設定管理機能とAWSサービスを組み合わせることで、より強力で安全な設定管理を実現できます。AWS Secrets Manager、Parameter Store、KMS、IAMなどのサービスを統合してSecretを安全に管理し、IRSAを通じてPodに最小限の権限を付与できます。さらに、AWS AppConfigを利用すれば、アプリケーションを再デプロイせずに設定を動的に更新できます。
 
-効果的な設定管理は、Kubernetes アプリケーションの保守性、スケーラビリティ、セキュリティを向上させるうえで重要です。アプリケーションの要件に適した設定管理戦略を選択し、ベストプラクティスに従うことが重要です。EKS 環境では、AWS サービスとの統合を通じて、より強力な設定管理ソリューションを構築できます。
+効果的な設定管理は、Kubernetesアプリケーションの保守性、スケーラビリティ、セキュリティを向上させるうえで重要です。アプリケーションの要件に適した設定管理戦略を選び、ベストプラクティスに従うことが大切です。EKS環境では、AWSサービスとの統合により、より強力な設定管理ソリューションを構築できます。
 
-次の章では、Kubernetes のセキュリティについて学びます。
+次の章では、Kubernetesのセキュリティについて学びます。
 
 ## クイズ
 
-この章で学んだ内容を確認するには、[設定と Secret のクイズ](../quizzes/core/05-configuration-secrets-quiz.md)に挑戦してください。
+この章で学んだ内容を確認するには、[設定とシークレットのクイズ](../quizzes/core/05-configuration-secrets-quiz.md)に挑戦してください。
 
 ## 参考資料
 
-- [Kubernetes 公式ドキュメント - ConfigMap](https://kubernetes.io/docs/concepts/configuration/configmap/)
-- [Kubernetes 公式ドキュメント - Secret](https://kubernetes.io/docs/concepts/configuration/secret/)
-- [Kubernetes 公式ドキュメント - 環境変数](https://kubernetes.io/docs/tasks/inject-data-application/define-environment-variable-container/)
-- [Kubernetes 公式ドキュメント - ConfigMap を使用するよう Pod を設定する](https://kubernetes.io/docs/tasks/configure-pod-container/configure-pod-configmap/)
-- [Kubernetes 公式ドキュメント - Secret を使用して認証情報を安全に配布する](https://kubernetes.io/docs/tasks/inject-data-application/distribute-credentials-secure/)
-- [Helm 公式ドキュメント](https://helm.sh/docs/)
-- [Kustomize 公式ドキュメント](https://kustomize.io/)
-- [External Secrets Operator 公式ドキュメント](https://external-secrets.io/latest/)
-- [AWS Secrets Manager 公式ドキュメント](https://docs.aws.amazon.com/secretsmanager/latest/userguide/intro.html)
-- [AWS Systems Manager Parameter Store 公式ドキュメント](https://docs.aws.amazon.com/systems-manager/latest/userguide/systems-manager-parameter-store.html)
-- [AWS AppConfig 公式ドキュメント](https://docs.aws.amazon.com/appconfig/latest/userguide/what-is-appconfig.html)
-- [EKS 公式ドキュメント - IRSA](https://docs.aws.amazon.com/eks/latest/userguide/iam-roles-for-service-accounts.html)
-- [EKS 公式ドキュメント - Secret の暗号化](https://docs.aws.amazon.com/eks/latest/userguide/enable-kms.html)
+- [Kubernetes公式ドキュメント - ConfigMaps](https://kubernetes.io/docs/concepts/configuration/configmap/)
+- [Kubernetes公式ドキュメント - Secrets](https://kubernetes.io/docs/concepts/configuration/secret/)
+- [Kubernetes公式ドキュメント - 環境変数](https://kubernetes.io/docs/tasks/inject-data-application/define-environment-variable-container/)
+- [Kubernetes公式ドキュメント - ConfigMapを使用するPodの設定](https://kubernetes.io/docs/tasks/configure-pod-container/configure-pod-configmap/)
+- [Kubernetes公式ドキュメント - Secretを使った認証情報の安全な配布](https://kubernetes.io/docs/tasks/inject-data-application/distribute-credentials-secure/)
+- [Helm公式ドキュメント](https://helm.sh/docs/)
+- [Kustomize公式ドキュメント](https://kustomize.io/)
+- [External Secrets Operator公式ドキュメント](https://external-secrets.io/latest/)
+- [AWS Secrets Manager公式ドキュメント](https://docs.aws.amazon.com/secretsmanager/latest/userguide/intro.html)
+- [AWS Systems Manager Parameter Store公式ドキュメント](https://docs.aws.amazon.com/systems-manager/latest/userguide/systems-manager-parameter-store.html)
+- [AWS AppConfig公式ドキュメント](https://docs.aws.amazon.com/appconfig/latest/userguide/what-is-appconfig.html)
+- [EKS公式ドキュメント - IRSA](https://docs.aws.amazon.com/eks/latest/userguide/iam-roles-for-service-accounts.html)
+- [EKS公式ドキュメント - Secretの暗号化](https://docs.aws.amazon.com/eks/latest/userguide/enable-kms.html)
 - [AWS Controllers for Kubernetes（ACK）公式ドキュメント](https://aws-controllers-k8s.github.io/community/)

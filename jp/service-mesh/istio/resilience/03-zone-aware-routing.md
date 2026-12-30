@@ -1,44 +1,46 @@
-# ゾーンを考慮したルーティング
+# ゾーン認識ルーティング
 
-> **最終更新日**: 2026年9月11日 · Istio 1.31。ローカリティの重み付け／優先フェイルオーバーには `localityLbSetting` を使います。別 API の `zoneAwareLbSetting` は前提条件と意味が異なるため、フィールドを混在させないでください。例はサイドカーメッシュと、同一ホスト上で独立して使う代替ポリシーを前提としています。デプロイも負荷テストも行っていません。
+> **最終更新日**: 2026年9月11日 · Istio1.31。この章では、ローカリティの重み付けと優先順位に基づくフェイルオーバーに `localityLbSetting` を使用します。別個の `zoneAwareLbSetting` API には異なる前提条件とセマンティクスがあるため、フィールドを混同しないでください。各例は、サイドカーメッシュと、同一ホストに対する独立したポリシーの選択肢を想定しています。これらはデプロイも負荷テストも行われていません。
 
-ゾーンを考慮したルーティングはKubernetesのAZを認識して通信を最適化します。同じAZを優先して遅延とAZ間転送料を減らします。
+ゾーン認識ルーティングは、Kubernetes のアベイラビリティゾーンを認識してトラフィックを最適化する機能です。同じ AZ 内の通信を優先することで、レイテンシーと AZ 間のデータ転送料金を削減します。
+
+AWS で実際に検証した結果はこちらです：[EKS で同一 AZ ルーティングを行うと AZ 間トラフィック料金がどれほど削減されるか、また負荷が 1 つの AZ に集中した場合にリクエストがどう失敗するか](https://blog.atomai.click/eks-locality-network-cost/)（韓国語）。AZ 間のトラフィック量は VPC フローログで測定しました。
 
 ## 目次
 
 1. [概要](#overview)
-2. [動作](#how-it-works)
+2. [仕組み](#how-it-works)
 3. [基本設定](#basic-configuration)
 4. [高度な設定](#advanced-configuration)
-5. [AWS EKSでの設定](#configuration-on-aws-eks)
+5. [AWS EKS での設定](#configuration-on-aws-eks)
 6. [実践例](#practical-examples)
-7. [監視](#monitoring)
+7. [モニタリング](#monitoring)
 8. [トラブルシューティング](#troubleshooting)
 
-## 概要 {#overview}
+## 概要
 
-次の利点を提供します。
+ゾーン認識ルーティングには、次のような利点があります。
 
 
 ### 利点
 
-1. **遅延削減**: 同一AZ通信でネットワーク遅延を最小化
-2. **費用節約**: AZ間転送料を削減
-   - 実課金バイト、方向、リージョン、AWSサービス経路で見積もる。全EKS要求に普遍的なGB単価はない。
-3. **可用性の支援**: 他ゾーンに正常で到達可能なエンドポイントと予備容量が必要。
-4. **性能最適化**: ネットワーク帯域を最適化
+1. **レイテンシーの低減**: 同一 AZ 内の通信によりネットワークレイテンシーを最小限に抑える
+2. **コスト削減**: AZ 間のデータ転送料金を削減する
+   - 請求対象となる実際のバイト数、方向、リージョン、AWS サービスの経路を見積もってください。すべての EKS リクエストに共通する GB 単価はありません。
+3. **可用性のサポート**: 健全で到達可能なエンドポイントと、他のゾーンにおける余剰キャパシティが必要です。
+4. **パフォーマンスの最適化**: ネットワーク帯域幅を最適化する
 
-## 動作 {#how-it-works}
+## 仕組み
 
 ### ローカリティ負荷分散アルゴリズム
 
-80/10/10の`distribute`は通常通信を正常な全3ゾーンへ送り、10%部分は待機フェイルオーバーではありません。優先型フェイルオーバーは別モードです。ヘルス/容量重み付けでローカル全ホスト失敗前に通信が流出する場合があります。AZ文字は物理的隣接や遅延を表しません。
+80/10/10 の `distribute` ポリシーでは、通常のトラフィックを健全な 3 つのゾーンすべてに送ります。10% の各割り当ては、スタンバイのフェイルオーバーではありません。優先順位に基づくローカリティのフェイルオーバーは別のモードです。健全性やキャパシティに応じた重み付けにより、ローカルホストがすべて失敗する前に、トラフィックが他へ振り分けられる場合があります。AZ の末尾の英字は、物理的な近接性やレイテンシーを示すものではありません。
 
 
 
-### ローカリティ階層
+### ローカリティの階層
 
-Istioは次の階層を使います。
+Istio は次の階層型ローカリティを使用します。
 
 ```
 Region/Zone/SubZone
@@ -49,26 +51,26 @@ us-east-1/us-east-1b/*
 us-west-2/us-west-2a/*
 ```
 
-**デフォルトの優先順位**（優先フェイルオーバー有効時）:
+**デフォルトのローカリティ優先順位**（優先順位に基づくフェイルオーバーが有効な場合）:
 
 1. 同じリージョン、ゾーン、サブゾーン。
-2. 同じリージョン/ゾーン、異なるサブゾーン。
-3. 同じリージョン、異なるゾーン。
-4. 他リージョン。設定されていれば地域フェイルオーバーポリシーの順序。
+2. 同じリージョンとゾーンで、サブゾーンが異なる。
+3. 同じリージョンで、ゾーンが異なる。
+4. 他のリージョン。リージョンのフェイルオーバーポリシーが設定されていれば、その順序に従います。
 
-### Pod AZラベルなしで動く仕組み
+### Pod の AZ ラベルがなくても機能する仕組み
 
-**重要**: Pod自身にAZラベルは不要です。Istioは**NodeのTopologyラベル**を読み、自動的にPod localityを判定します。
+**重要**: Pod 自体に AZ ラベルは必要ありません。Istio は **Node のトポロジーラベル**を読み取り、Pod のローカリティを自動的に判定します。
 
-#### 動作
+#### 仕組み
 
-![Istiodの検出がNodeのtopology.kubernetes.io/zoneを読み、Pod自身のゾーンラベルなしでlocalityを判定し、EDSを生成してEnvoyへ配布する。](../../../.gitbook/assets/en-service-mesh-istio-resilience-03-zone-aware-routing-2.png)
+![Istiod のサービスディスカバリーは、各 Node の topology.kubernetes.io/zone ラベルを読み取り、Pod 自体にゾーンラベルがなくても Pod のローカリティを判定します。その後 EDS を生成し、ローカリティ情報を Envoy プロキシに送信します。](../../../.gitbook/assets/en-service-mesh-istio-resilience-03-zone-aware-routing-2.png)
 
 [🔍 インタラクティブな図を見る](https://www.atomai.click/kubernetes-docs/archmaps/en-service-mesh-istio-resilience-03-zone-aware-routing-2.html)
 
-#### 段階的な処理
+#### 手順
 
-**ステップ1: IstiodがPod情報を収集**
+**手順 1: Istiod が Pod 情報を収集する**
 
 ```bash
 # Istiod queries Pod information via Kubernetes API
@@ -76,7 +78,7 @@ kubectl get pod <pod-name> -o json | jq '.spec.nodeName'
 # Output: "ip-10-0-1-10.ec2.internal"
 ```
 
-**ステップ2: Pod実行NodeのTopologyラベルを照会**
+**手順 2: Pod が実行されている Node のトポロジーラベルを照会する**
 
 ```bash
 # Query Node info using Pod's nodeName
@@ -85,9 +87,9 @@ kubectl get node ip-10-0-1-10.ec2.internal -o json | \
 # Output: "us-east-1a"
 ```
 
-**ステップ3: EDS（Endpoint Discovery Service）を生成**
+**手順 3: EDS（Endpoint Discovery Service）を生成する**
 
-以下は概略ClusterLoadAssignmentで、取得したCLI出力ではありません。実EDSには生成重み/優先順位とヘルス状態もあります。
+以下は概念図としての ClusterLoadAssignment であり、CLI の実行結果を取得したものではありません。実際の EDS には、生成された重みや優先順位、健全性の状態も含まれます。
 
 ```json
 {
@@ -133,9 +135,9 @@ kubectl get node ip-10-0-1-10.ec2.internal -o json | \
 }
 ```
 
-**ステップ4: Envoyがローカリティルーティング**
+**手順 4: Envoy がローカリティに基づいてルーティングする**
 
-Envoyは自身のlocalityと受信EDSを比較してルーティングします。
+Envoy は、自身のローカリティと受信した EDS 情報を照合してルーティングします。
 
 ```bash
 # Check Envoy's Locality (based on node it's running on)
@@ -171,9 +173,9 @@ istioctl proxy-config all <pod-name> -n default -o json | \
       .endpoints[] | {locality, priority}'
 ```
 
-#### Podラベルが不要な理由
+#### Pod のラベルが不要な理由
 
-スケジュール済みPodはそのUIDの間は同じノードに留まり、コントローラーが別ノードの新Podへ置換できます。IstiodはKubernetes検出でendpointとnode topologyを結び付けます。この通常経路に追加Podゾーンラベルは不要です。API watch/cacheとプロキシ設定は非同期収束するため即時更新と想定せず実効設定を確認します。カスタムテレメトリー情報付加は別事項です。
+スケジュールされた Pod は、その Pod UID の間は同じ Node 上にとどまりますが、コントローラーによって別の Node 上の新しい Pod に置き換えられる場合があります。Istiod は Kubernetes のディスカバリーを通じて、エンドポイントを Node のトポロジーと関連付けます。この通常のローカリティルーティング経路では、Pod にゾーンラベルを追加する必要はありません。API の監視やキャッシュ、プロキシ設定は非同期に収束するため、更新がすぐに反映されると想定せず、実際に有効な設定を確認してください。カスタムのテレメトリーへの情報付加は別の課題です。
 
 ```yaml
 # Relevant existing Node metadata; do not overwrite actual cloud topology
@@ -183,9 +185,9 @@ metadata:
     topology.kubernetes.io/region: us-east-1
 ```
 
-#### AWS EKSの自動設定
+#### AWS EKS の自動設定
 
-AWS EKSはノード作成時にTopologyラベルを自動追加します。
+AWS EKS は Node の作成時にトポロジーラベルを自動的に追加します。
 
 ```bash
 # Check EKS nodes
@@ -198,20 +200,20 @@ kubectl get nodes -L topology.kubernetes.io/zone,topology.kubernetes.io/region
 # ip-10-0-3-30.ec2.internal      us-east-1c   us-east-1
 ```
 
-EC2ノードではcloud/bootstrap統合がAWSインスタンス配置を使います。`spec.providerID`はproviderインスタンスを識別し、EC2 instance IDそのものではありません。ワークロードからIMDSが制限される場合があり、IMDSv2にはトークンが必要です。適切なら下の読み取り専用EC2診断を使います。Fargateは独自診断が必要です。
+EC2 ベースの Node では、クラウドとブートストラップの連携により、AWS インスタンスの配置情報が使われます。`spec.providerID` はプロバイダーのインスタンスを識別するものであり、それ自体は EC2 インスタンス ID ではありません。ワークロードからの IMDS アクセスは制限されている場合があり、IMDSv2 ではトークンが必要です。適切な場合は、以下の読み取り専用 EC2 診断を使用してください。Fargate Node には、それぞれに適したプラットフォーム診断が必要です。
 
-## 基本設定 {#basic-configuration}
+## 基本設定
 
-### 1. Kubernetes NodeのTopologyラベル設定
+### 1. Kubernetes Node にトポロジーラベルを設定する
 
-AWS EKSは次を自動追加します。
+AWS EKS は次のラベルを自動的に追加します。
 
 ```yaml
 topology.kubernetes.io/region: us-east-1
 topology.kubernetes.io/zone: us-east-1a
 ```
 
-**確認**:
+**確認方法**:
 ```bash
 kubectl get nodes -L topology.kubernetes.io/zone -L topology.kubernetes.io/region
 
@@ -222,7 +224,7 @@ kubectl get nodes -L topology.kubernetes.io/zone -L topology.kubernetes.io/regio
 # ip-10-0-3-30.ec2.internal     us-east-1c   us-east-1
 ```
 
-### 2. DestinationRuleでゾーン対応を有効化
+### 2. DestinationRule でゾーン認識ルーティングを有効にする
 
 ```yaml
 apiVersion: networking.istio.io/v1
@@ -244,9 +246,9 @@ spec:
       minHealthPercent: 0
 ```
 
-基本例はlocality優先と外れ値検出です。除外上限100%は全異常先の除外を許し、容量が残らなければ「no healthy upstream」になり得ます。フェイルオーバー例で、普遍的に安全な上限ではありません。
+基本例では、ローカリティ優先順位と外れ値検出を使用しています。排除上限が 100% のため、健全でないエンドポイントをすべて除外できますが、キャパシティが残らなければ「健全なアップストリームがない」状態になることがあります。これはフェイルオーバーを説明するための設定例であり、あらゆる状況で安全な上限ではありません。
 
-### 3. 分配比率の設定
+### 3. 分散比率を設定する
 
 ```yaml
 apiVersion: networking.istio.io/v1
@@ -284,9 +286,9 @@ spec:
       minHealthPercent: 0
 ```
 
-## 高度な設定 {#advanced-configuration}
+## 高度な設定
 
-### フェイルオーバー設定
+### フェイルオーバーの設定
 
 ```yaml
 apiVersion: networking.istio.io/v1
@@ -311,7 +313,7 @@ spec:
       minHealthPercent: 0
 ```
 
-`localityLbSetting`の`failoverPriority`は上のようにregion/zoneメタデータを比較できます。一方`failover`は`region/zone`パスでなく**リージョン名**を取り、ゾーンA→B→Cの順序は表しません。ここでは`distribute`、`failover`、`failoverPriority`の1つを使います。別の`zoneAwareLbSetting` APIとはルールが異なります。
+`localityLbSetting` では、`failoverPriority` を使って上記のようにリージョンやゾーンのメタデータを比較できます。一方、`failover` フィールドに指定するのは **リージョン名**であり、`region/zone` のパスではありません。そのため、ゾーンを A→B→C の順に並べる用途には使えません。ここでは `distribute`、`failover`、`failoverPriority` のいずれか 1 つを使用してください。これらのルールは、別個の `zoneAwareLbSetting` API のルールとは異なります。
 
 ### 外れ値検出との併用
 
@@ -340,7 +342,7 @@ spec:
       minHealthPercent: 0
 ```
 
-`minHealthPercent`はプールのpanic/fail-openしきい値で、ゾーン別最小正常容量ではありません。0で無効になります。80/20分配は正常な両ゾーンを使い続け、待機フェイルオーバーではありません。
+`minHealthPercent` は、プール全体でパニック状態になったときにフェイルオープンするしきい値であり、ゾーンごとの最小健全キャパシティではありません。0 にすると、このしきい値は無効になります。重み付けされた 80/20 の分散では、健全な 2 つのゾーンが引き続きどちらも使用されます。スタンバイのフェイルオーバーではありません。
 
 ### マルチリージョン設定
 
@@ -373,7 +375,7 @@ spec:
       minHealthPercent: 0
 ```
 
-90/10例は分配のみです。両地域でサービスを公開する実マルチクラスター/ネットワークが必要で、`myapp.global`は自動作成サービスではありません。優先フェイルオーバーなら次の別ポリシーを使い、実endpoint/接続を確認します。
+この 90/10 の例は、分散設定のみを示しています。この設定には、両方のリージョンでその Service を公開する実際のマルチクラスター／ネットワーク構成が必要です。`myapp.global` は自動作成される Service ではありません。代わりに優先順位に基づくフェイルオーバーを使う場合は、次の別個のポリシーを使用し、実際のエンドポイントと接続性を確認してください。
 
 ```yaml
 # Alternative to distribute: region-name priority failover
@@ -401,9 +403,9 @@ spec:
       minHealthPercent: 0
 ```
 
-## AWS EKSでの設定 {#configuration-on-aws-eks}
+## AWS EKS での設定
 
-### 1. 複数AZノードグループを作成
+### 1. マルチ AZ の Node グループを作成する
 
 ```yaml
 apiVersion: eksctl.io/v1alpha5
@@ -433,11 +435,11 @@ nodeGroups:
   amiFamily: AmazonLinux2023
 ```
 
-eksctlファイルは課金されるクラスター/ノードグループ設計例で、監査で実行したコマンドではありません。文書化されたIstio/EKS互換範囲のKubernetes1.36に固定しAL2023を使います。実サブネット/AZ、インスタンス容量、アクセスを選びます。既存クラスターには適切な変更計画が必要です。
+この eksctl ファイルは、課金対象となるクラスター／Node グループの設計例であり、この監査で実行したコマンドではありません。ドキュメントに記載された Istio／EKS の互換性範囲に合わせて Kubernetes 1.36 を指定し、AL2023 を使用しています。実際のサブネットと AZ、インスタンスキャパシティ、アクセス設定を選択してください。既存のクラスターでは、適切な Node グループ変更計画が必要です。
 
-### 2. Podをゾーン間に分散
+### 2. Pod をゾーン間に分散する
 
-意図的に解決不能なイメージを、HTTP8080を提供するテスト済みアプリへ置換し準備動作を設定します。下のServiceがポリシーの`myapp`宛先を提供します。`maxSkew: 1`は適格ドメイン間に適用し、無条件3ゾーン保証ではありません。node affinity、Taint、容量、`minDomains`が配置に影響します。
+意図的に解決できないイメージ参照を、ポート 8080 で HTTP を提供するテスト済みのアプリケーションイメージに置き換え、readiness の動作を設定してください。以下の Service は、各ポリシーで使用する `myapp` の宛先を提供します。`maxSkew: 1` は対象となるドメイン全体に適用され、3 つのゾーンに必ず分散されることを保証するものではありません。Node のアフィニティ、taint、リソースキャパシティ、`minDomains` はスケジューリングに影響します。
 
 
 ```yaml
@@ -490,7 +492,7 @@ spec:
     targetPort: 8080
 ```
 
-### 3. Istioでゾーン対応を有効化
+### 3. Istio でゾーン認識ルーティングを有効にする
 
 ```yaml
 apiVersion: networking.istio.io/v1
@@ -518,11 +520,11 @@ spec:
       minHealthPercent: 0
 ```
 
-## 実践例 {#practical-examples}
+## 実践例
 
-### 例1: マイクロサービスチェーン
+### 例 1: マイクロサービスの呼び出しチェーン
 
-最初の3文書は既存frontend/backend DeploymentとDBワークロードの**Podテンプレートパッチ**で、完全リソースではありません。実コンテナ、セレクター、Service、ストレージを持つワークロードへマージします。DB affinityはゾーン固定済みの1ボリューム/インスタンス例で、全DBレプリカを1 AZへ置くHA推奨ではありません。最後のDestinationRuleは実`backend` Serviceを前提とします。
+最初の 3 つのドキュメントは、既存の frontend／backend の Deployment とデータベースワークロードに適用する **Pod テンプレートのパッチ**であり、完全な Kubernetes リソースではありません。実際のコンテナ、selector、Service、ストレージを持つワークロードにマージしてください。データベースのアフィニティは、すでに特定のゾーンに配置されたボリューム／インスタンスを例示しています。すべてのデータベースレプリカを 1 つの AZ に配置することは、高可用性の推奨事項ではありません。最後の DestinationRule は、実在する `backend` Service を想定しています。
 
 
 ```yaml
@@ -595,7 +597,7 @@ spec:
       minHealthPercent: 0
 ```
 
-### 例2: 費用最適化
+### 例 2: コスト最適化
 
 ```yaml
 apiVersion: networking.istio.io/v1
@@ -623,9 +625,9 @@ spec:
       minHealthPercent: 0
 ```
 
-95/3/2はzoneA呼び出し元だけが対象で、必要なら他source localityを定義します。集中でローカル先が過負荷になり得ます。[EKSネットワーク費用ガイド](https://docs.aws.amazon.com/eks/latest/best-practices/cost-opt-networking.html)で実課金バイトとサービス別価格を比較します。要求数/重みだけでは費用計算になりません。
+この 95/3/2 ポリシーが対象とするのは、zoneA の呼び出し元だけです。必要に応じて、他の送信元ローカリティも定義してください。トラフィックが集中すると、ローカルエンドポイントに過剰な負荷がかかることがあります。計測した請求対象バイト数とサービス固有の料金を、[EKS ネットワークコストガイド](https://docs.aws.amazon.com/eks/latest/best-practices/cost-opt-networking.html)と照らし合わせてください。リクエスト数や重みだけではコストを計算できません。
 
-### 例3: 高可用性
+### 例 3: 高可用性
 
 ```yaml
 apiVersion: networking.istio.io/v1
@@ -653,13 +655,13 @@ spec:
       minHealthPercent: 0
 ```
 
-## 監視 {#monitoring}
+## モニタリング
 
-### Prometheusメトリクス
+### Prometheus メトリクス
 
-`source_zone`と`destination_zone`は**標準Istioメトリクスラベルではありません**。任意クエリには、通常serviceラベルを保ち両端を実ゾーンに対応させる別実装・検証済み情報付加pipelineが必要です。この章はそれをデプロイしません。Nodeラベル、locality有効化、Grafanaパネルだけではメトリクスは生まれません。必要ならcluster/accountを保持します。AWS AZ名の物理対応はアカウント間で異なり、AZ IDは同じ物理ゾーンを識別します。
+`source_zone` と `destination_zone` は、**Istio の標準メトリクスラベルではありません**。以下のオプションのクエリを使用するには、通常の Service ラベルを維持しながら、両方のエンドポイントを実際のゾーンに対応付ける、別途実装・検証済みの情報付加パイプラインが必要です。この章では、そのパイプラインをデプロイしません。Node にラベルを付けたり、ローカリティルーティングを有効にしたり、Grafana パネルを追加したりするだけでは、これらのメトリクスは生成されません。必要に応じてクラスター／アカウントの情報も保持してください。AWS の AZ 名はアカウント間で対応が異なる場合がありますが、AZ ID は同じ物理ゾーンを示します。
 
-例は1クラスター/アカウントのus-east-1a/b/c間を明示対象とします。不明ゾーン、他地域、他宛先は分子/分母の両方から除外します。PromQLは`{source_zone=destination_zone}`のようにセレクター内で2ラベル値を比較できません。下のように明示ペアを使います。rateは毎秒、同一ゾーン結果は0–100%です。
+以下の例が対象とするのは、1 つのクラスター／アカウント内の us-east-1a/b/c 間のトラフィックです。不明なゾーン、他のリージョン、その他の宛先は、分子と分母の両方から除外されます。PromQL では `{source_zone=destination_zone}` のような selector 内で 2 つのラベル値を比較できないため、以下のように明示的な組み合わせを指定します。rate は 1 秒あたりの値で、同一ゾーンの結果は 0～100 パーセントです。
 
 ```promql
 sum by (source_zone, destination_zone) (rate(istio_requests_total{reporter="source",source_workload_namespace="default",destination_service="myapp.default.svc.cluster.local",source_zone=~"us-east-1[abc]",destination_zone=~"us-east-1[abc]"}[5m]))
@@ -669,11 +671,11 @@ sum by (source_zone, destination_zone) (rate(istio_requests_total{reporter="sour
 sum by (destination_zone) (rate(istio_requests_total{reporter="source",source_workload_namespace="default",destination_service="myapp.default.svc.cluster.local",source_zone=~"us-east-1[abc]",destination_zone=~"us-east-1[abc]",response_code=~"5.."}[5m])) / sum by (destination_zone) (rate(istio_requests_total{reporter="source",source_workload_namespace="default",destination_service="myapp.default.svc.cluster.local",source_zone=~"us-east-1[abc]",destination_zone=~"us-east-1[abc]"}[5m]))
 ```
 
-無通信、情報付加欠損、収集失敗は別処理です。source報告は要求数で課金バイトではなく、destination報告は未到着失敗を省きます。アクティブcluster接続は宛先ゾーンを示さず、locality効果の証拠ではありません。
+トラフィックがない状態、情報付加の欠落、スクレイプの失敗は、それぞれ別々に扱ってください。送信元のレポートが数えるのはリクエストであり、請求対象のバイト数ではありません。宛先のレポートには、Service に到達しなかった失敗は含まれません。アクティブなクラスター接続から宛先ゾーンはわからないため、ローカリティの有効性を示す根拠にはなりません。
 
-### Grafanaダッシュボード
+### Grafana ダッシュボード
 
-上の情報付加とUID `prometheus`が必要です。[ダッシュボード章](../observability/04-dashboards.md)で完全オブジェクトを設定します。情報付加なしではAZ通信の測定として機能しません。
+このダッシュボードには、上記の情報付加と、データソース UID `prometheus` が必要です。[ダッシュボードの章](../observability/04-dashboards.md)に従って、完全なオブジェクトをプロビジョニングしてください。情報付加がなければ、これらのパネルは AZ トラフィックを正しく測定できません。
 
 ```json
 {
@@ -743,9 +745,9 @@ sum by (destination_zone) (rate(istio_requests_total{reporter="source",source_wo
 }
 ```
 
-### リアルタイム確認
+### リアルタイムでの確認
 
-`proxy-config endpoints`はホスト健全性に有用ですが、EDS locality割り当てとは表示が異なります。`proxy-config all -o json`はEDSを含むため、対応ClusterLoadAssignmentを調べます。クエリは生snake_caseと正規化camelCase両フィールドを受け入れます。設定証拠であり観測通信分布ではありません。
+`proxy-config endpoints` はホストの健全性を確認するのに便利ですが、表示形式は EDS のローカリティ割り当てとは異なります。`proxy-config all -o json` には EDS が含まれるため、該当する ClusterLoadAssignment を確認してください。このクエリは、生の snake_case と正規化された camelCase の JSON フィールド名の両方を受け付けます。これは設定の根拠であり、実際に観測されたトラフィック分布ではありません。
 
 ```bash
 istioctl proxy-config endpoints <pod-name> -n <namespace>
@@ -758,11 +760,11 @@ istioctl proxy-config all <pod-name> -n <namespace> -o json | \
       .endpoints[] | {locality, priority}'
 ```
 
-## トラブルシューティング {#troubleshooting}
+## トラブルシューティング
 
-### ゾーン対応ルーティングが動かない
+### ゾーン認識ルーティングが機能しない
 
-ラベル修復前に実クラウドトポロジーを確認します。全ノードに任意の1ゾーンラベルを付けると、スケジューラー/ストレージ/経路判断を変え、メタデータが誤る場合があります。例は意図ポリシーが呼び出し元プロキシへ届き、宛先が検出可能である必要があります。
+ラベルを修正する前に、実際のクラウドトポロジーを確認してください。すべての Node に任意のゾーンラベルを付けると、スケジューラー、ストレージ、ルーティングの判断が変わり、メタデータが事実と異なる可能性があります。ルーティング例では、意図したポリシーが呼び出し元のプロキシに適用され、宛先エンドポイントを検出できる必要があります。
 
 ```bash
 kubectl get nodes -L topology.kubernetes.io/region,topology.kubernetes.io/zone
@@ -773,11 +775,11 @@ istioctl proxy-config clusters <pod-name> -n <namespace> --fqdn myapp.default.sv
 kubectl get pods -n <namespace> -l app=myapp -o wide
 ```
 
-上のコマンドでEDSを読みます。Kubernetes EDSクラスターではcluster設定の`.loadAssignment`はendpointソースではありません。PodゾーンラベルはNodeから自動コピーされず、`.spec.nodeName`で結合します。
+前述のコマンドで EDS を確認してください。Kubernetes EDS クラスターでは、クラスター設定の `.loadAssignment` はエンドポイントの情報源ではありません。Pod のゾーンラベルは Node から自動的にコピーされないため、`.spec.nodeName` を使って対応付けてください。
 
-### 他ゾーンへの通信割合が高い
+### 他のゾーンへ向かうトラフィックの割合が高い
 
-構造化フィールドでPod→Node配置と準備を確認します。Runningでも未準備の場合があり、ノード数要約はAZ数要約ではありません。ロールアウト中は2スナップショットの時刻がずれる場合があります。
+構造化フィールドを使って、Pod の Node への配置と readiness を確認してください。Pod のステータスが Running でも未準備の場合があります。また、Node 数の集計は AZ 数の集計ではありません。ロールアウト中には、以下の 2 つのスナップショットの取得時刻が異なる可能性があります。
 
 ```bash
 kubectl get nodes -o json > /tmp/zone-nodes.json
@@ -793,11 +795,11 @@ jq -r --slurpfile nodes /tmp/zone-nodes.json '
 istioctl x envoy-stats <pod-name> -n <namespace> --output prom | grep outlier_detection
 ```
 
-endpoint/除外状態、source-localityの`from`一致、接続再利用、通信量、予備ゾーン容量も確認します。重み分配は正常通信の一部を意図的に他ゾーンへ送ります。レプリカ数の不均衡だけで設定ゾーン重みは再定義されません。
+エンドポイントや排除の状態、送信元ローカリティに対する `from` の一致、接続の再利用、トラフィック量、ゾーン内の余剰キャパシティも確認してください。重み付けされた分散では、健全なトラフィックの一部が意図的に他のゾーンへ送られます。レプリカ数が不均衡でも、それだけで設定済みのゾーンの重みが変わるわけではありません。
 
-### EKSでTopologyラベルがない
+### EKS でトポロジーラベルがない
 
-AWS Node Termination Handlerは中断/終了イベントに応じ、導入してもtopologyラベルは直りません。EKS node bootstrap/cloud統合と実配置を調べます。下は**読み取り専用かつEC2ノード専用**で、providerIDからinstance IDを抽出しcluster regionを渡します。ノードを再ラベルしません。Fargateや非EC2は適切な診断を使います。
+AWS Node Termination Handler は中断／終了イベントに対応するものです。インストールしてもトポロジーラベルは修復されません。EKS の Node ブートストラップやクラウド連携、実際のインスタンス配置を確認してください。以下の診断は **読み取り専用で、EC2 Node のみが対象**です。providerID からインスタンス ID を取り出し、クラスターのリージョンを指定します。Node のラベルは変更しません。Fargate または EC2 以外のプロバイダーには、適切なプラットフォーム診断を使用してください。
 
 ```bash
 CLUSTER_REGION=us-east-1
@@ -814,13 +816,13 @@ aws ec2 describe-instances --region "$CLUSTER_REGION" \
   --output table
 ```
 
-レビュー済みbootstrap/ラベル修復前にaccount/regionと実Node IDを確認します。`--instance-ids`へ`aws:///zone/i-...` URI全体を渡さず、未認証IMDSv1が動くとも想定しないでください。
+レビュー済みのブートストラップ修正またはラベル修正を適用する前に、アカウント／リージョンと、実際の Node の識別情報を確認してください。`aws:///zone/i-...` 形式の URI 全体を `--instance-ids` に渡さないでください。また、認証なしで IMDSv1 にアクセスできると想定しないでください。
 
 ## ベストプラクティス
 
-### 1. Podをゾーン間で均等配置
+### 1. Pod をゾーン間に均等に分散する
 
-Podテンプレートの`spec`下へ置き、セレクターをPodラベルに合わせます。制約は適格ドメインを数えます。ゾーン不在時に厳格配置でPodをPendingにすべきか検討します。
+このフラグメントを Pod テンプレートの `spec` に配置し、selector が Pod のラベルと一致するようにしてください。制約は対象となるドメインを数えます。ゾーンが利用できない場合に、厳密なスケジューリングによって Pod を Pending のままにするべきか検討してください。
 
 
 ```yaml
@@ -834,7 +836,7 @@ topologySpreadConstraints:
       app: myapp
 ```
 
-### 2. 費用最適化
+### 2. コストを最適化する
 
 ```yaml
 # Prioritize same zone (80% or more)
@@ -846,9 +848,9 @@ distribute:
     "us-east-1/us-east-1c/*": 10
 ```
 
-### 3. 高可用性の確保
+### 3. 高可用性を確保する
 
-検証済み予備容量とともにlocality優先と外れ値検出を使います。断片は`trafficPolicy.loadBalancer.localityLbSetting`下です。`failover`はゾーンでなく地域を順序付け、`distribute`の代替です。
+ローカリティの優先順位と外れ値検出を、検証済みの余剰キャパシティと組み合わせて使用してください。このフラグメントは `trafficPolicy.loadBalancer.localityLbSetting` の下に置きます。`failover` が並べ替えるのはリージョンであり、ゾーンではありません。また、`distribute` の代替設定です。
 
 ```yaml
 failover:
@@ -856,9 +858,9 @@ failover:
   to: us-west-2
 ```
 
-### 4. ステートフルなワークロードのストレージと可用性
+### 4. ステートフルワークロードのストレージと可用性
 
-EBSと接続EC2は同じAZにある必要があります。個別ボリューム/レプリカの制約で、StatefulSet全レプリカではありません。互換ストレージと配置で障害ドメイン間DB複製/切り替えを設計します。topology対応ルーティングは安全な書込primaryを選べません。下のaffinityは既存zoneAボリュームに意図的に固定したワークロード専用で、全ステートフルレプリカを1 AZへ置く一般推奨ではありません。
+EBS ボリュームと、それが接続されている EC2 インスタンスは、同じ AZ 内になければなりません。これは個々のボリューム／レプリカの配置を制約するものであり、StatefulSet のすべてのレプリカを同じ AZ に置く必要があるという意味ではありません。互換性のあるストレージとスケジューリングを用い、障害ドメインをまたぐデータベースのレプリケーション／フェイルオーバーを設計してください。トポロジーを考慮したルーティングでは、安全に書き込み可能なプライマリを選出できません。以下のアフィニティは、zoneA の既存ボリュームと意図的に結び付けられたワークロードのみを対象とします。すべてのステートフルレプリカを 1 つの AZ に配置する一般的な推奨ではありません。
 
 
 ```yaml
@@ -874,13 +876,13 @@ affinity:
           - us-east-1a
 ```
 
-Kubernetes Serviceのtopology hints/通信分配とIstio Envoy負荷分散は別機構です。Serviceアノテーション有効化で呼び出し元サイドカーのlocalityポリシーが設定されると想定しないでください。
+Kubernetes Service のトポロジーヒント／トラフィック分散と、Istio における Envoy の負荷分散は別の仕組みです。Service のアノテーションを有効にすれば、呼び出し元のサイドカーのローカリティポリシーも設定されるとは限りません。
 
 ## 参考資料
 
-- [Istioローカリティ負荷分散](https://istio.io/latest/docs/tasks/traffic-management/locality-load-balancing/)
-- [Kubernetesトポロジー対応ルーティング](https://kubernetes.io/docs/concepts/services-networking/topology-aware-routing/)
-- [AWS EKS耐障害性](https://docs.aws.amazon.com/eks/latest/userguide/disaster-recovery-resiliency.html)
-- [EKSネットワーク費用最適化](https://docs.aws.amazon.com/eks/latest/best-practices/cost-opt-networking.html)
-- [EBSボリュームのAZ](https://docs.aws.amazon.com/ebs/latest/userguide/ebs-volumes.html)
-- [AWS AZ ID](https://docs.aws.amazon.com/global-infrastructure/latest/regions/az-ids.html)
+- [Istio のローカリティ負荷分散](https://istio.io/latest/docs/tasks/traffic-management/locality-load-balancing/)
+- [Kubernetes のトポロジー対応ルーティング](https://kubernetes.io/docs/concepts/services-networking/topology-aware-routing/)
+- [AWS EKS のレジリエンス](https://docs.aws.amazon.com/eks/latest/userguide/disaster-recovery-resiliency.html)
+- [EKS ネットワークコストの最適化](https://docs.aws.amazon.com/eks/latest/best-practices/cost-opt-networking.html)
+- [EBS ボリュームのアベイラビリティゾーン](https://docs.aws.amazon.com/ebs/latest/userguide/ebs-volumes.html)
+- [AWS アベイラビリティゾーン ID](https://docs.aws.amazon.com/global-infrastructure/latest/regions/az-ids.html)

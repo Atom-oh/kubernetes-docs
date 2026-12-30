@@ -1,38 +1,38 @@
-# Seguridad de imágenes de contenedores
+# Seguridad de imágenes de contenedor
 
-> **Última actualización**: 16 de octubre de 2026
-> **Versiones de referencia para la validación**: Trivy 0.76.0, Trivy Operator 0.35.0/chart 0.37.0, Cosign 3.1.3, Kyverno 1.19.1, Connaisseur 3.13.0/chart 2.13.0. Estas versiones sirven de referencia para la CLI y la configuración; no implican que se hayan probado despliegues en todas las versiones de Kubernetes.
+> **Última actualización**: 19 de diciembre de 2026
+> **Base de validación**: Trivy 0.76.0, Trivy Operator 0.37.0/chart 0.39.0, Cosign 3.1.3, Kyverno 1.19.1, Connaisseur 3.13.0/chart 2.13.0. Estas son versiones de referencia para la CLI/configuración, no una afirmación de que se hayan probado implementaciones en todas las versiones de Kubernetes.
 
-La seguridad de las imágenes empieza por confirmar que **el artefacto compilado, analizado y desplegado es el mismo**. El análisis detecta vulnerabilidades conocidas y problemas de configuración; las firmas vinculan la identidad del firmante con un digest. Ninguna de estas comprobaciones garantiza por sí sola la seguridad de la aplicación.
+La seguridad de las imágenes comienza por confirmar que **el artefacto compilado, analizado y desplegado es el mismo**. El análisis identifica vulnerabilidades conocidas y problemas de configuración; las firmas vinculan a un firmante con un digest. Ninguna de las dos cosas garantiza la seguridad de la aplicación.
 
 ## Índice
 
 1. [Descripción general del análisis de imágenes](#image-scanning-overview)
 2. [Trivy](#trivy)
-3. [Análisis de imágenes en Amazon ECR](#amazon-ecr-image-scanning)
+3. [Análisis de imágenes de Amazon ECR](#amazon-ecr-image-scanning)
 4. [Firma de imágenes con Cosign/Sigstore](#image-signing-with-cosignsigstore)
 5. [Verificación de imágenes en el control de admisión](#image-verification-in-admission-control)
 6. [Seguridad de la cadena de suministro](#supply-chain-security)
-7. [Selección de la imagen base](#base-image-selection)
-8. [Buenas prácticas para registros de imágenes](#image-registry-best-practices)
-9. [Integración en la canalización de CI/CD](#cicd-pipeline-integration)
+7. [Selección de imágenes base](#base-image-selection)
+8. [Prácticas recomendadas para el registro de imágenes](#image-registry-best-practices)
+9. [Integración en el pipeline de CI/CD](#cicd-pipeline-integration)
 
 <span id="shift-left-security"></span>
 <span id="scan-targets"></span>
 
-## Descripción general del análisis de imágenes {#image-scanning-overview}
+## Descripción general del análisis de imágenes
 
-El enfoque shift-left incorpora comprobaciones en el IDE, las PR y la compilación. Como aparecen nuevas CVE después de la publicación, sigue siendo necesario volver a analizar las imágenes del registro y detectar amenazas en tiempo de ejecución.
+La estrategia de anticipar las comprobaciones incorpora controles en el IDE, las solicitudes de cambios (PR) y la compilación. Aparecen nuevas CVE después de la publicación, por lo que el nuevo análisis del registro y la detección en tiempo de ejecución siguen siendo requisitos independientes.
 
 | Objetivo | Comprobación | Herramientas de ejemplo |
 |---|---|---|
-| Paquetes del sistema operativo y de lenguajes | Identificación, antigüedad de la base de datos, versiones con correcciones y decisiones VEX | Trivy, Grype |
-| IaC/Dockerfiles | Ejecución sin root, permisos y configuración | Trivy misconfig, Checkov |
-| Secretos | Credenciales en capas de imágenes o en el código fuente | Trivy secret, TruffleHog |
-| Licencias/SBOM | Cobertura de la detección de componentes y licencias | Syft, Trivy |
-| Comportamiento en ejecución | Llamadas al sistema, procesos y actividad de red en tiempo real | Herramientas independientes como Falco |
+| Paquetes del SO/lenguaje | Identificación, antigüedad de la base de datos, versiones con correcciones, decisiones de VEX | Trivy, Grype |
+| IaC/Dockerfiles | Ejecución sin privilegios de root, permisos, configuración | Trivy misconfig, Checkov |
+| Secretos | Credenciales en capas de imagen o código fuente | Trivy secret, TruffleHog |
+| Licencias/SBOM | Detección de componentes y cobertura de licencias | Syft, Trivy |
+| Comportamiento en tiempo de ejecución | Llamadas al sistema, procesos y redes activos | Herramientas independientes, como Falco |
 
-El flujo es `source checks → build once → scan that artifact → push → sign/verify digest → admission checks → rescan`. Las organizaciones definen los umbrales de gravedad que determinan la aprobación y asignan a cada excepción un responsable, una justificación y una fecha de caducidad.
+El flujo es `comprobaciones del código fuente → compilar una vez → analizar ese artefacto → enviar → firmar/verificar el digest → comprobaciones de admisión → volver a analizar`. Las organizaciones definen umbrales de gravedad y asignan a las excepciones una persona responsable, una justificación y una fecha de vencimiento.
 
 <span id="trivy-installation"></span>
 <span id="image-scanning"></span>
@@ -40,11 +40,11 @@ El flujo es `source checks → build once → scan that artifact → push → si
 <span id="trivy-configuration-file"></span>
 <span id="trivy-operator-kubernetes-integration"></span>
 
-## Trivy {#trivy}
+## Trivy
 
 ### Instalación y análisis
 
-Verifique el paquete oficial de la versión que corresponda al sistema operativo y a la arquitectura de CPU, junto con su suma de comprobación. No instale un binario amd64 en Linux ARM64 ni siga instrucciones que utilicen apt-key, ya retirado. Fije las versiones de la CLI y de las acciones en la automatización.
+Verifica el paquete de la versión oficial para el sistema operativo/la arquitectura de CPU y su suma de comprobación. No instales un binario amd64 en Linux ARM64 ni uses instrucciones obsoletas de apt-key. Fija las versiones de la CLI y de las acciones en la automatización.
 
 ```bash
 trivy --version
@@ -59,7 +59,7 @@ trivy config ./k8s/
 trivy config ./charts/my-app/ --helm-values ./charts/my-app/values.yaml
 ```
 
-`IMAGE_REF` es un marcador de posición que debe sustituirse por un digest real. Utilice `misconfig`, no `--scanners config`. `--ignore-unfixed` oculta vulnerabilidades que aún no tienen corrección, por lo que no debe habilitarse indiscriminadamente en el control predeterminado. Revise las necesidades de red y caché de los registros, las bases de datos de vulnerabilidades y de Java, y los paquetes de comprobaciones. `trivy config` no admite la opción `--offline-scan`.
+`IMAGE_REF` es un marcador de posición intencional que requiere un digest real. Usa `misconfig`, no `--scanners config`. `--ignore-unfixed` oculta las vulnerabilidades que no tienen corrección, así que no lo actives indiscriminadamente en el control predeterminado. Comprueba los requisitos de red/caché para registros, bases de datos de vulnerabilidades/Java y paquetes de comprobaciones. `trivy config` no tiene la opción `--offline-scan`.
 
 ### Configuración y excepciones
 
@@ -81,7 +81,7 @@ vulnerability:
   ignore-unfixed: false
 ```
 
-Esta configuración sirve de referencia para analizar imágenes y sistemas de archivos. No añada vulnerability.type ni una lista de exclusión en el nivel superior: esas opciones no se admiten. Gestione las excepciones mediante .trivyignore o formatos compatibles de políticas de exclusión, y distinga las excepciones de secretos de las de vulnerabilidades. El archivo .trivyignore de ejemplo no incluye exclusiones predeterminadas.
+Esta es una configuración de referencia para el análisis de imágenes/sistemas de archivos. No añadas vulnerability.type no compatible ni una lista de exclusiones de nivel superior. Gestiona las excepciones mediante .trivyignore/formatos de políticas de exclusión compatibles, diferenciando las excepciones de secretos de las de vulnerabilidades. El ejemplo de .trivyignore no tiene exclusiones predeterminadas.
 
 <span id="trivy-overview"></span>
 
@@ -90,28 +90,28 @@ Esta configuración sirve de referencia para analizar imágenes y sistemas de ar
 ```bash
 helm repo add aqua https://aquasecurity.github.io/helm-charts/
 helm repo update aqua
-helm upgrade --install trivy-operator aqua/trivy-operator   --version 0.37.0 --namespace trivy-system --create-namespace   --values trivy-operator-values.yaml
+helm upgrade --install trivy-operator aqua/trivy-operator   --version 0.39.0 --namespace trivy-system --create-namespace   --values trivy-operator-values.yaml
 kubectl get vulnerabilityreports -A
 ```
 
-El chart 0.37.0 despliega la aplicación 0.35.0. El [archivo de valores](https://github.com/Atom-oh/kubernetes-docs/blob/main/examples/security/image-security/trivy-operator-values.yaml) establece explícitamente ignoreUnfixed:false. Los informes deben proceder del operador; un manifiesto inventado con CVE y versiones de paquetes no demuestra que se haya realizado un análisis. Revise el esquema real de los informes, los namespaces supervisados, las credenciales del registro, los privilegios de los Jobs de análisis y sus recursos. La auditoría descrita en el original solo generó los manifiestos del chart.
+El chart 0.39.0 despliega la aplicación 0.37.0. El [archivo de valores](https://github.com/Atom-oh/kubernetes-docs/blob/main/examples/security/image-security/trivy-operator-values.yaml) establece explícitamente ignoreUnfixed:false. Los informes son resultados generados por el Operator; no uses como evidencia del análisis un manifiesto inventado de CVE/versión de paquete. Comprueba el esquema real del informe, los namespaces supervisados, las credenciales del registro, los privilegios de los Jobs de análisis y los recursos. En esta auditoría se revisó el chart 0.37.0 generándolo; los valores del chart 0.39.0 se comprobaron para `ignoreUnfixed` el 19 de diciembre de 2026, pero no se generó el chart.
 
 <span id="basic-scanning-vs-enhanced-scanning"></span>
 <span id="enabling-enhanced-scanning"></span>
 <span id="retrieving-scan-results"></span>
 <span id="notifications-via-eventbridge"></span>
 
-## Análisis de imágenes en Amazon ECR {#amazon-ecr-image-scanning}
+## Análisis de imágenes de Amazon ECR
 
-| Propiedad | Basic | Enhanced |
+| Propiedad | Básico | Mejorado |
 |---|---|---|
 | Motor actual | Analizador nativo de AWS | Amazon Inspector |
-| Cobertura | Vulnerabilidades de paquetes del sistema operativo | Paquetes del sistema operativo y de lenguajes compatibles |
-| Frecuencia | Manual o al cargar imágenes | Al cargar imágenes o continua |
+| Cobertura | Vulnerabilidades de paquetes del SO | Paquetes del SO y de lenguajes compatibles |
+| Frecuencia | Manual o al enviar la imagen | Al enviar la imagen o continua |
 | Resultados | imageScanFindings.findings | imageScanFindings.enhancedFindings |
-| Eventos | Finalización del análisis básico de ECR | Eventos de análisis/hallazgos de Inspector2 |
+| Eventos | Finalización del análisis básico de ECR | Eventos de análisis/hallazgo de Inspector2 |
 
-Distinga las antiguas descripciones de Clair del motor Basic actual. Cambiar el modo de análisis puede alterar la visibilidad de los resultados existentes. La cobertura de Enhanced depende de los filtros de repositorios, del periodo de nuevos análisis y de los criterios de compatibilidad de las imágenes; no todas las imágenes se analizan indefinidamente. Las imágenes archivadas deben restaurarse antes del análisis.
+Distingue las descripciones antiguas de Clair del motor Básico actual. Cambiar de modo de análisis puede modificar la visibilidad de los resultados existentes. La cobertura mejorada depende de los filtros del repositorio, la duración del nuevo análisis y los criterios de imágenes compatibles; no todas las imágenes se analizan para siempre. Las imágenes archivadas deben restaurarse antes de analizarlas.
 
 ```bash
 aws ecr put-registry-scanning-configuration --scan-type ENHANCED --rules '[
@@ -122,13 +122,13 @@ aws ecr put-registry-scanning-configuration --scan-type ENHANCED --rules '[
 aws ecr describe-image-scan-findings --repository-name production/my-app   --image-id imageDigest=sha256:REPLACE_WITH_64_HEX_DIGEST   --query 'imageScanFindings.enhancedFindings[?severity==`CRITICAL`]'
 ```
 
-El comando de configuración modifica las opciones del registro y no se ejecutó durante la auditoría descrita en el original. Utilice DescribeImageScanFindings en lugar de depender del resumen Basic heredado de DescribeImages. Habilitar el análisis de ECR no bloquea automáticamente la carga, la descarga ni el despliegue de imágenes vulnerables.
+El comando de configuración escribe los ajustes del registro y no se ejecutó en esta auditoría. Usa DescribeImageScanFindings en lugar de depender del resumen Básico heredado de DescribeImages. Activar el análisis de ECR no bloquea automáticamente que se envíen, descarguen o desplieguen imágenes vulnerables.
 
-### Alertas de Inspector y permisos
+### Alertas y permisos de Inspector
 
-Filtre los hallazgos de Enhanced con source aws.inspector2, detail-type Inspector2 Finding y los campos detail.severity/status/resources[].type. Distinga estos eventos de ECR Image Scan de Basic y de finding-severity-counts. Un campo con valor numérico cero sigue existiendo: exists:true no indica que el número de vulnerabilidades sea mayor que cero.
+Filtra los hallazgos mejorados usando source aws.inspector2, detail-type Inspector2 Finding y detail.severity/status/resources[].type. No lo mezcles con el análisis de imágenes Básico de ECR ni con finding-severity-counts. Un campo cuyo valor numérico es cero sigue existiendo; exists:true no significa que el recuento de vulnerabilidades sea positivo.
 
-El [ejemplo completo de CloudFormation](https://github.com/Atom-oh/kubernetes-docs/blob/main/examples/security/image-security/inspector-alerts.yaml) conecta un tema SNS cifrado con un rol de ejecución de EventBridge. Requiere una clave KMS simétrica administrada por el cliente, ya existente en la misma cuenta y región, cuya política permita la delegación mediante IAM. Las suscripciones de los consumidores aprobados de SNS se gestionan por separado. EventBridge admite actualmente roles de ejecución para destinos SNS. No copie las condiciones KMS SourceArn/SourceAccount del bus de eventos a la ruta directa del principal de servicio hacia SNS cifrado. La plantilla superó cfn-lint; la entrega real, la autorización KMS y los reintentos requieren pruebas en el entorno de despliegue.
+El [ejemplo completo de CloudFormation](https://github.com/Atom-oh/kubernetes-docs/blob/main/examples/security/image-security/inspector-alerts.yaml) conecta un tema SNS cifrado con un rol de ejecución de EventBridge. Requiere una clave simétrica de KMS administrada por el cliente, existente en la misma cuenta/región y cuya política permita la delegación de IAM; las suscripciones aprobadas de los consumidores de SNS son independientes. EventBridge admite actualmente roles de ejecución para los destinos SNS. No copies condiciones SourceArn/SourceAccount de KMS para un bus de eventos en la ruta directa de una entidad de servicio a SNS cifrado. La plantilla superó cfn-lint; la entrega real, la autorización de KMS y los reintentos deben probarse en el entorno de despliegue.
 
 <span id="cosign-overview"></span>
 <span id="cosign-installation"></span>
@@ -142,7 +142,7 @@ El [ejemplo completo de CloudFormation](https://github.com/Atom-oh/kubernetes-do
 
 ### Orden de firma y confianza
 
-En el flujo habitual con un registro, cargue la imagen, obtenga su digest y firme ese digest. Verifique la clave de confianza o el emisor y la identidad OIDC exactos, el digest y las pruebas de transparencia y sellado de tiempo exigidas. Una firma por sí sola no demuestra que el firmante esté aprobado ni que la imagen carezca de vulnerabilidades.
+En el flujo habitual con un registro, envía la imagen, obtén su digest y firma ese digest. Verifica una clave de confianza o el emisor/identidad OIDC exactos, el digest y las pruebas de transparencia/sello de tiempo requeridas. Una firma por sí sola no demuestra que el firmante esté aprobado ni que no haya vulnerabilidades.
 
 ```bash
 cosign version
@@ -151,20 +151,20 @@ cosign sign --key cosign.key "$IMAGE_REF"
 cosign verify --key cosign.pub "$IMAGE_REF"
 ```
 
-No incluya claves privadas en los commits. Gestione su ciclo de vida mediante gestores de credenciales, KMS o controles equivalentes. La firma sin claves en GitHub Actions utiliza id-token:write y el entorno OIDC de Actions. GITHUB_TOKEN permite acceder al registro o a la API; no es el propio token de identidad OIDC.
+No incluyas claves privadas en el repositorio. Gestiona su ciclo de vida mediante administradores de credenciales/KMS o controles equivalentes. El modo sin claves de GitHub Actions usa id-token:write y el entorno OIDC de Actions. GITHUB_TOKEN es una credencial para el registro/la API, no el propio token de ID de OIDC.
 
 ```bash
 cosign sign --yes "$IMAGE_REF"
 cosign verify   --certificate-identity 'https://github.com/example-org/example-app/.github/workflows/secure-build.yaml@refs/heads/main'   --certificate-oidc-issuer 'https://token.actions.githubusercontent.com'   "$IMAGE_REF"
 ```
 
-Sustituya la identidad del ejemplo por la del workflow aprobado. --certificate-identity-regexp acepta una expresión regular, no un patrón glob. Prefiera una identidad exacta o una expresión regular anclada antes que expresiones permisivas como `https://github.com/org/repo/*`. Compruebe la compatibilidad de los bundles y de las referencias OCI de Cosign 3 con los verificadores que los consumen.
+Sustituye la identidad por el flujo de trabajo aprobado. --certificate-identity-regexp acepta una expresión regular, no un patrón glob. Prefiere una identidad exacta o una expresión regular anclada en lugar de expresiones permisivas como `https://github.com/org/repo/*`. Comprueba la compatibilidad del formato de bundle/OCI-referrers de Cosign 3 con los verificadores posteriores.
 
 <span id="kyverno-imageverify"></span>
 
-## Verificación de imágenes en el control de admisión {#image-verification-in-admission-control}
+## Verificación de imágenes en el control de admisión
 
-Kyverno 1.19.1 advierte que ClusterPolicy está obsoleta. Los nuevos ejemplos utilizan los tipos ValidatingPolicy e ImageValidatingPolicy de policies.kyverno.io/v1. La regla heredada verifyImages no es el nombre del nuevo tipo de política.
+Kyverno 1.19.1 advierte que ClusterPolicy está obsoleto. Los ejemplos nuevos usan ValidatingPolicy e ImageValidatingPolicy de policies.kyverno.io/v1. La regla heredada verifyImages no es el nombre del nuevo tipo de política.
 
 ### Política de registro y digest
 
@@ -198,9 +198,9 @@ spec:
       message: All container images must use the approved repository and a SHA-256 digest.
 ```
 
-La política abarca contenedores normales, de inicialización y efímeros, incluidas las actualizaciones de pods/ephemeralcontainers. Sustituya example-org por los repositorios aprobados. El formato del digest fija una dirección basada en el contenido; no verifica firmas ni vulnerabilidades.
+Esto abarca los contenedores normales, de inicialización y efímeros, incluidas las actualizaciones de pods/ephemeralcontainers. Sustituye example-org por los repositorios aprobados. Un formato de digest fija una dirección de contenido; no verifica firmas ni vulnerabilidades.
 
-### Política de firma del workflow
+### Política de firma del flujo de trabajo
 
 ```yaml
 apiVersion: policies.kyverno.io/v1
@@ -251,15 +251,15 @@ spec:
       message: Image signature must match the approved workflow and transparency proof.
 ```
 
-La verificación puede omitir las imágenes que no coincidan con matchImageReferences, por lo que también debe aplicar la política de registro. Defina las excepciones de namespaces, los permisos sobre PolicyException, la disponibilidad y los tiempos de espera del webhook, las credenciales del registro y la confianza TLS. Después, pruebe solicitudes reales de admisión. La política de firma se comprobó con el esquema de la CRD; esto no demuestra una verificación real contra el registro, Fulcio o Rekor. Los ejemplos de producción mantienen habilitadas las comprobaciones de transparencia.
+Las imágenes que no coincidan con matchImageReferences pueden quedar fuera de la verificación de imágenes, así que aplica también la política de registro. Diseña las excepciones por namespace, el acceso a PolicyException, la disponibilidad/plazos de espera del webhook, las credenciales del registro y la confianza TLS; después, prueba solicitudes de admisión reales. La política de firma se comprobó con el esquema de la CRD; esto no demuestra una verificación activa del registro/Fulcio/Rekor. Los ejemplos de producción no desactivan las comprobaciones de transparencia.
 
 <span id="connaisseur"></span>
 
-### Alternativa Connaisseur: ruta de firmas heredadas
+### Alternativa Connaisseur: ruta de firma heredada
 
-**Connaisseur 3.13.0 no consume los bundles predeterminados de Cosign 3.** Utiliza la ruta de verificación de cosign/v2 con etiquetas de firma heredadas y cargas SimpleSigning. Utilice un proceso de firma independiente que produzca el formato compatible. El [script de firma heredada](https://github.com/Atom-oh/kubernetes-docs/blob/main/examples/security/image-security/connaisseur-sign-legacy.sh) establece explícitamente `--new-bundle-format=false --registry-referrers-mode=legacy` de Cosign 3.1.3, y mantiene el envío y la verificación de transparencia. La configuración de firma adjunta selecciona explícitamente Rekor v1 para el formato de registro del verificador heredado. Proporcione las claves de confianza reales y un digest. Esta ruta es independiente del formato de bundle predeterminado de secure-build.yaml: no entregue directamente la salida predeterminada de ese workflow a Connaisseur. Los flags heredados están obsoletos, por lo que debe planificar una migración coordinada del proceso de firma y del verificador. Se comprobaron las opciones de CLI y los contratos de ambos códigos fuente; no se ejecutó la integración con el registro y las firmas.
+**Connaisseur 3.13.0 no consume los bundles predeterminados de Cosign 3.** Usa la ruta de verificación cosign/v2 con etiquetas de firma heredadas y cargas útiles SimpleSigning. Usa un productor independiente compatible. El [script de firma heredada](https://github.com/Atom-oh/kubernetes-docs/blob/main/examples/security/image-security/connaisseur-sign-legacy.sh) establece explícitamente `--new-bundle-format=false --registry-referrers-mode=legacy` para Cosign 3.1.3, conservando la carga/verificación de transparencia. La configuración de firma adjunta selecciona explícitamente Rekor v1 para el formato de registro del verificador heredado. Proporciona claves aprobadas reales y un digest. Esta ruta es independiente del formato de bundle predeterminado de secure-build.yaml; no proporciones directamente a Connaisseur la salida predeterminada de ese flujo de trabajo. Las opciones heredadas están obsoletas, así que planifica una migración coordinada del productor y el verificador. Se comprobaron las opciones de la CLI y los contratos de ambas fuentes; no se ejecutó la integración con el registro/la firma.
 
-Connaisseur 3.13.0/chart 2.13.0 es otra opción. En el [ejemplo de valores](https://github.com/Atom-oh/kubernetes-docs/blob/main/examples/security/image-security/connaisseur-values.yaml), validators y policy se sitúan bajo application, y deny es un validador estático definido explícitamente. La clave pública incluida es una clave sintética de prueba que debe sustituirse por la clave de confianza real.
+Connaisseur 3.13.0/chart 2.13.0 es otra opción. En el [ejemplo de valores](https://github.com/Atom-oh/kubernetes-docs/blob/main/examples/security/image-security/connaisseur-values.yaml), los validadores y la política deben ir bajo application, y deny es un validador estático definido explícitamente. La clave pública incluida es una clave de prueba sintética que debe sustituirse por la clave de confianza real.
 
 ```bash
 helm repo add connaisseur https://sse-secure-systems.github.io/connaisseur/charts
@@ -267,13 +267,13 @@ helm upgrade --install connaisseur connaisseur/connaisseur   --version 2.13.0 --
 kubectl label namespace production securesystemsengineering.connaisseur/webhook=validate
 ```
 
-El ejemplo utiliza namespaced-validation en modo validate y solo comprueba los namespaces que llevan esa etiqueta. Quien pueda cambiar las etiquetas de los namespaces puede eludir esta selección, por lo que es necesario controlar esos permisos. Kyverno y Connaisseur son alternativas; no es obligatorio instalar ambos. La generación de manifiestos con Helm no sustituye las pruebas reales de aceptación y rechazo de firmas.
+El ejemplo usa el modo validate de namespaced-validation y solo comprueba los namespaces que tienen esa etiqueta. Una identidad con permiso para cambiar las etiquetas del namespace puede eludir esta selección, así que controla esos permisos. Kyverno y Connaisseur son alternativas; no es necesario instalar ambos. La generación del chart con Helm no sustituye las pruebas reales de aceptación y rechazo de firmas.
 
 <span id="sbom-software-bill-of-materials-generation"></span>
 <span id="sbom-based-vulnerability-scanning"></span>
 <span id="slsa-supply-chain-levels-for-software-artifacts"></span>
 
-## Seguridad de la cadena de suministro {#supply-chain-security}
+## Seguridad de la cadena de suministro
 
 ### SBOM y atestaciones
 
@@ -287,34 +287,36 @@ cosign attest --yes --type spdxjson --predicate sbom.spdx.json "$IMAGE_REF"
 cosign verify-attestation --type spdxjson   --certificate-identity 'https://github.com/example-org/example-app/.github/workflows/secure-build.yaml@refs/heads/main'   --certificate-oidc-issuer 'https://token.actions.githubusercontent.com' "$IMAGE_REF"
 ```
 
-Los comandos de generación de Syft y Trivy son alternativas. Una SBOM enumera los componentes que detecta la herramienta; no garantiza que el inventario esté completo ni que sean seguros. cosign attach sbom está obsoleto, y un archivo adjunto sin firma difiere de una atestación firmada. Valide conjuntamente el contenido del predicado, el digest del artefacto al que se refiere, el firmante, el momento de verificación y la política.
+Los comandos de generación de Syft/Trivy son alternativas. Una SBOM inventaría lo que detecta la herramienta; no se garantiza que sea completa ni que el contenido sea seguro. cosign attach sbom está obsoleto, y un adjunto simple no equivale a una atestación firmada. Valida conjuntamente el contenido del predicado, el digest del sujeto, el firmante, el momento de la verificación y la política.
 
-### Procedencia SLSA
+Para saber dónde se encuentra en una imagen el registro de paquetes que leen las herramientas de SBOM, por qué pueden faltar entradas y cómo vincular una lista con los Pods en ejecución, consulta [Principios de las listas de paquetes en imágenes de contenedor](./19-image-package-records.md).
 
-La información de procedencia registra las relaciones entre las entradas de compilación, el sistema que compila y el artefacto resultante. Ejecutar una acción que genere esa información no basta para cumplir SLSA Build Level 3. Evalúe por separado los requisitos de aislamiento, resistencia a la falsificación de la procedencia y políticas de código fuente.
+### Procedencia de SLSA
 
-Para los workflows reutilizables existentes de slsa-github-generator, compruebe la cadena de herramientas compatible y los requisitos del workflow que los llama. El nuevo workflow que aparece más adelante utiliza la acción actual actions/attest. La versión 4 de attest-build-provenance encapsula otra implementación; se recomienda actions/attest para las implementaciones nuevas. Revise las diferencias de planes de GitHub y de raíces de confianza de Sigstore entre repositorios públicos y privados.
+La procedencia registra las relaciones entre las entradas de compilación, el constructor y el artefacto. Invocar una acción de generación no satisface automáticamente el nivel 3 de compilación de SLSA. Evalúa por separado los requisitos pertinentes de aislamiento, resistencia a la falsificación de la procedencia y políticas del código fuente.
+
+Para los flujos de trabajo reutilizables existentes de slsa-github-generator, comprueba los requisitos del llamador y de la cadena de herramientas compatibles. El nuevo flujo de trabajo que aparece a continuación usa las acciones actuales de attest. La versión 4 de attest-build-provenance es un contenedor; para las nuevas implementaciones se indica usar actions/attest. Comprueba las diferencias de los planes de GitHub y las raíces de confianza de Sigstore entre repositorios públicos y privados.
 
 <span id="image-type-comparison"></span>
 <span id="using-distroless-images"></span>
 <span id="using-chainguard-images"></span>
 <span id="alpine-security-hardening"></span>
 
-## Selección de la imagen base {#base-image-selection}
+## Selección de imágenes base
 
 | Imagen | Características | Comprobación |
 |---|---|---|
-| Distroless | Las imágenes estándar de ejecución omiten el shell y el gestor de paquetes | Las variantes de depuración, bibliotecas y dependencias de la aplicación difieren |
-| Alpine | Distribución pequeña basada en musl | Compatibilidad con glibc, periodo de mantenimiento, digest real |
-| Chainguard | Variantes mínimas de ejecución y de desarrollo diferenciadas | No dé por supuesto que las imágenes de ejecución contienen shell/pip |
-| Ubuntu/Debian | Selección más amplia de paquetes y herramientas | El tamaño por sí solo no determina la cantidad de vulnerabilidades |
+| Distroless | Los entornos de ejecución estándar omiten el shell/administrador de paquetes | Las variantes de depuración, las bibliotecas y las dependencias de la aplicación son diferentes |
+| Alpine | Distribución pequeña basada en musl | Compatibilidad con glibc, ciclo de mantenimiento, digest real |
+| Chainguard | Variantes mínimas diferenciadas para ejecución y desarrollo | No des por sentado que las imágenes de ejecución incluyan shell/pip |
+| Ubuntu/Debian | Mayor variedad de paquetes/herramientas | El tamaño por sí solo no determina el número de vulnerabilidades |
 | Scratch | Imagen base vacía | Los binarios copiados, los archivos de CA y las dependencias de la aplicación aún pueden ser vulnerables |
 
-No confunda los antiguos ejemplos de Go 1.22 y Alpine 3.19 con versiones de referencia que sigan teniendo soporte. Al actualizar, revise el mantenimiento, el fin de vida del sistema operativo, la ABI de CPU, los digests y los hallazgos del análisis. Distroless recibe los binarios de una etapa de compilación. Para Chainguard Python, prepare las dependencias y el entorno venv en una etapa de desarrollo y cópielos a la etapa de ejecución. El documento original no ejecutó compilaciones de Dockerfiles ni comparó cantidades de vulnerabilidades.
+No confundas los antiguos ejemplos de Go 1.22/Alpine 3.19 con las versiones de referencia compatibles actuales. Al actualizar, comprueba el mantenimiento, el fin de vida del SO, el ABI de CPU, los digests y los resultados del análisis. Distroless recibe los binarios de una etapa de compilación; sigue el patrón de Python de Chainguard: prepara las dependencias/el entorno virtual en una etapa de desarrollo y cópialos al entorno de ejecución. Este documento no ejecutó compilaciones de Dockerfile ni comparó el número de vulnerabilidades.
 
 ### Ejemplos de compilación con imágenes base mínimas
 
-El [contexto de compilación completo](https://github.com/Atom-oh/kubernetes-docs/tree/main/examples/security/image-security/base-images) contiene programas Go y Python que imprimen un mensaje fijo, junto con tres Dockerfiles. Seleccione un Dockerfile para comparar los patrones; estos ejemplos no implementan servidores web. Se comprobaron los digests de los índices de imágenes base y la disponibilidad para amd64 y arm64, pero no se compilaron ni ejecutaron los contenedores.
+El [contexto de compilación completo](https://github.com/Atom-oh/kubernetes-docs/tree/main/examples/security/image-security/base-images) contiene programas de Go/Python que imprimen un mensaje fijo y tres Dockerfiles. Elige un Dockerfile para comparar los patrones; no son ejemplos de servidores web. Se comprobaron los digests de los índices base y la disponibilidad de amd64/arm64, pero no se ejecutaron las compilaciones ni los entornos de ejecución de los contenedores.
 
 **Dockerfile.distroless**
 
@@ -355,34 +357,34 @@ USER 10001:10001
 ENTRYPOINT ["python3", "/app/app.py"]
 ```
 
-Las aplicaciones se ejecutaron directamente con Go 1.27.1 y Python 3.12 durante las comprobaciones descritas en el original, y los tres Dockerfiles superaron las comprobaciones de configuración HIGH/CRITICAL. El archivo de requisitos de Python está vacío en este conjunto de prueba. Añadir dependencias reales requiere archivos de bloqueo y hashes, comprobar la ABI entre compilación y ejecución, y analizar vulnerabilidades. Gestione por separado los repositorios apk de Alpine y las actualizaciones de digests de las imágenes base.
+Las aplicaciones se ejecutaron directamente con Go 1.27.1 y Python 3.12, y los tres Dockerfiles superaron las comprobaciones de configuración HIGH/CRITICAL. En este entorno de prueba, los requisitos de Python están vacíos. Añadir dependencias reales requiere archivos de bloqueo y hashes, comprobaciones de ABI entre el constructor y el entorno de ejecución, y análisis de vulnerabilidades. Gestiona por separado los repositorios apk de Alpine y las actualizaciones del digest base.
 
 <span id="using-private-registries"></span>
 <span id="image-pull-policies"></span>
 <span id="immutable-tag-policy-kyverno"></span>
 
-## Buenas prácticas para registros de imágenes {#image-registry-best-practices}
+## Prácticas recomendadas para el registro de imágenes
 
-- Las imágenes privadas necesitan identidades aprobadas para descargarlas. Los roles que ECR utiliza para kubelet, los nodos y la ejecución en Fargate son distintos de la Pod Identity de la aplicación.
-- Los registros externos pueden utilizar un Secret válido de tipo kubernetes.io/dockerconfigjson y el campo imagePullSecrets del ServiceAccount. Base64 no es cifrado.
-- imagePullPolicy:Always controla la comprobación de referencias en el registro, no la verificación de firmas. Configure por separado la fijación de digests, la verificación de admisión y los controles de análisis.
-- Un patrón que solo prohíba latest puede no cubrir las etiquetas omitidas ni las imágenes de contenedores de inicialización o efímeros. Pruebe su cobertura con la política de registro y digest anterior.
-- La descarga anónima de imágenes publicadas intencionadamente no constituye por sí sola una vulnerabilidad. Evalúe por separado la confidencialidad, los permisos de carga, la procedencia, los límites de frecuencia y las licencias.
-- Asegúrese de que la retención y la eliminación de artefactos no utilizados conserven los digests activos y las referencias necesarias de firmas y atestaciones; pruebe la recuperación.
+- Las imágenes privadas necesitan identidades de descarga aprobadas. Los roles de ejecución de kubelet/nodo/Fargate para ECR son distintos de Pod Identity de la aplicación.
+- Los registros externos pueden usar un Secret kubernetes.io/dockerconfigjson válido y imagePullSecrets de ServiceAccount. Base64 no es cifrado.
+- imagePullPolicy:Always controla la comprobación de la referencia del registro, no la verificación de firmas. Configura por separado la fijación por digest, la verificación de admisión y los controles de análisis.
+- Un patrón que prohíba solo latest puede pasar por alto las etiquetas omitidas y las imágenes de inicialización/efímeras. Prueba el alcance con la política de registro/digest anterior.
+- La descarga anónima de imágenes deliberadamente públicas no es, por sí sola, una vulnerabilidad. Distingue los requisitos de confidencialidad, permisos de envío, procedencia, límites de frecuencia y licencias.
+- Asegúrate de que la retención/recolección de elementos no elimine digests activos ni los referrers necesarios de firmas/atestaciones; prueba la recuperación.
 
 <span id="complete-image-security-pipeline"></span>
 
 <span id="cicd-pipeline-integration"></span>
 
-## Integración en la canalización de CI/CD
+## Integración en el pipeline de CI/CD
 
-Revise el [archivo completo del workflow](https://github.com/Atom-oh/kubernetes-docs/blob/main/examples/security/image-security/secure-build.yaml) antes de colocarlo en .github/workflows/secure-build.yaml del repositorio de la aplicación. Es necesario contar con un Dockerfile real y su contexto de compilación. El workflow está diseñado para cumplir estas condiciones:
+Revisa el [archivo completo del flujo de trabajo](https://github.com/Atom-oh/kubernetes-docs/blob/main/examples/security/image-security/secure-build.yaml) antes de colocarlo en .github/workflows/secure-build.yaml del repositorio de la aplicación. Se necesitan un Dockerfile real y un contexto de compilación. Sus propiedades previstas son:
 
-1. El análisis de PR utiliza un job de solo lectura, sin publicación en el registro ni firma OIDC.
-2. El job de publicación que se activa con un push a main compila una sola vez y analiza esa imagen local.
-3. Carga la imagen sin volver a compilarla y obtiene el RepoDigest.
-4. La firma, la verificación, la atestación SBOM y la procedencia utilizan ese mismo digest.
-5. Las acciones se fijan a SHA de commits revisados; se deshabilitan los registros separados de almacenamiento de artefactos.
+1. El análisis de PR usa un Job de solo lectura, sin publicar en el registro ni firmar mediante OIDC.
+2. El Job de publicación al enviar cambios a main compila una vez y analiza esa imagen local.
+3. La envía sin volver a compilar y captura el RepoDigest.
+4. La firma, la verificación, la atestación de SBOM y la procedencia usan ese mismo digest.
+5. Las acciones se fijan a SHA de commits revisados; el almacenamiento independiente de registros de artefactos está desactivado.
 
 ```yaml
 name: Secure Image Build
@@ -507,14 +509,14 @@ jobs:
           create-storage-record: false
 ```
 
-Configure los permisos de los paquetes GHCR, OIDC de Actions, el soporte de atestaciones del plan y el acceso de red. Se comprobaron el YAML del workflow, los parámetros de las acciones y la sintaxis de shell, pero no se ejecutó ningún workflow de compilación, carga, firma y atestación en un runner de GitHub. No ignore los fallos de SBOM o de firmas ni propague digests vacíos. Si añade cargas SARIF, gestione por separado los permisos security-events de las PR procedentes de forks y la conservación de resultados cuando falle el análisis.
+Configura los permisos del paquete de GHCR, OIDC de Actions, la compatibilidad con el plan de atestaciones y el acceso a la red. Se comprobaron el YAML del flujo de trabajo, las entradas de las acciones y la sintaxis del shell, pero no se ejecutó ningún flujo de compilación/envío/firma/atestación en un runner de GitHub. No ignores los fallos de SBOM/firma ni pases digests vacíos a los pasos siguientes. Si añades cargas de SARIF, gestiona por separado los permisos de security-events para PR de forks y la conservación de resultados tras un fallo del análisis.
 
 ## Comprobaciones realizadas y límites
 
-- Trivy 0.76: dos casos sintéticos de secretos y dos comprobaciones de ejecución sin root en Dockerfiles. No se utilizó una base de datos real de CVE ni se analizaron imágenes remotas.
-- Cosign 3.1.3: verificación local sintética con claves y blobs válidos o alterados. Omitir la transparencia en ese conjunto privado de prueba no demuestra una verificación del registro y de OIDC en producción.
-- Kyverno 1.19.1: seis casos de objetos CEL para registro y digest, incluidos contenedores de inicialización y efímeros, además de dos esquemas CRD fijados a versiones concretas. No se realizaron admisiones reales ni verificaciones de firmas por red.
-- Se ejecutaron la generación de manifiestos Helm de Trivy Operator y Connaisseur, pruebas sintéticas de modelos de API de ECR y JMESPath, lint de CloudFormation y actionlint. No se actuó sobre recursos AWS, no se enviaron notificaciones ni se cargaron imágenes en registros.
+- Trivy 0.76: dos casos sintéticos de secretos y dos comprobaciones de Dockerfile sin privilegios de root. No se usó una base de datos de CVE real ni se analizaron imágenes remotas.
+- Cosign 3.1.3: verificaciones válidas y manipuladas de una clave/blob local sintéticos. Omitir la transparencia en ese entorno de prueba privado no demuestra una verificación de producción del registro/OIDC.
+- Kyverno 1.19.1: seis casos de objetos CEL de registro/digest, incluidos contenedores de inicialización/efímeros, y dos esquemas de CRD fijados. No se hicieron admisiones activas ni verificaciones de firmas por red.
+- Se ejecutaron la generación con Helm de Trivy Operator/Connaisseur, fixtures sintéticos del modelo de API/JMESPath de ECR, la validación de CloudFormation y actionlint. No se crearon recursos de AWS ni se enviaron notificaciones o imágenes a registros.
 
 <span id="summary"></span>
 <span id="recommendations"></span>
@@ -523,17 +525,17 @@ Configure los permisos de los paquetes GHCR, OIDC de Actions, el soporte de ates
 
 - [Versiones de Trivy](https://github.com/aquasecurity/trivy/releases/tag/v0.76.0)
 - [Documentación de Trivy](https://aquasecurity.github.io/trivy/)
-- [Chart de Trivy Operator](https://github.com/aquasecurity/trivy-operator/tree/v0.35.0/deploy/helm)
+- [Chart de Trivy Operator](https://github.com/aquasecurity/trivy-operator/tree/v0.37.0/deploy/helm)
 - [Análisis de ECR](https://docs.aws.amazon.com/AmazonECR/latest/userguide/image-scanning.html)
 - [Esquemas de eventos de Inspector](https://docs.aws.amazon.com/inspector/latest/user/eventbridge-integration.html)
 - [Autorización de destinos de EventBridge](https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-use-resource-based.html)
-- [Compatibilidad KMS de SNS](https://docs.aws.amazon.com/sns/latest/dg/sns-key-management.html)
+- [Compatibilidad de SNS con KMS](https://docs.aws.amazon.com/sns/latest/dg/sns-key-management.html)
 - [Cosign 3.1.3](https://github.com/sigstore/cosign/releases/tag/v3.1.3)
 - [Verificación de Sigstore](https://docs.sigstore.dev/cosign/verifying/verify/)
 - [Migración de Kyverno a CEL](https://kyverno.io/docs/guides/migration-to-cel/)
 - [ImageValidatingPolicy de Kyverno](https://kyverno.io/docs/policy-types/image-validating-policy/)
-- [Validación de namespaces de Connaisseur](https://github.com/sse-secure-systems/connaisseur/blob/v3.13.0/docs/features/namespaced_validation.md)
-- [Requisitos SLSA](https://slsa.dev/spec/v1.2/build-requirements)
+- [Validación por namespace de Connaisseur](https://github.com/sse-secure-systems/connaisseur/blob/v3.13.0/docs/features/namespaced_validation.md)
+- [Requisitos de SLSA](https://slsa.dev/spec/v1.2/build-requirements)
 - [Acción attest de GitHub](https://github.com/actions/attest/tree/v4.2.2)
 - [Distroless](https://github.com/GoogleContainerTools/distroless)
-- [Chainguard Python](https://images.chainguard.dev/directory/image/python/overview)
+- [Python de Chainguard](https://images.chainguard.dev/directory/image/python/overview)

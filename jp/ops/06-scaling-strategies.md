@@ -1,35 +1,37 @@
 # スケーリング戦略
 
-> **本番環境での検証**: Spot を採用する前に、[EKS Spot 本番実験と結果の評価](./17-spot-production-experiments.md)を使い、中断、フォールバック、正確性、コストを検証してください。設定例や予測削減額は実測値ではありません。
+> **本番環境での検証**: Spotを採用する前に、[EKS Spotの本番環境実験と結果評価](./17-spot-production-experiments.md)を使用して、中断、フォールバック、正確性、コストを検証してください。設定例と予測される節約額は測定値ではありません。
 
-> **レビュー時の基準**: Prometheus Adapter 0.12.0／chart 5.3.0、KEDA 2.21.0、VPA 1.8.0／公式 chart 0.14.0、Goldilocks 4.16.2／chart 11.2.0  \
-> **最終レビュー日**: 2026年10月16日。バージョンを固定した chart、CRD、Kubernetes OpenAPI、ローカルレンダリングを確認しました。実環境へのインストール、負荷テスト、SQS／データベースへのアクセス、Pod のリサイズは実施していません。
+> **レビュー時の基準バージョン**: Prometheus Adapter 0.12.0 / chart 5.3.0、KEDA 2.21.0、VPA 1.8.0 / official chart 0.14.0、Goldilocks 4.16.2 / chart 11.2.0\
+> **最終レビュー日**: 2026年10月16日。バージョン指定されたチャート、CRD、Kubernetes OpenAPI、ローカルでのレンダリングを確認しました。実環境へのインストール、負荷テスト、SQS／データベースへのアクセス、Podのリサイズは実施していません。
 
-< [前へ: GitOps Automation](05-gitops-automation.md) | [目次](README.md) | [次へ: 運用アラート](07-observability-alerts.md) >
+< [前へ: GitOpsの自動化](05-gitops-automation.md) | [目次](README.md) | [次へ: 運用アラート](07-observability-alerts.md) >
 
-カスタムメトリクス HPA、KEDA、VPA、Spot 配置は、それぞれ分けて扱います。**ワークロードのレプリカ数を管理するオートスケーラーは1つだけにしてください。** `podinfo` を対象とする HPA、RPS ScaledObject、Cron ScaledObject は相互に代替となる構成であり、同時に適用してはいけません。
+カスタムメトリクスHPA、KEDA、VPA、Spotへの配置はそれぞれ分けてください。**ワークロードのレプリカ数を管理するオートスケーラーは1つだけにしてください。** `podinfo`を対象とするHPA、RPS ScaledObject、Cron ScaledObjectは選択肢であり、同時に適用しないでください。
 
-KEDA 2.21 の公式デプロイメント文書では、検証済みの Kubernetes バージョン範囲は 1.34～1.36 とされています。この範囲を確認し、それより新しいディストリビューションは別途検証してください。このガイドのネイティブオブジェクト検査には Kubernetes 1.36.2 の OpenAPI を使用しました。実環境での互換性テストではありません。
+KEDA 2.21の公式デプロイメントドキュメントには、テスト済みのKubernetesバージョン範囲として1.34～1.36が記載されています。この範囲を確認し、それより新しいディストリビューションについては別途検証してください。ここでのネイティブオブジェクトの確認にはKubernetes 1.36.2 OpenAPIを使用しましたが、これは実環境での互換性テストではありません。
 
-## 1. HPA とカスタムメトリクス
+AWSで実際にテストした結果については、[EKSのスケールアウトシグナル（CPUと処理中リクエスト）、DB接続数の上限、検索ノードのボトルネック](https://blog.atomai.click/eks-scaling-signals/)（韓国語）を参照してください。
 
-![収集されたメトリクス値、Adapter へのクエリ応答、API 集約、および HPA Controller による Deployment の scale 更新。](../.gitbook/assets/en-ops-06-scaling-strategies-0.png)
+## 1. HPAとカスタムメトリクス
 
-[インタラクティブ図](https://www.atomai.click/kubernetes-docs/archmaps/en-ops-06-scaling-strategies-0.html)
+![スクレイプされたメトリクス値、Adapterのクエリ応答、API集約、HPAコントローラーによるDeploymentのスケール更新。](../.gitbook/assets/en-ops-06-scaling-strategies-0.png)
 
-| API | この例の Provider | 役割 |
+[インタラクティブな図](https://www.atomai.click/kubernetes-docs/archmaps/en-ops-06-scaling-strategies-0.html)
+
+| API | この例でのプロバイダー | 役割 |
 |---|---|---|
-| `metrics.k8s.io` | metrics-server | CPU とメモリのリソースメトリクス |
-| `custom.metrics.k8s.io` | Prometheus Adapter | Pod などの Kubernetes オブジェクトに関連付けられたメトリクス |
-| `external.metrics.k8s.io` | KEDA を選んだ場合の KEDA metrics API server | 外部イベントのメトリクス |
+| `metrics.k8s.io` | metrics-server | CPUとメモリのリソースメトリクス |
+| `custom.metrics.k8s.io` | Prometheus Adapter | Podなど、Kubernetesオブジェクトに関連付けられたメトリクス |
+| `external.metrics.k8s.io` | KEDAを選択する場合はKEDA metrics API server | 外部イベントのメトリクス |
 
-Prometheus Adapter は resource／external API も提供できますが、この例で有効にするのは custom metrics だけです。同じ APIService を複数の Provider に所有させないでください。CloudWatch Exporter をインストールしただけでは、Kubernetes の external metrics API は作成されません。
+Prometheus AdapterはリソースAPIや外部メトリクスAPIも提供できますが、この例ではカスタムメトリクスだけを有効にします。同じAPIServiceを複数のコンポーネントが競合して管理しないようにしてください。CloudWatch Exporterをインストールしただけでは、Kubernetesのexternal-metrics APIは作成されません。
 
 ### 前提条件とデモアプリケーション
 
-metrics-server、Prometheus Operator／Prometheus、cert-manager を準備します。values 内の Prometheus Service アドレスを実際のエンドポイントに置き換えてください。Prometheus の `serviceMonitorSelector` と `serviceMonitorNamespaceSelector` が `scaling-demo` の ServiceMonitor を選択する必要があります。収集された時系列に、想定される `namespace`、`pod`、`service` のターゲットラベルが付いていることを確認してください。
+metrics-server、Prometheus Operator／Prometheus、cert-managerを準備してください。values内のPrometheus Serviceアドレスを実際のエンドポイントに置き換えてください。その`serviceMonitorSelector`と`serviceMonitorNamespaceSelector`で、`scaling-demo`内のServiceMonitorが選択される必要があります。収集された時系列に、想定どおりの`namespace`、`pod`、`service`ターゲットラベルがあることを確認してください。
 
-以下の公開 Podinfo 6.15.0 マルチプラットフォームイメージの digest は確認済みです。この例を応用するときは、実際のメトリクス、probe、シャットダウンの要件を満たす承認済みアプリケーションに置き換えてください。
+以下のPodinfo 6.15.0の公開マルチプラットフォームイメージダイジェストは検証済みです。この例を実際の環境に適用する際は、実際のメトリクス、プローブ、シャットダウンの契約を実装した、承認済みのアプリケーションに置き換えてください。
 
 ```yaml
 # fixtures/application.yaml
@@ -109,9 +111,9 @@ spec:
       interval: 15s
 ```
 
-Podinfo の `http_requests_total` は HTTP リクエストのカウンターです。ヘルスチェックなどの運用リクエストも加算されることがあるため、本番業務のトラフィックだけを測るとは限りません。同じターゲットを重複収集する annotation ベースの scrape 経路を追加しないでください。
+Podinfoの`http_requests_total`はHTTPリクエストのカウンターです。ヘルスチェックなどの運用上のリクエストもカウントされることがあるため、本番の業務トラフィックだけを測定していると決めつけないでください。同じターゲットを再度収集する、アノテーションベースのスクレイプ経路を追加しないでください。
 
-### Adapter の設定
+### Adapterの設定
 
 ```yaml
 # fixtures/adapter-values.yaml
@@ -160,11 +162,11 @@ kubectl --context "$TARGET_CONTEXT" get --raw \
   /apis/custom.metrics.k8s.io/v1beta1
 ```
 
-証明書と APIService への CA 注入は cert-manager が管理します。`tls.enable=false` のような Helm オプション名だけを見て通信が暗号化されるか判断せず、レンダリングされた APIService、証明書、検証設定を確認してください。ここでは external rule がないため、Adapter が external API を所有する想定はありません。
+cert-managerは証明書とAPIServiceへのCA注入を管理します。`tls.enable=false`のようなHelmオプション名だけから、通信が暗号化されると判断しないでください。レンダリングされたAPIService、証明書、検証設定を確認してください。ここでは外部ルールを設定していないため、Adapterが管理する外部APIは想定されません。
 
-Helm の `rules.custom` と Adapter server の生設定は構造が異なります。任意の ConfigMap を作成しても、既存の chart がそれを読み込むようにはなりません。設定の所有者を1つにしてください。
+Helmの`rules.custom`とAdapterサーバーの生の設定では、構造が異なります。任意のConfigMapを作成しても、既存のチャートがそのConfigMapを読み込むようにはなりません。設定を管理するコンポーネントは1つにしてください。
 
-### Pod ごとの RPS と CPU を使う HPA
+### PodごとのRPSとCPUを使用するHPA
 
 ```yaml
 # fixtures/hpa.yaml
@@ -217,29 +219,29 @@ spec:
       selectPolicy: Min
 ```
 
-複数メトリクスは優先順位リストでも、単純な「CPU へのフォールバック」でもありません。HPA は各メトリクスから推奨値を計算し、**最も大きいレプリカ数**を選びます。メトリクスが取得できないとスケールダウンが止まることがあります。一方、有効なメトリクスがスケールアップを要求すれば、増加できる場合があります。
+複数のメトリクスは優先順位のリストでも、単純な「CPUのフォールバック」でもありません。HPAは推奨レプリカ数を算出し、**最も多くのレプリカを必要とする値**を選択します。メトリクスが利用できないとスケールダウンできない場合がありますが、有効なメトリクスがスケールアップを要求すれば、増加できる場合があります。
 
-対象の Pod とメトリクスがすべて Ready であると仮定した基本比率は、`ceil(currentReplicas × currentMetric / targetMetric)` です。平均 250 RPS の Pod が4つあり、目標が100なら、計算上の目標は10レプリカです。min／max、未 Ready の Pod、欠落メトリクス、許容誤差、behavior 設定によって実際の判断は変わります。
+対象となるすべてのPod／メトリクスが利用可能であると仮定した場合、基本比率は`ceil(currentReplicas × currentMetric / targetMetric)`です。平均250 RPSのPodが4つあり、目標が100であれば、算出される目標レプリカ数は10です。最小値／最大値、未準備のPod、欠落したメトリクス、許容誤差、動作設定によって、実際の判断は変わることがあります。
 
 | 設定 | 意味 |
 |---|---|
-| スケールアップの安定化 | 最近の低い推奨値も考慮し、急激な増加を抑える |
-| スケールダウンの安定化 | 最近の高い推奨値も考慮し、急激な減少を抑える |
-| `periodSeconds` | 許可される変更量を計算する対象期間 |
-| `selectPolicy: Max` | より大きな変更を許可する Policy |
-| スケールダウンの `Min` | 削除数をより少なくする Policy |
+| スケールアップ安定化 | 急激な増加を抑えるため、最近の推奨値のうち低い値を考慮する |
+| スケールダウン安定化 | 急激な減少を抑えるため、最近の推奨値のうち高い値を考慮する |
+| `periodSeconds` | 許容される変更量を評価するためのルックバック期間 |
+| `selectPolicy: Max` | より大きな変更を許可するポリシー |
+| スケールダウンの`Min` | 削除数をより少なく許可するポリシー |
 
-安定化期間は、各観測のたびに固定時間の待機が新しく始まるわけではありません。`periodSeconds` は1～1,800秒、安定化期間は0～3,600秒を指定できるため、300秒の Policy は有効です。500% の増加 Policy は、現在数に**さらに500%を加えた**最大6倍まで増やせます。
+安定化は、観測のたびに新たに固定時間だけ待機するという意味ではありません。`periodSeconds`は1～1,800、安定化期間は0～3,600に対応しており、300秒のポリシーは有効です。500%の増加は、現在の数の6倍まで、**さらに500%の増加**を許可します。
 
-現在20レプリカの場合、この例のスケールダウン Policy は、Percent 10% と Pods 2 のどちらも1回あたり最大2 Pod の削除を許可します。履歴、推奨値、その他の制限も適用されるため、特定の時点に18 Pod が Ready であることを保証するものではありません。
+レプリカが現在20個の場合、この例のスケールダウンではPercent 10%とPods 2の各ポリシーが、最大2個の削除をそれぞれ許可します。履歴、推奨値、その他の制限も適用されます。特定の時点で準備完了状態のPodが18個になると保証するものではありません。
 
-一般に HPA の `minReplicas: 0` を使えるかは、Kubernetes のバージョン、`HPAScaleToZero`、メトリクスの前提条件によります。この例では3を使用します。外部キューを使ってゼロまでスケールする方法は、別途 KEDA で扱います。メトリクス API が正常に応答しても、イメージ取得、ノード容量、アプリケーション起動にかかる時間は解消されません。
+一般的なHPAの`minReplicas: 0`は、Kubernetesのバージョン、`HPAScaleToZero`、メトリクスの前提条件によって異なります。この例では3を使用します。外部キューによるゼロへのスケールは、別途KEDAで示します。メトリクスAPIへの応答が成功しても、イメージの取得、ノード容量、アプリケーションの起動にかかる時間はなくなりません。
 
-### External metrics と確認方法
+### 外部メトリクスと確認
 
-キュー深度はゲージです。累積カウンターの名前を `*_total` から変更しても、現在のバックログを表す値にはなりません。全体キューを Pod ごとの処理目標と比較するには、通常 `AverageValue` が適切です。`Value` でも同じ計算になるとは限りません。
+キュー深度はゲージです。累積`*_total`カウンターの名前を変えても、現在のバックログになるわけではありません。グローバルキューに対してPodごとの処理目標を設定する場合、通常は`AverageValue`が適切な目標タイプです。`Value`でも同じ計算になるとは限りません。
 
-CloudWatch と連携するには、KEDA の直接 scaler を使うか、Exporter → Prometheus → Adapter の external rule まで一式を構成する必要があります。実際の Exporter の名前とラベルを HPA に合わせ、APIService の所有者が競合しないようにします。`AWS/ApplicationELB RequestCount` に任意の TargetGroup dimension を追加しないでください。[レビュー済み KEDA ガイド](../autoscaling/01-keda.md)の CloudWatch 例を参照してください。
+CloudWatchとの統合には、KEDAの直接スケーラーを使うか、Exporter → Prometheus → Adapterの外部ルールという経路全体を設定する必要があります。実際のExporter名／ラベルをHPAと一致させ、APIServiceの管理者が競合しないようにしてください。`AWS/ApplicationELB RequestCount`に任意のTargetGroupディメンションを追加しないでください。[レビュー済みKEDAガイド](../autoscaling/01-keda.md)のCloudWatchの例を参照してください。
 
 ```bash
 kubectl --context "$TARGET_CONTEXT" get --raw \
@@ -248,15 +250,15 @@ kubectl --context "$TARGET_CONTEXT" describe hpa podinfo -n scaling-demo
 kubectl --context "$TARGET_CONTEXT" get deployment,pods -n scaling-demo
 ```
 
-無制限ループを実行する古い BusyBox イメージを使わず、分離されたテスト環境で上限のある負荷テストを実施してください。Deployment の `replicas` を GitOps とオートスケーラーのどちらが所有するかも一致させてください。
+古いBusyBoxイメージを使用して終了しないループを実行するのではなく、別のテスト環境で範囲を限定した負荷テストを行ってください。Deploymentの`replicas`のGitOps管理とオートスケーラーの管理が一致するようにしてください。
 
-## 2. KEDA によるイベント駆動スケーリング
+## 2. KEDAによるイベント駆動型スケーリング
 
-KEDA operator は ScaledObject／HPA と、有効化／ゼロへの遷移を管理します。ゼロより大きいレプリカ数での水平スケーリングには HPA が関与します。ScaledJob は別に Job を作成し、HPA は Job のレプリカフィールドを変更しません。
+KEDA Operatorは、ScaledObject／HPAと、アクティベーション／ゼロへの遷移を管理します。ゼロを超える水平スケーリングにはHPAが関与します。ScaledJobはJobを個別に作成するため、HPAがJobのレプリカフィールドを変更することはありません。
 
-### インストールと AWS の認証情報
+### インストールとAWSのID
 
-全般的なインストール、互換性、ネットワーキングについては[KEDA ガイド](../autoscaling/01-keda.md)に従ってください。AWS の例では、**KEDA operator に IRSA を明示的に使用します**。事前にクラスターの OIDC provider、正確な namespace／ServiceAccount に対する信頼設定、キュー読み取り用 IAM role を準備してください。
+一般的なインストール、互換性、ネットワーキングについては、[KEDAガイド](../autoscaling/01-keda.md)を参照してください。AWSの例では、**KEDA OperatorでIRSAを明示的に使用します**。まずクラスターのOIDCプロバイダー、正確なNamespace／ServiceAccountの信頼設定、キュー読み取り用ロールを準備してください。
 
 ```yaml
 # fixtures/keda-values.yaml
@@ -277,11 +279,11 @@ helm upgrade --install keda kedacore/keda \
   --kube-context "$TARGET_CONTEXT" --values keda-values.yaml
 ```
 
-role ARN を承認済みの値に置き換えてください。古い `provider: aws-eks` オプションは EKS Pod Identity を意味しません。IRSA と Pod Identity は別の構成です。別の方式を選ぶ場合は、operator の SDK credential chain、association、trust をその方式に合わせて設定する必要があります。
+ロールARNは承認済みのロールに置き換えてください。古い`provider: aws-eks`オプションは、EKS Pod Identityを意味するものではありません。IRSAとPod Identityは異なる設定です。別の方式を選ぶ場合は、その方式に応じたOperator SDKの認証情報チェーン、関連付け、信頼設定が必要です。
 
 ### RPS ScaledObject
 
-競合する HPA の所有権を解消するか、サポート対象の移行手順に従ったうえで、この**代替構成**を選択します。
+競合するHPA管理を取り除くか、サポートされている移行手順に従ってから、**代替手段**としてこれを選択してください。
 
 ```yaml
 # fixtures/keda-rps.yaml
@@ -324,15 +326,15 @@ spec:
         value: "70"
 ```
 
-`AverageValue` のしきい値100は、**Pod ごとに100 RPS を目標とする値**であり、総トラフィックに対する無条件のスケールアップしきい値ではありません。たとえば合計1,000 RPS なら、他の制限を適用する前の計算では10レプリカになります。activation のしきい値は有効化の制御に使うもので、HPA の目標値とは異なります。
+`AverageValue`のしきい値100は、**Podあたり100 RPSの目標**であり、総トラフィックに対して無条件にスケールアップするしきい値ではありません。たとえば、合計1,000 RPSでは、ほかの制限が適用される前の段階でレプリカが10個必要になります。アクティベーションしきい値はアクティベーションを制御するもので、HPAの目標とは異なります。
 
-`ignoreNullValues=false` にすると、クエリ結果の欠落を正常なゼロ負荷として黙って扱うことを防げます。集約した数値を1つ返し、エラー、NaN、トラフィックがない場合を意図的に処理してください。fallback は対応するメトリクスで失敗が繰り返された場合に使うもので、あらゆるメトリクス Provider、HPA、ノード障害から復旧するものではありません。
+`ignoreNullValues=false`にすると、クエリ結果の欠落を負荷ゼロとして黙って扱うことを避けられます。集計済みの値を1つ返し、エラー、NaN、トラフィックゼロを意図的に処理してください。フォールバックは、サポート対象のメトリクスで繰り返しエラーが発生した場合に対処するものです。すべてのメトリクスプロバイダー、HPA、ノードの障害から復旧するわけではありません。
 
-HTTP の例では3 Pod を維持します。唯一の稼働シグナルをその Pod 自身から取得している状態で Pod をすべて削除すると、新しい HTTP トラフィックを観測して再有効化する経路がなくなることがあります。ゼロまでスケールするには、外部キューまたは別の activation 機構が必要です。
+HTTPの例ではPodを3つ維持します。すべてのPodが削除され、唯一のアクティビティシグナルがそれらのPodから得られる場合、新しいHTTPトラフィックを観測／アクティベートする手段がなくなる可能性があります。ゼロへのスケールには、外部キューまたは別のアクティベーション機構が必要です。
 
-### SQS キュー
+### SQSキュー
 
-実際の `sqs-worker` Deployment と、そのキューコンシューマー専用の権限を準備してください。KEDA がキュー属性を読み取る権限と、worker がメッセージを受信、削除、visibility を変更する権限は異なります。
+実際の`sqs-worker` Deploymentと、独自のキューコンシューマー権限を準備してください。KEDAがキュー属性を読み取るために必要な権限と、ワーカーがメッセージを受信／削除／可視性を変更する権限は異なります。
 
 ```yaml
 # fixtures/keda-sqs.yaml
@@ -373,13 +375,13 @@ spec:
         awsRegion: ap-northeast-2
 ```
 
-`activationQueueLength: "0"` は0を超えると有効化します。値を `"1"` にすると、1件以上ではなく**1件を超えた場合**に有効になります。処理中／遅延中のメッセージや visibility timeout も確認してください。DLQ のバックログが自動的に含まれるわけではありません。
+`activationQueueLength: "0"`は、ゼロを超えた時点でアクティベートします。`"1"`は「1以上」ではなく、**1より大きい**という意味です。処理中／遅延中のメッセージと可視性タイムアウトの扱いを確認してください。DLQのバックログは自動的には含まれません。
 
-polling は KEDA の確認頻度を指し、HPA の同期周期や Pod の起動時間ではありません。1から複数へのスケールと、ゼロからの有効化は異なります。`cooldownPeriod` はどのような場合にも適用されるスケールダウン待機時間ではありません。処理に時間がかかる場合は、終了、再試行、重複排除、visibility の扱いを設計してください。
+ポーリング間隔が対象とするのはKEDAのチェックであり、HPAの同期間隔やPodの起動時間ではありません。レプリカ数を1から複数に増やすことと、ゼロから遷移させることは異なります。`cooldownPeriod`はあらゆるスケールダウンに共通する待機時間ではありません。長時間の処理には、終了、再試行、重複排除、可視性の扱いを慎重に設計する必要があります。
 
-### PostgreSQL の作業キュー
+### PostgreSQLのワークキュー
 
-データベース接続数の増加を根拠にアプリケーションをスケールすると、接続の逼迫が悪化することがあります。この例では worker が実際に処理する未完了作業を使います。
+データベース接続数の増加を理由にアプリケーションをスケールすると、接続数の圧迫が悪化することがあります。この例では、ワーカーが実際に処理する保留中の作業を使います。
 
 ```yaml
 # fixtures/keda-postgresql.yaml
@@ -417,11 +419,11 @@ spec:
         activationTargetQueryValue: "0"
 ```
 
-`queue-database` Secret の `connection` key には有効な DSN が必要です。KEDA operator の環境変数に `sslmode=verify-full` と必要な CA path を設定し、ホスト名と CA を検証してください。認証情報を Git に保存しないでください。worker の書き込み権限とは別に、KEDA にはキューテーブルの読み取り権限を付与します。
+`queue-database` Secretの`connection`キーには、有効なDSNを指定する必要があります。KEDA Operatorの環境変数に`sslmode=verify-full`と必要なCAパスを設定し、ホスト名／CAを検証してください。認証情報をGitに含めないでください。キューテーブルへの読み取りアクセスは、ワーカーの書き込み権限とは別にKEDAに付与してください。
 
-数値を1つ返してください。1時間より古い未処理 job をすべて除外すると、バックログを隠す可能性があります。worker 側でも、原子的な claim、重複排除、完了状態の管理が必要です。
+数値を1つ返してください。1時間より古い保留中のジョブをすべてフィルタリングすると、バックログが隠れることがあります。ワーカーには、原子的な処理対象の確保、重複排除、完了状態の管理も必要です。
 
-### Cron と複数メトリクス
+### Cronと複数メトリクス
 
 ```yaml
 # fixtures/keda-cron.yaml
@@ -458,9 +460,9 @@ spec:
         ignoreNullValues: "false"
 ```
 
-営業時間中の20レプリカと昼食時間帯の40レプリカを、メトリクスに基づく需要と比較します。最も大きい有効な要求が採用され、Cron と Prometheus に任意の優先順位があるわけではありません。これらの時間帯以外の最小数は3です。夜間や週末のスケジュールを加えるときは、設定したタイムゾーンで境界と重なりをテストしてください。
+営業時間中はレプリカを20個、昼休みの時間帯は40個にする設定を、メトリクスベースの需要と比較します。有効な要件のうち最も大きいものが適用されます。CronとPrometheusに任意の優先順位があるわけではありません。これらの時間帯以外の最小数は3です。夜間や週末のスケジュールを追加する際は、設定されたタイムゾーンで境界と重複をテストしてください。
 
-現行の KEDA は `advanced.scalingModifiers` をサポートしています。式が将来の機能だと説明したり、OR 動作だけがあると主張したりするのは誤りです。この例では、1つの worker が処理する**同じ単位のキューゲージ**を2つ組み合わせます。
+現在のKEDAは`advanced.scalingModifiers`をサポートしています。数式が将来の機能であると説明したり、OR動作しかないと主張したりするのは誤りです。この例では、1つのワーカーが処理する**同じ単位のキューゲージ**を2つ組み合わせます。
 
 ```yaml
 # fixtures/keda-composite.yaml
@@ -498,11 +500,11 @@ spec:
         ignoreNullValues: "false"
 ```
 
-trigger 名は式から参照できる形式にし、式は数値メトリクスを返す必要があります。resource trigger や単位の異なる値を安易に組み合わせないでください。AND に近い動作が必要な場合は、条件に基づいて数値を返す式を設計し、処理の滞留、activation、障害時の動作をテストしてください。
+トリガー名は数式内で使用可能でなければならず、数式は数値メトリクスを返す必要があります。リソーストリガーや単位が異なるものを安易に組み合わせないでください。ANDに相当する動作が必要な場合は、条件付きの数値結果を設計し、処理の滞留、アクティベーション、障害処理をテストしてください。
 
 ### ScaledJob
 
-これは実際の worker image と `batch-worker` ServiceAccount を指定して使うテンプレートです。
+これは、実際のワーカーイメージと`batch-worker` ServiceAccountが必要なテンプレートです。
 
 ```yaml
 # fixtures/keda-job.yaml
@@ -549,17 +551,17 @@ spec:
         awsRegion: ap-northeast-2
 ```
 
-履歴上限の単位は**件数**であり、秒数ではありません。`queueLength: "1"` を指定しても、特定のメッセージが厳密に一度だけ Job に割り当てられるわけではありません。worker はメッセージを受信、処理、削除し、再試行にも対応する必要があります。既定、accurate、custom、eager の各 strategy では、キューと実行中／保留中の Job が作成数に与える影響が異なります。
+履歴の上限は秒数ではなく**件数**です。`queueLength: "1"`を指定しても、特定のメッセージとJobが厳密に一対一で対応するわけではありません。ワーカーはメッセージを受信、処理、削除し、再試行に耐えられる必要があります。Default、Accurate、Custom、Eagerの各戦略は、キューと実行中／保留中のJobが作成に与える影響がそれぞれ異なります。
 
-ScaledJob の Cron trigger は、対象時間帯に Job を繰り返し作成することがあります。「1日1回」を実現する場合は、意図した schedule／timeZone、concurrency、再試行 Policy を設定した Kubernetes CronJob を使ってください。チューニング用の例で `autoscaling.keda.sh/paused-replicas` を誤って有効なままにしないでください。
+ScaledJobのCronトリガーは、対象の時間帯にJobを繰り返し作成することがあります。「1日1回」の実行には、意図したschedule／timeZone、同時実行、再試行ポリシーを設定したKubernetes CronJobを使用してください。調整用の例で`autoscaling.keda.sh/paused-replicas`を誤って有効なままにしないでください。
 
-## 3. VPA と In-Place Resize
+## 3. VPAとインプレースリサイズ
 
-VPA が主に推奨するのは**リソース request**です。limit の扱いは `controlledValues` と既存の比率に依存し、常に独立した最適値を計算するわけではありません。
+VPAは主に**リソースrequests**を推奨します。limitsはcontrolledValuesと既存の比率によって変わり、独立した最適なlimitを常に計算するわけではありません。
 
-### 公式 chart と推奨モード
+### 公式チャートと推奨モード
 
-公式 VPA chart 0.14.0 と VPA 1.8.0 を使用します。すでに VPA がインストールされている場合は重ねてインストールせず、CRD、RBAC、設定の移行を先に確認してください。次の例では cert-manager／cainjector で webhook 証明書を管理します。
+公式のVPA chart 0.14.0とVPA 1.8.0を使用してください。既存のインストールにVPAを重ねてインストールしないでください。まずCRD／RBAC／設定の移行を確認してください。以下では、Webhook証明書にcert-manager／cainjectorを使用します。
 
 ```yaml
 # fixtures/vpa-values.yaml
@@ -586,7 +588,7 @@ helm upgrade --install vpa \
   --values vpa-values.yaml
 ```
 
-この chart では `replicas` を使います。他の chart の `replicaCount` や `extraArgs` の構造を混在させないでください。複数の recommender／updater replica 向けに leader election を有効にします。ここでは disruption budget を無視する設定を明示的に無効にしています。文書化されていない Prometheus history オプションを追加しても、history pipeline が動作するとは限りません。
+このチャートでは`replicas`を使用します。別のチャートの`replicaCount`やextraArgsの構造を混在させないでください。複数のrecommender／updaterレプリカに対してリーダー選出が有効になります。ここではDisruption Budgetのスキップを明示的に無効にしています。文書化されていないPrometheus履歴オプションを追加しても、機能する履歴パイプラインが自動的に構築されるわけではありません。
 
 ```yaml
 # fixtures/vpa.yaml
@@ -615,22 +617,22 @@ spec:
           memory: 512Mi
 ```
 
-`Off` は Pod に適用せず、推奨値を生成するだけです。推奨値を適用する前に request／limit、quota、ノード容量を確認してください。同じ Deployment に複数の代替 VPA をインストールしないでください。
+`Off`はPodに推奨値を適用せず、推奨値を生成します。推奨値を適用する前に、requests／limits、クォータ、ノード容量を確認してください。同じDeploymentに対して複数の代替VPAをインストールしないでください。
 
-| モード | VPA 1.8.0 での動作 |
+| モード | VPA 1.8.0での動作 |
 |---|---|
-| `Off` | 推奨値だけを生成 |
-| `Initial` | Pod 作成時に適用 |
-| `Recreate` | 必要に応じて eviction／再作成を通じて適用 |
-| `InPlaceOrRecreate` | in-place update を試み、失敗時は再作成 |
-| `InPlace` | eviction への fallback なしで in-place を再試行。別途 feature gate が必要 |
-| `Auto` | 非推奨で、現在は `Recreate` と同等。明示的なモードを選択 |
+| `Off` | 推奨値のみ |
+| `Initial` | Pod作成時に適用 |
+| `Recreate` | 必要に応じて退去／再作成を通じて適用 |
+| `InPlaceOrRecreate` | インプレース更新を試み、失敗した場合は再作成にフォールバック |
+| `InPlace` | 退去へのフォールバックなしでインプレース更新を再試行。別途機能ゲートが必要 |
+| `Auto` | 非推奨で、現在はRecreateと同等。明示的なモードを選択 |
 
-VPA 1.8.0 の in-place mode では、Kubernetes 1.33 以降を含む前提条件を確認してください。旧 `InPlaceOrRecreate` VPA gate は1.7で削除されましたが、`InPlace` には `--feature-gates=InPlace=true` が必要です。`minReplicas` は updater の対象選択条件であり、その数の Pod が利用可能であることを保証しません。
+VPA 1.8.0のインプレースモードに関して、Kubernetes 1.33以降であることやその他の前提条件を確認してください。古い`InPlaceOrRecreate` VPAゲートは1.7で削除されましたが、`InPlace`には`--feature-gates=InPlace=true`が必要です。`minReplicas`はupdaterの対象条件であり、その数のPodが利用可能であることを保証するものではありません。
 
-### Kubernetes の resize
+### Kubernetesのリサイズ
 
-Pod の in-place resize は1.27で alpha、1.33で beta となり、1.35で stable になりました。1.27以降のクラスターなら、既定で中断のない更新が使えるという意味ではありません。対応ノード／runtime、QoS、resize policy を確認してください。
+インプレースPodリサイズは1.27でアルファとして始まり、1.33でベータ、1.35で安定版になりました。1.27以降のすべてのクラスターで、デフォルトで中断のない更新が可能という意味ではありません。サポートされるノード／ランタイム、QoS、リサイズポリシーを確認してください。
 
 ```yaml
 # Container fragment; select the restart behavior required by the application.
@@ -641,7 +643,7 @@ resizePolicy:
     restartPolicy: RestartContainer
 ```
 
-この patch はデモ Pod の CPU request を変更します。resize subresource を使う前に、実際の Pod 名を確認してください。
+このパッチはデモPodのCPU requestを変更します。resizeサブリソースを使用する前に、実際のPod名を確認してください。
 
 ```json
 {
@@ -666,11 +668,11 @@ kubectl --context "$TARGET_CONTEXT" get pod "$POD_NAME" -n scaling-demo -o json 
   jq '.status.conditions[]? | select(.type | startswith("PodResize"))'
 ```
 
-`PodResizePending` の Deferred／Infeasible reason と `PodResizeInProgress` を確認してください。廃止された `.status.resize` field だけに頼らないでください。`RestartContainer` policy でコンテナが再起動される間も、Pod 自体は残ることがあります。QoS の変更、未対応の init／ephemeral container、ノード Policy、OS による制約もあります。
+`PodResizePending`のDeferred／Infeasibleの理由と、`PodResizeInProgress`を確認してください。古い`.status.resize`フィールドだけに頼らないでください。`RestartContainer`ポリシーによりコンテナが再起動しても、Pod自体は残ることがあります。QoSの変更、サポート対象外のinit／ephemeralコンテナ、ノードポリシー、オペレーティングシステムによって、さらに制限が加わります。
 
-Pod を直接 resize しても Deployment template は永続的には更新されません。置換後の Pod にも設定を引き継ぐには、VPA または Git を通じて意図した設定を保存してください。
+Podを直接リサイズしても、Deploymentテンプレートは永続的には更新されません。Podの置き換え後も意図した設定を維持する場合は、VPAまたはGitを通じて設定を永続化してください。
 
-### Goldilocks と HPA の併用
+### GoldilocksとHPAの併用
 
 ```yaml
 # fixtures/goldilocks-values.yaml
@@ -692,13 +694,13 @@ helm upgrade --install goldilocks fairwinds-stable/goldilocks \
   --kube-context "$TARGET_CONTEXT" --values goldilocks-values.yaml
 ```
 
-既存の VPA インストールを再利用し、dashboard は ClusterIP のままにしてください。確認時は認証付きの内部経路または localhost への port-forward を使います。namespace で Goldilocks を有効にすると VPA が作成されることがあるため、手動管理している VPA target と所有権が競合しないようにしてください。
+既存のVPAインストールを再利用し、ダッシュボードはClusterIPのままにしてください。確認には、認証された内部経路またはlocalhostへのポートフォワードを使用してください。NamespaceでGoldilocksを有効にするとVPAが作成されることがあるため、既存の手動管理VPAターゲットと管理が競合しないようにしてください。
 
-CPU 使用率を使う HPA と VPA の CPU request 変更は、使用率の分母を通じて相互作用します。`Initial` も新しい Pod の request を変更します。まずは推奨値を確認するか、HPA には RPS／backlog などのワークロードメトリクスを使い、VPA でサイズを調整して組み合わせた動作を検証してください。CPU HPA とメモリのみの VPA の併用でも、再起動やスケジューリングへの影響があります。
+CPU使用率を使うHPAと、VPAによるCPU requestの変更は、使用率の分母を通じて相互に影響します。`Initial`でも新しいPodのrequestは変更されます。推奨値から始めるか、VPAでサイズを調整する一方、HPAにはRPS／バックログなどのワークロードメトリクスを使用し、組み合わせた動作を検証してください。CPU HPAとメモリのみのVPAの併用でも、再起動／スケジューリングへの影響があります。
 
-## 4. Pod Deletion Cost
+## 4. Pod削除コスト
 
-この annotation は、ReplicaSet のスケールダウン時に使う**ベストエフォートの優先設定**です。ノード中断、eviction、Job、StatefulSet、異なる Deployment 間のレプリカ比率に適用されるグローバルな優先度ではありません。
+このアノテーションは、ReplicaSetのスケールダウンにおける**ベストエフォートの選好**です。ノードの中断、退去、Job、StatefulSet、異なるDeployment間のレプリカ比率に対するグローバルな優先順位ではありません。
 
 ```yaml
 metadata:
@@ -706,9 +708,9 @@ metadata:
     controller.kubernetes.io/pod-deletion-cost: "100"
 ```
 
-現行 ReplicaSet の順序付けでは、まず割り当て状態、Pod phase、Ready 状態を比較し、その後に deletion cost を比較します。さらにノードあたりの replica 密度、Ready になってからの時間、再起動回数、作成時刻が考慮されます。cost を低くすれば常にほかのすべての候補より先に削除される、というわけではありません。
+現在のReplicaSetの並び替えでは、まず割り当て、Podのフェーズ、準備状態を比較し、次に削除コストを比較します。その後にノード上のレプリカ密度、準備完了からの経過時間、再起動回数、作成時刻が考慮されます。コストが低くても、ほかの候補すべてより常に優先されるわけではありません。
 
-値は符号付き32ビットの範囲で、既定値は0です。優先度を変更する前に、**同じ ReplicaSet** に属する Pod の所有者と現在の状態を確認してください。
+値の範囲は符号付き32ビット整数で、デフォルトは0です。優先度を変更する前に、**同じReplicaSet**に属するPodの管理元と現在の状態を確認してください。
 
 ```bash
 kubectl --context "$TARGET_CONTEXT" get pod "$POD_A" "$POD_B" \
@@ -722,13 +724,13 @@ kubectl --context "$TARGET_CONTEXT" annotate pod "$POD_B" -n scaling-demo \
   controller.kubernetes.io/pod-deletion-cost=100 --overwrite
 ```
 
-すべての Pod template に同じ cost を設定しても Pod 間の優先度は変わりません。CREATE admission webhook では、通常、将来割り当てられるノードを特定できません。また `preStop` は削除対象が選ばれた後に実行されるため、その選択には間に合いません。
+Podテンプレート内の全Podに同じコストを設定しても、Pod間に差は生まれません。通常、CREATEアドミッションWebhookは、将来割り当てられるノードを知ることができません。`preStop`が実行されるのは削除対象の選択後であり、その選択に影響するには遅すぎます。
 
-動的に制御する実際の controller には、binding 後の処理、controller の所有者／UID の厳密な確認、対象を限定した patch 権限、annotation が nil の場合の処理、watch 再接続、API error の処理が必要です。Pod が Ready でも作業完了とは限りません。Job の進捗を annotation に記録しても、Job の終了が ReplicaSet の deletion cost ルールに従うことにはなりません。
+実際に動的コントローラーを構築するには、バインド後の処理、コントローラーの所有者／UIDの正確な確認、範囲を限定したpatch権限、アノテーションがnilの場合の処理、watchの再接続、APIエラーの処理が必要です。Podの準備完了は作業の完了を意味しません。また、Jobの進捗をアノテーションに記録しても、Jobの終了がReplicaSetの削除コストのルールに従うようにはなりません。
 
-## 5. Spot の配置と終了処理
+## 5. Spotへの配置と終了処理
 
-以下は、既存の `default` NodeClass があるデモ用 Auto Mode クラスターを前提とします。どちらの pool も同じ workload label を提供するため、いずれの capacity type も配置対象になります。
+以下は、既存の`default` NodeClassがあるデモ用Auto Modeクラスターを前提としています。両方のプールが同じワークロードラベルを提供するため、どちらのキャパシティタイプも対象になり得ます。
 
 ```yaml
 # fixtures/nodepools.yaml
@@ -801,11 +803,11 @@ spec:
       - nodes: "10%"
 ```
 
-weight が高いほど、provisioning 時に優先されます。ただし、Spot 容量をすべて使い切るまで On-Demand が選ばれないこと、固定の Spot 比率、または予約済みの fallback 容量を保証するものではありません。既存ノード、スケジューリング条件、AZ／instance type の可用性、quota、capacity が結果に影響します。
+weightが大きいほど、プロビジョニング時に優先されます。ただし、Spotのキャパシティがすべて枯渇するまでOn-Demandが使用されないこと、Spotの使用割合が一定になること、フォールバック用のキャパシティが事前に予約されることを保証するものではありません。既存のノード、スケジューリング制約、AZ／インスタンスタイプの利用可能性、クォータ、キャパシティが結果に影響します。
 
-Auto Mode／Karpenter は `spot`／`on-demand` の値を持つ `karpenter.sh/capacity-type` を使います。Managed node group の `eks.amazonaws.com/capacityType` や独自 taint と混同しないでください。この例では `kubernetes.io/capacity-type` は使用しません。
+Auto Mode／Karpenterでは、Spot／On-Demandの指定に`karpenter.sh/capacity-type`を使用します。マネージドノードグループの`eks.amazonaws.com/capacityType`やカスタムtaintとは区別してください。この例では`kubernetes.io/capacity-type`は使用しません。
 
-### 配置 patch と PDB
+### 配置パッチとPDB
 
 ```yaml
 # fixtures/placement-patch.yaml
@@ -871,36 +873,36 @@ patches:
   - path: placement-patch.yaml
 ```
 
-ファイルを同じディレクトリに置き、`kustomize build .` で確認してください。この patch は単独で適用できる Deployment ではありません。`ScheduleAnyway` は soft な条件であり、`DoNotSchedule` の動作も対象となる topology domain の有無に依存します。topology spread constraint は任意の80／20比率や予備ノードを作成するものではありません。
+ファイルを同じディレクトリに置いて、`kustomize build .`の結果を確認してください。このパッチは単独で使えるDeploymentではありません。`ScheduleAnyway`はソフトな制約であり、`DoNotSchedule`の成否も、条件を満たすトポロジードメインの有無に左右されます。トポロジー分散制約は、任意の80/20の比率や余剰ノードを作り出すものではありません。
 
-PDB が制約するのは、対応する自発的な eviction です。HPA／ReplicaSet によるレプリカ数の削減や、実際の Spot ノード喪失は防止しません。`minAvailable: 2` は、常に2 Pod が稼働する保証ではありません。
+PDBが制約するのは、サポートされている自発的な退去です。HPA／ReplicaSetによるレプリカ数の削減や、実際のSpotノード喪失を防ぐことはできません。`minAvailable: 2`を指定しても、常に2つのPodが稼働すると保証されるわけではありません。
 
-### 中断と graceful shutdown
+### 中断とグレースフルシャットダウン
 
-Auto Mode が管理する中断処理に、別の drain controller を重ねて追加しないでください。自己管理の Karpenter では、中断キュー／EventBridge の設定と権限が必要です。Node Termination Handler を使う場合は、対象ノードの管理方式と必要な前提条件を明確にしてください。
+Auto Modeが管理する中断処理に、別のドレインコントローラーを重ねないでください。自己管理Karpenterでは、中断キュー／EventBridgeの設定と権限が必要です。Node Termination Handlerは、ノードの動作モードを明確に特定し、必要条件をすべて満たしている場合に限り使用してください。
 
-Spot の通知を受け取っても、アプリケーションに120秒残されている保証にはなりません。休止状態に関する例外、検知／drain／終了の遅延、実際の期限を考慮してください。
+Spotの通知を受けても、アプリケーションに120秒残されている保証があると解釈しないでください。休止の例外、検知／ドレイン／終了の遅延、実際の期限を考慮してください。
 
-`terminationGracePeriodSeconds` は**Pod spec**に設定し、preStop hook の実行もその時間枠に含めます。実際の SIGTERM／drain 処理を実装し、readiness を解除した後の接続、メッセージ、再試行を検証してください。`/tmp/unhealthy` に触れても HTTP probe が自動的に失敗するわけではありません。また、「接続を閉じる」と出力してもデータベースの connection pool は閉じません。
+`terminationGracePeriodSeconds`は**Pod spec**に属し、preStopはその時間を消費します。実際のSIGTERM／ドレイン動作を実装し、readinessが解除された後の接続、メッセージ、再試行の処理を検証してください。`/tmp/unhealthy`に触れてもHTTPプローブが自動的に失敗するわけではありません。「close connections」と出力してもデータベースプールは閉じられません。
 
-外部通知や Pushgateway への呼び出しが終了処理を無期限に妨げないようにしてください。PriorityClass と deletion cost は Spot による reclaim を防ぎません。
+外部通知／Pushgatewayへの呼び出しによって終了処理が無期限にブロックされないようにしてください。PriorityClassと削除コストでSpotによる回収を防ぐことはできません。
 
-### コストと容量
+### コストとキャパシティ
 
-CPU request の gauge に対する `increase()` は node-hour ではありません。実際の稼働時間と、それに対応する時刻、AZ、platform、購入タイプのコストデータを使用してください。価格データがない部分を無料として扱ってはいけません。
+CPU requestのゲージに対する`increase()`は、ノードの稼働時間ではありません。実際の稼働時間と、それに対応する時間／AZ／プラットフォーム／購入タイプ別のコストデータを使用してください。価格データが欠落している場合に、無料として扱ってはいけません。
 
-同等の使用量を前提にした On-Demand baseline を明確に定義し、実際の支出と比較してください。Savings Plans／RI、EKS／Auto Mode、ストレージ、ネットワーク、再試行、アイドル容量をどこまで含めたか明記します。「70%割引」や「80／20の構成で少なくとも50%削減」といった固定値は保証されません。
+実際の支出を、同等の使用量を前提として明確に定義したOn-Demandの基準と比較してください。Savings Plans／RI、EKS／Auto Mode、ストレージ、ネットワーク、再試行、アイドルキャパシティをどのように含めるかを明記してください。「70%割引」や「80/20の構成で少なくとも50%節約」といった固定値は保証されません。
 
-対象を指定した Capacity Reservation を作っても、NodePool が自動的にそれを使うようにはなりません。対応する NodeClass selector、AZ／instance type の一致、料金、未使用容量を確認してください。可用性要件に合った負荷・障害テストで fallback 設計を検証します。
+特定用途のCapacity Reservationを作成しても、NodePoolが自動的にそれを利用するわけではありません。サポート対象のNodeClassセレクター、AZ／インスタンスタイプの一致、料金、未使用キャパシティを確認してください。可用性要件に応じた負荷テストと障害テストを通じて、フォールバック設計を検証してください。
 
 ## 参考資料
 
-- [HPA の動作](https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/)
+- [HPAの動作](https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/)
 - [KEDA 2.21 ScaledObject](https://keda.sh/docs/2.21/reference/scaledobject-spec/)
 - [KEDA 2.21 ScaledJob](https://keda.sh/docs/2.21/reference/scaledjob-spec/)
-- [VPA 1.8.0 の機能](https://github.com/kubernetes/autoscaler/blob/vertical-pod-autoscaler-1.8.0/vertical-pod-autoscaler/docs/features.md)
-- [Pod resize](https://kubernetes.io/docs/tasks/configure-pod-container/resize-container-resources/)
-- [ReplicaSet の deletion cost](https://kubernetes.io/docs/concepts/workloads/controllers/replicaset/#pod-deletion-cost)
-- [章のクイズ](../quizzes/ops/06-scaling-strategies-quiz.md)
+- [VPA 1.8.0の機能](https://github.com/kubernetes/autoscaler/blob/vertical-pod-autoscaler-1.8.0/vertical-pod-autoscaler/docs/features.md)
+- [Podのリサイズ](https://kubernetes.io/docs/tasks/configure-pod-container/resize-container-resources/)
+- [ReplicaSetの削除コスト](https://kubernetes.io/docs/concepts/workloads/controllers/replicaset/#pod-deletion-cost)
+- [章末クイズ](../quizzes/ops/06-scaling-strategies-quiz.md)
 
-< [前へ: GitOps Automation](05-gitops-automation.md) | [目次](README.md) | [次へ: 運用アラート](07-observability-alerts.md) >
+< [前へ: GitOpsの自動化](05-gitops-automation.md) | [目次](README.md) | [次へ: 運用アラート](07-observability-alerts.md) >

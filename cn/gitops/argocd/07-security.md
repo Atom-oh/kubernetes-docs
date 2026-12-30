@@ -1,7 +1,7 @@
 # ArgoCD 安全
 
-> **审阅版本**：Argo CD 3.5.2、Sealed Secrets 0.40.0/chart 2.20.0、ESO 2.10.0（经发行说明审查后更新至 2.12.0；示例未重新运行）、AVP 1.18.1、KSOPS 4.5.1、SOPS 3.13.3
-> **最后更新**：2026年10月16日
+> **审阅依据**：Argo CD 3.5.2、Sealed Secrets 0.41.2/chart 2.22.0（命令于 2026-12-19 从 0.40.0/chart 2.20.0 更新，未重新运行）、ESO 2.10.0（使用 ESO 2.10.0 审阅；命令于 2026-12-19 更新至 chart 2.15.0，未重新运行）、AVP 1.18.1、KSOPS 4.5.1、SOPS 3.13.3
+> **最后更新**：2026年12月19日
 
 ## 目录
 - [SSO 集成](#sso-integration)
@@ -9,18 +9,18 @@
 - [TLS 配置](#tls-configuration)
 - [审计日志](#audit-logging)
 - [网络安全](#network-security)
-- [仓库凭证](#repository-credentials)
+- [仓库凭据](#repository-credentials)
 - [GPG 签名验证](#gpg-signature-verification)
 
-## SSO 集成 {#sso-integration}
+## SSO 集成
 
-以下 SSO 示例是互为替代的方案：请将必需字段合并到现有 ConfigMap/Secret 中，不要替换 argocd-secret 内的服务器签名密钥或其他凭证。请用实际 IdP 设置替换占位值，并通过外部 Secret 管理系统或受保护的文件提供 Secret。下方 Secret YAML 仅展示结构；不要提交其中的明文值。
+SSO 示例是可选方案：将所需字段合并到现有 ConfigMap/Secret 中，不要替换 argocd-secret 中的服务器签名密钥或其他凭据。将占位符替换为实际 IdP 设置，并通过外部 Secret 管理系统或受保护的文件提供 Secret。下面的 Secret YAML 仅展示结构；不要将其中的明文值提交到 Git。
 
-ArgoCD 支持多种 SSO 身份验证提供商。
+ArgoCD 支持多个用于身份验证的 SSO 提供商。
 
 ### OIDC 配置
 
-在 `argocd-cm` 中配置通用 OIDC：
+`argocd-cm` 中的通用 OIDC 配置：
 
 ```yaml
 apiVersion: v1
@@ -86,10 +86,10 @@ data:
 ```
 
 Okta 应用配置：
-1. 在 Okta 中创建新的 OIDC 应用。
-2. 将登录重定向 URI 设为 `https://argocd.example.com/auth/callback`。
-3. 启用 "groups" 范围。
-4. 将 groups 声明添加到 ID token。
+1. 在 Okta 中创建新的 OIDC 应用
+2. 设置登录重定向 URI：`https://argocd.example.com/auth/callback`
+3. 启用 "groups" 范围
+4. 将 groups 声明添加到 ID token
 
 ### Microsoft Entra ID 集成
 
@@ -116,14 +116,14 @@ data:
 ```
 
 Microsoft Entra ID 配置：
-1. 在 Azure AD 中注册新的应用。
-2. 将重定向 URI 设为 `https://argocd.example.com/auth/callback`。
-3. 添加 API 权限：`openid`、`profile`、`email`。
-4. 在 Token configuration 中配置 groups 声明。
+1. 在 Azure AD 中注册新应用
+2. 设置重定向 URI：`https://argocd.example.com/auth/callback`
+3. 添加 API 权限：`openid`、`profile`、`email`
+4. 在 Token 配置中配置 groups 声明
 
 ### AWS IAM Identity Center（AWS SSO）
 
-创建 IAM Identity Center 自定义 SAML 应用，分配访问权限，并为 /api/dex/callback 配置 ACS 和 audience。identitycenter.amazonaws.com 这个虚构的 issuer 不是通用 OIDC 集成。请映射 email 属性，并使用元数据中的 sign-on URL 和签名证书。不要假定官方支持动态 group 属性映射；应检查实际断言。此示例采用 email 声明路径。
+创建 IAM Identity Center 自定义 SAML 应用、分配访问权限，并为 /api/dex/callback 配置 ACS/受众。虚构的 identitycenter.amazonaws.com issuer 并不是通用 OIDC 集成。映射 email 属性，并使用元数据中的登录 URL/签名证书。不要假设存在官方的动态组属性映射；应检查实际断言。此示例使用 email 声明路径。
 
 ```yaml
 apiVersion: v1
@@ -147,7 +147,7 @@ data:
         emailAttr: email
 ```
 
-将此 RBAC 数据片段合并到配置中，为实际获批的 email 设置绑定，并使用 RBAC 章节定义的受限 viewer 角色。
+将此 RBAC 数据片段合并进去，使用真实且已批准的 email，以及 RBAC 章节中定义的受限 viewer 角色。
 
 ```yaml
 data:
@@ -158,7 +158,7 @@ data:
 
 ### Dex LDAP 集成
 
-对于 LDAP/Active Directory，请使用 Dex 作为身份代理：
+对于 LDAP/Active Directory，使用 Dex 作为身份代理：
 
 ```yaml
 apiVersion: v1
@@ -197,7 +197,7 @@ data:
         rootCA: /etc/dex/ldap-ca/ca.crt
 ```
 
-在 ldap-ca ConfigMap 中提供经过验证的 ca.crt，并合并这些 Helm values。通过 argocd-secret 中的 dex.ldap.bindPW 键提供 bindPW，使用的目录账户仅应具有所需的搜索权限。
+将经过验证的 ca.crt 放入 ldap-ca ConfigMap，并合并这些 Helm values。通过 argocd-secret 的 dex.ldap.bindPW 键提供 bindPW，并使用仅具有所需搜索权限的目录账户。
 
 ```yaml
 dex:
@@ -238,7 +238,7 @@ data:
 
 ### 将 SSO 组映射到 RBAC
 
-将这些绑定与 Projects/RBAC 章节的自定义角色定义合并；developer 和 viewer 不是内置角色。
+将这些绑定与 Projects/RBAC 章节中的自定义角色定义合并；developer 和 viewer 不是内置角色。
 
 ```yaml
 apiVersion: v1
@@ -261,24 +261,24 @@ data:
   scopes: '[groups]'
 ```
 
-## Secret 管理 {#secret-management}
+## Secret 管理
 
-Git Secret 清单中的 Base64 并不构成加密。新环境优先在目标端使用 ESO 或 Sealed Secrets 创建 Secret。AVP/KSOPS 在生成阶段注入内容，可能使明文暴露在 repo-server 和 Redis 的清单缓存中；这两种方式采用不同的信任模型。
+Git Secret 清单中的 Base64 编码并不等于加密。对于新部署，优先使用 ESO 或 Sealed Secrets 在目标端创建 Secret。AVP/KSOPS 在生成时注入内容，可能会使明文暴露在 repo-server 和 Redis 的清单缓存中；这种方式采用不同的信任模型。
 
 ### Sealed Secrets
 
-此示例使用 controller 0.40.0/chart 2.20.0。旧的 bitnami-labs Helm URL 目前会返回 404；请使用 bitnami 仓库。安装匹配的 kubeseal 二进制文件，并从[官方发行版本](https://github.com/bitnami/sealed-secrets/releases/tag/v0.40.0)验证校验和。平台管理员应预先创建目标 namespace。
+此示例使用 controller 0.41.2/chart 2.22.0。旧的 bitnami-labs Helm URL 现在会返回 404；请使用 bitnami 仓库。安装匹配版本的 kubeseal 二进制文件，并通过[官方版本发布页](https://github.com/bitnami/sealed-secrets/releases/tag/v0.41.2)验证校验和。平台管理员需预先创建目标命名空间。
 
 ```bash
 helm repo add sealed-secrets https://bitnami.github.io/sealed-secrets
 helm repo update sealed-secrets
 helm upgrade --install sealed-secrets sealed-secrets/sealed-secrets \
-  --version 2.20.0 --namespace kube-system \
+  --version 2.22.0 --namespace kube-system \
   --set fullnameOverride=sealed-secrets-controller --wait --timeout 5m
-kubeseal --version  # use 0.40.0 for this example
+kubeseal --version  # use 0.41.2 for this example
 ```
 
-确认当前 kubeconfig 指向预期集群，并获取该 controller 的公钥证书。默认 strict 范围会将密文绑定到 Secret 名称和 namespace；密封后不要重命名或移动 Secret。本流程从受保护的文件读取密码，而不是将密码放进 Git 或命令行参数。
+确认当前 kubeconfig 指向预期集群，并获取该 controller 的公钥证书。默认的 strict scope 会将密文绑定到 Secret 名称和命名空间；封装后不要重命名或移动它。此流程从受保护的文件读取密码，而不是将密码放入 Git 或命令参数中。
 
 ```bash
 set -euo pipefail
@@ -294,11 +294,11 @@ kubectl create secret generic my-secret --namespace my-app \
 test -s sealed-secret.yaml
 ```
 
-检查并仅提交生成的 SealedSecret。被截断的 Ag... 示例不是可用密文。应将 controller 密钥的备份与恢复作为管理员操作加以保护；密封密钥续期本身不会轮换应用 Secret。
+检查并仅提交生成的 SealedSecret。截断的 Ag... 示例不是可用的密文。保护 controller 密钥的备份/恢复应作为管理员操作；封装密钥续期本身不会轮换应用的 Secret。
 
 ### External Secrets Operator
 
-ESO 会将外部 Secret 值同步到目标集群的 Secret 中；它不会加密 Git 中的明文。以下示例使用 external-secrets.io/v1，并基于 2.12.0。AWS 配置中的 jwt.serviceAccountRef 使用 IRSA：请为该 namespace 预先配置 ServiceAccount、IAM 角色注解和 OIDC 信任。Pod Identity 使用 controller ServiceAccount 关联及 SDK 凭证链，而不是此处的 jwt 配置。
+ESO 会将外部 Secret 值同步到目标集群中的 Secret；它不会加密 Git 中的明文。2.15.0 示例使用 external-secrets.io/v1。下面 AWS 配置中的 jwt.serviceAccountRef 使用 IRSA：需为该命名空间配置 ServiceAccount、IAM 角色注解和 OIDC 信任。Pod Identity 使用 controller ServiceAccount 关联/SDK 凭据链，而不是此处的 jwt 配置。
 
 从外部提供商同步 Secret：
 
@@ -306,10 +306,10 @@ ESO 会将外部 Secret 值同步到目标集群的 Secret 中；它不会加密
 # Install External Secrets Operator
 helm repo add external-secrets https://charts.external-secrets.io
 helm upgrade --install external-secrets external-secrets/external-secrets \
-  --version 2.12.0 --namespace external-secrets --create-namespace --wait --timeout 5m
+  --version 2.15.0 --namespace external-secrets --create-namespace --wait --timeout 5m
 ```
 
-IRSA ServiceAccount 示例：配置真实角色 ARN 和 OIDC 信任，并仅允许所需 Secret ARN 执行 GetSecretValue/DescribeSecret；适用时还需授予 KMS Decrypt。使用 Vault 时，将 Vault 角色绑定到此 SA/namespace 和 audience=vault，配置受限的 KV 策略及适当的 reviewer。Vault 1.21 及更高版本要求 role audience。
+IRSA ServiceAccount 示例：配置实际的角色 ARN/OIDC 信任，并仅允许所需 Secret ARN 执行 GetSecretValue/DescribeSecret，以及在适用时执行 KMS Decrypt。对于 Vault，将其角色绑定到此 SA/命名空间和 audience=vault，并配置受限的 KV 策略及适当的 reviewer。Vault 1.21+ 要求设置角色受众。
 
 ```yaml
 apiVersion: v1
@@ -408,9 +408,9 @@ spec:
 
 ### ArgoCD Vault Plugin（AVP）
 
-对于现有 AVP 集成，请使用与 3.5.2 配合的 CMP sidecar。将二进制文件复制到主 repo-server，或只创建 ConfigMap，都不会注册插件。ConfigManagementPlugin 是 sidecar 配置文件，不是 Kubernetes CRD。生成的 Secret 值可能以明文形式存在于 Redis/repo-server 缓存中；因此应仅用于受信任的仓库，并设置适当的隔离边界。
+对于现有的 AVP 集成，请使用搭配 3.5.2 的 CMP sidecar。将二进制文件复制到主 repo-server 中，或仅创建 ConfigMap，都不会注册插件。ConfigManagementPlugin 是 sidecar 配置文件，不是 Kubernetes CRD。生成的 Secret 值可能会以明文形式出现在 Redis/repo-server 缓存中；请仅对可信仓库使用此方式，并设置适当的隔离边界。
 
-验证与处理器架构匹配的 AVP 1.18.1 二进制文件，并对照官方校验和文件进行核验，然后将其放入构建上下文并命名为 argocd-vault-plugin。构建并验证该镜像，再将下方示例中的 registry 镜像替换为你发布的镜像。
+验证架构对应的 AVP 1.18.1 二进制文件是否与官方校验和文件一致，并将其放入构建上下文，命名为 argocd-vault-plugin。构建/验证此镜像，并将下方示例中的容器镜像仓库镜像替换为你发布的镜像。
 
 ```dockerfile
 FROM quay.io/argoproj/argocd:v3.5.2
@@ -438,7 +438,7 @@ data:
         - .
 ```
 
-将这些 values 合并到 argo-cd chart 10.8.4 配置中，并保留现有 sidecar/volume 条目。chart 提供 var-files/plugins；sidecar 使用独立的 tmp volume。
+将这些 values 合并到 argo-cd chart 10.8.4 配置中，并保留其他 sidecar/volume 条目。该 chart 会提供 var-files/plugins；sidecar 有自己的 tmp 卷。
 
 ```yaml
 repoServer:
@@ -516,7 +516,7 @@ repoServer:
       name: vault-ca
 ```
 
-为 ServiceAccount argocd/argocd-repo-server 配置 Vault argocd-readonly 角色、audience=vault、范围严格受限的只读策略以及合适的 token reviewer。提供包含 ca.crt 键的 vault-ca ConfigMap 和有效的 Vault TLS 证书。不要用 repo-server 的宽泛 Kubernetes 权限代替这些要求。
+为 ServiceAccount argocd/argocd-repo-server 配置 Vault argocd-readonly 角色，设置 audience=vault、范围严格受限的读取策略以及合适的 token reviewer。创建包含 ca.crt 键的 vault-ca ConfigMap，并提供有效的 Vault TLS 证书。不要用 repo-server 上宽泛的 Kubernetes 权限来替代这些要求。
 
 ```yaml
 apiVersion: argoproj.io/v1alpha1
@@ -551,11 +551,11 @@ stringData:
   password: <password>
 ```
 
-将 Application/project/repository 和 Vault KV 路径限定到预期环境。共享的 sidecar 凭证无法在彼此不信任的项目之间形成隔离边界。
+将 Application/project/repository 和 Vault KV 路径限制在预期环境内。共享的 sidecar 凭据不能作为相互不信任项目之间的隔离边界。
 
 ### SOPS（Secrets OPerationS）
 
-此示例使用 SOPS 3.13.3 和 KSOPS 4.5.1。将公开的 age recipient 与私有 identity 分开。请替换示例 recipient，并确保私钥不进入 Git。
+此示例使用 SOPS 3.13.3 和 KSOPS 4.5.1。将公开的 age recipient 与其私有 identity 分开保存。替换示例 recipient，并确保私钥不进入 Git。
 
 ```yaml
 creation_rules:
@@ -574,7 +574,7 @@ sops --encrypt --filename-override secrets/db-secret.enc.yaml \
 test -s secrets/db-secret.enc.yaml
 ```
 
-creation_rules 匹配输入路径或 filename-override 路径，而不是 shell 重定向的目标路径。Argo CD 默认不会自动解密 SOPS；解密需要 KSOPS 可执行文件、Kustomize alpha/exec 支持和相应凭证。
+creation_rules 匹配的是输入/filename-override 路径，而不是 shell 重定向目标。默认情况下，Argo CD 不会自动解密 SOPS；它需要 KSOPS 可执行文件、Kustomize alpha/exec 支持以及解密凭据。
 
 ```yaml
 apiVersion: kustomize.config.k8s.io/v1beta1
@@ -597,7 +597,7 @@ files:
 - secrets/db-secret.enc.yaml
 ```
 
-以下 Helm values 适用于已存在且仅信任受信仓库的 Argo CD 实例。全局 exec 支持会信任仓库提供的执行内容；不要将它视为不可信项目之间的隔离机制。新环境优先使用目标端 Secret 管理。
+以下 Helm values 适用于现有的 Argo CD 实例，且该实例仅允许使用可信仓库。全局 exec 支持会信任仓库提供的执行内容；不要将其视为不可信项目之间的隔离措施。对于新环境，优先使用目标端 Secret 管理。
 
 ```yaml
 configs:
@@ -647,13 +647,13 @@ trap 'rm -rf "$render_dir"' EXIT
 kustomize build --enable-alpha-plugins --enable-exec . > "$render_dir/rendered.yaml"
 ```
 
-不要提交解密后的输出或私有 identity。这些插件安装方式互为替代；若要组合使用，必须明确合并 values 数组、权限和密钥范围。
+不要提交解密后的输出或私有 identity。这些插件安装方式彼此独立；若要组合使用，必须明确合并 values 数组、权限和密钥范围。
 
-## TLS 配置 {#tls-configuration}
+## TLS 配置
 
 ### 服务器证书
 
-生产环境应使用受信任的 CA 和正确的 SAN。通过受保护的文件导入外部证书，并确保私钥不进入 Git。
+生产环境应使用受信任的 CA 和正确的 SAN。通过受保护的文件导入外部提供的证书；私钥不要放入 Git。
 
 ```bash
 : "${TLS_CERT_FILE:?Provide the certificate chain file}"
@@ -663,11 +663,11 @@ kubectl create secret tls argocd-server-tls -n argocd \
   | kubectl apply --server-side -f -
 ```
 
-开发环境使用的自签名证书也必须带有 SAN，例如 OpenSSL `-addext "subjectAltName=DNS:argocd.example.com"`。应配置客户端信任，而不是把 --insecure 当作生产默认值。
+即使是开发环境中的自签名证书也需要 SAN，例如 OpenSSL `-addext "subjectAltName=DNS:argocd.example.com"`；应配置客户端信任，而不是将 --insecure 设为生产环境的默认值。
 
 ### cert-manager 示例
 
-此示例假设 cert-manager 和受信任的 letsencrypt-prod ClusterIssuer 已经配置。对于私有服务，应准备合适的 solver，例如 DNS01。新安装不要依赖已经退役的 ingress-nginx HTTP01 集成。
+此示例假定已配置 cert-manager 和受信任的 letsencrypt-prod ClusterIssuer。请准备适当的 solver，例如用于私有服务的 DNS01。不要基于已弃用的 ingress-nginx HTTP01 集成部署新环境。
 
 ```yaml
 apiVersion: cert-manager.io/v1
@@ -687,9 +687,9 @@ spec:
     size: 4096
 ```
 
-### 使用 Gateway API 配置 TLS
+### 使用 Gateway API 的 TLS
 
-此示例假设已安装 Envoy Gateway 1.9.1、GatewayClass eg、包含 v1 BackendTLSPolicy 的 Gateway API CRD，并且上文的 Certificate 已处于 Ready 状态。Gateway 和 argocd-server 使用同一张受公共 CA 信任的证书；保持 server.insecure 为 false。配置 DNS 和预期的访问边界，并在 CLI 中使用 --grpc-web。
+此示例假定使用 Envoy Gateway 1.9.1、GatewayClass eg、包含 v1 BackendTLSPolicy 的 Gateway API CRD，并且上面的 Certificate 已处于 Ready 状态。Gateway 和 argocd-server 使用同一张受公共信任的证书；保持 server.insecure 为 false。配置 DNS 和预期的访问边界，并在 CLI 中使用 --grpc-web。
 
 ```yaml
 apiVersion: gateway.networking.k8s.io/v1
@@ -745,11 +745,11 @@ spec:
     wellKnownCACertificates: System
 ```
 
-wellKnownCACertificates:System 假设信任公共 CA。对于内部或自签名证书，应为实际信任 CA 配置 caCertificateRefs。请检查 Gateway listener、Route 的 Accepted/ResolvedRefs 状态和后端证书验证。
+wellKnownCACertificates:System 假定使用公共 CA 信任。对于内部/自签名证书，请为实际的信任 CA 配置 caCertificateRefs。检查 Gateway listener、Route 的 Accepted/ResolvedRefs 状态以及后端证书验证情况。
 
 ### Git CA 信任与内部 RPC TLS
 
-argocd-tls-certs-cm 用于信任私有 Git/Helm HTTPS 端点；它不是 repo-server 自己的服务证书。
+argocd-tls-certs-cm 用于信任私有 Git/Helm HTTPS 端点；它不是 repo-server 自身提供服务时使用的证书。
 
 ```yaml
 apiVersion: v1
@@ -761,11 +761,11 @@ data:
   git.example.com: REPLACE_WITH_VERIFIED_PUBLIC_CA_PEM
 ```
 
-默认情况下，内部 repo-server RPC 可以加密传输，但不验证服务器证书。配置持久化的 argocd-repo-server-tls，设置服务 DNS SAN，然后重启 repo-server。挂载信任 CA，并在 server/application-controller/applicationset-controller 上配置 --repo-server-ca-cert-path，在 notifications-controller 上配置 --argocd-repo-server-ca-cert-path。优先使用 CA 路径方式，而不是已弃用的 strict-tls 标志。这些设置本身不构成双向 TLS；客户端证书配置请参阅 [mTLS 指南](https://github.com/argoproj/argo-cd/blob/v3.5.2/docs/operator-manual/mtls.md)。
+默认情况下，内部 repo-server RPC 可以加密，但不验证服务器证书。配置持久化的 argocd-repo-server-tls，并为其设置服务 DNS SAN，然后重启 repo-server。挂载信任 CA，并在 server/application-controller/applicationset-controller 上使用 --repo-server-ca-cert-path，在 notifications-controller 上使用 --argocd-repo-server-ca-cert-path。优先使用 CA 路径方式，而不是已弃用的 strict-tls 标志。仅此设置并不构成双向 TLS；客户端证书配置请参阅 [mTLS 指南](https://github.com/argoproj/argo-cd/blob/v3.5.2/docs/operator-manual/mtls.md)。
 
-## 审计日志 {#audit-logging}
+## 审计日志
 
-server.audit.enabled/path 不是 3.5.2 支持的设置。应配置各组件的 stdout 日志，将所需字段合并到现有 argocd-cmd-params-cm，然后重启相应工作负载。
+server.audit.enabled/path 不是 3.5.2 支持的设置。配置各组件的 stdout 日志，将其合并到现有的 argocd-cmd-params-cm 中，然后重启相关工作负载。
 
 ```yaml
 apiVersion: v1
@@ -786,11 +786,11 @@ data:
 kubectl logs -n argocd deployment/argocd-server --tail=100
 ```
 
-实际字段和事件会因组件及版本而异。不要将单一运维日志流视为完整审计记录；应按保留策略关联 Argo CD/Kubernetes 事件、Kubernetes 或 EKS API 审计日志，以及 Git 历史。不要在 debug 日志或渲染后的清单输出中暴露 Secret。
+实际字段/事件会因组件和版本而异。不要将单一运行日志流视为完整的审计记录；应在保留策略下关联 Argo CD/Kubernetes 事件、Kubernetes 或 EKS API 审计日志以及 Git 历史。不要让 Secret 出现在调试日志或渲染后的清单输出中。
 
 ### CloudWatch 收集示例
 
-将此配置合并到现有节点级 Fluent Bit/可观测性部署中。容器日志/DB 挂载、parsers.conf、IAM 权限和网络访问都需另行配置。附加一个空的共享 audit.log volume 并不会收集 stdout。
+将此配置合并到现有的节点级 Fluent Bit/可观测性部署中。容器日志/DB 挂载、parsers.conf、IAM 权限和网络访问需要单独配置。挂载一个空的共享 audit.log 卷并不能收集 stdout。
 
 ```ini
 [SERVICE]
@@ -813,13 +813,13 @@ kubectl logs -n argocd deployment/argocd-server --tail=100
     log_key           log
 ```
 
-请预先创建日志组并设置保留和加密，然后替换示例日志组与区域。将收集器的 stream/event 权限限制在该日志组范围内。Containerd CRI 分帧和应用 JSON 属于不同层。
+预先创建日志组并设置保留/加密选项，然后替换日志组和区域。将采集器的流/事件权限限制在该日志组范围内。containerd CRI 分帧和应用 JSON 属于不同层。
 
-## 网络安全 {#network-security}
+## 网络安全
 
-以下是非 HA 环境的基线策略模板。CNI 必须支持并实际执行 NetworkPolicy。选择同一 Pod 的策略允许规则会累加，因此也要检查已有的宽泛策略。请将 Gateway 数据平面 namespace/labels、DNS、API/Git/IdP 地址替换为实际部署值。
+以下是非 HA 环境的基线策略模板。CNI 必须支持并强制执行 NetworkPolicy。选择同一个 Pod 的策略，其允许规则会累加，因此也要检查现有的宽泛策略。将 Gateway 数据平面命名空间/标签、DNS、API/Git/IdP 地址替换为实际部署中的对应值。
 
-192.0.2.10（API）、198.51.100.10（Git）和 198.51.100.20（IdP）是仅供文档使用的地址。标准 NetworkPolicy 无法选择 FQDN；应通过支持 FQDN 策略的 CNI 或托管出站代理来处理动态目的地，并考虑 NAT 前后的行为。
+192.0.2.10（API）、198.51.100.10（Git）和 198.51.100.20（IdP）是仅供文档使用的地址。标准 NetworkPolicy 无法选择 FQDN；对于动态目的地，应使用受支持的 CNI FQDN 策略或托管出口代理进行设计，并考虑 NAT 前后行为。
 
 ```yaml
 apiVersion: networking.k8s.io/v1
@@ -948,13 +948,13 @@ spec:
       port: 22
 ```
 
-Redis HA/代理、NodeLocal DNS、metrics collector、Dex LDAP/SAML/OIDC、AVP Vault/KMS 和其他组件都需要相应的流量规则。这两项策略并未涵盖完整的部署清单。在现有工作负载上启用 Pod Security 强制模式前，应先通过 audit/warn 模式进行评估。
+Redis HA/代理、NodeLocal DNS、指标采集器、Dex LDAP/SAML/OIDC、AVP Vault/KMS 以及其他组件都需要配置相应流量规则。这两项策略并未涵盖部署中的所有组件。在现有工作负载上强制执行 Pod Security 之前，应先以 audit/warn 模式评估。
 
-## 仓库凭证 {#repository-credentials}
+## 仓库凭据
 
-下方的 Secret 清单仅展示结构。PAT 应限制为所需仓库和读取权限；GitHub App 应限制为适当的安装范围和 Contents-read 权限。通过外部 Secret 管理系统或受保护文件提供凭证。在 argocd-ssh-known-hosts-cm 中配置经过核验的 SSH 主机密钥。repo-creds.url 是 URL 前缀而不是 glob；最长匹配项优先，模板不会覆盖 repository Secret 自身的凭证。
+以下 Secret 清单仅展示结构。将 PAT 限制为所需仓库和只读权限，并将 GitHub Apps 限制为适当的安装范围/Contents 读取范围。通过外部 Secret 管理系统或受保护的文件提供凭据。在 argocd-ssh-known-hosts-cm 中配置经过验证的 SSH 主机密钥。repo-creds.url 是 URL 前缀，不是 glob；最长匹配项优先，并且模板不会覆盖 repository Secret 自身的凭据。
 
-### 使用 HTTPS 和 Personal Access Token
+### 使用个人访问令牌的 HTTPS
 
 ```yaml
 apiVersion: v1
@@ -1015,7 +1015,7 @@ stringData:
     -----END RSA PRIVATE KEY-----
 ```
 
-### Helm 仓库凭证
+### Helm 仓库凭据
 
 ```yaml
 apiVersion: v1
@@ -1034,9 +1034,9 @@ stringData:
   password: REPLACE_FROM_SECRET_MANAGER
 ```
 
-## GPG 签名验证 {#gpg-signature-verification}
+## GPG 签名验证
 
-使用 Argo CD 3.5 引入的 sourceIntegrity 格式。它用于验证 Git commit 和 annotated tag，不验证 Helm/OCI/image 签名。任意 Secret 或名为 developer1.asc 的 ConfigMap 键都不会自动注册为受信任密钥。
+使用 Argo CD 3.5 引入的 sourceIntegrity 格式。它会验证 Git 提交/带注释的标签，不会验证 Helm/OCI/镜像签名。任意 Secret 或名为 developer1.asc 的 ConfigMap 键都不会注册为受信任密钥。
 
 ```bash
 gpg --armor --export YOUR_VERIFIED_KEY_ID > public-key.asc
@@ -1044,7 +1044,7 @@ argocd gpg add --from public-key.asc
 argocd gpg list
 ```
 
-导入前应通过带外方式核验公钥指纹。声明式 keyring 条目应放在 argocd-gpg-keys-cm 中，并以实际 GPG key ID 为键。请将示例中的 0123456789ABCDEF 替换为已导入的组织密钥。从 sourceIntegrity 迁移时，应删除旧的 signatureKeys。
+导入前应通过带外方式验证公钥指纹。声明式 keyring 条目应放在 argocd-gpg-keys-cm 中，并以实际 GPG 密钥 ID 为键。将示例中的 0123456789ABCDEF 替换为已导入的组织密钥。迁移到 sourceIntegrity 时，移除旧的 signatureKeys。
 
 ```yaml
 apiVersion: argoproj.io/v1alpha1
@@ -1070,7 +1070,7 @@ spec:
           - 0123456789ABCDEF
 ```
 
-head 会验证目标 commit 或 annotated tag；严格的历史验证是另一项独立策略。未匹配的源不会经过验证。sourceNamespaces 控制允许使用的 Application CR namespace，而不是签名密钥。
+head 会验证目标提交或带注释的标签；严格历史验证是另一项独立策略。未匹配的来源不会经过验证。sourceNamespaces 控制允许的 Application CR 命名空间，而不是签名密钥。
 
 ```bash
 # Repository-local configuration; replace the key ID first.
@@ -1079,6 +1079,8 @@ git config commit.gpgsign true
 git commit -S -m "Signed change"
 git log --show-signature -1
 ```
+
+
 
 ## 参考资料
 
@@ -1090,4 +1092,4 @@ git log --show-signature -1
 
 ## 测验
 
-要检验所学内容，请尝试 [ArgoCD 安全测验](../../quizzes/gitops/argocd/07-security-quiz.md)。
+想检验所学内容，请尝试 [ArgoCD 安全测验](../../quizzes/gitops/argocd/07-security-quiz.md)。

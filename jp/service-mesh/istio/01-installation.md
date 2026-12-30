@@ -1,37 +1,37 @@
-# Istio のインストールと初期設定
+# Istioのインストールと初期設定
 
-> **最終更新**: 2026年10月16日 · インストール固定バージョン: Istio 1.31.2
+> **最終更新日**: 2026年12月19日 · インストール固定バージョン: Istio 1.32.2
 
-2026年10月16日時点で、Istio 1.31.2 は 1.31 系の最新パッチです。[ISTIO-SECURITY-2026-007](https://istio.io/latest/news/security/istio-security-2026-007/) のセキュリティ修正に加え、1.31.1 で修正された `BackendTLSPolicy` の平文フォールバックも含みます。以下のコマンド例は 1.31.1 から 1.31.2 に更新されています。以前の chart render は 1.31.2 のすべての値を検証したものではないため、適用前に選択した chart をレンダリングして内容を確認してください。
+2026年12月19日現在、Istio 1.32.2が最新の安定版です。2026年12月17日にISTIO-SECURITY-2026-011の修正を含めて公開され、Istio 1.32.0は2026年11月9日にGAとなりました。以下のコマンド例の固定バージョンは1.31.2から1.32.2に変更されています。1.32.2のチャートアーカイブはダウンロードして内容を確認しましたが、このレビューではレンダリングしていないため、適用する前に選択したチャートをレンダリングして確認してください。
 
-このドキュメントでは、Amazon EKS クラスターに Istio をインストールし、初期設定する方法を説明します。
+このドキュメントでは、Amazon EKSクラスターにIstioをインストールし、初期設定を行う方法を説明します。
 
 ## 目次
 
 1. [前提条件](#prerequisites)
 2. [インストール方法の選択](#choosing-an-installation-method)
-3. [istioctl を使用したインストール](#installation-using-istioctl)
-4. [Helm を使用したインストール](#installation-using-helm)
-5. [istioctl を使用した宣言的インストール](#declarative-installation-with-istioctl)
+3. [istioctlを使用したインストール](#installation-using-istioctl)
+4. [Helmを使用したインストール](#installation-using-helm)
+5. [istioctlを使用した宣言的なインストール](#declarative-installation-with-istioctl)
 6. [インストールプロファイル](#installation-profiles)
-7. [インストールの検証](#installation-verification)
+7. [インストールの確認](#installation-verification)
 8. [サンプルアプリケーションのデプロイ](#sample-application-deployment)
-9. [Istio の削除](#istio-removal)
+9. [Istioの削除](#istio-removal)
 10. [トラブルシューティング](#troubleshooting)
 
-## 前提条件 {#prerequisites}
+## 前提条件
 
-Istio をインストールする前に、以下の要件を満たす必要があります。
+Istioをインストールする前に、次の要件を満たしている必要があります。
 
-### 1. Amazon EKS クラスター
+### 1. Amazon EKSクラスター
 
-- **Kubernetes バージョン**: この Istio 1.31.2 の例では EKS 1.34～1.37（2026年10月16日レビュー）。Istio 1.31 は 1.32～1.37 をサポートします。EKS 1.31～1.33 は延長サポート、1.34～1.37 は標準サポートです。[Istio マトリックス](https://istio.io/latest/docs/releases/supported-releases/)と [EKS ライフサイクル](https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions.html)の両方を確認してください。
-- **Node タイプ**: 最低 2 台の worker node（推奨: 3 台以上）
-- **Node サイズ**: 最低 2 vCPU、4GB RAM（推奨: t3.medium 以上）
+- **Kubernetesのバージョン**: Istio 1.32のサポート範囲（Istio 1.32.0のリリース告知によると1.33～1.37）とAmazon EKSのサポート範囲の両方に含まれるクラスターのバージョンを選択してください。2026年12月19日現在、EKSの標準サポート対象は1.35～1.37、延長サポート対象は1.32～1.34です。[Istioの対応表](https://istio.io/latest/docs/releases/supported-releases/)と[EKSのライフサイクル](https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions.html)の両方を確認してください。
+- **ノードの種類**: ワーカーノードは最低2台（推奨: 3台以上）
+- **ノードのサイズ**: 最低2 vCPU、4GB RAM（推奨: t3.medium以上）
 
-これらの例は Linux EC2 worker node を対象としています。Fargate では、これらの Istio インストールパスで必要な DaemonSet/特権ネットワークを実行できません。EKS Auto Mode は異なるマネージドネットワーキング/ロードバランシングモデルを使用するため、前提条件を個別に検証してください。
+以下の例は、Linux EC2ワーカーノードを対象としています。これらのIstioインストール方法で必要となるDaemonSetや特権付きネットワーキングは、Fargateでは実行できません。EKS Auto Modeではネットワーキングとロードバランシングの管理モデルが異なるため、前提条件を別途確認してください。
 
-### 2. kubectl のインストールと設定
+### 2. kubectlのインストールと設定
 
 ```bash
 # Verify kubectl installation
@@ -43,37 +43,37 @@ kubectl get nodes
 
 ### 3. 必要なツール
 
-- **AWS CLI**: 2.x 以上
+- **AWS CLI**: 2.x以降
 - **eksctl**: （任意）クラスター管理用
-- **Helm**: 現在サポートされている Helm 3 または Helm 4 リリース（最低 3.6。公式インストールガイドを参照）
+- **Helm**: 現在サポートされているHelm 3またはHelm 4のリリース（最低3.6。公式のインストールガイドを参照）
 
-### 4. クラスターリソース
+### 4. クラスターのリソース
 
-以下は普遍的な最小値ではなく、計画例です。測定した負荷に基づいてサイズを決めてください。
-- **Control Plane**: 1 vCPU、1.5GB RAM
-- **Sidecar（Pod ごと）**: 0.1 vCPU、128MB RAM
+以下は計画用の参考リクエストであり、すべての環境に共通する最低要件ではありません。実測した負荷に基づいてサイズを決めてください。
+- **コントロールプレーン**: 1 vCPU、1.5GB RAM
+- **Sidecar（Podあたり）**: 0.1 vCPU、128MB RAM
 
-## インストール方法の選択 {#choosing-an-installation-method}
+## インストール方法の選択
 
-サポート対象のインストールパスを 1 つ選択してください。同じ Control Plane で istioctl と Helm のインストールを併用しないでください。
+サポートされているインストール方法を1つ選択してください。同じコントロールプレーンにistioctlによるインストールとHelmによるインストールを両方実行しないでください。
 
-| 方法 | 利点 | 欠点 | 推奨ユースケース |
+| 方法 | メリット | デメリット | 推奨される用途 |
 |------|------|------|---------------|
-| **istioctl** | シンプルで高速、検証機能を提供 | 自動化では明示的なリコンシリエーションが必要 | 開発および本番環境 |
-| **Helm** | GitOps に適しており、バージョン管理が容易 | 設定が複雑になる場合がある | 本番環境、CI/CD パイプライン |
+| **istioctl** | シンプルで高速、検証機能を提供 | 自動化では明示的な調整が必要 | 開発環境と本番環境 |
+| **Helm** | GitOpsと親和性が高く、バージョン管理が容易 | 設定が複雑になる場合がある | 本番環境、CI/CDパイプライン |
 
-## istioctl を使用したインストール {#installation-using-istioctl}
+## istioctlを使用したインストール
 
-istioctl は Istio の公式 CLI ツールであり、最も簡単なインストール方法です。
+istioctlはIstioの公式CLIツールで、最も簡単なインストール方法です。
 
-### 1. istioctl をインストールする
+### 1. istioctlをインストールする
 
 ```bash
-# Download the current 1.31 patch
-curl -fsSL https://istio.io/downloadIstio | ISTIO_VERSION=1.31.2 sh -
+# Download the latest stable release (1.32.2)
+curl -fsSL https://istio.io/downloadIstio | ISTIO_VERSION=1.32.2 sh -
 
 # Add istioctl to PATH
-cd istio-1.31.2
+cd istio-1.32.2
 export PATH=$PWD/bin:$PATH
 
 # Verify installation
@@ -87,7 +87,7 @@ istioctl version
 istioctl x precheck
 ```
 
-### 3. Istio をインストールする
+### 3. Istioをインストールする
 
 ```bash
 # Install with default profile
@@ -97,7 +97,7 @@ istioctl install --set profile=default -y
 kubectl get pods -n istio-system
 ```
 
-### 4. インストールを検証する
+### 4. インストールを確認する
 
 ```bash
 # Check Istio components
@@ -107,13 +107,13 @@ kubectl get all -n istio-system
 kubectl logs -n istio-system -l app=istiod
 ```
 
-## Helm を使用したインストール {#installation-using-helm}
+## Helmを使用したインストール
 
-Istiod 1.31.0 と 1.31.2 の chart archive には `eks` プラットフォームプロファイル（`files/profile-platform-eks.yaml`）が含まれていません（2026年10月16日確認）。以下の chart 例は 1.31.2 に固定されていますが、このレビューではその chart をレンダリングしていません。インストール前に選択した chart を確認してください。これらの例では profile があると仮定せず `global.platform=eks` を省略し、明示的な EKS 前提条件とロードバランサー設定を使用します。
+istiod 1.32.2のチャートアーカイブには`eks`プラットフォームプロファイル（`files/profile-platform-eks.yaml`）が含まれていません（2026年12月19日に確認）。以下のチャート例ではバージョンを1.32.2に固定していますが、このレビューではチャートをレンダリングしていません。インストール前に選択したチャートを確認してください。プロファイルが存在すると仮定せず、これらの例では`global.platform=eks`を省略し、明示的なEKSの前提条件とロードバランサーの設定を使用しています。
 
-Helm は GitOps ワークフローに適した Kubernetes パッケージマネージャーです。
+Helmは、GitOpsのワークフローに適したKubernetesのパッケージマネージャーです。
 
-### 1. Helm リポジトリを追加する
+### 1. Helmリポジトリを追加する
 
 ```bash
 # Add Istio Helm repository
@@ -121,9 +121,9 @@ helm repo add istio https://blob.istio.io/istio-release/charts
 helm repo update
 ```
 
-### 2. istio-base をインストールする
+### 2. istio-baseをインストールする
 
-istio-base は Istio の CRD（Custom Resource Definition）をインストールします。
+istio-baseはIstioのCRD（カスタムリソース定義）をインストールします。
 
 ```bash
 # Create istio-system namespace
@@ -133,22 +133,22 @@ kubectl create namespace istio-system
 helm install istio-base istio/base \
   -n istio-system \
   --set defaultRevision=default \
-  --version 1.31.2
+  --version 1.32.2
 ```
 
-### 3. istiod をインストールする
+### 3. istiodをインストールする
 
-istiod は Istio Control Plane です。
+istiodはIstioのコントロールプレーンです。
 
 ```bash
 # Install istiod chart
 helm install istiod istio/istiod \
   -n istio-system \
-  --version 1.31.2 \
+  --version 1.32.2 \
   --wait
 ```
 
-### 4. Istio Ingress Gateway をインストールする（任意）
+### 4. Istio Ingress Gatewayをインストールする（任意）
 
 ```bash
 # Verify the gateway namespace
@@ -159,17 +159,17 @@ helm install istio-ingressgateway istio/gateway \
   -n istio-system \
   --set labels.istio=ingressgateway \
   --set labels.app=istio-ingressgateway \
-  --version 1.31.2 \
+  --version 1.32.2 \
   --wait
 ```
 
-### 5. values.yaml を使用したカスタムインストール
+### 5. values.yamlを使用したカスタムインストール
 
 ```yaml
 # values.yaml
 global:
   hub: docker.io/istio
-  tag: 1.31.2
+  tag: 1.32.2
 
 autoscaleEnabled: true
 autoscaleMin: 2
@@ -187,14 +187,14 @@ meshConfig:
 # Install using values.yaml file
 helm upgrade --install istiod istio/istiod \
   -n istio-system \
-  --version 1.31.2 \
+  --version 1.32.2 \
   -f values.yaml \
   --wait
 ```
 
-## istioctl を使用した宣言的インストール {#declarative-installation-with-istioctl}
+## istioctlを使用した宣言的なインストール
 
-アップストリームのクラスター内 operator は 1.23 で非推奨となり、1.24 で削除されました。`istioctl operator init/remove` および IstioOperator オブジェクトをクラスターに適用する方法は、現在のインストール方法ではありません。[IstioOperator ファイル形式は、istioctl への入力として引き続きサポートされています](https://istio.io/latest/blog/2024/in-cluster-operator-deprecation-announcement/)。
+アップストリームのクラスター内Operatorは1.23で非推奨となり、1.24で削除されました。`istioctl operator init/remove`や、IstioOperatorオブジェクトをクラスターに適用する方法は、現在のインストール方法ではありません。[IstioOperatorのファイル形式は、istioctlへの入力として引き続きサポートされています](https://istio.io/latest/blog/2024/in-cluster-operator-deprecation-announcement/)。
 
 ```yaml
 # istio-operator.yaml
@@ -227,34 +227,34 @@ istioctl install -f istio-operator.yaml
 kubectl rollout status deployment/istiod -n istio-system
 ```
 
-## インストールプロファイル {#installation-profiles}
+## インストールプロファイル
 
-Istio は用途に応じたさまざまなプロファイルを提供します。
+Istioには、さまざまな用途に対応する複数のプロファイルが用意されています。
 
 ### 利用可能なプロファイル
 
 | プロファイル | 説明 | コンポーネント | 推奨用途 |
 |-------|------|----------|----------|
-| **default** | 本番デプロイ用のデフォルト設定 | istiod、ingress gateway | ほとんどの本番環境 |
-| **demo** | デモ用設定、すべての機能を含むわけではない | istiod、ingress gateway、egress gateway、高い trace サンプリング | 開発およびデモ |
-| **minimal** | 最小限のコンポーネントのみをインストール | istiod のみ | リソースに制約のある環境 |
-| **remote** | マルチクラスター環境のリモートクラスター用 | - | マルチクラスターのセットアップ |
-| **empty** | デフォルト設定なし | - | 完全なカスタムセットアップ |
-| **preview** | 実験的機能を含む | さまざまな実験的機能 | テスト環境 |
-| **ambient** | Sidecar を使用しない L4 メッシュ | istiod、CNI、ztunnel、L7 waypoint は別途設定 | Ambient デプロイ |
+| **default** | 本番デプロイ向けのデフォルト設定 | istiod, ingress gateway | ほとんどの本番環境 |
+| **demo** | デモ用の設定。すべての機能が含まれるわけではない | istiod, ingress gateway, egress gateway, 高いトレースサンプリング率 | 開発環境とデモ |
+| **minimal** | 最小限のコンポーネントのみをインストール | istiodのみ | リソースが限られた環境 |
+| **remote** | マルチクラスター環境のリモートクラスター向け | - | マルチクラスター構成 |
+| **empty** | デフォルト設定なし | - | すべてをカスタム設定する場合 |
+| **preview** | 試験的な機能を含む | 各種試験的な機能 | テスト環境 |
+| **ambient** | Sidecarを使用しないL4メッシュ | istiod, CNI, ztunnel。L7 waypointは別途設定 | Ambientデプロイ |
 
-コンポーネントリストは istioctl に適用されます。Helm では各チャートを個別にインストールする必要があります。プロファイルによって他のチャートがインストールされるわけではありません。
+コンポーネント一覧はistioctlに適用されます。Helmでは各チャートを個別にインストールする必要があり、プロファイルを指定しても他のチャートはインストールされません。
 
 ### プロファイルを確認する
 
 ```bash
-helm show values istio/istiod --version 1.31.2
+helm show values istio/istiod --version 1.32.2
 istioctl manifest generate --set profile=default > default.yaml
 istioctl manifest generate --set profile=demo > demo.yaml
 diff -u default.yaml demo.yaml
 ```
 
-### プロファイル別のインストール
+### プロファイルを指定してインストールする
 
 ```bash
 # Install with demo profile
@@ -264,7 +264,7 @@ istioctl install --set profile=demo -y
 istioctl install --set profile=minimal -y
 ```
 
-### プロファイルのカスタマイズ
+### プロファイルをカスタマイズする
 
 ```bash
 # Modify specific settings based on profile
@@ -274,9 +274,9 @@ istioctl install --set profile=default \
   -y
 ```
 
-## インストールの検証 {#installation-verification}
+## インストールの確認
 
-### 1. Control Plane を確認する
+### 1. コントロールプレーンを確認する
 
 ```bash
 # Check all resources in istio-system namespace
@@ -289,7 +289,7 @@ kubectl get deployment istiod -n istio-system
 kubectl logs -n istio-system -l app=istiod --tail=100
 ```
 
-### 2. Istio バージョンを確認する
+### 2. Istioのバージョンを確認する
 
 ```bash
 # Control Plane version
@@ -299,7 +299,7 @@ istioctl version
 kubectl get pods -n istio-system -o yaml | grep image:
 ```
 
-### 3. Istio 設定を検証する
+### 3. Istioの設定を検証する
 
 ```bash
 # Check Istio installation status
@@ -310,7 +310,7 @@ istioctl proxy-status
 istioctl analyze -A
 ```
 
-### 4. Webhook を確認する
+### 4. Webhookを確認する
 
 ```bash
 # Check MutatingWebhookConfiguration
@@ -320,13 +320,13 @@ kubectl get mutatingwebhookconfiguration
 kubectl get validatingwebhookconfiguration
 ```
 
-## サンプルアプリケーションのデプロイ {#sample-application-deployment}
+## サンプルアプリケーションのデプロイ
 
-Istio には Bookinfo というサンプルアプリケーションが含まれています。
+IstioにはBookinfoというサンプルアプリケーションが含まれています。
 
-デフォルト namespace を選択した状態で、展開した `istio-1.31.2` ディレクトリからこれらのコマンドを実行してください（`kubectl config set-context --current --namespace=default`）。Helm の場合は、最初に上記の任意の gateway をインストールしてください。後述の dashboard コマンドでは、別途インストールした telemetry addon が必要です。
+以下のコマンドは、展開した`istio-1.32.2`ディレクトリで、デフォルトのnamespaceが選択されている状態（`kubectl config set-context --current --namespace=default`）で実行してください。Helmを使用する場合は、先に上記の任意のGatewayをインストールしてください。後述するダッシュボードのコマンドを使うには、テレメトリーアドオンを別途インストールする必要があります。
 
-### 1. Namespace の自動 Sidecar Injection を有効にする
+### 1. NamespaceのSidecar自動インジェクションを有効にする
 
 ```bash
 # Add label to default namespace
@@ -336,9 +336,9 @@ kubectl label namespace default istio-injection=enabled --overwrite
 kubectl get namespace -L istio-injection
 ```
 
-injection label を変更した後、既存の Pod は再作成する必要があります。競合する `istio.io/rev` または ambient label がない namespace を使用してください。
+インジェクションラベルを変更した後は、既存のPodを再作成する必要があります。競合する`istio.io/rev`ラベルやambientラベルが付いていないnamespaceを使用してください。
 
-### 2. Bookinfo アプリケーションをデプロイする
+### 2. Bookinfoアプリケーションをデプロイする
 
 ```bash
 # Deploy Bookinfo application
@@ -351,7 +351,7 @@ kubectl get pods
 kubectl get services
 ```
 
-### 3. アプリケーションアクセスを検証する
+### 3. アプリケーションへのアクセスを確認する
 
 ```bash
 # Test productpage service
@@ -359,7 +359,7 @@ kubectl exec "$(kubectl get pod -l app=ratings -o jsonpath='{.items[0].metadata.
   -c ratings -- curl -sS productpage:9080/productpage | grep -o "<title>.*</title>"
 ```
 
-### 4. Ingress Gateway を設定する
+### 4. Ingress Gatewayを設定する
 
 ```bash
 # Create Bookinfo Gateway
@@ -425,11 +425,11 @@ echo "http://$GATEWAY_URL/productpage"
 curl -s "http://$GATEWAY_URL/productpage" | grep -o "<title>.*</title>"
 ```
 
-## Istio の削除 {#istio-removal}
+## Istioの削除
 
-これらのクリーンアップコマンドは使い捨てのラボ向けです。purge は共有メッシュリソースを削除します。本番稼働中のメッシュをアンインストールする前に、injection された workload を削除するか、injection なしで再起動してください。Helm のアンインストールでは CRD は保持されます。
+以下のクリーンアップコマンドは、使い捨てのラボ環境向けです。パージすると共有メッシュリソースが削除されます。稼働中のメッシュをアンインストールする場合は、インジェクション済みのワークロードを先に削除するか、インジェクションを無効にして再起動してください。HelmによるアンインストールではCRDは保持されます。
 
-### istioctl を使用した削除
+### istioctlを使用して削除する
 
 ```bash
 # Remove sample application
@@ -446,7 +446,7 @@ kubectl delete namespace istio-system
 kubectl label namespace default istio-injection-
 ```
 
-### Helm を使用した削除
+### Helmを使用して削除する
 
 ```bash
 # Remove Ingress Gateway
@@ -462,15 +462,15 @@ helm delete istio-base -n istio-system
 kubectl delete namespace istio-system
 ```
 
-## トラブルシューティング {#troubleshooting}
+## トラブルシューティング
 
 ### よくある問題
 
-#### 1. Sidecar 自動 Injection の失敗
+#### 1. Sidecarの自動インジェクションに失敗する
 
-**症状**: Envoy Sidecar が Pod に injection されない
+**症状**: PodにEnvoy Sidecarがインジェクションされない
 
-**解決策**:
+**解決方法**:
 ```bash
 # Check namespace label
 kubectl get namespace -L istio-injection
@@ -482,11 +482,11 @@ kubectl label namespace default istio-injection=enabled --overwrite
 kubectl get mutatingwebhookconfiguration
 ```
 
-#### 2. istiod Pod が起動しない
+#### 2. istiod Podが起動しない
 
-**症状**: istiod Pod が Pending または CrashLoopBackOff 状態である
+**症状**: istiod PodがPendingまたはCrashLoopBackOffの状態になっている
 
-**解決策**:
+**解決方法**:
 ```bash
 # Check pod status
 kubectl get pods -n istio-system
@@ -502,11 +502,11 @@ kubectl top nodes
 kubectl describe nodes
 ```
 
-#### 3. Ingress Gateway が外部 IP を受信しない
+#### 3. Ingress Gatewayに外部IPが割り当てられない
 
-**症状**: LoadBalancer タイプの Service が Pending 状態である
+**症状**: LoadBalancerタイプのServiceがPending状態になっている
 
-**解決策**:
+**解決方法**:
 ```bash
 # Check service status
 kubectl get svc -n istio-system istio-ingressgateway
@@ -574,18 +574,21 @@ istioctl bug-report
 
 ## 次のステップ
 
-Istio のインストールは完了です。次に、以下のドキュメントを参照して Istio の使用を開始してください。
+Istioのインストールが完了しました。Istioの利用を開始するには、次のドキュメントを参照してください。
 
-1. **[基本概念](02-basic-concepts.md)**: Istio のコア概念とアーキテクチャを理解する
-2. **[トラフィック管理](traffic-management/README.md)**: Gateway、VirtualService、DestinationRule を学ぶ
+1. **[基本概念](02-basic-concepts.md)**: Istioの主要な概念とアーキテクチャを理解する
+2. **[トラフィック管理](traffic-management/README.md)**: Gateway、VirtualService、DestinationRuleについて学ぶ
 3. **[セキュリティ](security/README.md)**: mTLS、認証、認可を設定する
 
 ## 参考資料
 
-- [Istio 公式インストールガイド](https://istio.io/latest/docs/setup/install/)
-- [Istio プロファイルドキュメント](https://istio.io/latest/docs/setup/additional-setup/config-profiles/)
-- [Istio EKS プラットフォームガイダンス](https://istio.io/latest/docs/setup/platform-setup/amazon-eks/)
-- [Istio トラブルシューティングガイド](https://istio.io/latest/docs/ops/diagnostic-tools/)
+- [Istio公式インストールガイド](https://istio.io/latest/docs/setup/install/)
+- [Istioプロファイルのドキュメント](https://istio.io/latest/docs/setup/additional-setup/config-profiles/)
+- [IstioのEKSプラットフォームに関するガイダンス](https://istio.io/latest/docs/setup/platform-setup/amazon-eks/)
+- [Istioトラブルシューティングガイド](https://istio.io/latest/docs/ops/diagnostic-tools/)
 
-- [EKS Fargate の制限](https://docs.aws.amazon.com/eks/latest/userguide/fargate.html)
-- [Istio 1.31 リリースおよびアーティファクト移行](https://istio.io/latest/news/releases/1.31.x/announcing-1.31/)
+- [EKS Fargateの制限事項](https://docs.aws.amazon.com/eks/latest/userguide/fargate.html)
+- [Istio 1.32.0のリリース告知](https://istio.io/latest/news/releases/1.32.x/announcing-1.32/)（2026年12月19日参照）
+- [Istio 1.32.2のパッチリリース](https://istio.io/latest/news/releases/1.32.x/announcing-1.32.2/)（2026年12月19日参照）
+- [Istioのサポート対象リリース](https://istio.io/latest/docs/releases/supported-releases/)（2026年12月19日参照）
+- [Amazon EKS Kubernetesバージョンのライフサイクル](https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions.html)（2026年12月19日参照）

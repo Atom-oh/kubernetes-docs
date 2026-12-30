@@ -3,43 +3,45 @@
 > **支持的版本**：EKS Auto Mode GA；示例基线为 EKS 1.36
 > **最后更新**：2026 年 10 月 12 日
 
-本章分别介绍节点置备、整合、漂移和过期。请使用[入门](./01-getting-started.md)中已审核的账户/上下文。这些清单假定已配置 `default` NodeClass，并使用按需容量，以便专注于生命周期行为。限制值仅作示例，仍可能导致较高成本。
+本章将资源配置、合并、漂移和到期分别讨论。请使用[入门指南](./01-getting-started.md)中经过审查的账户和上下文。清单假定已配置 `default` NodeClass，并使用按需容量来聚焦生命周期行为。这里的限制仅供说明，即使设置了这些限制，成本仍可能相当高。
 
-本次审计期间未运行集群、工作负载或延迟基准测试。配置和诊断转换已在本地检查；在投入生产前，请在受控环境中验证准入、IAM、调度和中断行为。
+本次审计未运行任何集群、工作负载或延迟基准测试。我们在本地检查了配置和诊断转换；在生产环境使用之前，请先在受控环境中验证准入、IAM、调度和中断行为。
 
-## 从不可调度的 Pod 到容量
+在 AWS 上单独进行的第一手测试（不属于本次审计）：参见[在匹配的 EKS Auto Mode 和 Karpenter 1.15 集群上测量扩容、合并（仅限 Auto Mode 上的 Balanced）和漂移](https://blog.atomai.click/eks-automode-karpenter/)（韩语）。
 
-Auto Mode 会观察调度器无法放置到现有容量上的 Pod。要使预置成功，必须存在合适的 NodePool/NodeClass、兼容的约束条件、可用配额和 EC2 容量。请求、亲和性、污点、拓扑、卷放置和架构都会产生影响。HPA/KEDA 或其他应用程序控制器负责增加副本；节点自动化不是基于应用程序 CPU 利用率的自动扩缩容器。
+## 从无法调度的 Pod 到获得容量
 
-仅 `Pending` 并不能证明节点不足。Pod 可能已分配到节点，但正在等待镜像或初始化。该图显示的是成功的容量路径，省略了失败分支；兼容的实例选择并非全局最优，也不保证就绪时间。`Running` 也不表示应用程序已就绪。
+Auto Mode 会观察调度器无法放置到现有容量上的 Pod。要成功配置资源，必须存在适用的 NodePool/NodeClass、兼容的约束、可用配额和 EC2 容量。请求、亲和性、污点、拓扑、卷放置和架构都很重要。增加副本数由 HPA/KEDA 或其他应用控制器负责；节点自动化并不是根据应用 CPU 利用率自动扩缩容的机制。
 
-![适用于可在新容量上调度的 Pod 的概念性成功预置路径；NodePool 兼容性和可用容量是前提条件。](../.gitbook/assets/en-eks-auto-mode-03-scaling-behavior-0.png)
+单凭 `Pending` 并不能证明节点容量不足。Pod 可能已经分配到某个节点，只是在等待镜像或初始化。该图展示了一条成功获得容量的路径，并省略了失败分支；选择到兼容的实例并不代表实现了全局最优，也不保证就绪时间。`Running` 也不代表应用已就绪。
 
-[查看交互式图表](https://www.atomai.click/kubernetes-docs/archmaps/en-eks-auto-mode-03-scaling-behavior-0.html)
+![Pod 无法在新容量上调度时的一条概念性成功配置路径；前提是 NodePool 兼容且有可用容量。](../.gitbook/assets/en-eks-auto-mode-03-scaling-behavior-0.png)
+
+[查看交互式图示](https://www.atomai.click/kubernetes-docs/archmaps/en-eks-auto-mode-03-scaling-behavior-0.html)
 
 ### 历史教学估算
 
-先前的指南在没有原始观测数据或可复现基准测试的情况下发布了以下数字。它们作为**未经验证的历史估算**保留，而非使用 EKS 1.36 测得的时长或 AWS SLO。各阶段的定义可能重叠，因此不能将这些时长相加并视为实测追踪数据。
+先前的指南发布了以下数字，但没有提供原始观测数据或可复现的基准测试。这里保留这些数字，作为**未经验证的历史估算**，而非使用 EKS 1.36 测得的时间，也非 AWS SLO。各阶段的定义可能重叠；不要将它们相加并当作一条实测轨迹。
 
-| 先前示意图中的阶段 | 公布的时长 |
+| 先前示意图中的阶段 | 发布的时长 |
 |---------------------------------|--------------------|
-| Pending 检测 | 1–5 秒 |
-| 实例选择 | 1–3 秒 |
-| EC2 启动 | 10–30 秒 |
-| AMI 引导 | 20–40 秒 |
+| 检测到 Pending | 1–5 秒 |
+| 选择实例 | 1–3 秒 |
+| 启动 EC2 | 10–30 秒 |
+| AMI 启动 | 20–40 秒 |
 | kubelet 注册 | 5–10 秒 |
-| Pod 调度 | 1–5 秒 |
-| 声称的总计 | 40–90 秒 |
+| 调度 Pod | 1–5 秒 |
+| 声称的总时长 | 40–90 秒 |
 
-## 整合：资格条件，而非定时器保证
+## 合并：资格条件，而非计时器保证
 
-整合会寻找在保持可调度的同时节省成本的移除或替换操作。不要将其建模为固定的、测量得到的 CPU 或内存利用率阈值：资源请求和放置约束都很重要。PDB、中断预算、注释、替换容量和排空进度都可能阻止或延迟操作。
+合并会寻找既能节省成本又不影响调度的移除或替换方案。不要将其视为由实测 CPU 或内存利用率阈值决定的过程：资源请求和放置约束都很重要。PDB、中断预算、注解、替换容量和排空进度都可能阻止或延迟操作。
 
-`consolidateAfter` 是稳定性/资格延迟。Pod 的添加/移除会重置计时器。30 秒的值并不承诺在 30 秒后删除，也不限制替换容量就绪所需的时间。
+`consolidateAfter` 是稳定性/资格等待时间。Pod 增加或移除都会重置计时器。设置为 30 秒并不保证 30 秒后删除节点，也不限制替换节点的就绪时间。
 
 ### WhenEmpty
 
-此策略会考虑符合条件的空节点。“空”不一定意味着 `kubectl get pods` 中显示零个 Pod：仅运行 DaemonSet 的节点可能符合条件。它对整合采取保守策略，但不会禁用其他中断原因，例如漂移、过期或 Spot 中断。
+此策略会考虑符合条件的空节点。在 `kubectl get pods` 中，“空”不一定意味着 Pod 数量为零：只有 DaemonSet 的节点也可能符合条件。此策略对合并较为保守，但不会禁用漂移、到期或 Spot 中断等其他中断原因。
 
 ```yaml
 apiVersion: karpenter.sh/v1
@@ -75,7 +77,7 @@ spec:
 
 ### WhenEmptyOrUnderutilized
 
-当非空节点上的工作负载可在相关约束条件下以更低成本重新打包时，此策略允许整合。它可能会利用现有的备用容量删除节点，或用成本更低的容量替换节点；并非总是需要新节点。
+此策略允许合并非空节点，前提是其工作负载可以在相关约束下以更低成本重新打包。它可能利用现有的剩余容量删除节点，也可能用成本更低的容量替换节点；并非总是需要新节点。
 
 ```yaml
 apiVersion: karpenter.sh/v1
@@ -111,7 +113,7 @@ spec:
 
 ### Balanced
 
-在 EKS 1.37 上，新建的自定义 NodePool 若省略整合策略，默认使用 `Balanced`。内置的 `general-purpose` 和 `system` 池也使用 `Balanced`，且其策略无法更改。若需要其他行为，请显式设置自定义池的策略。`Balanced` 会同时考虑中断成本和节省，并可能跳过 `WhenEmptyOrUnderutilized` 会执行的边际操作；它并不保证不会中断。本章示例均显式设置策略。
+在 EKS 1.37 上，新建的自定义 NodePool 如果未指定合并策略，默认使用 `Balanced`。内置的 `general-purpose` 和 `system` 池也使用 `Balanced`，且无法更改其策略。如果希望采用其他行为，请为自定义池显式设置策略。`Balanced` 会在考虑节省成本的同时权衡中断成本，因此可能跳过 `WhenEmptyOrUnderutilized` 会执行的边际操作；它并不保证不会发生中断。本章的示例都显式设置了策略。
 
 ```yaml
 apiVersion: karpenter.sh/v1
@@ -145,17 +147,17 @@ spec:
     memory: 400Gi
 ```
 
-### 解读打包图
+### 解读打包示意图
 
-![将工作负载从三个等容量节点整合到一个节点上的示例；百分比不是测量值或利用率阈值。](../.gitbook/assets/en-eks-auto-mode-03-scaling-behavior-1.png)
+![将工作负载从三个容量相同的节点合并到一个节点的示意图；百分比不是测量值，也不是利用率阈值。](../.gitbook/assets/en-eks-auto-mode-03-scaling-behavior-1.png)
 
-[查看交互式图表](https://www.atomai.click/kubernetes-docs/archmaps/en-eks-auto-mode-03-scaling-behavior-1.html)
+[查看交互式图示](https://www.atomai.click/kubernetes-docs/archmaps/en-eks-auto-mode-03-scaling-behavior-1.html)
 
-图中的 CPU 20/15/10% 和内存 30/25/20% 在等容量节点上分别相加为 45% 和 75%。这些是示例性打包值，而不是通用整合阈值的测量输入。实际放置还必须满足请求、拓扑、存储和可用性要求。Pod 由工作负载控制器驱逐和重新创建；它们不会实时迁移。
+图中的 CPU 值 20/15/10% 和内存值 30/25/20%，在容量相同的节点上分别合计为 45% 和 75%。这些数值仅用于说明如何打包，并非通用合并阈值的实测输入。实际放置还必须满足请求、拓扑、存储和可用性要求。Pod 会由工作负载控制器逐出并重新创建，不会进行实时迁移。
 
 ## 漂移检测与替换
 
-漂移表示 NodeClaim 不再匹配相关的所需配置或已解析配置。请检查其 `Drifted` 条件；旧的 `karpenter.sh/drift-hash` 节点注释查询不是有效的公开漂移状态检查。缺失的条件会在下方报告为 `NotReported`，而不会臆造为确定的 false 结果。
+漂移是指 NodeClaim 不再匹配相关的期望配置或解析后的配置。请检查其 `Drifted` 条件；旧的 `karpenter.sh/drift-hash` 节点注解查询并不是有效的公开漂移状态检查方式。下方将缺失条件报告为 `NotReported`，而不会擅自将其判定为确定的 false。
 
 ```bash
 kubectl --context "$CLUSTER_NAME" --request-timeout=15s get nodeclaims -o json |
@@ -169,23 +171,23 @@ kubectl --context "$CLUSTER_NAME" --request-timeout=15s get nodeclaims -o json |
   }]'
 ```
 
-| 更改 | 解读 |
+| 变更 | 解读 |
 |--------|----------------|
-| 要求排除当前实例 | 可能导致漂移 |
-| 要求放宽但仍允许该实例 | 不一定导致漂移 |
-| 相关 NodeClass 设置或已解析的子网/安全组选择发生更改 | 可能导致漂移；检查实际条件 |
-| AWS 选择新的托管 Auto Mode AMI | 可能导致替换；用户不能选择 `amiFamily` |
-| 编辑已被引用的安全组上的规则 | 不等同于选择不同的组；不要假定它始终会导致节点漂移 |
-| NodePool 权重、限制或中断行为 | 自身不是节点模板漂移；它们可能更改允许执行哪些操作 |
-| `expireAfter` 或 `terminationGracePeriod` 更改 | 现有 NodeClaim 字段不会被重写；替换节点会获得新值 |
+| 要求排除了当前实例 | 可能导致漂移 |
+| 放宽要求但仍允许该实例 | 不一定导致漂移 |
+| 相关 NodeClass 设置或解析出的子网/安全组选择发生变化 | 可能导致漂移；请检查实际条件 |
+| AWS 选择了新的托管 Auto Mode AMI | 可能导致替换；用户不能选择 `amiFamily` |
+| 已引用的安全组中的规则发生编辑 | 不等同于选择了不同的安全组；不要假定这总会导致节点漂移 |
+| NodePool 权重、限制或中断行为 | 本身不会造成节点模板漂移；但可能改变允许执行哪些操作 |
+| `expireAfter` 或 `terminationGracePeriod` 发生变化 | 现有 NodeClaim 字段不会被改写；替换节点会使用新值 |
 
-典型的优雅路径会检查预算和调度可行性，阻止在选定节点上进行新的放置，**在需要时**准备替换容量，然后驱逐/排空并终止旧节点。替换容量可能会与旧容量重叠并产生费用。并行度受预算限制；替换不一定是顺序进行的。不得将强制中断/过期路径描述为总是在先等待健康的替换容量。
+典型的优雅处理路径会检查预算和调度可行性，阻止新 Pod 放置到选定节点上，**在需要时**准备替换容量，然后逐出/排空并终止旧节点。替换容量可能与旧容量同时存在并产生费用。并行度受预算约束；替换不一定按顺序进行。不得将强制中断/到期路径描述为总会先等待健康的替换节点就绪。
 
-## 过期和终止宽限期
+## 到期与终止宽限期
 
-AWS 记录的 Auto Mode 节点最长生命周期为 21 天。默认过期时间为 336 小时，并且自定义 NodePool 省略 `terminationGracePeriod` 时，Auto Mode 会在 NodeClaim 上将其默认为 24 小时。不要将通用上游的 720 小时默认值作为 Auto Mode 建议。
+AWS 说明 Auto Mode 节点的最长生命周期为 21 天。默认到期时间为 336 小时；如果自定义 NodePool 中未指定 `terminationGracePeriod`，Auto Mode 会在 NodeClaim 上将其默认设为 24 小时。不要将上游通用的 720 小时默认值当作 Auto Mode 建议。
 
-以下配置请求在 168 小时后过期，并指定了显式宽限期。过期会开始排空；它并不承诺恰好在七天后有健康的替换容量。节点可能会因其他原因更早中断。
+以下配置会在 168 小时后请求到期，并显式设置宽限期。到期会启动排空流程；它不保证七天后恰好有健康的替换节点就绪。节点也可能因其他原因更早发生中断。
 
 ```yaml
 apiVersion: karpenter.sh/v1
@@ -223,16 +225,16 @@ spec:
 
 | 先前指南中讨论的策略值 | 当前解读 |
 |---------------------------------------------|------------------------|
-| 24–72 小时 | 可选的短生命周期策略，变动更多；并不能证明每个周期都有新补丁 |
-| 168 小时 | 上述七天示例；评估可用性和替换开销 |
-| 336 小时 | 记录的 Auto Mode 默认过期时间 |
-| 720 小时 / 30 天 | 超过 Auto Mode 记录的 21 天最大值；不要将其用作节点复用承诺 |
+| 24–72 小时 | 可选的短生命周期策略，会带来更多变动；这并不能证明每个周期都会有新补丁 |
+| 168 小时 | 上述七天示例；请评估可用性和替换开销 |
+| 336 小时 | 文档所述的 Auto Mode 默认到期时间 |
+| 720 小时 / 30 天 | 超出 Auto Mode 文档所述的 21 天最长生命周期；不要将其视为节点可复用时间的保证 |
 
-NodePool 中断预算会限制可优雅执行的中断方式；它们并不是防止过期、中断或修复的通用屏障。PDB 和 `do-not-disrupt` 会影响排空/中断决策，但不能保证无限期保留。配置的终止宽限期结束后，剩余 Pod 可能会被强制移除。请选择考虑有状态工作负载、存储分离、应用程序宽限期和故障场景的策略。
+NodePool 中断预算会对优雅处理方式进行速率限制；它们并不能普遍防止到期、中断或修复。PDB 和 `do-not-disrupt` 会影响排空/中断决策，但不能保证节点无限期保留。达到配置的终止宽限期后，剩余 Pod 可能会被强制移除。制定策略时，应考虑有状态工作负载、存储分离、应用宽限期和故障场景。
 
-## 在不虚构基准测试的情况下诊断延迟
+## 诊断延迟时不要捏造基准测试
 
-以下命令会采集选定的元数据和状态，而非完整的 Pod 规格。请将证据保密。快照中条件的最后一次转换可能反映较晚的状态变化或波动，而非第一个启动里程碑。
+以下命令仅捕获选定的元数据和状态，并非完整的 Pod 规格。请妥善保护这些证据。快照中条件的最后转换时间可能对应较晚的一次转换或状态抖动，而不是启动过程中的第一个里程碑。
 
 ```bash
 umask 077
@@ -262,11 +264,11 @@ kubectl --context "$CLUSTER_NAME" --request-timeout=15s -n "$WORKLOAD_NAMESPACE"
          {type, status, reason, lastTransitionTime}]}' > "$WORK_DIR/pod-summary.json"
 ```
 
-对于实际基准测试，请在创建工作负载时开始受控观察，关联对象 UID 和 NodeClaim/节点分配，并分别记录首次调度、节点就绪和应用程序就绪。包括失败的尝试/超时，以及环境、镜像和工作负载配置。仅依靠快照数据和保留的 Kubernetes 事件无法建立完整的延迟分布。
+如需进行实际基准测试，请在创建工作负载时开始受控观测，关联对象 UID 与 NodeClaim/节点分配，并分别记录首次调度、节点就绪和应用就绪时间。纳入失败尝试/超时情况，以及环境、镜像和工作负载配置。仅凭快照数据和保留的 Kubernetes 事件，无法得出完整的延迟分布。
 
 ### 支持的存储调优
 
-Auto Mode 会选择其 Bottlerocket 变体。不要设置 `amiFamily` 或 `blockDeviceMappings` 来寻求声称的启动时间改进。以下存储模板使用 `ephemeralStorage`，并通过了配置验证；请将实例配置文件和选择器替换为经过审核的资源，并从预期的节点池中引用此 NodeClass。
+Auto Mode 会选择其 Bottlerocket 变体。不要设置 `amiFamily` 或 `blockDeviceMappings` 来追求声称的启动时间改善。以下是有效的存储模板，使用 `ephemeralStorage`；请将配置规格和选择器替换为经过审查的资源，并在目标池中引用此 NodeClass。
 
 ```yaml
 apiVersion: eks.amazonaws.com/v1
@@ -289,13 +291,13 @@ spec:
     throughput: 125
 ```
 
-在更改设置前，请分析实际的镜像传输、解包、CPU、网络和存储瓶颈。之前的“Bottlerocket 节省 10–20 秒”、“更小的 EBS 节省 5–10 秒”和“更高的 IOPS 节省 5–10 秒”数字没有经过验证的测量结果。它们不是当前的调优保证。更小的容量反而可能导致镜像/临时存储压力。
+在更改设置之前，请先分析实际的镜像传输、解包、CPU、网络和存储瓶颈。先前“Bottlerocket 可节省 10–20 秒”“较小的 EBS 可节省 5–10 秒”以及“更高的 IOPS 可节省 5–10 秒”等说法都没有经过验证的测量数据，并非当前调优保证。容量更小反而可能造成镜像/临时存储压力。
 
-更广泛的兼容实例/AZ 选择可以改善容量选项，但必须遵守工作负载和卷约束。占位 Pod 可以以空闲成本预留容量；它们无法保证近乎即时的镜像拉取或应用程序就绪。
+扩大兼容的实例/AZ 选择范围可以改善容量选择，但必须遵守工作负载和卷约束。占位 Pod 可以预留容量，但会产生闲置成本；它们不能保证近乎即时的镜像拉取或应用就绪。
 
 ## 观察正确的信号
 
-请检查明确报告为不可调度的 Pod，而不是将每个 Pending Pod 都视为容量请求：
+请明确检查被报告为无法调度的 Pod，而不是把每个 Pending Pod 都视作容量请求：
 
 ```bash
 kubectl --context "$CLUSTER_NAME" --request-timeout=15s \
@@ -306,7 +308,7 @@ kubectl --context "$CLUSTER_NAME" --request-timeout=15s \
      createdAt: .metadata.creationTimestamp}]'
 ```
 
-事件可以解释决策，但它们可能会被聚合、重复或过期。此查询使用显式的 `events.k8s.io` 资源，并选择状态标识符，而不是转储工作负载数据：
+事件可以解释决策，但可能会被聚合、重复或过期。此查询使用显式的 `events.k8s.io` 资源，并选择状态标识符，而不是倾倒工作负载数据：
 
 ```bash
 kubectl --context "$CLUSTER_NAME" --request-timeout=15s \
@@ -318,33 +320,33 @@ kubectl --context "$CLUSTER_NAME" --request-timeout=15s \
      count: (.series.count // .deprecatedCount // 1)}] | sort_by(.time)'
 ```
 
-| 信号 | 证据和告警设计注意事项 |
+| 信号 | 证据与告警设计注意事项 |
 |--------|----------------------------------------|
-| 持续存在的不可调度 Pod | Kubernetes 条件加上已配置的收集器；先前的持续 5 分钟超过 10 个阈值仅为示例 |
-| NodeClaim 创建/失败率 | 持久事件/日志或检测工具；当前对象快照会遗漏已删除的尝试 |
-| 节点置备/应用程序就绪延迟 | 包括失败情况的关联观测；先前 p99 超过 120 秒的阈值不是 AWS SLO |
+| 持续存在的无法调度 Pod | Kubernetes 条件以及已配置的采集器；先前“超过 10 个且持续 5 分钟”的阈值仅为示例 |
+| NodeClaim 创建/失败率 | 持久化事件/日志或检测工具；当前对象快照不包括已删除的尝试 |
+| 配置资源/应用延迟 | 包含失败情况的关联观测；先前 p99 >120 秒的阈值并非 AWS SLO |
 | 池资源接近限制 | NodePool 状态、配额和容量检查；区分请求/预留资源与实际利用率 |
 
-不要假定先前的 `karpenter_*` 表名是内置的 Auto Mode CloudWatch 指标。自行管理的 Karpenter Prometheus 指标、EKS 控制平面指标和您自己的收集器是独立接口；请从实际配置的发布者中选择指标名称和维度。
+不要假定先前的 `karpenter_*` 表名是 Auto Mode 内置的 CloudWatch 指标。自行管理的 Karpenter Prometheus 指标、EKS 控制平面指标和你自己的采集器属于不同接口；请根据实际配置的发布方选择指标名称和维度。
 
 ### AWS 托管组件日志
 
-Auto Mode 使用 CloudWatch Vended Logs 投递功能提供托管组件日志。这与普通 EKS 控制平面日志的配置相互独立：
+Auto Mode 通过 CloudWatch Vended Logs 传送机制公开托管组件日志。此配置与常规 EKS 控制平面日志记录分开：
 
-- 用于托管 Karpenter 决策的 `AUTO_MODE_COMPUTE_LOGS`
+- `AUTO_MODE_COMPUTE_LOGS`，用于托管 Karpenter 决策
 - `AUTO_MODE_BLOCK_STORAGE_LOGS`
 - `AUTO_MODE_LOAD_BALANCING_LOGS`
 - `AUTO_MODE_IPAM_LOGS`
 
-文档所述设置使用传输源、传输目标和传输。启用前请检查目标权限以及传输/存储费用。现有控制平面审计日志还可显示 Kubernetes 事件，例如 `DisruptionBlocked`、`Unconsolidatable`、`FailedScheduling`、`NodeClassNotReady` 和终止失败；请使用 AWS 故障排除参考资料和限定的时间范围。这些是诊断事件，而非自动发布的延迟直方图。
+文档所述的设置流程使用 delivery source、delivery destination 和 delivery。启用之前，请检查目标权限以及传送/存储费用。现有控制平面审计日志也可以显示 `DisruptionBlocked`、`Unconsolidatable`、`FailedScheduling`、`NodeClassNotReady` 和终止失败等 Kubernetes 事件；请使用 AWS 故障排查参考资料并限定时间范围。这些是诊断事件，并不会自动形成已发布的延迟直方图。
 
 ## 参考资料
 
-- [EKS Auto Mode 行为和最长节点生命周期](https://docs.aws.amazon.com/eks/latest/userguide/automode.html)
-- [Auto Mode NodePool 策略和宽限期](https://docs.aws.amazon.com/eks/latest/userguide/create-node-pool.html)
-- [Karpenter v1.14 中断和漂移](https://karpenter.sh/v1.14/concepts/disruption/)
+- [EKS Auto Mode 行为与节点最长生命周期](https://docs.aws.amazon.com/eks/latest/userguide/automode.html)
+- [Auto Mode NodePool 策略与宽限期](https://docs.aws.amazon.com/eks/latest/userguide/create-node-pool.html)
+- [Karpenter v1.14 中断与漂移](https://karpenter.sh/v1.14/concepts/disruption/)
 - [Auto Mode NodeClass 字段](https://docs.aws.amazon.com/eks/latest/userguide/create-node-class.html)
-- [Auto Mode 故障排除](https://docs.aws.amazon.com/eks/latest/userguide/auto-troubleshoot.html)
-- [AWS 托管组件日志传输](https://docs.aws.amazon.com/eks/latest/userguide/auto-managed-component-logs.html)
+- [Auto Mode 故障排查](https://docs.aws.amazon.com/eks/latest/userguide/auto-troubleshoot.html)
+- [AWS 托管组件日志传送](https://docs.aws.amazon.com/eks/latest/userguide/auto-managed-component-logs.html)
 
-< [上一页：NodePool 配置](./02-nodepool-configuration.md) | [目录](./README.md) | [下一页：Spot 策略](./04-spot-strategies.md) >
+< [上一章：NodePool 配置](./02-nodepool-configuration.md) | [目录](./README.md) | [下一章：Spot 策略](./04-spot-strategies.md) >

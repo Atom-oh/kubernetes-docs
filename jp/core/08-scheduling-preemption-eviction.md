@@ -1,18 +1,18 @@
-# Kubernetes スケジューリング、プリエンプション、Eviction
+# Kubernetesのスケジューリング、プリエンプション、エビクション
 
-> **サポート対象バージョン**: Kubernetes 1.34 - 1.37 (Descheduler v0.37 の例)
-> **最終更新**: 2026年10月16日
+> **サポート対象バージョン**: Kubernetes 1.35 - 1.37（Descheduler v0.37の例）
+> **最終更新日**: 2026年12月19日
 
-Kubernetes において、スケジューリングは Pod を適切な Node に配置するプロセスです。プリエンプションは高優先度の Pod のための空きを確保するために低優先度の Pod を削除するプロセスであり、Eviction は Pod を終了します。ワークロードコントローラーは置き換え用の Pod を作成する場合があり、その Pod はスケジューラーによって別途配置されます。この章では、Kubernetes のスケジューリングメカニズム、Node 選択、プリエンプション、Eviction、および Amazon EKS におけるスケジューリング最適化手法について学びます。
+Kubernetesでは、スケジューリングとはPodを適切なNodeに配置するプロセスです。プリエンプションとは、優先度の低いPodを削除して優先度の高いPodを配置するための空きを確保するプロセスです。エビクションはPodを終了させるもので、そのワークロードコントローラーが代替Podを作成する場合、スケジューラーはそのPodを別途配置します。この章では、Amazon EKSにおけるKubernetesのスケジューリングの仕組み、Node選択、プリエンプション、エビクション、スケジューリングの最適化方法について学びます。
 
 ## ラボ環境のセットアップ
 
-このドキュメントの例に従うには、以下のツールと環境が必要です。
+このドキュメントの例を実行するには、次のツールと環境が必要です。
 
 ### 必要なツール
-- API サーバーと 1 マイナーバージョン以内の kubectl
-- 動作する Kubernetes クラスター（EKS、minikube、kind など）
-- 複数の Node を持つクラスター（スケジューリングテスト用）
+- APIサーバーとマイナーバージョンの差が1以内のkubectl
+- 動作するKubernetesクラスター（EKS、minikube、kindなど）
+- 複数のNodeがあるクラスター（スケジューリングのテスト用）
 
 ### スケジューリング例のセットアップ
 
@@ -72,125 +72,125 @@ spec:
 EOF
 ```
 
-## Kubernetes スケジューリングアーキテクチャ
+## Kubernetesスケジューリングのアーキテクチャ
 
-![Kubernetes スケジューリングアーキテクチャ: kube-scheduler は、配置ポリシーによる制約の下で、キューイング、フィルタリング、スコアリング、バインディングを通じて Pod を処理します。優先度ベースのプリエンプションと Eviction はパイプラインにフィードバックされます。](../.gitbook/assets/en-core-08-scheduling-preemption-eviction-0.png)
+![Kubernetesのスケジューリングアーキテクチャ。kube-schedulerは、配置ポリシーによる制約のもとで、Podをキューイング、フィルタリング、スコアリング、バインドの各段階に通し、優先度に基づくプリエンプションとエビクションがパイプラインにフィードバックされる。](../.gitbook/assets/en-core-08-scheduling-preemption-eviction-0.png)
 
-[🔍 インタラクティブ図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-core-08-scheduling-preemption-eviction-0.html)
+[🔍 インタラクティブな図を見る](https://www.atomai.click/kubernetes-docs/archmaps/en-core-08-scheduling-preemption-eviction-0.html)
 
-## スケジューリング概念の比較
+## スケジューリングの概念比較
 
-| 概念 | 目的 | ユースケース | Kubernetes バージョン |
+| 概念 | 目的 | ユースケース | Kubernetesバージョン |
 |---------|---------|-----------|-------------------|
-| **Node Selector** | 特定のラベルを持つ Node に Pod を配置 | 単純な Node 選択 | すべてのバージョン |
-| **Node Affinity** | 複雑な Node 選択ルールを定義 | 高度な Node 選択 | 1.6+ |
-| **Pod Affinity** | 他の Pod の近くに Pod を配置 | 関連 Service の同一配置 | 1.6+ |
-| **Pod Anti-Affinity** | 他の Pod から離して Pod を配置 | 高可用性の確保 | 1.6+ |
-| **Taints and Tolerations** | 特定の Pod のみを Node 上で許可 | 専用 Node、Node 分離 | 1.6+ |
-| **Topology Spread Constraints** | トポロジードメイン全体に Pod を分散 | アベイラビリティーゾーン間の分散 | 1.16+ (1.19 で GA) |
-| **Priority and Preemption** | 重要なワークロードを優先 | クリティカルな Service の保証 | 1.8+ (1.14 で GA) |
-| **Pod Disruption Budget** | 同時に中断される Pod を制限 | 高可用性の確保 | 1.4+ (1.21 で GA) |
+| **Node Selector** | 特定のラベルが付いたNodeにPodを配置する | シンプルなNode選択 | すべてのバージョン |
+| **Node Affinity** | 複雑なNode選択ルールを定義する | 高度なNode選択 | 1.6+ |
+| **Pod Affinity** | 他のPodの近くにPodを配置する | 関連するサービスを同じ場所に配置 | 1.6+ |
+| **Pod Anti-Affinity** | 他のPodから離れた場所にPodを配置する | 高可用性の確保 | 1.6+ |
+| **Taints and Tolerations** | 特定のPodだけをNodeに配置できるようにする | 専用Node、Nodeの隔離 | 1.6+ |
+| **Topology Spread Constraints** | トポロジードメイン間でPodを分散させる | アベイラビリティーゾーン間の分散 | 1.16+（1.19でGA） |
+| **Priority and Preemption** | 重要なワークロードを優先する | 重要なサービスの稼働保証 | 1.8+（1.14でGA） |
+| **Pod Disruption Budget** | 同時に中断されるPodの数を制限する | 高可用性の確保 | 1.4+（1.21でGA） |
 
 ## 基本的なスケジューリングの概念
 
-> **重要な概念**: Kubernetes スケジューラーは、Pod を実行する最適な Node を選択するコントロールプレーンコンポーネントです。フィルタリングとスコアリングの 2 フェーズで動作します。
+> **重要な概念**: Kubernetesスケジューラーは、Podを実行する最適なNodeを選択するコントロールプレーンコンポーネントであり、フィルタリングとスコアリングの2段階で動作します。
 
-### スケジューリングプロセス
+### スケジューリングのプロセス
 
-1. **フィルタリングフェーズ（Predicates）**
-   - Pod を実行できる適切な Node のセットを特定します
-   - リソース要件、Node Selector、Affinity ルール、Taint/Toleration などを考慮します
-   - いずれかの条件を満たさない Node を除外します
+1. **フィルタリング段階（述語）**
+   - Podを実行できる適切なNodeの集合を特定します
+   - リソース要件、Nodeセレクター、アフィニティルール、taint/tolerationなどを考慮します
+   - 条件のいずれかを満たさないNodeを除外します
 
-2. **スコアリングフェーズ（Priorities）**
-   - フィルタリングを通過した Node にスコアを付与します
-   - リソース使用率、Pod 分散、Affinity 設定などを考慮します
-   - 最も高いスコアの Node を選択します
+2. **スコアリング段階（優先度）**
+   - フィルタリングを通過したNodeにスコアを割り当てます
+   - リソース使用率、Podの分散、アフィニティの優先設定などを考慮します
+   - 最も高いスコアのNodeを選択します
 
-3. **バインディングフェーズ**
-   - 選択した Node に Pod を割り当てます
-   - API サーバーのバインディング情報を更新します
+3. **バインド段階**
+   - Podを選択したNodeに割り当てます
+   - バインド情報をAPIサーバーに更新します
 
 ## 目次
 1. [スケジューリングの概要](#scheduling-overview)
-2. [スケジューラーの仕組み](#how-the-scheduler-works)
-3. [Node 選択](#node-selection)
-4. [Pod Affinity と Anti-Affinity](#pod-affinity-and-anti-affinity)
-5. [Taints and Tolerations](#taints-and-tolerations)
+2. [スケジューラーの動作](#how-the-scheduler-works)
+3. [Nodeの選択](#node-selection)
+4. [Pod AffinityとAnti-Affinity](#pod-affinity-and-anti-affinity)
+5. [TaintsとTolerations](#taints-and-tolerations)
 6. [Node Affinity](#node-affinity)
-7. [Pod Priority と Preemption](#pod-priority-and-preemption)
-8. [Pod Eviction](#pod-eviction)
-9. [Pod Disruption Budget (PDB)](#pod-disruption-budget-pdb)
-10. [Node Pressure Eviction](#node-pressure-eviction)
+7. [Podの優先度とプリエンプション](#pod-priority-and-preemption)
+8. [Podのエビクション](#pod-eviction)
+9. [Pod Disruption Budget（PDB）](#pod-disruption-budget-pdb)
+10. [Nodeプレッシャーによるエビクション](#node-pressure-eviction)
 11. [TopologySpreadConstraints](#topologyspreadconstraints)
-12. [Pod Deletion Cost](#pod-deletion-cost)
+12. [Pod削除コスト](#pod-deletion-cost)
 13. [Descheduler](#descheduler)
-14. [Amazon EKS におけるスケジューリング最適化](#scheduling-optimization-in-amazon-eks)
+14. [Amazon EKSでのスケジューリング最適化](#scheduling-optimization-in-amazon-eks)
 15. [スケジューリングのベストプラクティス](#scheduling-best-practices)
 16. [まとめ](#conclusion)
 
-## スケジューリングの概要 {#scheduling-overview}
+## スケジューリングの概要
 
-Kubernetes スケジューラーは、Pod を適切な Node に配置するコントロールプレーンコンポーネントです。スケジューラーは Pod を配置する最適な Node を決定するために、さまざまな要素を考慮します。
+Kubernetesスケジューラーは、Podを適切なNodeに配置するコントロールプレーンコンポーネントです。Podを配置する最適なNodeを決めるために、スケジューラーはさまざまな要素を考慮します。
 
-1. **リソース要件**: Pod が要求する CPU、メモリ、その他のリソース
-2. **ハードウェア/ソフトウェア/ポリシー制約**: Node Selector、Node Affinity、Taint など
-3. **Affinity/Anti-Affinity の仕様**: 他の Pod との配置関係
-4. **データローカリティ**: データに近い場所への Pod 配置
-5. **ワークロード間の干渉**: 異なるワークロード間の干渉を最小化
-6. **カスタム目標**: デッドライン認識またはワークロード干渉認識のスケジューリングには適切なカスタムロジックが必要であり、デフォルトスケジューラーはアプリケーションのデッドラインを推論しません
+1. **リソース要件**: Podが要求するCPU、メモリ、その他のリソース
+2. **ハードウェア／ソフトウェア／ポリシーの制約**: Nodeセレクター、Node Affinity、taintなど
+3. **Affinity／Anti-Affinityの指定**: 他のPodとの配置関係
+4. **データローカリティ**: Podをデータの近くに配置すること
+5. **ワークロード間の干渉**: 異なるワークロード間の干渉を最小限にすること
+6. **カスタム目標**: デッドラインやワークロード間の干渉を考慮したスケジューリングには、適切なカスタムロジックが必要です。デフォルトのスケジューラーは、アプリケーションのデッドラインを推測しません
 
-### スケジューリングプロセス
+### スケジューリングのプロセス
 
-スケジューリングプロセスは大きく 2 フェーズに分けられます。
+スケジューリングのプロセスは、大きく次の2段階に分けられます。
 
-1. **フィルタリング**: Pod を実行できる Node のセットを特定します
-   - リソース要件が満たされているかを確認
-   - Node Selector、Affinity、Taint などの制約を確認
+1. **フィルタリング**: Podを実行できるNodeの集合を特定します
+   - リソース要件を満たしているか確認します
+   - Nodeセレクター、アフィニティ、taintなどの制約を確認します
 
-2. **スコアリング**: フィルタリングされた Node をスコアリングして最適な Node を選択します
+2. **スコアリング**: フィルタリングされたNodeにスコアを付け、最適なNodeを選択します
    - リソース使用率のバランス
-   - Pod 間 Affinity/Anti-Affinity
+   - Pod間のAffinity／Anti-Affinity
    - データローカリティ
-   - Taint/Toleration
+   - Taints／Tolerations
 
-## スケジューラーの仕組み {#how-the-scheduler-works}
+## スケジューラーの動作
 
-Kubernetes スケジューラーは次のプロセスで動作します。
+Kubernetesスケジューラーは、次のプロセスで動作します。
 
-![Pod 作成イベントがスケジューリングキュー、kube-scheduler、Filter プラグイン、Score プラグイン、最適 Node の選択、API サーバーへのバインディングリクエストを経由して、Pod が Node に配置されるまでを示すパイプライン図。](../.gitbook/assets/en-core-08-scheduling-preemption-eviction-1.png)
+![Pod作成イベントがスケジューリングキュー、kube-scheduler、フィルタープラグイン、スコアプラグイン、最適なNodeの選択を経て、APIサーバーへのバインド要求に進み、PodがNodeに配置されるまでを示すパイプライン図。](../.gitbook/assets/en-core-08-scheduling-preemption-eviction-1.png)
 
-[🔍 インタラクティブ図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-core-08-scheduling-preemption-eviction-1.html)
+[🔍 インタラクティブな図を見る](https://www.atomai.click/kubernetes-docs/archmaps/en-core-08-scheduling-preemption-eviction-1.html)
 
-1. **Pod キューの監視**: スケジューラーは、未スケジュールの Pod を API サーバーで監視します。
-2. **Node のフィルタリング**: Pod を実行できる Node のセットを特定します。
-3. **Node のスコアリング**: フィルタリングされた Node をスコアリングします。
-4. **Node の選択**: 最も高いスコアの Node を選択します。
-5. **バインディング**: 選択した Node に Pod をバインドします。
+1. **Podキューの監視**: スケジューラーは、未スケジュールのPodについてAPIサーバーを監視します。
+2. **Nodeのフィルタリング**: Podを実行できるNodeの集合を特定します。
+3. **Nodeのスコアリング**: フィルタリングされたNodeにスコアを付けます。
+4. **Nodeの選択**: 最も高いスコアのNodeを選択します。
+5. **バインド**: Podを選択したNodeにバインドします。
 
 ### スケジューリングプラグイン
 
-Kubernetes スケジューラーはプラグインアーキテクチャを使用して拡張できるよう設計されています。さまざまなプラグインがスケジューリングプロセスの異なる段階で動作します。
+Kubernetesスケジューラーは、プラグインアーキテクチャによって拡張できるよう設計されています。スケジューリングプロセスのさまざまな段階で、各種プラグインが動作します。
 
-1. **Filter プラグイン**: Pod を実行できない Node をフィルタリングします
-   - NodeResourcesFit: Node のリソース容量を確認
-   - NodeName: Pod の nodeName フィールドを確認
-   - NodeUnschedulable: Node のスケジュール可否を確認
-   - TaintToleration: Taint と Toleration を確認
+1. **フィルタープラグイン**: Podを実行できないNodeを除外します
+   - NodeResourcesFit: Nodeのリソース容量を確認します
+   - NodeName: PodのnodeNameフィールドを確認します
+   - NodeUnschedulable: Nodeがスケジュール可能か確認します
+   - TaintToleration: taintとtolerationを確認します
 
-2. **Score プラグイン**: Node にスコアを付与します
-   - NodeResourcesBalancedAllocation: リソース使用量のバランスを考慮
-   - ImageLocality: イメージローカリティを考慮
-   - InterPodAffinity: Pod 間 Affinity を考慮
-   - NodeAffinity: Node Affinity を考慮
+2. **スコアプラグイン**: Nodeにスコアを割り当てます
+   - NodeResourcesBalancedAllocation: リソース使用量のバランスを考慮します
+   - ImageLocality: イメージのローカリティを考慮します
+   - InterPodAffinity: Pod間のアフィニティを考慮します
+   - NodeAffinity: Node Affinityを考慮します
 
-### NodeResourcesFit スコアリング戦略: LeastAllocated と MostAllocated {#noderesourcesfit-scoring-strategy-leastallocated-vs-mostallocated}
+### NodeResourcesFitのスコアリング戦略: LeastAllocatedとMostAllocated
 
-`NodeResourcesFit` は Filter プラグイン（Node に Pod のための十分な割り当て可能 CPU/メモリがあるか）と Score プラグインの両方です。Score プラグインの挙動は、`KubeSchedulerConfiguration` で設定する `scoringStrategy.type` により制御されます。
+`NodeResourcesFit`は、フィルタープラグイン（NodeにPod用の十分な割り当て可能なCPU／メモリがあるか）であると同時に、スコアプラグインでもあります。スコアプラグインの動作は、`KubeSchedulerConfiguration`で設定する`scoringStrategy.type`によって制御されます。
 
-- **`LeastAllocated`**（デフォルト）: すでに割り当てられているリソースが*少ない* Node ほど高いスコアを付けます。新しい Pod は最も空いている Node に引き寄せられ、負荷を均等に分散します。
-- **`MostAllocated`**: すでに割り当てられているリソースが*多い* Node ほど高いスコアを付けます（Pod が収まる限り）。新しい Pod は最も使用率の高い Node に先に詰め込まれ、他の Node は未使用または空のままになります。
-- **`RequestedToCapacityRatio`**: 両者の間を設定可能な曲線で表す戦略です。純粋な最小/最大ではなくカスタム形状が必要な GPU などの拡張リソースに有用です。
+- **`LeastAllocated`**（デフォルト）: すでに割り当てられているリソースが*少ない*ほど、Nodeのスコアを高くします。新しいPodは最も空いているNodeに誘導され、負荷が均等に分散されます。
+- **`MostAllocated`**: すでに割り当てられているリソースが*多い*ほど（Podを配置できる場合に限り）、Nodeのスコアを高くします。新しいPodは負荷の高いNodeから順に詰めて配置され、他のNodeは未使用または空のままになります。
+- **`RequestedToCapacityRatio`**: 2つの戦略の中間となる曲線を設定できます。単純な最小／最大ではなく、カスタムの曲線を使いたいGPUなどの拡張リソースに便利です。
 
 ```yaml
 apiVersion: kubescheduler.config.k8s.io/v1
@@ -209,24 +209,24 @@ profiles:
           weight: 1
 ```
 
-Amazon EKS のコントロールプレーンはフルマネージドであるため、デフォルト kube-scheduler の `KubeSchedulerConfiguration` を直接編集することはできません。`MostAllocated` を使用するには、*2 番目の*スケジューラー（この設定で `kube-scheduler` バイナリを実行し、専用の `ServiceAccount` を介して `system:kube-scheduler`/`system:volume-scheduler` にバインドする `Deployment`）を実行し、以下の [複数スケジューラー](#multiple-schedulers) で示すように特定の Pod を `spec.schedulerName` で指定します。これは [カスタムスケジューラーの構築](../scheduling/01-custom-scheduler-part1.md) と同じパターンです。
+Amazon EKSのコントロールプレーンは完全マネージド型であるため、デフォルトのkube-schedulerの`KubeSchedulerConfiguration`を直接編集することはできません。`MostAllocated`を使用するには、専用の`ServiceAccount`を使って`system:kube-scheduler`／`system:volume-scheduler`にバインドされたこの設定の`kube-scheduler`バイナリを実行する`Deployment`で、*2つ目の*スケジューラーを実行します。下記の[複数のスケジューラー](#multiple-schedulers)で示すように、[カスタムスケジューラーの構築](../scheduling/01-custom-scheduler-part1.md)と同じ方法で、`spec.schedulerName`を使って特定のPodをそのスケジューラーに割り当てます。
 
-**検証済みテスト — 分散とビンパッキングの動作。** 実際の違いを確認するため、不均一なベースライン負荷を `nodeName` に固定したフィラー Pod で設定した使い捨ての 3 worker `kind` クラスター（`kubectl version` v1.37.0、隔離済み、テスト後に削除済み — 共有インフラストラクチャには一切影響していません）を使用しました（Node あたり CPU 割り当て可能量は 16）。`worker`=12 Pod（75%）、`worker2`=6 Pod（37%）、`worker3`=0 Pod（0%）です。その後、同一の 1-CPU Pod 6 個を、同じ初期状態に対してデフォルトスケジューラー（`LeastAllocated`）と `MostAllocated` を設定した 2 番目のスケジューラーで、それぞれスケジュールしました。
+**検証済みのテスト: 分散配置とビンパッキングの動作。** 実際の違いを確認するため、使い捨ての3ワーカー`kind`クラスター（`kubectl version` v1.37.0、分離環境でテスト後に削除。共有インフラには一切変更なし）に、`nodeName`で固定した埋め草Podを使って不均等なベースライン負荷を設定しました（Nodeあたり割り当て可能CPU 16個）。内訳は`worker`=12 Pod（75%）、`worker2`=6 Pod（37%）、`worker3`=0 Pod（0%）です。その後、同一の初期状態に対して、CPUを1個要求する同一のPodを6個、デフォルトのスケジューラー（`LeastAllocated`）と、`MostAllocated`を設定した2つ目のスケジューラーで、それぞれスケジュールしました。
 
-| スケジューラー / 戦略 | 新しい 6 Pod の配置先 | 最終 CPU 使用率（worker / worker2 / worker3） |
+| スケジューラー／戦略 | 新しい6個のPodの配置先 | 最終CPU使用率（worker／worker2／worker3） |
 |---|---|---|
-| デフォルト（`LeastAllocated`） | すべて `worker3`（最も空いている Node） | 75% / 37% / 37% — 3 Node すべてが使用中 |
-| `MostAllocated` | `worker` に 3 個、`worker2` に 3 個（最も使用率の高い 2 Node） | 93% / 56% / 0% — `worker3` は完全にアイドル状態のまま |
+| デフォルト（`LeastAllocated`） | 6個すべてを`worker3`（最も空いているNode）に配置 | 75% / 37% / 37%（3つすべてのNodeが使用中） |
+| `MostAllocated` | `worker`に3個、`worker2`に3個（負荷の高い2つのNode） | 93% / 56% / 0%（`worker3`は完全にアイドル状態） |
 
-`LeastAllocated` は `worker3` を `worker2` と同じ状態になるまで使用率を上げるため、すべての Node が部分的に使用され、どの Node も安全にスケールダウンできなくなります。`MostAllocated` はすでに使用率の高い Node に負荷を集中させ続け、`worker3` を未使用のままにしました。これはまさに、クラスターオートスケーラーまたは Karpenter の統合処理によって終了される Node です。
+`LeastAllocated`では、`worker3`の使用率が`worker2`と同じになるまで引き上げられるため、最終的にすべてのNodeが一部使用中となり、どのNodeも安全にスケールダウンできません。`MostAllocated`では、負荷がすでに高いNodeへの集中が維持され、`worker3`は未使用のままです。これは、クラスターオートスケーラーやKarpenterの統合処理で終了対象になるNodeそのものです。
 
-このため、Karpenter または Cluster Autoscaler と並行して実行する **バッチ/短命な Job ワークロード**では、`MostAllocated` が一般的に推奨されます。Job を少数の Node にビンパッキングすると、完全にアイドル状態となり統合の対象になる Node 数が最大化され、コンピューティングコストを直接削減できます。`LeastAllocated` は負荷を分散して各 Node に余力を残すため、長時間稼働するレイテンシー重視の Service には引き続き適したデフォルトです。トラフィックの急増や `kubectl drain` に対応しやすく、負荷が単一の高密度 Node に集中して連鎖的な圧迫を招くのを防ぎます。
+そのため、KarpenterやCluster Autoscalerと併用する**バッチ／短時間のジョブワークロード**には、`MostAllocated`がよく推奨されます。ジョブをより少ないNodeにビンパッキングすると、完全にアイドル状態になって統合対象となるNodeの数を最大化でき、コンピューティングコストを直接削減できます。一方、長時間稼働するレイテンシー重視のサービスには、`LeastAllocated`がより適したデフォルトです。負荷を分散することで、トラフィックの急増や`kubectl drain`を、1つの高密度なNodeに圧力を集中させずに吸収できる余裕が各Nodeに残ります。
 
-この比較を完全に再現する手順については、[Scheduler Scoring Strategy Lab](../labs/core/08-scheduling-preemption-eviction-lab.md) を参照してください。
+[スケジューラースコアリング戦略ラボ](../labs/core/08-scheduling-preemption-eviction-lab.md)では、この比較を同じ手順で再現できます。
 
-### 複数スケジューラー {#multiple-schedulers}
+### 複数のスケジューラー
 
-Kubernetes は複数のスケジューラーを同時に実行できます。これにより、特定のワークロード向けにカスタムスケジューリングロジックを実装できます。
+Kubernetesでは複数のスケジューラーを同時に実行できます。これにより、特定のワークロードにカスタムのスケジューリングロジックを実装できます。
 
 ```yaml
 apiVersion: v1
@@ -240,19 +240,19 @@ spec:
     image: nginx
 ```
 
-上記の例では、`schedulerName` フィールドが Pod をスケジュールするスケジューラーを指定します。
+上の例では、`schedulerName`フィールドでPodをスケジュールするスケジューラーを指定しています。
 
-## Node 選択 {#node-selection}
+## Nodeの選択
 
-Kubernetes には Pod を特定の Node に配置する複数のメカニズムがあります。
+Kubernetesには、Podを特定のNodeに配置する仕組みがいくつかあります。
 
-![3 つの Node 配置メカニズムを比較する図: Node ラベルに一致する nodeSelector、特定の Node に固定する nodeName、候補 Zone に対して式を評価する nodeAffinity。](../.gitbook/assets/en-core-08-scheduling-preemption-eviction-2.png)
+![3つのNode配置方式を比較する図。nodeSelectorはNodeラベルとの一致を確認し、nodeNameは特定のNodeに固定し、nodeAffinityは候補のゾーンに対して式を評価する。](../.gitbook/assets/en-core-08-scheduling-preemption-eviction-2.png)
 
-[🔍 インタラクティブ図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-core-08-scheduling-preemption-eviction-2.html)
+[🔍 インタラクティブな図を見る](https://www.atomai.click/kubernetes-docs/archmaps/en-core-08-scheduling-preemption-eviction-2.html)
 
 ### Node Selector
 
-Node Selector は、特定のラベルを持つ Node にのみ Pod を配置するよう制限する最も簡単な方法です。
+Node Selectorは、特定のラベルが付いたNodeにPodを限定する最も簡単な方法です。
 
 ```yaml
 apiVersion: v1
@@ -271,13 +271,13 @@ spec:
         nvidia.com/gpu: 1
 ```
 
-上記の例では、Pod は `gpu=true` ラベルを持つ Node にのみ配置されます。
+上の例では、`gpu=true`ラベルが付いたNodeにのみPodが配置されます。
 
-GPU の例はスケジューリングのみをテストします。Node には実際に GPU があり、`nvidia.com/gpu` をアドバタイズする動作中のデバイスプラグインが必要です。`gpu=true` ラベルだけでは GPU リソースは割り当てられません。
+GPUの例で確認できるのはスケジューリングだけです。Nodeに実際にGPUがあり、`nvidia.com/gpu`を通知する正常なデバイスプラグインが必要です。`gpu=true`ラベルだけではGPUリソースは割り当てられません。
 
 ### nodeName
 
-`nodeName` フィールドを使用して、Pod を特定の Node に直接配置できます。この方法はスケジューラーをバイパスするため、通常は推奨されません。
+`nodeName`フィールドを使って、Podを特定のNodeに直接配置できます。この方法はスケジューラーを迂回するため、一般には推奨されません。
 
 ```yaml
 apiVersion: v1
@@ -291,19 +291,19 @@ spec:
     image: nginx
 ```
 
-上記の例では、Pod は `worker-node-1` という名前の Node に直接配置されます。
+上の例では、Podは`worker-node-1`という名前のNodeに直接配置されます。
 
-## Pod Affinity と Anti-Affinity {#pod-affinity-and-anti-affinity}
+## Pod AffinityとAnti-Affinity
 
-Pod Affinity と Anti-Affinity は、Pod 間の関係に基づいて Pod を配置する方法を提供します。
+Pod AffinityとAnti-Affinityを使うと、Pod同士の関係に基づいてPodを配置できます。
 
-![同じ Node に web Pod と cache Pod を同一配置する Pod Affinity と、異なる Node に 2 つの web Pod レプリカを分離する Pod Anti-Affinity を対比する図。いずれもハードまたはソフト要件として設定できます。](../.gitbook/assets/en-core-08-scheduling-preemption-eviction-3.png)
+![Pod Affinityはweb Podをcache Podと同じNodeに配置し、Pod Anti-Affinityはweb Podの2つのレプリカを異なるNodeに分散させる。いずれもハード要件またはソフト要件として設定できることを対比した図。](../.gitbook/assets/en-core-08-scheduling-preemption-eviction-3.png)
 
-[🔍 インタラクティブ図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-core-08-scheduling-preemption-eviction-3.html)
+[🔍 インタラクティブな図を見る](https://www.atomai.click/kubernetes-docs/archmaps/en-core-08-scheduling-preemption-eviction-3.html)
 
 ### Pod Affinity
 
-Pod Affinity は、特定のラベルを持つ Pod と同じ Node またはトポロジードメインに Pod を配置します。
+Pod Affinityは、特定のラベルが付いたPodと同じNodeまたはトポロジードメインに、Podを配置します。
 
 ```yaml
 apiVersion: v1
@@ -326,11 +326,11 @@ spec:
     image: nginx
 ```
 
-上記の例では、`frontend` Pod は `app=cache` ラベルを持つ Pod と同じホストに配置されます。
+上の例では、`frontend` Podは`app=cache`ラベルが付いたPodと同じホストに配置されます。
 
 ### Pod Anti-Affinity
 
-Pod Anti-Affinity は、特定のラベルを持つ Pod とは異なる Node またはトポロジードメインに Pod を配置します。
+Pod Anti-Affinityは、特定のラベルが付いたPodとは異なるNodeまたはトポロジードメインに、Podを配置します。
 
 ```yaml
 apiVersion: v1
@@ -355,14 +355,14 @@ spec:
     image: nginx
 ```
 
-上記の例では、`frontend` Pod は `app=frontend` ラベルを持つ他の Pod とは異なるホストに配置されます。これは、同じアプリケーションのインスタンスを複数の Node に分散して高可用性を実現する場合に便利です。
+上の例では、`frontend` Podは`app=frontend`ラベルが付いた他のPodとは異なるホストに配置されます。これは、同じアプリケーションのインスタンスを複数のNodeに分散して高可用性を実現する場合に便利です。
 
-### Affinity の種類
+### Affinityの種類
 
-Pod Affinity と Anti-Affinity には 2 種類あります。
+Pod AffinityとAnti-Affinityには、次の2種類があります。
 
-1. **requiredDuringSchedulingIgnoredDuringExecution**: スケジューリング時に満たす必要があるハード要件
-2. **preferredDuringSchedulingIgnoredDuringExecution**: 優先されますが必須ではないソフト要件
+1. **requiredDuringSchedulingIgnoredDuringExecution**: スケジューリング時に必ず満たす必要があるハード要件
+2. **preferredDuringSchedulingIgnoredDuringExecution**: 必須ではないが、優先されるソフト要件
 
 ```yaml
 # preferredDuringSchedulingIgnoredDuringExecution example
@@ -380,34 +380,34 @@ affinity:
         topologyKey: kubernetes.io/hostname
 ```
 
-上記の例では、`weight` フィールドはこの設定の重みを示します。複数の設定がある場合、重みが大きい設定ほど重要と見なされます。
+上の例では、`weight`フィールドがこの優先設定の重みを示します。複数の優先設定がある場合、重みの大きいものほど重要と見なされます。
 
-## Taints and Tolerations
+## TaintsとTolerations
 
-Taint と Toleration は、Node が特定の Pod を拒否できるようにするメカニズムです。
+TaintsとTolerationsは、Nodeが特定のPodを拒否できるようにする仕組みです。
 
-![一致する Toleration を持たない限り Pod を拒否する Node Taint、3 つの Taint effect である NoSchedule、PreferNoSchedule、NoExecute、および key=gpu:NoSchedule で Taint された GPU Node が通常の Pod を拒否し、一致する Toleration を持つ GPU Pod を受け入れる例を示す図。](../.gitbook/assets/en-core-08-scheduling-preemption-eviction-4.png)
+![一致するTolerationがない限りNodeのtaintがPodを拒否する仕組み、NoSchedule、PreferNoSchedule、NoExecuteの3種類のtaint効果、そしてkey=gpu:NoScheduleでtaintを設定したGPU Nodeが通常のPodを拒否する一方で、一致するTolerationを持つGPU Podを受け入れる例を示す図。](../.gitbook/assets/en-core-08-scheduling-preemption-eviction-4.png)
 
-[🔍 インタラクティブ図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-core-08-scheduling-preemption-eviction-4.html)
+[🔍 インタラクティブな図を見る](https://www.atomai.click/kubernetes-docs/archmaps/en-core-08-scheduling-preemption-eviction-4.html)
 
-### Taint
+### Taints
 
-Taint は、Pod が Node にスケジュールされるのを制限するために Node に適用されます。
+Nodeにtaintを適用すると、そのNodeへのPodのスケジューリングを制限できます。
 
 ```bash
 # Add taint to node
 kubectl taint nodes node1 key=value:NoSchedule
 ```
 
-Taint effect には 3 種類あります。
+taintの効果は次の3種類です。
 
-1. **NoSchedule**: Toleration のない Pod は Node にスケジュールされません
-2. **PreferNoSchedule**: Toleration のない Pod を Node にスケジュールしないことを優先します
-3. **NoExecute**: Toleration のない Pod は Node から Eviction されます
+1. **NoSchedule**: Tolerationを持たないPodはNodeにスケジュールされません
+2. **PreferNoSchedule**: Tolerationを持たないPodをNodeにスケジュールしないよう優先します
+3. **NoExecute**: Tolerationを持たないPodはNodeからエビクトされます
 
-### Toleration
+### Tolerations
 
-Toleration は、Pod が Taint のある Node にスケジュールされることを許可するために Pod に適用されます。
+PodにTolerationを適用すると、taintが設定されたNodeへのスケジューリングが可能になります。
 
 ```yaml
 apiVersion: v1
@@ -425,39 +425,39 @@ spec:
     image: nginx
 ```
 
-上記の例では、Pod は `key=value:NoSchedule` Taint のある Node にスケジュールできます。
+上の例では、Podは`key=value:NoSchedule`のtaintが設定されたNodeにスケジュールできます。
 
 ### ユースケース
 
-Taint と Toleration の一般的なユースケースは以下のとおりです。
+TaintsとTolerationsの一般的なユースケースは次のとおりです。
 
-1. **専用 Node**: 特定のワークロードのみを実行する Node を指定
-2. **特殊なハードウェア**: GPU などの特殊なハードウェアを持つ Node を管理
-3. **Node メンテナンス**: メンテナンス中の Node への新しい Pod のスケジューリングを防止
-4. **Node の問題**: 問題のある Node から Pod を Eviction
+1. **専用Node**: 特定のワークロードだけを実行するNodeを指定する
+2. **特殊なハードウェア**: GPUなどの特殊なハードウェアを持つNodeを管理する
+3. **Nodeのメンテナンス**: メンテナンス中のNodeへの新しいPodのスケジューリングを防ぐ
+4. **Nodeの問題**: 問題のあるNodeからPodをエビクトする
 
-### デフォルト Taint
+### デフォルトのTaints
 
-Kubernetes は一部の Node にデフォルト Taint を適用します。
+Kubernetesは一部のNodeにデフォルトのtaintを適用します。
 
-- **node.kubernetes.io/not-ready**: Node の準備ができていません
-- **node.kubernetes.io/unreachable**: Node に到達できません
-- **node.kubernetes.io/memory-pressure**: Node にメモリプレッシャーがあります
-- **node.kubernetes.io/disk-pressure**: Node にディスクプレッシャーがあります
-- **node.kubernetes.io/pid-pressure**: Node に PID プレッシャーがあります
-- **node.kubernetes.io/network-unavailable**: Node ネットワークを利用できません
-- **node.kubernetes.io/unschedulable**: Node はスケジュール不可です
+- **node.kubernetes.io/not-ready**: NodeがReadyではない
+- **node.kubernetes.io/unreachable**: Nodeに到達できない
+- **node.kubernetes.io/memory-pressure**: Nodeでメモリプレッシャーが発生している
+- **node.kubernetes.io/disk-pressure**: Nodeでディスクプレッシャーが発生している
+- **node.kubernetes.io/pid-pressure**: NodeでPIDプレッシャーが発生している
+- **node.kubernetes.io/network-unavailable**: Nodeのネットワークが利用できない
+- **node.kubernetes.io/unschedulable**: Nodeがスケジュール不可である
 
 ## Node Affinity
 
-Node Affinity は、Pod を特定の Node セットに配置する、より表現力の高い方法を提供します。Node Selector よりも複雑な条件を指定できます。
+Node Affinityを使うと、より表現力の高い方法でPodを特定のNode群に配置できます。Node Selectorよりも複雑な条件を指定できます。
 
-### Node Affinity の種類
+### Node Affinityの種類
 
-Node Affinity には 2 種類あります。
+Node Affinityには、次の2種類があります。
 
-1. **requiredDuringSchedulingIgnoredDuringExecution**: スケジューリング時に満たす必要があるハード要件
-2. **preferredDuringSchedulingIgnoredDuringExecution**: 優先されますが必須ではないソフト要件
+1. **requiredDuringSchedulingIgnoredDuringExecution**: スケジューリング時に必ず満たす必要があるハード要件
+2. **preferredDuringSchedulingIgnoredDuringExecution**: 必須ではないが、優先されるソフト要件
 
 ```yaml
 apiVersion: v1
@@ -488,30 +488,30 @@ spec:
     image: nginx
 ```
 
-上記の例では、Pod は `topology.kubernetes.io/zone` ラベルが `us-west-2a` または `us-west-2b` である Node にのみ配置されます。さらに、`another-node-label-key=another-node-label-value` ラベルを持つ Node に優先的に配置されます。
+上の例では、`topology.kubernetes.io/zone`ラベルの値が`us-west-2a`または`us-west-2b`であるNodeにのみPodが配置されます。また、`another-node-label-key=another-node-label-value`ラベルが付いたNodeが優先されます。
 
 ### 演算子
 
-Node Affinity はさまざまな演算子をサポートします。
+Node Affinityでは、次の演算子を使用できます。
 
-- **In**: ラベル値が指定した値のいずれかに一致
-- **NotIn**: ラベル値が指定した値のいずれにも一致しない
-- **Exists**: 指定したキーを持つラベルが存在
-- **DoesNotExist**: 指定したキーを持つラベルが存在しない
-- **Gt**: ラベル値が指定値より大きい
-- **Lt**: ラベル値が指定値より小さい
+- **In**: ラベル値が指定された値のいずれかに一致する
+- **NotIn**: ラベル値が指定された値に一致しない
+- **Exists**: 指定されたキーのラベルが存在する
+- **DoesNotExist**: 指定されたキーのラベルが存在しない
+- **Gt**: ラベル値が指定された値より大きい
+- **Lt**: ラベル値が指定された値より小さい
 
-## Pod Priority と Preemption {#pod-priority-and-preemption}
+## Podの優先度とプリエンプション
 
-Kubernetes は、重要なワークロードがクラスターリソースを確保できるよう、Pod Priority と Preemption の機能を提供します。
+Kubernetesには、重要なワークロードがクラスターリソースを確保できるよう、Podの優先度とプリエンプションの機能があります。
 
-![PriorityClass が Pod に優先度を割り当て、リソースが不足したときに低優先度 Pod の Preemption をトリガーする様子、高優先度 Pod のスケジューリング失敗からスケジュールまでの 4 ステップの Preemption プロセス、および組み込み PriorityClass の例を示す図。](../.gitbook/assets/en-core-08-scheduling-preemption-eviction-5.png)
+![PriorityClassによるPodへの優先度の割り当て、リソース不足時に優先度の低いPodをプリエンプトする仕組み、スケジューリング失敗から優先度の高いPodのスケジューリングまでの4段階のプリエンプションプロセス、および組み込みのPriorityClassの例を示す図。](../.gitbook/assets/en-core-08-scheduling-preemption-eviction-5.png)
 
-[🔍 インタラクティブ図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-core-08-scheduling-preemption-eviction-5.html)
+[🔍 インタラクティブな図を見る](https://www.atomai.click/kubernetes-docs/archmaps/en-core-08-scheduling-preemption-eviction-5.html)
 
 ### PriorityClass
 
-PriorityClass は Pod の相対的な重要度を定義します。優先度の値が高いほど、Pod は重要です。
+PriorityClassは、Podの相対的な重要度を定義します。優先度の値が高いほど、Podの重要度も高くなります。
 
 ```yaml
 apiVersion: scheduling.k8s.io/v1
@@ -523,11 +523,11 @@ globalDefault: false
 description: "This priority class should be used for critical workloads."
 ```
 
-上記の例では、`value` フィールドは優先度の値を示します。値が高いほど、優先度も高くなります。`globalDefault` フィールドを `true` に設定すると、この PriorityClass は PriorityClass を指定していない Pod に適用されます。
+上の例では、`value`フィールドが優先度の値を示します。値が大きいほど、優先度は高くなります。`globalDefault`フィールドを`true`にすると、PriorityClassが指定されていないPodにこのPriorityClassが適用されます。
 
-### Pod への PriorityClass の適用
+### PodへのPriorityClassの適用
 
-Pod に PriorityClass を適用するには、`priorityClassName` フィールドを使用します。
+PodにPriorityClassを適用するには、`priorityClassName`フィールドを使用します。
 
 ```yaml
 apiVersion: v1
@@ -541,63 +541,63 @@ spec:
     image: nginx
 ```
 
-### Preemption
+### プリエンプション
 
-Preemption は、高優先度の Pod をスケジュールするために低優先度の Pod を削除するプロセスです。スケジューラーが高優先度 Pod をスケジュールする Node を見つけられない場合、リソースを確保するために低優先度 Pod を Preemption します。
+プリエンプションとは、優先度の低いPodを削除して、優先度の高いPodをスケジュールするプロセスです。スケジューラーが優先度の高いPodを配置できるNodeを見つけられない場合、リソースを確保するために優先度の低いPodをプリエンプトします。
 
-Preemption プロセス:
-1. スケジューラーが高優先度 Pod をスケジュールする Node を見つけられない
-2. スケジューラーが Preemption により低優先度 Pod を削除する Node を選択
-3. API を介して選択した低優先度 Pod の削除をリクエストし、kubelet/runtime が終了を実行
-4. Pod が正常に終了すると、その Node に高優先度 Pod をスケジュール
+プリエンプションのプロセス:
+1. スケジューラーが優先度の高いPodを配置できるNodeを見つけられない
+2. スケジューラーが、プリエンプションによって優先度の低いPodを削除するNodeを選択する
+3. APIを通じて、選択した優先度の低いPodの削除を要求する。終了処理はkubelet／ランタイムが実行する
+4. Podが正常に終了した後、そのNodeに優先度の高いPodをスケジュールする
 
-### Preemption に関する考慮事項
+### プリエンプションに関する考慮事項
 
-Preemption を使用する際の考慮事項は以下のとおりです。
+プリエンプションを使用する際に考慮すべき点は次のとおりです。
 
-1. **正常終了期間**: Preemption された Pod は、`terminationGracePeriodSeconds` で指定した時間だけ正常終了プロセスを実行します
-2. **PodDisruptionBudget**: スケジューラーは違反の回避を試みますが、PDB を回避できる適切な犠牲 Pod がない場合、Preemption が PDB に違反することがあります
-3. **システム PriorityClass**: Kubernetes はシステムコンポーネント用の PriorityClass を提供します
-   - `system-cluster-critical`: クラスター運用に不可欠な Pod
-   - `system-node-critical`: Node 運用に不可欠な Pod
+1. **正常終了期間**: プリエンプトされたPodは、`terminationGracePeriodSeconds`で指定された時間、正常終了プロセスを経ます
+2. **PodDisruptionBudget**: スケジューラーは違反を回避しようとしますが、適切な被置換Podの候補がなく回避できない場合、プリエンプションによってPDBに違反することがあります
+3. **システムPriorityClass**: Kubernetesには、システムコンポーネント用のPriorityClassがあります
+   - `system-cluster-critical`: クラスターの動作に不可欠なPod
+   - `system-node-critical`: Nodeの動作に不可欠なPod
 
-## Pod Eviction
+## Podのエビクション
 
-Pod Eviction は Pod を終了します。ワークロードコントローラーは置き換え用の Pod を作成する場合があり、その Pod はスケジューラーによって別途配置されます。Eviction はさまざまな理由で発生します。
+エビクションはPodを終了させるもので、そのワークロードコントローラーが代替Podを作成する場合、スケジューラーはそのPodを別途配置します。エビクションはさまざまな理由で発生します。
 
-![Pod Eviction の 3 つの発生元をまとめた図。NotReady または Unreachable Node から Pod を Eviction する controller manager、メモリ、nodefs、imagefs、pid の Eviction シグナルを監視しながらリソース不足またはハードウェア問題で Pod を Eviction する kubelet、およびメンテナンスのために Node を drain するユーザー。](../.gitbook/assets/en-core-08-scheduling-preemption-eviction-6.png)
+![Podのエビクションを3つの発生元に分けて示す図。NotReadyまたはUnreachableのNodeからPodをエビクトするcontroller manager、メモリ、nodefs、imagefs、pidのエビクションシグナルを監視しながらリソース不足やハードウェアの問題によってPodをエビクトするkubelet、そしてメンテナンスのためにNodeをドレインするユーザー。](../.gitbook/assets/en-core-08-scheduling-preemption-eviction-6.png)
 
-[🔍 インタラクティブ図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-core-08-scheduling-preemption-eviction-6.html)
+[🔍 インタラクティブな図を見る](https://www.atomai.click/kubernetes-docs/archmaps/en-core-08-scheduling-preemption-eviction-6.html)
 
-### Eviction の種類
+### エビクションの種類
 
-1. **kube-controller-manager による Eviction**:
-   - taint-eviction-controller が NoExecute Taint を処理します。Pod には通常、300 秒の not-ready/unreachable Toleration が付与され、Eviction はその Toleration 設定に従います
-   - Node が Unreachable 状態の場合
+1. **kube-controller-managerによるエビクション**:
+   - taint-eviction-controllerがNoExecute taintを処理します。通常、Podにはnot-ready／unreachableに対して300秒のTolerationが設定されます。エビクションは各PodのToleration設定に従います
+   - NodeがUnreachable状態になった場合
 
-2. **kubelet による Eviction**:
-   - Node のリソース不足（メモリ、ディスクなど）
-   - ハードウェア障害は Node を利用不能にする可能性がありますが、汎用の kubelet プレッシャー Eviction シグナルではありません
+2. **kubeletによるエビクション**:
+   - Nodeのリソース不足（メモリ、ディスクなど）
+   - ハードウェア障害によってNodeが利用不能になることがありますが、これは一般的なkubeletのプレッシャーエビクションシグナルではありません
 
-3. **ユーザーによる Eviction**:
-   - `kubectl drain` コマンドの実行
-   - Node メンテナンスタスク
+3. **ユーザーによるエビクション**:
+   - `kubectl drain`コマンドの実行
+   - Nodeのメンテナンス作業
 
-### kubelet Eviction シグナル
+### kubeletのエビクションシグナル
 
-kubelet は次の Eviction シグナルを監視します。
+kubeletは次のエビクションシグナルを監視します。
 
 1. **memory.available**: 利用可能なメモリ
-2. **nodefs.available**: Node ファイルシステムの利用可能な領域
-3. **nodefs.inodesFree**: Node ファイルシステムの利用可能な inode
-4. **imagefs.available**: イメージファイルシステムの利用可能な領域
-5. **imagefs.inodesFree**: イメージファイルシステムの利用可能な inode
-6. **pid.available**: 利用可能なプロセス ID
+2. **nodefs.available**: Nodeのファイルシステムで利用可能な容量
+3. **nodefs.inodesFree**: Nodeのファイルシステムで利用可能なinode数
+4. **imagefs.available**: イメージファイルシステムで利用可能な容量
+5. **imagefs.inodesFree**: イメージファイルシステムで利用可能なinode数
+6. **pid.available**: 利用可能なプロセスID数
 
-各シグナルにソフトおよびハードしきい値を設定できます。
+各シグナルには、ソフト閾値とハード閾値を設定できます。
 
-- **ソフトしきい値**: しきい値超過後、`grace-period` の経過時に Pod を Eviction
-- **ハードしきい値**: しきい値超過時に Pod を即座に Eviction
+- **ソフト閾値**: 閾値を超えた後、`grace-period`の経過後にPodをエビクトします
+- **ハード閾値**: 閾値を超えた場合、直ちにPodをエビクトします
 
 ```yaml
 # kubelet configuration example
@@ -617,19 +617,19 @@ evictionMaxPodGracePeriod: 30
 evictionPressureTransitionPeriod: "30s"
 ```
 
-### Eviction の優先順位
+### エビクションの優先順位
 
-kubelet は、使用量がリクエストを超過しているか、次に Pod Priority、さらにリクエストに対する使用量の順で候補を順位付けします。BestEffort、Burstable、Guaranteed Pod の順にすべてを単純に Eviction するわけではありません。ディスク/PID プレッシャーには異なるアカウンティング上の制約があり、QoS は普遍的な Eviction 順序ではありません。
+kubeletは、使用量がrequestsを超えているかどうか、次にPodの優先度、最後にrequestsに対する使用量の比率に基づいて候補を順位付けします。BestEffort、次にBurstable、最後にGuaranteedの順でPodをすべてエビクトするわけではありません。ディスク／PIDプレッシャーには異なる計算上の制約があり、QoSはエビクション順序を一律に決めるものではありません。
 
-## Pod Disruption Budget (PDB)
+## Pod Disruption Budget（PDB）
 
-Pod Disruption Budget (PDB) は、自発的な中断の間にアプリケーションの可用性を維持する方法です。PDB は同時に中断できる Pod の数を制限します。
+Pod Disruption Budget（PDB）は、自発的な中断時にアプリケーションの可用性を維持するための仕組みです。PDBは、同時に中断できるPodの数を制限します。
 
-![PodDisruptionBudget の minAvailable、maxUnavailable、selector 設定が Node drain などの自発的な中断を制御し、Eviction を許可または拒否する様子と、等価な minAvailable と maxUnavailable の設定が同じ効果を生む Deployment の例を示す図。](../.gitbook/assets/en-core-08-scheduling-preemption-eviction-7.png)
+![PodDisruptionBudgetのminAvailable、maxUnavailable、selectorの設定によって、Nodeのドレインなどの自発的な中断を制御し、エビクションを許可または拒否する仕組みを示す図。minAvailableとmaxUnavailableの同等な設定が同じ効果をもたらすDeploymentの例も示す。](../.gitbook/assets/en-core-08-scheduling-preemption-eviction-7.png)
 
-[🔍 インタラクティブ図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-core-08-scheduling-preemption-eviction-7.html)
+[🔍 インタラクティブな図を見る](https://www.atomai.click/kubernetes-docs/archmaps/en-core-08-scheduling-preemption-eviction-7.html)
 
-### PDB の定義
+### PDBの定義
 
 ```yaml
 apiVersion: policy/v1
@@ -657,43 +657,43 @@ spec:
       app: frontend
 ```
 
-上記の例では:
-- `minAvailable`: 常に利用可能でなければならない最小 Pod 数
-- `maxUnavailable`: 同時に利用不能になり得る最大 Pod 数
-- `selector`: PDB が適用される Pod を選択するラベルセレクター
+上の例では次のとおりです。
+- `minAvailable`: 常に利用可能でなければならないPodの最小数
+- `maxUnavailable`: 同時に利用できなくなるPodの最大数
+- `selector`: PDBが適用されるPodを選択するラベルセレクター
 
-### PDB の動作
+### PDBの動作
 
-1. Node drain などの自発的な中断が発生すると、Kubernetes は PDB を確認します
-2. PDB 条件を満たす場合、Pod Eviction を続行します
-3. PDB 条件を満たさない場合、Pod Eviction を拒否します
+1. Nodeのドレインなどの自発的な中断が発生すると、KubernetesはPDBを確認します
+2. PDBの条件を満たしている場合、Podのエビクションを続行します
+3. PDBの条件を満たしていない場合、Podのエビクションを拒否します
 
-PDB は通常の drain/descheduler 操作などの Eviction API リクエストを制御します。直接的な Pod 削除、コントローラーのロールアウト、Node プレッシャー Eviction はこの制御をバイパスします。`minAvailable: 2` と `maxUnavailable: 1` が等価なのは、必要なレプリカ数が 3 のワークロードに限られ、どちらも置き換え用の容量を作成しません。
+PDBは、通常のドレインやDeschedulerの操作などで行われるEviction APIリクエストを制御します。Podの直接削除、コントローラーのロールアウト、Nodeプレッシャーによるエビクションは、この制御を迂回します。`minAvailable: 2`と`maxUnavailable: 1`が同等なのは、望ましいレプリカ数が3のワークロードに限られます。どちらも代替のキャパシティを作成するものではありません。
 
-### PDB のベストプラクティス
+### PDBのベストプラクティス
 
-1. **すべてのクリティカルなワークロードに PDB を設定**: 高可用性を必要とするすべてのワークロードに PDB を設定します
-2. **適切な値を選択**: ワークロードの特性に適した `minAvailable` または `maxUnavailable` の値を選択します
-3. **レプリカ数を考慮**: `minAvailable` をレプリカ数と同じにすると自発的 Eviction をブロックできますが、メンテナンスが停止する可能性があるため、意図的な中断許容量を設定します
-4. **定期テスト**: Node drain などのタスクを通じて PDB の動作をテストします
+1. **重要なワークロードすべてにPDBを設定する**: 高可用性が必要なすべてのワークロードにPDBを設定します
+2. **適切な値を選択する**: ワークロードの特性に合った`minAvailable`または`maxUnavailable`の値を選びます
+3. **レプリカ数を考慮する**: 自発的なエビクションを防ぐため、`minAvailable`をレプリカ数と同じ値にできますが、メンテナンスが滞る可能性があります。中断をどこまで許容するかを意図的に設定してください
+4. **定期的なテスト**: Nodeのドレインなどの作業を通じてPDBの動作をテストします
 
-## Node Pressure Eviction
+## Nodeプレッシャーによるエビクション
 
-Node Pressure Eviction は、Node のリソース不足によって Pod が Eviction されるメカニズムです。
+Nodeプレッシャーによるエビクションは、Nodeのリソース不足によってPodがエビクトされる仕組みです。
 
-### Node Condition の状態
+### NodeのConditionステータス
 
-kubelet は次の Node Condition 状態をレポートします。
+kubeletは、次のNodeのConditionステータスを報告します。
 
-1. **MemoryPressure**: Node のメモリが不足
-2. **DiskPressure**: Node のディスク領域が不足
-3. **PIDPressure**: Node のプロセス ID が不足
+1. **MemoryPressure**: Nodeのメモリが不足している
+2. **DiskPressure**: Nodeのディスク容量が不足している
+3. **PIDPressure**: Nodeで利用可能なプロセスIDが不足している
 
-これらの状態が発生すると、kubelet はリソースを確保するために Pod を Eviction します。
+これらの状態が発生すると、kubeletはリソースを確保するためにPodをエビクトします。
 
-### Eviction ポリシーの設定
+### エビクションポリシーの設定
 
-Eviction ポリシーは kubelet 設定で設定できます。
+エビクションポリシーは、kubeletの設定で指定できます。
 
 ```yaml
 # kubelet configuration example
@@ -716,35 +716,35 @@ evictionMaxPodGracePeriod: 30
 evictionPressureTransitionPeriod: "30s"
 ```
 
-上記の例では:
-- `evictionMinimumReclaim`: Eviction 後に再確保する必要がある最小リソース
-- `evictionPressureTransitionPeriod`: プレッシャー状態の遷移間の待機時間
+上の例では次のとおりです。
+- `evictionMinimumReclaim`: エビクション後に回収しなければならないリソースの最小量
+- `evictionPressureTransitionPeriod`: プレッシャー状態の遷移間で待機する時間
 
 ## TopologySpreadConstraints
 
-TopologySpreadConstraints は、アベイラビリティーゾーン、Node、リージョンなどのトポロジードメイン全体に Pod をどのように分散するかをきめ細かく制御します。この機能は、高可用性と効率的なリソース使用率を達成する際に Pod Anti-Affinity より柔軟性を提供します。
+TopologySpreadConstraintsを使うと、アベイラビリティーゾーン、Node、リージョンなどのトポロジードメイン間でPodをどのように分散させるか、きめ細かく制御できます。この機能は、高可用性と効率的なリソース使用率を実現するうえで、Pod Anti-Affinityより柔軟性があります。
 
-![TopologySpreadConstraints が maxSkew、topologyKey、whenUnsatisfiable、通常の labelSelector を通じてアベイラビリティーゾーン間の Pod 分散を制御する様子、whenUnsatisfiable の DoNotSchedule と ScheduleAnyway オプション、maxSkew=1 の新しい Pod が最も少ない Pod を持つ Zone である ap-northeast-2b に配置される EKS の例を示す図。](../.gitbook/assets/en-core-08-scheduling-preemption-eviction-8.png)
+![maxSkew、topologyKey、whenUnsatisfiable、および通常のlabelSelectorを使ってアベイラビリティーゾーン間のPod分散を制御するTopologySpreadConstraintsの図。whenUnsatisfiableのDoNotScheduleとScheduleAnywayの選択肢、およびPod数が最も少ないゾーンap-northeast-2bにmaxSkew=1の新しいPodが配置されるEKSの例を示す。](../.gitbook/assets/en-core-08-scheduling-preemption-eviction-8.png)
 
-[🔍 インタラクティブ図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-core-08-scheduling-preemption-eviction-8.html)
+[🔍 インタラクティブな図を見る](https://www.atomai.click/kubernetes-docs/archmaps/en-core-08-scheduling-preemption-eviction-8.html)
 
-### 主要フィールド
+### 主なフィールド
 
 | フィールド | 説明 | 必須 |
 |-------|-------------|----------|
-| **maxSkew** | DoNotSchedule の場合は対象ドメインとグローバル最小値の許容差。ScheduleAnyway は skew を優先条件として使用 | はい |
-| **topologyKey** | トポロジードメインを定義する Node ラベルキー | はい |
-| **whenUnsatisfiable** | 制約を満たせない場合のアクション: `DoNotSchedule` または `ScheduleAnyway` | はい |
-| **labelSelector** | カウントする Pod を選択。通常はこれと一致する Pod ラベルを指定 | いいえ（null は Pod に一致しない） |
-| **minDomains** | skew 計算の対象となる最小の適格ドメイン数（v1.30 以降 stable） | いいえ |
-| **matchLabelKeys** | 分散計算のために一致させる Pod ラベルキー（1.27+） | いいえ |
+| **maxSkew** | DoNotScheduleでは、対象ドメインと全体の最小値との間に許される差。ScheduleAnywayでは、skewを優先度の判断に使用 | はい |
+| **topologyKey** | トポロジードメインを定義するNodeラベルのキー | はい |
+| **whenUnsatisfiable** | 制約を満たせない場合の動作: `DoNotSchedule`または`ScheduleAnyway` | はい |
+| **labelSelector** | カウント対象のPodを選択する。通常はこのフィールドを指定し、Podラベルと一致させる | いいえ（nullの場合はPodに一致しない） |
+| **minDomains** | skewの計算に使う、対象ドメインの最小数（v1.30から安定版） | いいえ |
+| **matchLabelKeys** | 分散計算で一致させるPodラベルのキー（1.27以降） | いいえ |
 
-### whenUnsatisfiable オプション
+### whenUnsatisfiableの選択肢
 
-- **DoNotSchedule**: 制約を満たせない場合、スケジューラーは Pod をスケジュールしません（ハード制約）
-- **ScheduleAnyway**: スケジューラーは Pod をスケジュールしますが、skew を最小化する Node をより高く優先します（ソフト制約）
+- **DoNotSchedule**: 制約を満たせない場合、スケジューラーはPodをスケジュールしません（ハード制約）
+- **ScheduleAnyway**: skewを最小化するNodeの優先度を高くして、スケジューラーはPodをスケジュールします（ソフト制約）
 
-### EKS アベイラビリティーゾーン分散の例
+### EKSのアベイラビリティーゾーン分散の例
 
 ```yaml
 apiVersion: apps/v1
@@ -783,11 +783,11 @@ spec:
             memory: 128Mi
 ```
 
-この設定は以下を保証します。
-1. Pod はアベイラビリティーゾーン全体に均等に分散されます（ハード制約）
-2. Pod は各 Zone 内の Node 全体に優先的に分散されます（ソフト制約）
+この設定により、次のようになります。
+1. Podがアベイラビリティーゾーン間で均等に分散されます（ハード制約）
+2. 各ゾーン内では、PodがNode間で優先的に分散されます（ソフト制約）
 
-### minDomains と matchLabelKeys
+### minDomainsとmatchLabelKeys
 
 ```yaml
 apiVersion: apps/v1
@@ -820,31 +820,31 @@ spec:
         image: myapp:v1
 ```
 
-- **minDomains**: 適格なドメインが 3 未満の場合、グローバル最小値はゼロになります。maxSkew 1 では、適格なドメインごとに一致する Pod を 1 つずつスケジュールできますが、追加の Pod は Pending のままになることがあります。すべての Pod を直ちにブロックするわけではありません。
-- **matchLabelKeys**: Pod の `version` ラベル値をセレクターで自動的に使用し、セレクターを変更せずにリビジョンごとの分散を可能にします。
+- **minDomains**: 対象となるドメインが3つ未満の場合、全体の最小値はゼロになります。maxSkewが1であれば、対象となる各ドメインに一致するPodを1つずつスケジュールできますが、それ以降のPodはPendingのままになる場合があります。最初からすべてのPodがブロックされるわけではありません。
+- **matchLabelKeys**: セレクターでPodの`version`ラベル値を自動的に使用します。セレクターを変更せずに、リビジョンごとに分散できます。
 
-### Pod Anti-Affinity に対する利点
+### Pod Anti-Affinityと比べた利点
 
 | 項目 | TopologySpreadConstraints | Pod Anti-Affinity |
 |--------|---------------------------|-------------------|
-| **柔軟性** | 制御された skew を許可（maxSkew > 1） | 二値: 同一または異なるドメイン |
-| **ソフト制約** | ベストエフォートのための `ScheduleAnyway` | `preferredDuringScheduling` ですが制御は少ない |
-| **マルチレベル** | 異なる topologyKey による複数の制約 | 複雑なネストルールが必要 |
-| **パフォーマンス** | 大規模でより良いスケジューラーパフォーマンス | 多数の Pod があるとスケジューリングが遅くなる場合がある |
-| **ユースケース** | 許容範囲を持つ均等な分散 | 厳格な分離 |
+| **柔軟性** | 許容するskewを制御できる（maxSkew > 1） | 同じドメインか異なるドメインかの二択 |
+| **ソフト制約** | 最善の範囲で配置する`ScheduleAnyway` | `preferredDuringScheduling`を使うが、制御の幅は狭い |
+| **多段階** | topologyKeyが異なる複数の制約を設定できる | 複雑なネストルールが必要 |
+| **パフォーマンス** | 大規模環境でのスケジューラーのパフォーマンスが良い | Podが多数あるとスケジューリングが遅くなることがある |
+| **ユースケース** | ばらつきを許容した均等な分散 | 厳密な分離 |
 
-## Pod Deletion Cost
+## Pod削除コスト
 
-Pod Deletion Cost は、スケールダウン時に ReplicaSet コントローラーが使用するベストエフォートの設定です。HPA は必要なレプリカ数を変更しますが、個々の犠牲 Pod を選択しません。この annotation は Job/StatefulSet を保護せず、Eviction を防止せず、削除順序も保証しません。
+Pod削除コストは、スケールダウン時にReplicaSetコントローラーが使用するベストエフォートの優先設定です。HPAは望ましいレプリカ数を変更しますが、個々の削除対象Podは選びません。このアノテーションは、Job／StatefulSetを保護したり、エビクションを防いだり、削除順序を保証したりするものではありません。
 
 ### 仕組み
 
-コントローラー（HPA または手動スケールダウンなど）がレプリカを減らす必要がある場合、以下を考慮します。
-1. 削除コストが低い Pod が先に削除される
-2. デフォルトの削除コストは 0
-3. 有効範囲: -2147483648 ～ 2147483647
+HPAや手動でのスケールダウンなどにより、コントローラーがレプリカ数を減らす必要がある場合、次の点を考慮します。
+1. 削除コストが低いPodから先に削除されます
+2. デフォルトの削除コストは0です
+3. 有効な範囲: -2147483648 ～ 2147483647
 
-### 基本例
+### 基本的な例
 
 ```yaml
 apiVersion: v1
@@ -859,9 +859,9 @@ spec:
     image: worker:latest
 ```
 
-### HPA スケールダウン優先度の制御
+### HPAのスケールダウン優先順位の制御
 
-HPA スケールダウン中に重要な Pod を保護するには、削除コストを使用します。
+削除コストを使用して、HPAのスケールダウン時に重要なPodを保護します。
 
 ```yaml
 apiVersion: apps/v1
@@ -886,9 +886,9 @@ spec:
         image: nginx:1.30.6
 ```
 
-### キャッシュ保護パターン
+### キャッシュを保護するパターン
 
-CPU 使用率 HPA でスケーリングする場合、キャッシュには明示的な CPU リクエストを設定します。以下はスケジューリング例であり、完全な Redis 本番設定ではありません。
+CPU使用率に基づくHPAでキャッシュをスケールする場合は、CPU requestsを明示して実行します。次の例はスケジューリングの例であり、Redisの本番環境向け完全設定ではありません。
 
 ```yaml
 apiVersion: apps/v1
@@ -915,54 +915,54 @@ spec:
             memory: 128Mi
 ```
 
-実際のキャッシュの温まり具合を測定した後、認可されたオペレーター/コントローラーは、スケールダウン前に選択した ReplicaSet 所有 Pod に一度 annotation を付与できます。
+実際のキャッシュの温まり具合を測定した後、認可されたOperator／コントローラーは、スケールダウンの前にReplicaSetが所有する選択済みのPodへ一度だけアノテーションを付けられます。
 
 ```bash
 kubectl -n default annotate pod "$CACHE_POD" \
   controller.kubernetes.io/pod-deletion-cost="1000" --overwrite
 ```
 
-`CACHE_POD` を実際のキャッシュ Pod に設定します。頻繁な annotation 書き込みは API 負荷を発生させます。カスタムアップデーターには Redis と Kubernetes の両方のクライアントツールに加え、狭くスコープされた Pod patch 権限が必要です。経過時間だけではキャッシュが温まっている証拠にはなりません。この例ではアップデーターをインストールしません。
+`CACHE_POD`には実在するキャッシュPodを設定してください。アノテーションを頻繁に書き込むとAPIの負荷が増加します。カスタムの更新ツールには、RedisクライアントツールとKubernetesクライアントツールの両方に加えて、範囲を限定したPodのpatch権限が必要です。経過時間だけでは、キャッシュが温まっている証拠になりません。この例では更新ツールをインストールしません。
 
 ### 実用的なユースケース
 
-1. **ReplicaSet で管理されるステートフルキャッシュ**: 温まったレプリカの維持を優先
-2. **リーダー選出**: リーダー Pod の稼働時間を延長
-3. **接続ドレイン**: 長時間接続を処理する時間を確保
-4. **キャッシュウォームアップ**: 温まったキャッシュを持つ Pod を保持
-5. **制限事項**: Job および StatefulSet コントローラーはこの設定を使用しません
+1. **ReplicaSetが管理するステートフルキャッシュ**: 温まったレプリカを残すことを優先する
+2. **リーダー選出**: リーダーPodをより長く稼働させる
+3. **接続のドレイン**: 長時間の接続を維持する時間を確保する
+4. **キャッシュのウォームアップ**: キャッシュが温まっているPodを維持する
+5. **制限事項**: JobおよびStatefulSetコントローラーはこの優先設定を使用しない
 
 ## Descheduler
 
-Descheduler は、Pod を Node から Eviction して、スケジューラーがより適切な Node に再スケジュールできるようにする Kubernetes コンポーネントです。新しい Pod だけを配置するスケジューラーとは異なり、Descheduler は時間の経過とともに最適な Pod 配置を維持するのに役立ちます。
+Deschedulerは、より適切なNodeにスケジューラーが再配置できるよう、NodeからPodをエビクトするKubernetesコンポーネントです。新しいPodだけを配置するスケジューラーとは異なり、Deschedulerは時間の経過とともにPodの配置を最適な状態に保つのに役立ちます。
 
-![Node の追加、削除、または Pod の変更によって均等に分散されたクラスターのバランスが崩れたとき、Descheduler が実行中の Pod を Eviction してスケジューラーに再配置させることでバランスを復元する仕組みと、RemoveDuplicates、LowNodeUtilization、PodLifeTime など 6 つの代表的な Descheduler 戦略を示す図。](../.gitbook/assets/en-core-08-scheduling-preemption-eviction-9.png)
+![Nodeの追加や削除、Podの変化によって均等な分散が崩れた際に、Deschedulerが稼働中のPodをエビクトし、スケジューラーが再配置することでバランスを回復させる仕組みと、RemoveDuplicates、LowNodeUtilization、PodLifeTimeなど代表的な6つのDescheduler戦略を示す図。](../.gitbook/assets/en-core-08-scheduling-preemption-eviction-9.png)
 
-[🔍 インタラクティブ図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-core-08-scheduling-preemption-eviction-9.html)
+[🔍 インタラクティブな図を見る](https://www.atomai.click/kubernetes-docs/archmaps/en-core-08-scheduling-preemption-eviction-9.html)
 
-### 再スケジューリングが必要な理由
+### Deschedulingが必要な理由
 
-1. **クラスターの変更**: 新しい Node の追加、Node ラベルの変更
-2. **Pod のドリフト**: 初期配置が時間の経過とともに最適でなくなる
-3. **Affinity 違反**: クラスター変更後にルールが違反される
-4. **リソースの不均衡**: 一部の Node は過剰使用、他は過少使用
-5. **失敗した Pod**: 再起動ループで停止した Pod
+1. **クラスターの変化**: 新しいNodeが追加された、Nodeラベルが変更された
+2. **Pod配置のずれ**: 初期の配置が時間の経過とともに最適でなくなる
+3. **Affinity違反**: クラスターの変更後にルールに違反する
+4. **リソースの偏り**: 一部のNodeは過剰に使用され、他のNodeは十分に使用されていない
+5. **異常なPod**: Podが再起動ループに陥っている
 
 ### 主な戦略
 
 | 戦略 | 説明 | ユースケース |
 |----------|-------------|----------|
-| **RemoveDuplicates** | 同一 Node から重複 Pod を削除 | Node 障害後の HA を確保 |
-| **LowNodeUtilization** | 過剰使用 Node から過少使用 Node に Pod を移動 | クラスターリソースのバランス調整 |
-| **RemovePodsHavingTooManyRestarts** | 過剰に再起動した Pod を Eviction | 問題のある Pod をクリーンアップ |
-| **PodLifeTime** | 指定した経過時間より古い Pod を Eviction | 新しいスケジューリングを強制 |
-| **RemovePodsViolatingInterPodAntiAffinity** | Anti-Affinity ルールに違反する Pod を Eviction | Affinity 準拠を復元 |
-| **RemovePodsViolatingNodeAffinity** | Node Affinity に違反する Pod を Eviction | Affinity 準拠を復元 |
-| **RemovePodsViolatingTopologySpreadConstraint** | 分散制約に違反する Pod を Eviction | 均等な分散を復元 |
+| **RemoveDuplicates** | 同じNodeにある重複Podを削除する | Node障害後にHAを確保する |
+| **LowNodeUtilization** | 使用率の高いNodeから低いNodeにPodを移動する | クラスターのリソースバランスを整える |
+| **RemovePodsHavingTooManyRestarts** | 再起動回数が多すぎるPodをエビクトする | 問題のあるPodを整理する |
+| **PodLifeTime** | 指定された経過時間より古いPodをエビクトする | 新しいスケジューリングを強制する |
+| **RemovePodsViolatingInterPodAntiAffinity** | Anti-Affinityルールに違反するPodをエビクトする | Affinityルールへの準拠を回復する |
+| **RemovePodsViolatingNodeAffinity** | Node Affinityに違反するPodをエビクトする | Affinityルールへの準拠を回復する |
+| **RemovePodsViolatingTopologySpreadConstraint** | 分散制約に違反するPodをエビクトする | 均等な分散を回復する |
 
-### Helm インストール
+### Helmによるインストール
 
-Descheduler v0.36.0 は検証済みの例のリリースであり、テスト対象には Kubernetes v1.36 と、その前の 2 マイナーバージョンが含まれます。別のリリースに適用する前に、互換性マトリックスを確認してください。`schedule` と `deschedulerPolicy.profiles`（以下に示すポリシープロファイル）を含むレビュー済みの Helm values を `descheduler-values.yaml` に保存します。古い `strategies.*.enabled` の値ではこの API を設定できません。
+Descheduler v0.37.0は、Kubernetes v1.37およびそのテスト期間内に含まれる直前の2つのマイナーバージョンを対象とした、検証済みのリリース例です。別のリリースに適用する前に、互換性マトリックスを確認してください。レビュー済みのHelm値は、`schedule`と`deschedulerPolicy.profiles`（以下に示すポリシープロファイル）を含む`descheduler-values.yaml`に保存してください。古い`strategies.*.enabled`の値では、このAPIは設定されません。
 
 ```bash
 helm repo add descheduler https://kubernetes-sigs.github.io/descheduler/
@@ -971,7 +971,7 @@ helm upgrade --install descheduler descheduler/descheduler \
   --values descheduler-values.yaml
 ```
 
-### DeschedulerPolicy の設定
+### DeschedulerPolicyの設定
 
 ```yaml
 apiVersion: descheduler/v1alpha2
@@ -1024,9 +1024,9 @@ profiles:
       - RemovePodsViolatingNodeAffinity
 ```
 
-### PDB の遵守
+### PDBへの準拠
 
-Descheduler は Pod Disruption Budget (PDB) を遵守します。Pod を Eviction すると PDB に違反する場合、Descheduler はその Pod を Eviction しません。
+DeschedulerはPod Disruption Budget（PDB）に従います。PodのエビクションによってPDBに違反する場合、DeschedulerはそのPodをエビクトしません。
 
 ```yaml
 apiVersion: policy/v1
@@ -1040,11 +1040,11 @@ spec:
       app: web
 ```
 
-この PDB がある場合、Descheduler は再スケジューリング操作中に `app: web` ラベルを持つ Pod が少なくとも 2 個利用可能なままであることを保証します。
+このPDBを設定すると、Deschedulerの操作中、Deschedulerは`app: web`ラベルが付いたPodを少なくとも2つ利用可能な状態に保ちます。
 
-上記のポリシーは Descheduler 設定ファイルであり、kubectl apply 用の API オブジェクトではありません。グループの再分散には Balance プラグインを、Pod 単位の判断には Deschedule プラグインを使用します。LowNodeUtilization は通常、実際の CPU 使用量ではなくリソースリクエストを評価し、Eviction しても置き換え用 Pod が別の場所に配置されるとは限りません。定期的な Eviction を有効にする前に、保護措置を確認し、dry-run でテストしてください。
+上記のポリシーはDeschedulerの設定ファイルであり、kubectl apply用のAPIオブジェクトではありません。グループの再分散にはBalanceプラグインを、Podごとの判断にはDescheduleプラグインを使用します。LowNodeUtilizationは通常、実際のCPU使用率ではなくリソースrequestsを評価します。また、エビクションによって代替Podが別の場所に配置されるとは限りません。定期的なエビクションを有効にする前に、セーフガードを確認し、dry-runモードでテストしてください。
 
-### Descheduler CronJob の例
+### Descheduler CronJobの例
 
 ```yaml
 apiVersion: batch/v1
@@ -1076,32 +1076,32 @@ spec:
           restartPolicy: OnFailure
 ```
 
-スタンドアロンの CronJob は Helm の代替であり、追加のインストールではありません。`descheduler` ServiceAccount/RBAC と、キー `policy.yaml` を持つ `descheduler-policy` ConfigMap が必要です。これらの前提条件を提供するには公式 chart/manifests を使用してください。
+この単独のCronJobはHelmの代替であり、Helmに追加してインストールするものではありません。`descheduler` ServiceAccount／RBAC、および`policy.yaml`キーを含む`descheduler-policy` ConfigMapが必要です。これらの前提条件を用意するには、公式のChart／マニフェストを使用してください。
 
-> **詳細**: カスタムスケジューラーの詳細については、以下を参照してください。
-> - [Custom Scheduler Part 1: 基本概念](../scheduling/01-custom-scheduler-part1.md)
-> - [Custom Scheduler Part 2: 実装](../scheduling/02-custom-scheduler-part2.md)
-> - [Custom Scheduler Part 3: 高度な機能](../scheduling/03-custom-scheduler-part3.md)
+> **詳しく学ぶ**: カスタムスケジューラーの詳細については、次を参照してください。
+> - [カスタムスケジューラー パート1: 基本概念](../scheduling/01-custom-scheduler-part1.md)
+> - [カスタムスケジューラー パート2: 実装](../scheduling/02-custom-scheduler-part2.md)
+> - [カスタムスケジューラー パート3: 高度な機能](../scheduling/03-custom-scheduler-part3.md)
 
-## Amazon EKS におけるスケジューリング最適化 {#scheduling-optimization-in-amazon-eks}
+## Amazon EKSでのスケジューリング最適化
 
-Amazon EKS では、Kubernetes のスケジューリング機能を使用してワークロードを最適化できます。
+Amazon EKSでは、Kubernetesのスケジューリング機能を使ってワークロードを最適化できます。
 
-![4 つの EKS スケジューリング最適化手段を示す図。Node group とインスタンスタイプの選択、アベイラビリティーゾーン分散、Karpenter 自動スケーリング、リソースリクエストと制限のチューニングが、それぞれ実装するメカニズムまたは自動化ツールである Cluster Autoscaler、マルチ AZ 配置、Karpenter NodePool、Vertical Pod Autoscaler に接続されています。](../.gitbook/assets/en-core-08-scheduling-preemption-eviction-11.png)
+![EKSでスケジューリングを最適化する4つの方法を示す図。Nodeグループとインスタンスタイプの選択、アベイラビリティーゾーン間の分散、Karpenterによる自動スケーリング、リソースrequestsとlimitsの調整が、それぞれの実装機構または自動化ツールであるCluster Autoscaler、マルチAZ Deployment、Karpenter NodePool、Vertical Pod Autoscalerに接続されている。](../.gitbook/assets/en-core-08-scheduling-preemption-eviction-11.png)
 
-[🔍 インタラクティブ図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-core-08-scheduling-preemption-eviction-11.html)
+[🔍 インタラクティブな図を見る](https://www.atomai.click/kubernetes-docs/archmaps/en-core-08-scheduling-preemption-eviction-11.html)
 
-### Node Group とインスタンスタイプ
+### Nodeグループとインスタンスタイプ
 
-EKS では、さまざまな Node group とインスタンスタイプを活用して、ワークロードに適したリソースを提供できます。
+EKSでは、さまざまなNodeグループとインスタンスタイプを活用して、ワークロードに適したリソースを提供できます。
 
-1. **さまざまなインスタンスタイプ**: コンピューティング最適化、メモリ最適化、ストレージ最適化など
-2. **Spot Instance**: コスト効率の高いワークロード向けの Spot Instance
-3. **GPU Instance**: AI/ML ワークロード向けの GPU Instance
+1. **各種インスタンスタイプ**: コンピューティング最適化、メモリ最適化、ストレージ最適化など
+2. **Spot Instance**: コストを抑えたワークロード向けのSpot Instance
+3. **GPUインスタンス**: AI／MLワークロード向けのGPUインスタンス
 
-Node ラベルと Taint を使用して、特定のワークロードを特定の Node group に配置できます。
+Nodeラベルとtaintを使って、特定のワークロードを特定のNodeグループに配置できます。
 
-既存のクラスターに対して、Region が一致し、サポート対象の GPU インスタンス/AMI と必要な IAM 権限を備えたレビュー済みの eksctl 設定を使用してください。
+既存クラスターに対して、リージョン、サポート対象のGPUインスタンス／AMI、必要なIAM権限が一致する、レビュー済みのeksctl設定を使用してください。
 
 ```yaml
 # gpu-nodegroup.yaml
@@ -1127,9 +1127,9 @@ managedNodeGroups:
 eksctl create nodegroup --config-file=gpu-nodegroup.yaml
 ```
 
-### アベイラビリティーゾーン分散
+### アベイラビリティーゾーン間の分散
 
-EKS では、Pod Anti-Affinity と Topology Spread Constraints を使用して、複数のアベイラビリティーゾーンにワークロードを分散できます。
+EKSでは、Pod Anti-Affinityとトポロジー分散制約を使用して、複数のアベイラビリティーゾーンにワークロードを分散できます。
 
 ```yaml
 apiVersion: apps/v1
@@ -1158,11 +1158,11 @@ spec:
         image: nginx
 ```
 
-上記の例では、`topologySpreadConstraints` が複数のアベイラビリティーゾーン全体に Pod を均等に分散します。
+上の例では、`topologySpreadConstraints`によって複数のアベイラビリティーゾーンにPodが均等に分散されます。
 
-### Karpenter による Auto Scaling
+### Karpenterによる自動スケーリング
 
-Amazon EKS では、Karpenter を使用してワークロードに適した Node を自動プロビジョニングできます。
+Amazon EKSでは、Karpenterを使用してワークロードに適したNodeを自動的にプロビジョニングできます。
 
 ```yaml
 apiVersion: karpenter.sh/v1
@@ -1206,15 +1206,15 @@ spec:
         karpenter.sh/discovery: my-cluster
 ```
 
-Karpenter は Pod のリソース要件に最適なインスタンスタイプを選択してコストを最適化します。
+KarpenterはPodのリソース要件に応じて最適なインスタンスタイプを選択し、コストを最適化します。
 
-### リソースリクエストと制限の最適化
+### リソースrequestsとlimitsの最適化
 
-EKS において、ワークロードのリソースリクエストと制限を最適化することは重要です。
+EKSでは、ワークロードのリソースrequestsとlimitsを最適化することが重要です。
 
-1. **Vertical Pod Autoscaler (VPA)**: 実際のワークロードリソース使用量に基づいてリソースリクエストを最適化
-2. **Goldilocks**: VPA 推奨値を可視化してリソースリクエストの最適化を支援
-3. **Resource Quotas**: Namespace ごとのリソース使用量を制限
+1. **Vertical Pod Autoscaler（VPA）**: 実際のワークロードのリソース使用量に基づいてリソースrequestsを最適化する
+2. **Goldilocks**: リソースrequestsの最適化を支援するため、VPAの推奨値を可視化する
+3. **Resource Quotas**: Namespaceごとのリソース使用量を制限する
 
 ```yaml
 # VPA example
@@ -1231,46 +1231,46 @@ spec:
     updateMode: "Recreate"
 ```
 
-## スケジューリングのベストプラクティス {#scheduling-best-practices}
+## スケジューリングのベストプラクティス
 
-Kubernetes と EKS におけるスケジューリング最適化のベストプラクティスは以下のとおりです。
+KubernetesとEKSでスケジューリングを最適化するためのベストプラクティスは次のとおりです。
 
-1. **適切なリソースリクエストと制限を設定**:
-   - 実際のワークロードリソース使用量に基づいてリソースリクエストを設定
-   - 重要なワークロードに適切なリソース制限を設定
-   - VPA を使用してリソースリクエストを自動最適化
+1. **適切なリソースrequestsとlimitsを設定する**:
+   - 実際のワークロードのリソース使用量に基づいてリソースrequestsを設定します
+   - 重要なワークロードに適切なリソースlimitsを設定します
+   - VPAを使用してリソースrequestsを自動的に最適化します
 
-2. **ワークロード分散**:
-   - Pod Anti-Affinity を使用して重要なワークロードを複数の Node に分散
-   - Topology Spread Constraints を使用してワークロードを複数のアベイラビリティーゾーンに分散
-   - Node Affinity を使用して特定のワークロードを特定の Node に配置
+2. **ワークロードを分散する**:
+   - Pod Anti-Affinityを使用して、重要なワークロードを複数のNodeに分散させます
+   - トポロジー分散制約を使用して、複数のアベイラビリティーゾーンにワークロードを分散させます
+   - Node Affinityを使用して、特定のワークロードを特定のNodeに配置します
 
-3. **Node リソースの最適化**:
-   - さまざまなインスタンスタイプを使用してワークロードに適したリソースを提供
-   - コスト最適化のために Spot Instance を使用
-   - Karpenter を使用してワークロードに適した Node を自動プロビジョニング
+3. **Nodeリソースを最適化する**:
+   - さまざまなインスタンスタイプを使い、ワークロードに適したリソースを提供します
+   - コストの最適化にはSpot Instanceを使用します
+   - Karpenterを使用して、ワークロードに適したNodeを自動的にプロビジョニングします
 
-4. **PDB 設定**:
-   - 重要なワークロードに PDB を設定
-   - ワークロードの特性に適した `minAvailable` または `maxUnavailable` の値を選択
-   - PDB の動作を定期的にテスト
+4. **PDBを設定する**:
+   - 重要なワークロードにPDBを設定します
+   - ワークロードの特性に合った`minAvailable`または`maxUnavailable`の値を選択します
+   - PDBの動作を定期的にテストします
 
-5. **Priority と Preemption の設定**:
-   - 重要なワークロードに高い PriorityClass を設定
-   - システムコンポーネントには `system-cluster-critical` または `system-node-critical` PriorityClass を使用
-   - Preemption の影響を理解し、テスト
+5. **優先度とプリエンプションを設定する**:
+   - 重要なワークロードに高いPriorityClassを設定します
+   - システムコンポーネントには`system-cluster-critical`または`system-node-critical`のPriorityClassを使用します
+   - プリエンプションの影響を理解し、テストします
 
-6. **Node Taint と Toleration**:
-   - 特殊なワークロード向けに専用 Node を設定
-   - メンテナンス中の Node に Taint を適用
-   - 適切な Toleration を設定
+6. **Nodeのtaintとtolerationを設定する**:
+   - 特殊なワークロード向けに専用Nodeを設定します
+   - メンテナンス中のNodeにtaintを適用します
+   - 適切なTolerationを設定します
 
-## まとめ {#conclusion}
+## まとめ
 
-Kubernetes のスケジューリング、Preemption、Eviction のメカニズムは、クラスターリソースを効率的に管理し、ワークロードの可用性を維持するうえで重要な役割を果たします。これらの機能を理解して活用することで、Amazon EKS クラスターのワークロードを最適化し、信頼性高く運用できます。
+Kubernetesのスケジューリング、プリエンプション、エビクションの仕組みは、クラスターリソースを効率的に管理し、ワークロードの可用性を維持するうえで重要な役割を果たします。これらの機能を理解して活用することで、Amazon EKSクラスター上のワークロードを最適化し、安定して運用できます。
 
-スケジューリング最適化は継続的なプロセスであり、ワークロードの特性とクラスターの状態に従って調整を続ける必要があります。監視ツールを使用してクラスターのリソース使用量を追跡し、必要に応じてスケジューリングポリシーを調整することが重要です。
+スケジューリングの最適化は継続的なプロセスです。ワークロードの特性とクラスターの状態に応じて、調整を継続的に行う必要があります。監視ツールを使ってクラスターのリソース使用状況を把握し、必要に応じてスケジューリングポリシーを調整することが重要です。
 
 ## クイズ
 
-この章で学んだ内容をテストするには、[スケジューリング、Preemption、Eviction クイズ](../quizzes/core/08-scheduling-preemption-eviction-quiz.md) に挑戦してください。
+この章で学んだことを確認するには、[スケジューリング、プリエンプション、エビクションのクイズ](../quizzes/core/08-scheduling-preemption-eviction-quiz.md)に挑戦してください。

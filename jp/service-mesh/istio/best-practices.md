@@ -1,20 +1,20 @@
-# Istio ベストプラクティス
+# Istio のベストプラクティス
 
-このドキュメントでは、本番環境で Istio を適切に運用するためのベストプラクティスと推奨事項を説明します。
+このドキュメントでは、本番環境で Istio を正常に運用するためのベストプラクティスと推奨事項を説明します。
 
 ## 目次
 
-1. [パフォーマンス最適化](#performance-optimization)
-2. [セキュリティ強化](#security-hardening)
+1. [パフォーマンスの最適化](#performance-optimization)
+2. [セキュリティの強化](#security-hardening)
 3. [運用ガイド](#operations-guide)
-4. [モニタリングと可観測性](#monitoring-and-observability)
+4. [監視と可観測性](#monitoring-and-observability)
 5. [本番環境チェックリスト](#production-checklist)
 
-2026 年 9 月 11 日時点で Istio 1.31 向けにレビュー済みです。`IstioOperator` の抜粋は `istioctl install -f` への入力であり、kubectl で適用する Kubernetes リソースではありません。既存のインストール設定にマージし、Helm では同等の chart values を使用してください。ほとんどの例は Sidecar を対象としています。ambient では waypoint/Gateway API ポリシーを使用してください。リソース設定とロールアウト期間は、負荷をかけて検証するための出発点です。
+2026年9月11日時点で、Istio 1.31向けにレビュー済みです。カナリアアップグレードの例は、2026年12月19日に1.31.6から1.32.2へ変更されましたが、再実行されていません。`IstioOperator` の抜粋は `istioctl install -f` に渡す入力であり、kubectlで適用する Kubernetes リソースではありません。既存のインストール設定にマージしてください。Helmを使う場合は、同等のチャート値を使用してください。ほとんどの例はサイドカーを想定しています。アンビエントでは、waypoint/Gateway APIポリシーを使用してください。リソース設定とロールアウト期間は、負荷をかけて検証するための出発点です。
 
-## パフォーマンス最適化 {#performance-optimization}
+## パフォーマンスの最適化
 
-### 1. Control Plane リソースの最適化
+### 1. コントロールプレーンのリソース最適化
 
 ```yaml
 apiVersion: install.istio.io/v1alpha1
@@ -43,11 +43,11 @@ spec:
 ```
 
 **推奨事項**:
-- Istiod には少なくとも 2 つのレプリカを配置する
-- CPU: クラスター規模に応じて調整する
-- メモリ: Service/Proxy 数、設定サイズ、更新レートを測定する。Service ごとの固定式はない
+- Istiodは少なくとも2レプリカにする
+- CPU: クラスターの規模に応じて調整する
+- メモリ: サービス数／プロキシ数、設定サイズ、更新頻度を測定する。サービスごとの固定計算式はありません
 
-### 2. Data Plane リソースの最適化
+### 2. データプレーンのリソース最適化
 
 ```yaml
 apiVersion: v1
@@ -71,9 +71,9 @@ spec:
 **推奨事項**:
 - 通常のワークロード: CPU 100m、メモリ 128Mi
 - 高トラフィックのワークロード: CPU 500m、メモリ 512Mi
-- Sidecar の並行性: 通常は未設定のままにし、Istio が CPU requests/limits から worker thread を導出できるようにする
+- サイドカーの並行処理数: 通常は未設定のままにし、IstioがCPUリクエスト／制限に基づいてワーカースレッド数を決定するようにする
 
-### 3. Connection Pool の最適化
+### 3. コネクションプールの最適化
 
 ```yaml
 apiVersion: networking.istio.io/v1
@@ -96,10 +96,10 @@ spec:
 
 **推奨事項**:
 - `maxConnections`: ワークロードの同時接続数を考慮する
-- `maxRequestsPerConnection`: 0 は無制限を意味します。小さい値では接続の入れ替わりと TLS handshake が増加します
-- `idleTimeout`: 長時間接続が必要な場合は増やす
+- `maxRequestsPerConnection`: 0は無制限を意味する。値を小さくすると接続の入れ替わりとTLSハンドシェイクが増える
+- `idleTimeout`: 長時間接続を維持する必要がある場合は値を大きくする
 
-### 4. Locality Load Balancing
+### 4. ローカリティ負荷分散
 
 ```yaml
 apiVersion: networking.istio.io/v1
@@ -123,12 +123,12 @@ spec:
       baseEjectionTime: 30s
 ```
 
-**利点**:
-- AZ 間トラフィックを削減できる可能性があります。削減額はトラフィック分布と課金に依存します
-- ネットワーク遅延の低減
-- outlier detection と他の zone の健全な容量を使用してフェイルオーバーを検証する
+**メリット**:
+- AZ間トラフィックを削減できる可能性がある。削減額はトラフィック分布と課金方式によって異なる
+- ネットワークレイテンシの低減
+- 外れ値検出と他のゾーンの正常なキャパシティを使ってフェイルオーバーを検証する
 
-### 5. Sidecar スコープの制限
+### 5. サイドカーのスコープ制限
 
 ```yaml
 apiVersion: networking.istio.io/v1
@@ -143,14 +143,14 @@ spec:
     - "istio-system/*"
 ```
 
-**利点**:
-- Envoy 設定サイズの削減
+**メリット**:
+- Envoy設定サイズの縮小
 - メモリ使用量の削減
 - 設定プッシュの高速化
 
-## セキュリティ強化 {#security-hardening}
+## セキュリティの強化
 
-### 1. 厳格な mTLS の適用
+### 1. 厳格なmTLSを適用する
 
 ```yaml
 apiVersion: security.istio.io/v1
@@ -164,11 +164,11 @@ spec:
 ```
 
 **チェックリスト**:
-- すべての Service に STRICT mTLS を適用する
-- PERMISSIVE は移行期間中にのみ使用する
-- PeerAuthentication は受信ワークロードの mTLS を制御します。外部 HTTPS/TLS は ServiceEntry で、必要に応じて DestinationRule で設定してください。mesh mTLS をグローバルに無効化しないでください。
+- すべてのサービスにSTRICT mTLSを適用する
+- 移行期間中のみPERMISSIVEを使用する
+- PeerAuthenticationは、ワークロードへのインバウンドmTLSを制御します。外部HTTPS/TLSはServiceEntryで設定し、必要に応じてDestinationRuleでも設定してください。メッシュのmTLSをグローバルに無効化しないでください。
 
-### 2. Authorization Policy
+### 2. 認可ポリシー
 
 ```yaml
 # Deny by default
@@ -197,12 +197,12 @@ spec:
 ```
 
 **ベストプラクティス**:
-- デフォルト拒否ポリシーを使用する
+- デフォルト拒否のポリシーを使用する
 - 最小権限の原則を適用する
-- Service Account ベースの認証
-- Namespace の分離
+- ServiceAccountベースの認証を使用する
+- Namespaceを分離する
 
-### 3. Egress トラフィック制御
+### 3. エグレストラフィックの制御
 
 ```yaml
 # Detect unregistered destinations; not an egress firewall
@@ -214,7 +214,7 @@ spec:
       mode: REGISTRY_ONLY  # Known Kubernetes services and ServiceEntries
 ```
 
-この個別の ServiceEntry は kubectl で適用してください。ネットワーク制御で Egress 分離を強制してください。REGISTRY_ONLY はセキュリティ境界ではありません。
+このServiceEntryは別途kubectlで適用してください。エグレス分離はネットワーク制御で強制してください。REGISTRY_ONLYはセキュリティ境界ではありません。
 
 ```yaml
 # Allowed external services
@@ -233,7 +233,7 @@ spec:
   resolution: DNS
 ```
 
-### 4. JWT 認証
+### 4. JWT認証
 
 ```yaml
 apiVersion: security.istio.io/v1
@@ -263,17 +263,17 @@ spec:
       values: ["https://auth.example.com"]
 ```
 
-## 運用ガイド {#operations-guide}
+## 運用ガイド
 
-### 1. Deployment 戦略
+### 1. デプロイ戦略
 
-#### Istio の段階的導入
+#### Istioを段階的に導入する
 
-![段階的な Istio 導入パスのワークフロー: 可観測性のみの Sidecar injection から開始し、PERMISSIVE、次に STRICT mutual TLS、さらに高度な traffic-management 機能へと移行して、完全導入に至ります。](../../.gitbook/assets/en-service-mesh-istio-best-practices-0.png)
+![可観測性のみを目的としたサイドカー注入から始まり、PERMISSIVE、次にSTRICTの相互TLSへと進み、高度なトラフィック管理機能を経て、全面導入に至る段階的なIstio導入手順のワークフロー。](../../.gitbook/assets/en-service-mesh-istio-best-practices-0.png)
 
-[🔍 インタラクティブ図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-service-mesh-istio-best-practices-0.html)
+[🔍 インタラクティブな図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-service-mesh-istio-best-practices-0.html)
 
-**フェーズ 1: 可観測性（1～2 週間）**
+**フェーズ1: 可観測性（1～2週間）**
 ```bash
 # Enable sidecar injection only
 kubectl label namespace default istio-injection=enabled --overwrite
@@ -283,7 +283,7 @@ kubectl rollout restart deployment -n default
 # Evaluate performance impact
 ```
 
-**フェーズ 2: mTLS PERMISSIVE（1～2 週間）**
+**フェーズ2: mTLS PERMISSIVE（1～2週間）**
 ```yaml
 # Enable PERMISSIVE mode
 apiVersion: security.istio.io/v1
@@ -295,7 +295,7 @@ spec:
     mode: PERMISSIVE
 ```
 
-**フェーズ 3: mTLS STRICT（1 週間）**
+**フェーズ3: mTLS STRICT（1週間）**
 ```yaml
 # Switch to STRICT mode
 apiVersion: security.istio.io/v1
@@ -307,33 +307,33 @@ spec:
     mode: STRICT
 ```
 
-**フェーズ 4: 高度な機能（継続的）**
-- Traffic Management（Canary、Circuit Breaker）
-- Authorization Policy
-- Rate Limiting
+**フェーズ4: 高度な機能（継続的）**
+- トラフィック管理（カナリア、サーキットブレーカー）
+- 認可ポリシー
+- レート制限
 
-### 2. アップグレード戦略 {#upgrade-strategy}
+### 2. アップグレード戦略
 
-#### Canary アップグレード
+#### カナリアアップグレード
 
-インストールガイドの対象となる 1.31.0 の istioctl バイナリを使用してください。revision 名を設定しても image version は選択されません。この例では 1.30.4 からアップグレードし、既存のインストール設定を維持します。すべてのステージの検証が必要です。Gateway はデフォルト profile でインプレースアップグレードできます。ロールアウトを明示的に計画してください。Helm 管理のインストールでは、Helm アップグレードワークフローを使用する必要があります。
+インストールガイドに記載された、対象バージョン1.32.2のistioctlバイナリを使用してください。revision名を設定しても、イメージのバージョンは選択されません。この例では、1.30が2026年12月17日にサポート終了となったため、1.31の最新パッチである1.31.6からアップグレードします。既存のインストール設定を保持し、各段階をすべて検証する必要があります。デフォルトプロファイルではGatewayをインプレースでアップグレードできますが、そのロールアウトを明示的に計画してください。Helmで管理されているインストールでは、Helmのアップグレード手順を使用する必要があります。
 
 ```bash
 # 1. Install new version Control Plane
-istioctl install --set revision=1-31-0 -f existing-install.yaml
+istioctl install --set revision=1-32-2 -f existing-install.yaml
 
 # 2. Move test namespace
-kubectl label namespace test istio-injection- istio.io/rev=1-31-0 --overwrite
+kubectl label namespace test istio-injection- istio.io/rev=1-32-2 --overwrite
 kubectl rollout restart deployment -n test
 
 # 3. Move production after verification
-kubectl label namespace prod istio-injection- istio.io/rev=1-31-0 --overwrite
+kubectl label namespace prod istio-injection- istio.io/rev=1-32-2 --overwrite
 kubectl rollout restart deployment -n prod
 
 # 4. Remove previous version
 istioctl proxy-status
 # Only after every proxy/gateway has migrated; substitute the actual old revision
-istioctl uninstall --revision=1-30-4
+istioctl uninstall --revision=1-31-6
 ```
 
 ### 3. 高可用性
@@ -361,11 +361,11 @@ spec:
 ```
 
 **推奨事項**:
-- Istiod: 最小 3 レプリカ
-- AZ 全体に均等に分散する
-- PodDisruptionBudget を設定する
+- Istiod: 最低3レプリカ
+- AZ間に均等に分散する
+- PodDisruptionBudgetを設定する
 
-### 4. バックアップとリカバリ
+### 4. バックアップと復旧
 
 ```bash
 # Preserve the versioned installation input in source control
@@ -378,11 +378,11 @@ istioctl install -f istio-install-backup.yaml
 kubectl apply -f istio-config-backup.yaml
 ```
 
-Helm インストールでは、代わりに chart version と `helm get values <release> -n <namespace> -o yaml` を保持してください。CA/TLS Secrets は安全にバックアップし、使用中の Gateway API、EnvoyFilter、WasmPlugin リソースも含めてください。必要な Namespace を再作成し、復元前に生成された snapshot をレビューしてください。
+Helmを使ったインストールでは、代わりにチャートのバージョンと `helm get values <release> -n <namespace> -o yaml` の結果を保持してください。CA/TLS Secretは安全にバックアップし、使用中のGateway API、EnvoyFilter、WasmPluginリソースも含めてください。必要なNamespaceを再作成し、復元前に生成されたスナップショットを確認してください。
 
-## モニタリングと可観測性 {#monitoring-and-observability}
+## 監視と可観測性
 
-### 1. Golden Signals
+### 1. ゴールデンシグナル
 
 ```promql
 # 1. Latency (P50, P95, P99)
@@ -402,7 +402,7 @@ sum(rate(istio_requests_total{reporter="destination"}[5m]))
 sum(rate(container_cpu_usage_seconds_total{container="istio-proxy"}[5m]))
 ```
 
-### 2. Control Plane のモニタリング
+### 2. コントロールプレーンの監視
 
 ```promql
 # Pilot configuration push time
@@ -415,9 +415,9 @@ pilot_xds
 process_resident_memory_bytes{job="istiod"}
 ```
 
-### 3. Data Plane のモニタリング
+### 3. データプレーンの監視
 
-これらの Envoy 統計が Proxy stats matcher で有効になっていることを確認してください。scrape job label は設定に依存します。例では `job="istiod"` を想定しています。`up` alert は scrape の可用性を検出しますが、すべての readiness failure を検出するわけではありません。
+これらのEnvoy統計情報がプロキシの統計マッチャーで有効になっていることを確認してください。スクレイプジョブのラベルは設定によって異なります。以下の例では `job="istiod"` を想定しています。`up` アラートで検出できるのはスクレイプの可用性であり、すべてのレディネス障害ではありません。
 
 ```promql
 # Envoy connection count
@@ -430,7 +430,7 @@ envoy_cluster_circuit_breakers_default_rq_open
 envoy_cluster_outlier_detection_ejections_active
 ```
 
-### 4. Alerting Rules
+### 4. アラートルール
 
 ```yaml
 groups:
@@ -470,62 +470,62 @@ groups:
       summary: "Istiod scrape target is unavailable"
 ```
 
-## 本番環境チェックリスト {#production-checklist}
+## 本番環境チェックリスト
 
 ### インストール前
 
-- [ ] Istio/Kubernetes/EKS のサポート重複を確認する（1.31 の例: EKS 1.34～1.37）
-- [ ] Istio version を選択する（stable version 推奨）
-- [ ] リソース要件を計算する
-- [ ] ネットワークポリシーをレビューする
-- [ ] バックアップおよびリカバリ計画を策定する
+- [ ] Istio/Kubernetes/EKSのサポート期間が重なっていることを確認する（1.32の例: 2026年12月19日時点で、Istioは1.33～1.37、EKS標準サポートは1.35～1.37）
+- [ ] Istioのバージョンを選択する（安定版を推奨）
+- [ ] 必要なリソースを算出する
+- [ ] ネットワークポリシーを確認する
+- [ ] バックアップと復旧の計画を立てる
 
 ### インストール
 
-- [ ] 本番 profile を使用する
-- [ ] Control Plane HA を設定する（replica >= 3）
+- [ ] 本番環境向けプロファイルを使用する
+- [ ] コントロールプレーンの高可用性を設定する（レプリカ >= 3）
 - [ ] リソース制限を設定する
-- [ ] PodDisruptionBudget を設定する
-- [ ] モニタリングスタックを準備する
+- [ ] PodDisruptionBudgetを設定する
+- [ ] 監視スタックを準備する
 
 ### セキュリティ
 
-- [ ] mTLS STRICT mode を有効にする
-- [ ] Authorization Policy を適用する
-- [ ] Egress トラフィックを制御する
-- [ ] JWT 認証を設定する（必要な場合）
-- [ ] Network Policy を統合する
+- [ ] mTLS STRICTモードを有効にする
+- [ ] 認可ポリシーを適用する
+- [ ] エグレストラフィックを制御する
+- [ ] JWT認証を設定する（必要な場合）
+- [ ] Network Policyを統合する
 
-### Traffic Management
+### トラフィック管理
 
-- [ ] VirtualService を設定する
-- [ ] DestinationRule を設定する
-- [ ] Circuit Breaker を設定する
-- [ ] Retry/Timeout を設定する
-- [ ] Rate Limiting を設定する
+- [ ] VirtualServiceを設定する
+- [ ] DestinationRuleを設定する
+- [ ] サーキットブレーカーを設定する
+- [ ] リトライ／タイムアウトを設定する
+- [ ] レート制限を設定する
 
 ### 可観測性
 
-- [ ] Prometheus を統合する
-- [ ] Grafana dashboard を設定する
-- [ ] Jaeger/Zipkin tracing を設定する
-- [ ] Kiali をインストールする
-- [ ] alerting rule を設定する
+- [ ] Prometheusを統合する
+- [ ] Grafanaダッシュボードを設定する
+- [ ] Jaeger/Zipkinトレーシングを設定する
+- [ ] Kialiをインストールする
+- [ ] アラートルールを設定する
 
 ### 運用
 
-- [ ] アップグレード計画を策定する
+- [ ] アップグレード計画を立てる
 - [ ] バックアップを自動化する
-- [ ] ドキュメントを作成する
+- [ ] ドキュメントを整備する
 - [ ] オンコールガイドを作成する
-- [ ] runbook を準備する
+- [ ] ランブックを準備する
 
 ### パフォーマンス
 
-- [ ] Sidecar リソースを最適化する
-- [ ] Connection Pool を調整する
-- [ ] Locality Load Balancing を設定する
-- [ ] Sidecar Scope を制限する
+- [ ] サイドカーのリソースを最適化する
+- [ ] コネクションプールを調整する
+- [ ] ローカリティ負荷分散を設定する
+- [ ] サイドカーのスコープを制限する
 - [ ] パフォーマンステストを実施する
 
 ### テスト
@@ -533,70 +533,70 @@ groups:
 - [ ] 機能テスト
 - [ ] パフォーマンステスト
 - [ ] 災害復旧テスト
-- [ ] Chaos engineering
-- [ ] アップグレードシナリオテスト
+- [ ] カオスエンジニアリング
+- [ ] アップグレードシナリオのテスト
 
-## 一般的なアンチパターン
+## よくあるアンチパターン
 
 ### 避けるべきこと
 
-1. **一度にすべてを導入する**
+1. **すべてを一度に導入する**
    ```
    Don't enable all Istio features on Day 1
    Do add features gradually (Observability -> Security -> Traffic Management)
    ```
 
-2. **リソース制限なし**
+2. **リソース制限を設定しない**
    ```yaml
    Don't leave Sidecar without resource limits
    Do set appropriate requests/limits
    ```
 
-3. **PERMISSIVE mode の長期使用**
+3. **PERMISSIVEモードを長期間使用する**
    ```
    Don't keep using PERMISSIVE
    Do transition to STRICT quickly
    ```
 
-4. **ワイルドカードマッチの乱用**
+4. **ワイルドカードマッチを乱用する**
    ```yaml
    Don't: hosts: ["*"]  # All services
    Do: hosts: ["myapp.default.svc.cluster.local"]  # Explicit
    ```
 
-5. **モニタリングなしでのデプロイ**
+5. **監視せずにデプロイする**
    ```
    Don't deploy to production without checking metrics
    Do require Golden Signals monitoring
    ```
 
-## コスト最適化 {#cost-optimization}
+## コストの最適化
 
-- 測定済みの Sidecar リソース requests を、ztunnel および必要な waypoint 容量と比較してください。Pod 数だけでは固定の削減率を定められません。
-- AZ 間のバイト数を測定し、実際のパスに対する最新の AWS リージョン料金を使用してください。locality weight は、普遍的な課金削減に直接変換されるものではありません。
-- 不要な Proxy 設定のスコープを限定し、代表的な負荷下でメモリ/push-time の変化を測定してください。
+- 測定したサイドカーのリソースリクエストを、ztunnelと、必要な場合はwaypointのキャパシティと比較してください。Pod数だけでは、一定の削減率を示すことはできません。
+- AZ間のバイト数を測定し、実際の通信経路に対する最新のAWSリージョン別料金を使用してください。ローカリティの重み付けを、普遍的な課金削減率に直接換算することはできません。
+- 不要なプロキシ設定の範囲を絞り、実際の負荷を代表する条件下でメモリ使用量とプッシュ時間の変化を測定してください。
 
 ## 参考資料
 
 ### 公式ドキュメント
-- [Istio ベストプラクティス](https://istio.io/latest/docs/ops/best-practices/)
+- [Istioのベストプラクティス](https://istio.io/latest/docs/ops/best-practices/)
 - [パフォーマンスとスケーラビリティ](https://istio.io/latest/docs/ops/deployment/performance-and-scalability/)
 - [セキュリティのベストプラクティス](https://istio.io/latest/docs/ops/best-practices/security/)
 
 ### コミュニティ
-- [Istio コミュニティ](https://istio.io/latest/get-involved/)
+- [Istioコミュニティ](https://istio.io/latest/get-involved/)
 - [Istio Slack](https://slack.istio.io/)
-- [GitHub Issues](https://github.com/istio/istio/issues)
+- [GitHubのIssue](https://github.com/istio/istio/issues)
 
-### 追加リソース
-- [Istio デプロイのベストプラクティス](https://istio.io/latest/docs/ops/best-practices/deployment/)
-- [Istio traffic management のベストプラクティス](https://istio.io/latest/docs/ops/best-practices/traffic-management/)
+### その他のリソース
+- [Istioデプロイのベストプラクティス](https://istio.io/latest/docs/ops/best-practices/deployment/)
+- [Istioトラフィック管理のベストプラクティス](https://istio.io/latest/docs/ops/best-practices/traffic-management/)
 
-- [Canary Upgrades](https://istio.io/latest/docs/setup/upgrade/canary/)
-- [IstioOperator Options](https://istio.io/latest/docs/reference/config/istio.operator.v1alpha1/)
-- [Global Mesh Options](https://istio.io/latest/docs/reference/config/istio.mesh.v1alpha1/)
-- [Istio xDS metric definitions (1.31.0)](https://raw.githubusercontent.com/istio/istio/1.31.0/pilot/pkg/xds/monitoring.go)
-- [Locality failover](https://istio.io/latest/docs/tasks/traffic-management/locality-load-balancing/failover/)
-- [Envoy Statistics](https://istio.io/latest/docs/ops/configuration/telemetry/envoy-stats/)
+- [カナリアアップグレード](https://istio.io/latest/docs/setup/upgrade/canary/)
+- [IstioOperatorのオプション](https://istio.io/latest/docs/reference/config/istio.operator.v1alpha1/)
+- [グローバルメッシュのオプション](https://istio.io/latest/docs/reference/config/istio.mesh.v1alpha1/)
+- [Istio xDSメトリクスの定義（1.32.2）](https://raw.githubusercontent.com/istio/istio/1.32.2/pilot/pkg/xds/monitoring.go)（2026年12月19日閲覧）
+- [ローカリティフェイルオーバー](https://istio.io/latest/docs/tasks/traffic-management/locality-load-balancing/failover/)
+- [Envoy統計情報](https://istio.io/latest/docs/ops/configuration/telemetry/envoy-stats/)
 - [Sidecar](https://istio.io/latest/docs/reference/config/networking/sidecar/)
-- [supported releases](https://istio.io/latest/docs/releases/supported-releases/)
+- [サポート対象リリース](https://istio.io/latest/docs/releases/supported-releases/)

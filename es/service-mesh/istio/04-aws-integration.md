@@ -2,28 +2,28 @@
 
 Este documento explica cómo integrar Istio con los servicios de AWS en un entorno de Amazon EKS.
 
-## Índice
+## Tabla de contenido
 
-Revisado el 11 de septiembre de 2026 para nodos EKS sobre EC2 con Linux y AWS Load Balancer Controller. El paso directo de TLS por NLB, la terminación TLS en ALB y la terminación TLS en NLB descritos a continuación son diseños alternativos. No aplique juntos sus recursos Service y Gateway, que se solapan. Ajuste las etiquetas de los Pods del gateway y los puertos de destino a su instalación, descrita en [Instalación](01-installation.md). Incorpore los cambios de Service a la configuración de Helm o istioctl que lo administra. EKS Auto Mode utiliza su propia integración de balanceadores de carga y las anotaciones que admite; Fargate no puede alojar Istio CNI ni ztunnel.
+Revisado el 11 de septiembre de 2026 para nodos de EKS respaldados por Linux EC2 y AWS Load Balancer Controller. Los comandos de LBC se actualizaron a v3.8.0 el 19 de diciembre de 2026 y no se volvieron a ejecutar. El passthrough de NLB, la terminación de ALB y la terminación de NLB que se describen a continuación son diseños alternativos; no aplique conjuntamente los recursos de Service/Gateway que se superponen. Adapte las etiquetas de los Pods del gateway y los puertos de destino a la instalación indicada en [Instalación](01-installation.md). Aplique los cambios de Service mediante la configuración propietaria de Helm/istioctl. EKS Auto Mode utiliza su propia integración de balanceadores de carga y sus anotaciones compatibles; Fargate no puede alojar Istio CNI/ztunnel.
 
-1. [Integración con balanceadores de carga de AWS](04-aws-integration.md#aws-load-balancer-integration)
+1. [Integración de AWS Load Balancer](04-aws-integration.md#aws-load-balancer-integration)
 2. [Comparación entre Istio y otras soluciones](04-aws-integration.md#istio-vs-other-solutions-comparison)
 3. [Optimización específica para EKS](04-aws-integration.md#eks-specific-optimization)
 4. [Prácticas recomendadas](04-aws-integration.md#best-practices)
 
-## Integración con balanceadores de carga de AWS {#aws-load-balancer-integration}
+## Integración de AWS Load Balancer
 
-Istio Ingress Gateway puede integrarse con un balanceador de carga de AWS para gestionar el tráfico externo.
+El Istio Ingress Gateway se puede integrar con un AWS Load Balancer para gestionar el tráfico externo.
 
 ### Integración con Network Load Balancer (NLB)
 
-NLB es un balanceador de carga de capa 4 (TCP/UDP), adecuado cuando se necesitan alto rendimiento y baja latencia.
+NLB es un balanceador de carga de capa 4 (TCP/UDP), adecuado cuando se requiere un alto rendimiento y una latencia baja.
 
 #### Arquitectura de NLB
 
-![Las solicitudes HTTPS del cliente llegan a un AWS Network Load Balancer, que reenvía TCP 443 a dos Pods Envoy de Istio Ingress Gateway en el clúster EKS. Cada gateway dirige después el tráfico HTTP/HTTPS a los Pods de Service A y Service B.](../../.gitbook/assets/en-service-mesh-istio-04-aws-integration-0.png)
+![Las solicitudes HTTPS del cliente llegan a un AWS Network Load Balancer, que reenvía TCP 443 a dos Pods Envoy de Istio Ingress Gateway en el clúster de EKS; cada gateway dirige HTTP/HTTPS a los Pods de Service A y Service B.](../../.gitbook/assets/en-service-mesh-istio-04-aws-integration-0.png)
 
-[🔍 Ver el diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-service-mesh-istio-04-aws-integration-0.html)
+[🔍 Ver diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-service-mesh-istio-04-aws-integration-0.html)
 
 #### Configuración de NLB
 
@@ -31,7 +31,7 @@ NLB es un balanceador de carga de capa 4 (TCP/UDP), adecuado cuando se necesitan
 
 ```bash
 # Create IAM policy
-curl -fsSL -o iam_policy.json https://raw.githubusercontent.com/kubernetes-sigs/aws-load-balancer-controller/v3.5.0/docs/install/iam_policy.json
+curl -fsSL -o iam_policy.json https://raw.githubusercontent.com/kubernetes-sigs/aws-load-balancer-controller/v3.8.0/docs/install/iam_policy.json
 
 aws iam create-policy \
     --policy-name AWSLoadBalancerControllerIAMPolicy \
@@ -55,7 +55,7 @@ helm repo update
 
 helm install aws-load-balancer-controller eks/aws-load-balancer-controller \
   -n kube-system \
-  --version 3.5.0 \
+  --version 3.8.0 \
   --set clusterName=my-cluster \
   --set region=us-west-2 \
   --set vpcId="<VPC_ID>" \
@@ -63,7 +63,7 @@ helm install aws-load-balancer-controller eks/aws-load-balancer-controller \
   --set serviceAccount.name=aws-load-balancer-controller
 ```
 
-**2. Configurar Istio Ingress Gateway con NLB**
+**2. Configuración del Istio Ingress Gateway con NLB**
 
 ```yaml
 # istio-ingress-nlb.yaml
@@ -103,7 +103,7 @@ spec:
     targetPort: 8443
 ```
 
-**3. Configurar el recurso Gateway**
+**3. Configuración del recurso Gateway**
 
 ```yaml
 apiVersion: networking.istio.io/v1
@@ -136,18 +136,18 @@ spec:
 
 #### Ventajas de NLB
 
-* **Alto rendimiento**: Gestiona millones de solicitudes por segundo.
-* **Baja latencia**: Funciona en la capa 4 para responder con rapidez.
-* **IP estática**: Permite asignar Elastic IP.
-* **Protocolos compatibles**: TCP, UDP y TLS.
-* **Planificación de capacidad**: Mida el uso de conexiones y bytes y compare los precios de la región.
+* **Alto rendimiento**: gestiona millones de solicitudes por segundo
+* **Baja latencia**: opera en la capa 4 para responder con rapidez
+* **IP estática**: permite asignar una Elastic IP
+* **Compatibilidad con protocolos**: TCP, UDP, TLS
+* **Planificación de capacidad**: mida el uso de conexiones/bytes y compárelo con los precios regionales
 
 #### Casos de uso de NLB
 
-* WebSocket, gRPC y otras conexiones de larga duración.
-* Gestión de millones de solicitudes por segundo.
-* Necesidad de una IP estática.
-* Terminación TLS en Istio.
+* WebSocket, gRPC y otras conexiones de larga duración
+* Gestión de millones de solicitudes por segundo
+* Cuando se requiere una IP estática
+* Cuando la terminación de TLS debe realizarse en Istio
 
 ### Integración con Application Load Balancer (ALB)
 
@@ -155,7 +155,7 @@ ALB es un balanceador de carga de capa 7 (HTTP/HTTPS), adecuado cuando se necesi
 
 #### Arquitectura de ALB
 
-En este ejemplo, el cliente envía HTTPS al ALB. El ALB termina TLS utilizando ACM y reenvía HTTP/1.1 al gateway de Istio; Envoy dirige después el tráfico a la aplicación.
+El HTTPS del cliente llega al ALB, que termina TLS mediante ACM y reenvía HTTP/1.1 al gateway de Istio en este ejemplo; después, Envoy enruta el tráfico a la aplicación.
 
 #### Configuración de ALB
 
@@ -206,7 +206,7 @@ spec:
               number: 80
 ```
 
-Para este diseño con ALB, configure el Service del gateway como ClusterIP, de modo que no aprovisione también un NLB. El ALB termina TLS y, de forma predeterminada, reenvía HTTP/1.1. Utilice este gateway HTTP sin redirección a HTTPS. Añada un VirtualService vinculado a `my-alb-gateway` para definir las rutas de las aplicaciones.
+Para este diseño con ALB, configure el Service del gateway como ClusterIP para que no aprovisione también un NLB. De forma predeterminada, el ALB termina TLS y reenvía HTTP/1.1; utilice este gateway HTTP sin una redirección a HTTPS. Añada un VirtualService vinculado a `my-alb-gateway` para las rutas de la aplicación.
 
 ```yaml
 apiVersion: networking.istio.io/v1
@@ -264,93 +264,93 @@ spec:
 
 #### Ventajas de ALB
 
-* **Enrutamiento avanzado**: Según rutas, cabeceras y parámetros de consulta.
-* **Integración con WAF**: Mayor seguridad mediante AWS WAF.
-* **Integración de autenticación**: Compatible con Cognito y OIDC.
-* **Integración con ACM**: Administración automática de certificados.
-* **Optimización para contenedores**: Adecuado para ECS y EKS.
+* **Enrutamiento avanzado**: enrutamiento basado en rutas, encabezados y cadenas de consulta
+* **Integración con WAF**: mayor seguridad con AWS WAF
+* **Integración de autenticación**: integración con Cognito y OIDC
+* **Integración con ACM**: gestión automática de certificados
+* **Optimizado para contenedores**: optimizado para ECS y EKS
 
 #### Casos de uso de ALB
 
-* Tráfico exclusivamente HTTP/HTTPS.
-* Enrutamiento basado en rutas.
-* Seguridad mediante WAF.
-* Varios dominios atendidos por un solo balanceador de carga.
+* Tráfico exclusivamente HTTP/HTTPS
+* Cuando se necesita enrutamiento basado en rutas
+* Cuando se requiere seguridad WAF
+* Cuando se gestionan varios dominios con un solo balanceador de carga
 
 ### Comparación entre NLB y ALB
 
-| Propiedad | NLB | ALB |
+| Propiedad            | NLB                                    | ALB                                      |
 | ------------------- | -------------------------------------- | ---------------------------------------- |
-| **Capa OSI** | Capa 4 (TCP/UDP) | Capa 7 (HTTP/HTTPS) |
+| **Capa OSI**       | Capa 4 (TCP/UDP)                      | Capa 7 (HTTP/HTTPS)                     |
 | **Capacidad** | Depende del tráfico y de la configuración de capacidad | Depende del tráfico y de la configuración de capacidad |
-| **Latencia** | Muy baja | Baja |
-| **IP estática** | Compatible (Elastic IP) | No compatible |
-| **Terminación TLS** | Paso directo de TCP o listener TLS en NLB | Puede realizarse en ALB |
-| **Enrutamiento** | Según IP y puerto | Según ruta, host y cabecera |
-| **Integración con WAF** | No disponible | Disponible |
-| **Coste** | Uso de NLCU y tarifas regionales | Uso de LCU y tarifas regionales |
-| **WebSocket** | Compatibilidad nativa | Compatible |
-| **gRPC** | Compatibilidad nativa | Requiere HTTP/2 |
-| **Uso recomendado** | Alto rendimiento, WebSocket y gRPC | Enrutamiento HTTP, WAF y autenticación |
+| **Latencia**         | Muy baja                               | Baja                                      |
+| **IP estática**       | Compatible (Elastic IP)                 | No compatible                            |
+| **Terminación de TLS** | Passthrough de TCP o listener TLS en NLB | Se puede gestionar en ALB                    |
+| **Enrutamiento**         | Basado en IP/puerto                          | Basado en ruta, host y encabezado                 |
+| **Integración con WAF** | No disponible                          | Disponible                                |
+| **Costo** | Uso de NLCU y tarifas regionales | Uso de LCU y tarifas regionales |
+| **WebSocket**       | Compatibilidad nativa                         | Compatible                                |
+| **gRPC**            | Compatibilidad nativa                         | Requiere HTTP/2                          |
+| **Uso recomendado** | Alto rendimiento, WebSocket, gRPC      | Enrutamiento HTTP, WAF, autenticación        |
 
-## Comparación entre Istio y otras soluciones {#istio-vs-other-solutions-comparison}
+## Comparación entre Istio y otras soluciones
 
 ### Istio frente a VPC Lattice
 
-VPC Lattice es el servicio administrado de AWS para redes de aplicaciones.
+VPC Lattice es el servicio de redes de aplicaciones gestionado de AWS.
 
 #### Comparación de arquitecturas
 
-![Comparación entre Istio, cuyo plano de control envía la configuración a sidecars Envoy que se comunican directamente mediante mTLS, y AWS VPC Lattice, cuya red de servicios administrada dirige HTTP sin cifrar entre Pods de aplicaciones sin sidecars.](../../.gitbook/assets/en-service-mesh-istio-04-aws-integration-2.png)
+![Comparación lado a lado: el plano de control de Istio envía la configuración a los sidecars de Envoy, que forman una malla directamente mediante mTLS, mientras que la red de servicios gestionada de AWS VPC Lattice enruta HTTP sin cifrar entre Pods de aplicaciones que no tienen sidecars.](../../.gitbook/assets/en-service-mesh-istio-04-aws-integration-2.png)
 
-[🔍 Ver el diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-service-mesh-istio-04-aws-integration-2.html)
+[🔍 Ver diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-service-mesh-istio-04-aws-integration-2.html)
 
 #### Comparación de funciones
 
-| Propiedad | Istio | VPC Lattice |
+| Propiedad               | Istio                                | VPC Lattice                 |
 | ---------------------- | ------------------------------------ | --------------------------- |
-| **Administración** | Autogestionado | Totalmente administrado por AWS |
-| **Sidecar** | Utiliza sidecars en ese modo; no los necesita en ambient | No se necesita |
-| **Consumo adicional de recursos** | Depende de la topología con sidecars o ambient | Bajo, sin sidecars |
-| **Complejidad** | Alta | Baja |
-| **Curva de aprendizaje** | Pronunciada | Suave |
-| **Gestión del tráfico** | Muy avanzada, con control detallado | Básica, con funciones suficientes |
-| **mTLS** | Identidades y certificados de cargas de trabajo administrados | Administrado por la aplicación mediante paso directo de TLS |
-| **Observabilidad** | Amplias métricas y trazas | Métricas básicas |
-| **Inyección de fallos** | Compatible | No compatible |
-| **Circuit breaker** | Control detallado | No tiene una API de políticas equivalente a la de Istio; las cuotas de servicio son un mecanismo distinto |
-| **Limitación de solicitudes** | Local y global | No tiene una API de políticas equivalente a la de Istio; las cuotas de servicio son un mecanismo distinto |
-| **Varios clústeres** | Amplia compatibilidad | Conectividad entre VPC |
-| **Entre cuentas** | Complejo | Sencillo, con compatibilidad nativa |
-| **Coste** | Coste de cómputo (EC2) | Coste por uso del servicio |
-| **Dependencia del proveedor** | Ninguna, al ser código abierto | Dependencia de AWS |
-| **Solo Kubernetes** | No; también admite máquinas virtuales | No; admite EC2, Lambda y otros destinos |
+| **Gestión**         | Autogestionado                         | Gestionado por AWS (totalmente gestionado) |
+| **Sidecar**            | Sidecars en el modo sidecar; ninguno en el modo ambient        | No se requiere                |
+| **Sobrecarga de recursos**  | Depende de la topología de sidecar/ambient                 | Baja (sin sidecar)            |
+| **Complejidad**         | Alta                                 | Baja                         |
+| **Curva de aprendizaje**     | Pronunciada                                | Suave                      |
+| **Gestión del tráfico** | Muy avanzada (control detallado) | Básica (funciones suficientes) |
+| **mTLS** | Identidades/certificados de cargas de trabajo gestionados | Gestionado por la aplicación mediante passthrough de TLS |
+| **Observabilidad**      | Métricas y trazas detalladas                 | Métricas básicas               |
+| **Inyección de fallos**    | Compatible                            | No compatible               |
+| **Disyuntor**    | Control detallado                 | No hay una API de políticas de Istio equivalente; las cuotas de servicio son diferentes         |
+| **Limitación de velocidad**      | Local + global                       | No hay una API de políticas de Istio equivalente; las cuotas de servicio son diferentes         |
+| **Varios clústeres**      | Amplia compatibilidad                       | Conectividad entre VPC      |
+| **Entre cuentas**      | Complejo                              | Sencillo (compatibilidad nativa)     |
+| **Costo**               | Costo de cómputo (EC2)                   | Costo por uso del servicio          |
+| **Dependencia del proveedor**     | Ninguna (código abierto)                   | Dependencia de AWS                 |
+| **Solo Kubernetes**    | No (compatibilidad con VM)                                  | No (EC2, Lambda, etc.)      |
 
-El paso directo de TLS en VPC Lattice conserva TLS o mTLS de la aplicación, pero ese listener no puede aplicar autenticación basada en identidades de IAM ni utilizar destinos Lambda. Los listeners HTTPS y el paso directo de TLS ofrecen funciones de seguridad diferentes.
+El passthrough de TLS de VPC Lattice conserva el TLS/mTLS de la aplicación, pero no puede aplicar autenticación basada en identidades de IAM ni utilizar destinos Lambda en ese listener. Los listeners HTTPS y el passthrough de TLS tienen distintas capacidades de seguridad.
 
 #### Cuándo elegir Istio
 
-**Istio es adecuado en los siguientes casos:**
+**Istio es adecuado cuando:**
 
 1. **Se necesita un control detallado del tráfico**
-   * Despliegues canary, pruebas A/B y duplicación de tráfico.
-   * Reglas de enrutamiento complejas, según cabeceras, cookies u otros criterios.
-   * Inyección de fallos para ingeniería del caos.
+   * Despliegue canario, pruebas A/B, duplicación de tráfico
+   * Reglas de enrutamiento complejas (basadas en encabezados, cookies, etc.)
+   * Inyección de fallos para ingeniería del caos
 2. **Hay requisitos de seguridad estrictos**
-   * Cifrado mTLS automático entre servicios.
-   * Políticas de autorización detalladas.
-   * Validación de JWT y RBAC.
+   * Cifrado mTLS automático entre servicios
+   * Políticas de autorización detalladas
+   * Validación de JWT, RBAC
 3. **Se necesita observabilidad avanzada**
-   * Métricas detalladas, como latencia P50/P95/P99.
-   * Trazado distribuido con Jaeger o Zipkin.
-   * Visualización de la topología de servicios con Kiali.
-4. **Se utiliza una malla entre varios clústeres**
-   * Comunicación entre varios clústeres EKS.
-   * Conmutación ante fallos entre clústeres.
-   * Balanceo de carga global.
-5. **Se busca independencia del proveedor**
-   * Posibilidad de migrar a otras nubes o a instalaciones propias.
-   * Uso de los estándares de Kubernetes.
+   * Métricas detalladas (latencia P50/P95/P99)
+   * Rastreo distribuido (Jaeger, Zipkin)
+   * Visualización de la topología de servicios (Kiali)
+4. **Malla de varios clústeres**
+   * Comunicación entre varios clústeres de EKS
+   * Conmutación por error entre clústeres
+   * Balanceo de carga global
+5. **Independencia del proveedor**
+   * Posibilidad de migrar a otras nubes o a una infraestructura local
+   * Uso de estándares de Kubernetes
 
 **Ejemplo: gestión avanzada del tráfico de Istio**
 
@@ -400,97 +400,97 @@ spec:
 
 #### Cuándo elegir VPC Lattice
 
-**VPC Lattice es adecuado en los siguientes casos:**
+**VPC Lattice es adecuado cuando:**
 
-1. **Se necesita una conexión sencilla entre servicios**
-   * Basta con balanceo de carga y enrutamiento básicos.
-   * Es importante implementarla con rapidez.
-2. **Se busca reducir el trabajo operativo**
-   * Se prefieren servicios administrados por AWS.
-   * Se quiere evitar la administración de sidecars.
+1. **La conectividad entre servicios es sencilla**
+   * Solo se necesitan funciones básicas de balanceo de carga y enrutamiento
+   * Es importante implementarlo rápidamente
+2. **Se busca reducir la carga operativa**
+   * Se prefieren servicios gestionados por AWS
+   * No se quiere asumir la carga de gestionar sidecars
 3. **Se necesita comunicación entre VPC o cuentas**
-   * Conexión de servicios de varias cuentas de AWS.
-   * Comunicación sin interconexión VPC peering.
+   * Conexión de servicios en varias cuentas de AWS
+   * Comunicación sin emparejamiento de VPC
 4. **Hay entornos mixtos**
-   * Combinaciones de EKS, EC2 y Lambda.
-   * Distintos tipos de cómputo, además de Kubernetes.
-5. **Se busca optimizar los costes**
-   * Reducción del coste de los recursos de los sidecars.
-   * Servicios a pequeña escala.
+   * Entornos mixtos de EKS, EC2 y Lambda
+   * Uso de varios tipos de cómputo, no solo Kubernetes
+5. **Se busca optimizar costos**
+   * Reducción de los costos de recursos de los sidecars
+   * Servicios a pequeña escala
 
 #### Uso conjunto de Istio y VPC Lattice
 
-Las dos soluciones pueden utilizarse juntas:
+Las dos soluciones no son excluyentes y se pueden utilizar conjuntamente:
 
-![Istio configura los sidecars y mTLS dentro de un clúster EKS en la cuenta AWS 1. Una red de servicios VPC Lattice dirige su tráfico entre cuentas hacia un servicio sin sidecar y una función Lambda de la cuenta AWS 2.](../../.gitbook/assets/en-service-mesh-istio-04-aws-integration-3.png)
+![Diagrama que muestra a Istio configurando sidecars y mTLS dentro de un clúster de EKS en la Cuenta de AWS 1, mientras que una red de servicios de VPC Lattice enruta el tráfico de ese clúster entre cuentas hacia un servicio sin sidecar y una función Lambda en la Cuenta de AWS 2.](../../.gitbook/assets/en-service-mesh-istio-04-aws-integration-3.png)
 
-[🔍 Ver el diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-service-mesh-istio-04-aws-integration-3.html)
+[🔍 Ver diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-service-mesh-istio-04-aws-integration-3.html)
 
 **Casos de uso:**
 
-* **Dentro del clúster**: Istio para gestionar el tráfico y la seguridad de forma detallada.
-* **Entre clústeres o cuentas**: VPC Lattice para una conexión sencilla.
-* **Entornos mixtos**: VPC Lattice para conectar clústeres con Istio a Lambda o EC2.
+* **Dentro del clúster**: Istio para una gestión detallada del tráfico y la seguridad
+* **Entre clústeres/cuentas**: VPC Lattice para una conectividad sencilla
+* **Entornos mixtos**: use VPC Lattice para conectar clústeres de Istio con Lambda/EC2
 
 ### Istio frente a Cilium (basado en eBPF)
 
-Cilium es una solución de red y seguridad para Kubernetes basada en eBPF.
+Cilium es una solución de redes y seguridad para Kubernetes que utiliza eBPF.
 
 #### Comparación de arquitecturas
 
-| Propiedad | Istio | Cilium |
+| Propiedad             | Istio                             | Cilium                         |
 | -------------------- | --------------------------------- | ------------------------------ |
-| **Tecnología** | Proxy Envoy (sidecar) | eBPF a nivel del kernel |
-| **Objetivo principal** | Malla de servicios | CNI y malla de servicios |
-| **Red** | Funciona sobre el CNI de Kubernetes | Proporciona su propio CNI |
-| **Rendimiento** | Bueno | Excelente, a nivel del kernel |
-| **Uso de recursos** | Alto con sidecars | Bajo, a nivel del kernel |
-| **Funciones L7** | Muy completas | Básicas |
-| **Observabilidad** | Amplia | Hubble, básica |
-| **Curva de aprendizaje** | Pronunciada | Pronunciada |
-| **Madurez** | Alta | Media para las funciones de malla de servicios |
+| **Pila tecnológica** | Proxy Envoy (sidecar)             | eBPF (nivel de kernel)            |
+| **Propósito principal**  | Malla de servicios                      | CNI + malla de servicios             |
+| **Redes**       | Opera sobre CNI de Kubernetes | Proporciona CNI por sí mismo            |
+| **Rendimiento**      | Bueno                              | Excelente (nivel de kernel)       |
+| **Uso de recursos**   | Alto (sidecar)                    | Bajo (nivel de kernel)             |
+| **Funciones de L7**      | Muy potentes                     | Básicas                          |
+| **Observabilidad**    | Completa                              | Hubble (básica)                 |
+| **Curva de aprendizaje**   | Pronunciada                             | Pronunciada                          |
+| **Madurez**         | Alta                              | Media (funciones de malla de servicios) |
 
 #### Comparación de funciones
 
-| Función | Istio | Cilium |
+| Función                | Istio                           | Cilium                              |
 | ---------------------- | ------------------------------- | ----------------------------------- |
-| **Políticas de red** | Kubernetes e Istio | Kubernetes y Cilium, con más funciones |
-| **Balanceo de carga L7** | Muy detallado | Básico |
-| **mTLS** | mTLS automático entre cargas de trabajo | La autenticación mutua y el cifrado con WireGuard o IPsec son mecanismos independientes |
-| **Gestión del tráfico** | Muy avanzada | Básica |
-| **Observabilidad** | Prometheus, Jaeger y Kiali | Hubble |
-| **Rendimiento** | Bueno | Excelente |
-| **Varios clústeres** | Amplia compatibilidad | Cluster Mesh |
+| **Política de red**     | Kubernetes + Istio              | Kubernetes + Cilium (más potente) |
+| **Balanceo de carga L7**  | Muy detallado               | Básico                               |
+| **mTLS** | mTLS automático para cargas de trabajo | La autenticación mutua y el cifrado con WireGuard/IPsec son independientes |
+| **Gestión del tráfico** | Muy avanzada                   | Básica                               |
+| **Observabilidad**      | Prometheus, Jaeger, Kiali       | Hubble                              |
+| **Rendimiento**        | Bueno                            | Excelente                           |
+| **Varios clústeres**      | Amplia compatibilidad                          | Cluster Mesh                        |
 
 #### Cuándo elegir cada opción
 
-**Elegir Istio:**
+**Elija Istio:**
 
-* La gestión del tráfico L7 es un requisito fundamental.
-* Se necesitan funciones potentes de malla de servicios.
-* Se necesitan herramientas completas de observabilidad y depuración.
+* La gestión del tráfico L7 es un requisito central
+* Se necesitan funciones potentes de malla de servicios
+* Se necesitan herramientas completas de observabilidad y depuración
 
-**Elegir Cilium:**
+**Elija Cilium:**
 
-* Se está considerando sustituir el CNI.
-* La seguridad de red es la principal preocupación.
-* La optimización del rendimiento es importante.
-* Se quiere utilizar la tecnología eBPF.
+* Se está considerando reemplazar CNI
+* La seguridad de red es la principal preocupación
+* La optimización del rendimiento es importante
+* Se quiere aprovechar la tecnología eBPF
 
 **Uso conjunto:**
 
-* Es posible utilizar Cilium como CNI e Istio como malla de servicios.
-* Tenga en cuenta el solapamiento de funciones y el aumento de complejidad.
+* Se puede usar Cilium como CNI e Istio como malla de servicios
+* Sin embargo, tenga en cuenta la superposición de funciones y el aumento de la complejidad
 
-## Optimización específica para EKS {#eks-specific-optimization}
+## Optimización específica para EKS
 
-Para cargas ambient que utilizan trunking de interfaces ENI de Pod con VPC CNI y SecurityGroupPolicy, revise los [requisitos de ambient en EKS](https://istio.io/latest/docs/ambient/install/platform-prerequisites/#amazon-elastic-kubernetes-service-eks). La aplicación estricta de los grupos de seguridad de Pod puede impedir las comprobaciones de estado mediante direcciones locales del enlace. Entre las opciones documentadas están el modo de aplicación standard y las comprobaciones exec; evalúe sus consecuencias para las políticas antes de cambiar el modo de CNI.
+Para las cargas de trabajo ambient que utilizan el trunking de VPC CNI Pod ENI y SecurityGroupPolicy, consulte los [requisitos previos de EKS ambient](https://istio.io/latest/docs/ambient/install/platform-prerequisites/#amazon-elastic-kubernetes-service-eks): la aplicación estricta de los grupos de seguridad de Pods puede interrumpir las sondas de estado de enlace local. Las opciones documentadas incluyen el modo de aplicación estándar o las sondas exec; evalúe las implicaciones de las políticas antes de cambiar el modo de CNI.
 
 ### Integración de IAM Roles for Service Accounts (IRSA)
 
-EKS Pod Identity es otra opción compatible para obtener credenciales de las API de AWS en nodos sobre EC2. Requiere Pod Identity Agent y SDK de AWS compatibles; no utiliza la anotación de rol de IRSA. Ninguno de los dos mecanismos sustituye la identidad SPIFFE de las cargas de trabajo de Istio.
+EKS Pod Identity es otra opción compatible para las credenciales de la API de AWS en nodos respaldados por EC2. Requiere Pod Identity Agent y AWS SDK compatibles; no utiliza la anotación de rol de IRSA. Ninguno de los dos mecanismos sustituye la identidad de carga de trabajo SPIFFE de Istio.
 
-Configure IRSA para que las cargas de trabajo de Istio accedan de forma segura a los servicios de AWS.
+Configure IRSA para permitir que las cargas de trabajo de Istio accedan de forma segura a los servicios de AWS.
 
 #### Configuración de IRSA
 
@@ -570,9 +570,9 @@ spec:
 
 ### Integración con AWS Certificate Manager (ACM)
 
-Cómo utilizar los certificados de ACM con Istio Gateway.
+Cómo usar certificados de ACM con Istio Gateway.
 
-#### Terminación TLS en NLB
+#### Terminación de TLS en NLB
 
 ```yaml
 apiVersion: v1
@@ -596,7 +596,7 @@ spec:
     targetPort: 8080
 ```
 
-Esta variante es independiente: TLS con ACM termina en el NLB y el destino recibe HTTP sin cifrar. Sustituya el Gateway TLS por este listener HTTP en el puerto 443 del Service. Para este backend, no utilice TLS SIMPLE ni redirección a HTTPS.
+Esta es una variante independiente: TLS de ACM termina en el NLB y el destino recibe HTTP sin cifrar. Sustituya el Gateway TLS por este listener HTTP en el puerto 443 del Service; no utilice TLS SIMPLE ni una redirección a HTTPS para este backend.
 
 ```yaml
 apiVersion: networking.istio.io/v1
@@ -616,7 +616,7 @@ spec:
     - "myapp.example.com"
 ```
 
-#### Terminación TLS en Istio (ACM Private CA)
+#### Terminación de TLS en Istio (ACM Private CA)
 
 ```bash
 # Generate a private key and CSR locally; clients must trust this private CA
@@ -662,11 +662,11 @@ spec:
     - "myapp.example.com"
 ```
 
-Emitir un certificado no instala ni renueva el Secret. Automatice la renovación y la actualización del Secret; un ARN de ACM no puede utilizarse directamente como `credentialName` de Istio.
+La emisión del certificado por sí sola no instala ni renueva el Secret. Automatice la renovación y las actualizaciones del Secret; no se puede usar directamente un ARN de ACM como `credentialName` de Istio.
 
 ### Integración con CloudWatch Container Insights
 
-Implemente una supervisión unificada enviando las métricas de Istio a CloudWatch.
+Implemente una supervisión unificada enviando métricas de Istio a CloudWatch.
 
 #### Configuración de CloudWatch Agent
 
@@ -683,7 +683,7 @@ kubectl apply -f prometheus-eks.yaml
 kubectl rollout status deployment/cwagent-prometheus -n amazon-cloudwatch
 ```
 
-Crear únicamente un namespace y un ServiceAccount no despliega el agente. El manifiesto oficial proporciona el Deployment, el RBAC y los ConfigMaps montados. Conserve la anotación de IRSA si una herramienta de despliegue sustituye los ServiceAccounts. Si ya hay una instalación, actualice la configuración que la administra en lugar de desplegar un segundo recopilador.
+Un namespace y un ServiceAccount por sí solos no despliegan el agente. El manifiesto oficial proporciona el Deployment, RBAC y ConfigMaps montados. Conserve la anotación de IRSA si una herramienta de despliegue reemplaza los ServiceAccounts. Si ya existe una instalación, actualice la configuración propietaria en lugar de desplegar un segundo recopilador.
 
 #### Recopilación de métricas de Prometheus
 
@@ -724,7 +724,7 @@ data:
         regex: '.*-envoy-prom'
 ```
 
-Incorpore una declaración a `prometheus-cwagentconfig`, dentro de `logs.metrics_collected.prometheus.emf_processor.metric_declaration`. Un ConfigMap para la recopilación no publica por sí solo métricas personalizadas en CloudWatch. Conserve `prometheus_config_path` y los demás ajustes del manifiesto; después, vuelva a desplegar o reinicie el agente. Por ejemplo:
+Combine una declaración con `prometheus-cwagentconfig` en `logs.metrics_collected.prometheus.emf_processor.metric_declaration`; un ConfigMap de recopilación por sí solo no publica métricas personalizadas de CloudWatch. Conserve `prometheus_config_path` y otros ajustes del manifiesto y, después, vuelva a desplegar o reinicie el agente. Por ejemplo:
 
 ```json
 {
@@ -735,9 +735,9 @@ Incorpore una declaración a `prometheus-cwagentconfig`, dentro de `logs.metrics
 }
 ```
 
-#### Consultas de CloudWatch Logs Insights
+#### Consulta de CloudWatch Logs Insights
 
-Ejecute estas consultas por separado. Requieren que un recopilador haya enviado los registros de los proxies; recopilar métricas de Prometheus no recopila los registros de acceso. La consulta de latencia presupone JSON estructurado con un campo numérico `request_duration_ms`. Configure ese campo a partir de `%DURATION%` de Envoy o analice primero el formato que utiliza.
+Ejecute estas consultas por separado. Requieren que un recopilador de registros haya ingerido los registros del proxy; la recopilación de Prometheus no recopila registros de acceso. La consulta de latencia presupone JSON estructurado con un campo numérico `request_duration_ms` (configúrelo a partir de Envoy `%DURATION%` o analice primero su formato).
 
 ```text
 # Istio error log analysis
@@ -785,7 +785,7 @@ spec:
 
 #### 2. Consideraciones sobre Cluster Autoscaler
 
-HPA ajusta las réplicas y necesita Metrics Server y solicitudes de recursos; Cluster Autoscaler o Karpenter ajustan los nodos. Configure el HPA existente que administra el chart en lugar de crear otro que compita con él.
+HPA escala las réplicas y necesita Metrics Server y solicitudes de recursos; Cluster Autoscaler/Karpenter escala los nodos. Configure el HPA existente gestionado por Helm Chart en lugar de crear otro que compita con él.
 
 ```yaml
 # Istio Gateway Autoscaling
@@ -816,7 +816,7 @@ spec:
         averageUtilization: 80
 ```
 
-#### 3. Pod Disruption Budget
+#### 3. Presupuesto de interrupción de Pods
 
 ```yaml
 apiVersion: policy/v1
@@ -831,85 +831,85 @@ spec:
       app: istio-ingressgateway
 ```
 
-## Prácticas recomendadas {#best-practices}
+## Prácticas recomendadas
 
-### 1. Guía de selección del balanceador de carga
+### 1. Guía para elegir un balanceador de carga
 
-**Usar NLB:**
+**Use NLB:**
 
-* gRPC, WebSocket y otras conexiones de larga duración.
-* Gestión de millones de solicitudes por segundo.
-* Necesidad de una IP estática.
-* Terminación TLS en Istio.
+* gRPC, WebSocket y otras conexiones de larga duración
+* Gestión de millones de solicitudes por segundo
+* Se requiere una IP estática
+* Terminación de TLS en Istio
 
-**Usar ALB:**
+**Use ALB:**
 
-* Tráfico exclusivamente HTTP/HTTPS.
-* Enrutamiento basado en rutas.
-* Necesidad de seguridad con WAF.
-* Integración de autenticación con Cognito.
+* Solo HTTP/HTTPS
+* Enrutamiento basado en rutas
+* Se requiere seguridad WAF
+* Integración de autenticación con Cognito
 
-### 2. Ubicación de la terminación TLS
+### 2. Ubicación de la terminación de TLS
 
-**Terminar TLS en el balanceador de carga:**
+**Terminar en el balanceador de carga:**
 
-* Renovación automática de los certificados de ACM.
-* Administración sencilla.
-* Menor carga para Istio.
+* Renovación automática de certificados de ACM
+* Gestión sencilla
+* Menor carga para Istio
 
-**Terminar TLS en Istio:**
+**Terminar en Istio:**
 
-* Necesidad de cifrado de extremo a extremo.
-* Control detallado de las políticas TLS.
-* Uso de mTLS.
+* Se requiere cifrado de extremo a extremo
+* Control detallado de las políticas TLS
+* Uso de mTLS
 
-### 3. Optimización de costes
+### 3. Optimización de costos
 
-* **Instancias Spot**: Utilizarlas para las cargas de trabajo de Istio Gateway.
-* **Instancias Graviton**: Ahorrar costes con instancias basadas en ARM.
-* **Límites de recursos**: Establecer límites adecuados para los sidecars.
-* **Modo ambient**: Considerarlo para eliminar el consumo adicional de los sidecars.
+* **Instancias Spot**: utilícelas para las cargas de trabajo de Istio Gateway
+* **Instancias Graviton**: ahorre costos con instancias basadas en ARM
+* **Límites de recursos**: establezca límites de recursos adecuados para los sidecars
+* **Modo ambient**: considere esta opción para eliminar la sobrecarga de los sidecars
 
 ### 4. Seguridad
 
-* **IRSA**: Acceder a los servicios de AWS mediante roles de IAM.
-* **Grupos de seguridad**: Aplicar el principio de mínimo privilegio.
-* **mTLS**: Habilitar el cifrado entre servicios.
-* **Políticas de red**: Habilitar su aplicación con Amazon VPC CNI, Cilium o Calico y comprobar que la plataforma lo admite.
+* **IRSA**: acceda a los servicios de AWS con roles de IAM
+* **Grupos de seguridad**: aplique el principio de privilegio mínimo
+* **mTLS**: habilite el cifrado entre servicios
+* **Política de red**: habilite su aplicación con Amazon VPC CNI, Cilium o Calico; verifique la compatibilidad de la plataforma
 
 ### 5. Supervisión
 
-* **CloudWatch**: Unificar registros y métricas.
-* **X-Ray**: Trazado distribuido.
-* **Prometheus y Grafana**: Métricas detalladas.
-* **Kiali**: Visualización de la malla de servicios.
+* **CloudWatch**: registros y métricas unificados
+* **X-Ray**: rastreo distribuido
+* **Prometheus + Grafana**: métricas detalladas
+* **Kiali**: visualización de la malla de servicios
 
 ## Próximos pasos
 
-Una vez completada la integración con AWS, consulte los siguientes documentos:
+Si completó la integración con AWS, consulte los siguientes documentos:
 
-1. [**Gestión del tráfico**](traffic-management/README.md): Funciones avanzadas de gestión del tráfico.
-2. [**Seguridad**](security/README.md): mTLS, autenticación y autorización.
-3. [**Observabilidad**](observability/README.md): Recopilación de métricas, registros y trazas.
+1. [**Gestión del tráfico**](traffic-management/README.md): funciones avanzadas de gestión del tráfico
+2. [**Seguridad**](security/README.md): mTLS y autenticación/autorización
+3. [**Observabilidad**](observability/README.md): recopilación de métricas, registros y trazas
 
 ## Referencias
 
 * [AWS Load Balancer Controller](https://kubernetes-sigs.github.io/aws-load-balancer-controller/)
-* [Prácticas recomendadas de EKS: redes](https://docs.aws.amazon.com/eks/latest/best-practices/networking.html)
+* [Prácticas recomendadas de EKS - Redes](https://docs.aws.amazon.com/eks/latest/best-practices/networking.html)
 * [Documentación de VPC Lattice](https://docs.aws.amazon.com/vpc-lattice/)
 * [Documentación de Cilium](https://docs.cilium.io/)
 * [AWS Container Insights](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/ContainerInsights.html)
 
-* [Anotaciones de Service](https://kubernetes-sigs.github.io/aws-load-balancer-controller/latest/guide/service/annotations/)
+* [Anotaciones](https://kubernetes-sigs.github.io/aws-load-balancer-controller/latest/guide/service/annotations/)
 * [Anotaciones de Ingress](https://kubernetes-sigs.github.io/aws-load-balancer-controller/latest/guide/ingress/annotations/)
-* [v3.5.0](https://github.com/kubernetes-sigs/aws-load-balancer-controller/releases/tag/v3.5.0)
-* [Metadatos del chart de AWS Load Balancer Controller](https://raw.githubusercontent.com/aws/eks-charts/master/stable/aws-load-balancer-controller/Chart.yaml)
-* [Instalar AWS Load Balancer Controller con Helm: Amazon EKS](https://docs.aws.amazon.com/eks/latest/userguide/lbc-helm.html)
-* [Listeners TLS de servicios VPC Lattice: Amazon VPC Lattice](https://docs.aws.amazon.com/vpc-lattice/latest/ug/tls-listeners.html)
+* [v3.8.0](https://github.com/kubernetes-sigs/aws-load-balancer-controller/releases/tag/v3.8.0)
+* [Metadatos de Helm Chart de AWS Load Balancer Controller](https://raw.githubusercontent.com/aws/eks-charts/master/stable/aws-load-balancer-controller/Chart.yaml)
+* [Instalar AWS Load Balancer Controller con Helm - Amazon EKS](https://docs.aws.amazon.com/eks/latest/userguide/lbc-helm.html)
+* [Listeners TLS para servicios de VPC Lattice - Amazon VPC Lattice](https://docs.aws.amazon.com/vpc-lattice/latest/ug/tls-listeners.html)
 * [issue-certificate](https://docs.aws.amazon.com/cli/latest/reference/acm-pca/issue-certificate.html)
 * [get-certificate](https://docs.aws.amazon.com/cli/latest/reference/acm-pca/get-certificate.html)
-* [Configuración de Prometheus para Container Insights](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/ContainerInsights-Prometheus-Setup.html)
-* [Recopilar fuentes adicionales de Prometheus e importar sus métricas: Amazon CloudWatch](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/ContainerInsights-Prometheus-Setup-configure.html)
-* [Cómo EKS Pod Identity concede acceso a los servicios de AWS: Amazon EKS](https://docs.aws.amazon.com/eks/latest/userguide/pod-identities.html)
-* [Limitar el tráfico de Pods con políticas de red de Kubernetes: Amazon EKS](https://docs.aws.amazon.com/eks/latest/userguide/cni-network-policy.html)
+* [Configuración de Prometheus para ContainerInsights](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/ContainerInsights-Prometheus-Setup.html)
+* [Recopilar fuentes adicionales de Prometheus e importar esas métricas - Amazon CloudWatch](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/ContainerInsights-Prometheus-Setup-configure.html)
+* [Descubra cómo EKS Pod Identity concede a los Pods acceso a los servicios de AWS - Amazon EKS](https://docs.aws.amazon.com/eks/latest/userguide/pod-identities.html)
+* [Limitar el tráfico de los Pods con políticas de red de Kubernetes - Amazon EKS](https://docs.aws.amazon.com/eks/latest/userguide/cni-network-policy.html)
 * [Proxy DNS](https://istio.io/latest/docs/ops/configuration/traffic-management/dns-proxy/)

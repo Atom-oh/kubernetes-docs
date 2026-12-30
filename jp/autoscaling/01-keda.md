@@ -1,7 +1,7 @@
-# KEDA（Kubernetes イベント駆動オートスケーリング）
+# KEDA（Kubernetes Event-driven Autoscaling）
 
-> **例のバージョン**: KEDA / Helm chart 2.21.0。テスト済みの Kubernetes バージョンは下記を参照してください。
-> **最終更新日**: 2026年10月16日
+> **バージョン例**: KEDA/Helm chart 2.21.2。以下のテスト済み Kubernetes バージョンマトリックスを参照してください。
+> **最終更新日**: 2026年12月19日
 
 ## 目次
 - [はじめに](#introduction)
@@ -12,87 +12,88 @@
 - [Twitter メトリクスによるスケーリング](#twitter-metric-scaling)
 - [Google Calendar によるスケーリング](#google-calendar-scaling)
 - [Istio メトリクスによるスケーリング](#istio-metric-scaling)
-- [Cron によるスケーリング](#cron-based-scaling)
+- [Cron に基づくスケーリング](#cron-based-scaling)
 - [Amazon EKS との統合](#integration-with-amazon-eks)
 - [ベストプラクティス](#best-practices)
 - [トラブルシューティング](#troubleshooting)
 - [まとめ](#conclusion)
 
-## はじめに {#introduction}
+## はじめに
 
-KEDA（Kubernetes Event-driven Autoscaling）は、Kubernetes アプリケーションのイベント駆動型オートスケーリングを可能にするオープンソースプロジェクトです。KEDA は Kubernetes 標準の Horizontal Pod Autoscaler（HPA）を拡張し、CPU やメモリの使用量に限らず、さまざまなイベントソースやメトリクスに基づいてワークロードをスケーリングできるようにします。
+KEDA（Kubernetes Event-driven Autoscaling）は、Kubernetes アプリケーションのイベント駆動型オートスケーリングを実現するオープンソースプロジェクトです。KEDA は Kubernetes 標準の Horizontal Pod Autoscaler（HPA）を拡張し、CPU やメモリの使用量以外にも、さまざまなイベントソースやメトリクスに基づいてワークロードをスケーリングできるようにします。
 
 ### KEDA の主な利点
 
-1. **イベント駆動型スケーリング**: メッセージキュー、データベース、ストリームなど、さまざまなイベントソースに基づいてスケーリングできます。
-2. **ゼロまでのスケーリング**: 対応するイベントトリガーで停止中のワークロードを起動できます。ワークロードごとに最小数、アクティベーションしきい値、クールダウンを設定してください。
-3. **幅広い Scaler**: 50種類を超える組み込み Scaler とカスタム Scaler を利用できます。
-4. **Kubernetes との親和性**: 既存の Kubernetes HPA と統合します。
-5. **クラウドに依存しない設計**: 必要な API、ネットワークアクセス、ID 設定を備えた互換性のある Kubernetes 環境で動作します。
-6. **標準的なデプロイモデル**: 標準インストールには operator、メトリクス API server、admission webhook が含まれます。
+1. **イベント駆動型スケーリング**: さまざまなイベントソース（メッセージキュー、データベース、ストリームなど）に基づくスケーリング
+2. **ゼロへのスケーリング**: 対応するイベントトリガーによって、アイドル状態のワークロードを起動できます。そのワークロードの最小数、アクティベーションしきい値、クールダウンを設定してください。
+3. **多様な Scaler のサポート**: 50 種類以上の組み込み Scaler と、カスタム Scaler のサポート
+4. **Kubernetes ネイティブ**: 既存の Kubernetes HPA と統合
+5. **クラウドに依存しない**: 必要な API、ネットワークアクセス、ID 設定を備えた互換性のある Kubernetes ディストリビューションで実行可能
+6. **デプロイモデル**: 標準インストールには、Operator、メトリクス API サーバー、アドミッション Webhook が含まれます。
 
 ### 既存のスケーリング方式との比較
 
 | 機能 | KEDA | Kubernetes HPA | クラウドプロバイダーの Autoscaler |
 |---------|------|----------------|---------------------------|
-| メトリクスソース | 組み込みイベント Scaler と外部 Scaler | 適切な adapter を介したリソース、カスタム、外部メトリクス | 製品による |
-| ゼロまでのスケーリング | 対応するトリガーと設定で可能 | バージョン / 機能に依存。Kubernetes 1.37 beta では object / external metric によるゼロスケールに対応 | 製品による |
-| イベント駆動 | イベントソース統合とアクティベーションに対応 | custom / external metric adapter で実現可能 | 製品による |
+| メトリクスソース | 組み込みイベント Scaler と外部 Scaler | 適切なアダプターを介したリソース、カスタム、外部メトリクス | 製品による |
+| ゼロへのスケーリング | 対応するトリガーと設定 | バージョン／機能による。Kubernetes 1.37 ベータではオブジェクト／外部メトリクスによるゼロへのスケーリングをサポート | 製品による |
+| イベント駆動型 | イベントソースとの統合とアクティベーション | カスタム／外部メトリクスアダプターを介して可能 | 製品による |
 | クラウドに依存しない | ✅ | ✅ | ❌ |
-| デプロイの複雑さ | operator、metrics server、webhook、認証情報が必要 | 組み込み controller。adapter が必要な場合あり | 製品による |
-| カスタムメトリクス | Scaler 統合または HTTP/gRPC producer | 適切な metrics adapter が必要 | 製品による |
+| デプロイの複雑さ | Operator、メトリクスサーバー、Webhook、認証情報 | 組み込みコントローラー。アダプターが必要な場合あり | 製品による |
+| カスタムメトリクス | Scaler との統合、または HTTP/gRPC プロデューサー | 適切なメトリクスアダプターが必要 | 製品による |
 
-## アーキテクチャ {#architecture}
+## アーキテクチャ
 
-KEDA は Kubernetes operator パターンに基づいています。外部メトリクスソースを監視し、Kubernetes HPA を管理します。
+KEDA は Kubernetes Operator パターンに基づいており、外部メトリクスソースを監視して Kubernetes HPA を自動的に管理します。
 
-![KEDA operator は ScaledObject のアクティベーションと HPA のライフサイクルを管理し、Scaler の結果を metrics API server に渡し、ScaledJob に対しては Job を直接作成します。HPA は ScaledObject のゼロ以外の replica 数を管理し、admission webhook はリソースを検証します。](../.gitbook/assets/en-autoscaling-01-keda-0.png)
+![KEDA operator manages ScaledObject activation and HPA lifecycle, exposes scaler results to the metrics API server, and directly creates Jobs for ScaledJob. The HPA manages nonzero ScaledObject replicas; admission webhooks validate resources.](../.gitbook/assets/en-autoscaling-01-keda-0.png)
 
 [🔍 インタラクティブな図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-autoscaling-01-keda-0.html)
 
+
 ### 主なコンポーネント
 
-1. **KEDA Operator**: ScaledObject と関連する HPA を調整し、ゼロからのアクティベーション / 停止を処理し、ScaledJob 用の Job を作成します。
-2. **KEDA Metrics Server**: 集約 Kubernetes API を通じて外部メトリクスを提供し、operator の metrics service から Scaler の結果を取得します。
+1. **KEDA Operator**: ScaledObject とその HPA を調整し、ゼロからのアクティベーション／停止を処理し、ScaledJob 用の Job を作成します。
+2. **KEDA Metrics Server**: Operator のメトリクスサービスを介して Scaler の結果を取得し、集約 Kubernetes API を通じて外部メトリクスを提供します。
 3. **ScaledObject**: Deployment、StatefulSet などのスケーリング設定を定義します。
 4. **ScaledJob**: Kubernetes Job のスケーリング設定を定義します。
-5. **Trigger / Scaler**: イベントソースのメトリクスを取得してアクティベーションを判定します。admission webhook は対応するリソース設定を検証します。
+5. **トリガー／Scaler**: イベントソースのメトリクスを取得してアクティベーションを評価します。アドミッション Webhook は、サポート対象リソースの設定を検証します。
 
 ### 動作の仕組み
 
-1. ScaledObject は、同じ namespace にある互換性のあるスケール対象を参照します。KEDA は対象ごとに HPA を1つ管理するため、スケーリングの所有者は1つにしてください。
-2. ワークロードがゼロの間も、operator は `pollingInterval` に従ってアクティベーション用のトリガーをポーリングします。
-3. replica 数がゼロ以外の場合、HPA は metrics API server と operator を介して外部メトリクスを要求します。HPA の同期設定とメトリクスの cache 設定は、クエリ頻度に影響します。
-4. HPA がゼロ以外の replica 数を調整し、KEDA はアクティベーションと設定済みのゼロスケール用クールダウンを処理します。`cooldownPeriod` は、N replica から1 replicaへの HPA scale-down stabilization の代わりにはなりません。
-5. ScaledJob は別経路で動きます。KEDA はイベントとスケーリング戦略に基づいて batch Job を作成します。これらの Job に対する HPA は作成しません。
+1. ScaledObject は、同じ namespace 内の互換性のあるスケーリング対象を参照します。KEDA はその対象に対して HPA を 1 つ管理します。対象ごとにスケーリングを所有するものは 1 つにしてください。
+2. ワークロードがゼロの間も含め、Operator は `pollingInterval` に従ってトリガーをポーリングし、アクティベーションを確認します。
+3. レプリカ数がゼロでない場合、HPA はメトリクス API サーバーと Operator を介して外部メトリクスを要求します。HPA の同期設定とメトリクスのキャッシュ設定は、クエリ頻度に影響します。
+4. HPA はゼロでないレプリカ数を調整し、KEDA はアクティベーションと設定済みのゼロへのスケーリングのクールダウンを処理します。`cooldownPeriod` は、N 個から 1 個への HPA のスケールダウン安定化を置き換えるものではありません。
+5. ScaledJob は別の経路をたどります。KEDA はイベントとスケーリング戦略に従ってバッチ Job を作成します。これらの Job に対して HPA は作成しません。
 
-## インストールと設定 {#installation-and-configuration}
+## インストールと設定
 
-以下の例は、それぞれ独立して使う選択肢であり、ひとまとめの manifest ではありません。参照するワークロード、Service、Secret、image を準備し、account、queue、URL、image の placeholder を置き換えてください。同じ対象に複数の ScaledObject / HPA を割り当てないでください。オートスケーリングが replica 数を管理する場合、GitOps と `spec.replicas` の適用所有権を調整します。ここに示す手順は本番環境にデプロイも測定もしていません。
+以下の例はそれぞれ代替案であり、1 つのマニフェスト一式ではありません。参照されているワークロード、Service、Secret、イメージを用意し、アカウント、キュー、URL、イメージのプレースホルダーを置き換えてください。同じ対象に複数の ScaledObject／HPA を関連付けないでください。オートスケーリングがレプリカ数を管理するようになったら、`spec.replicas` の GitOps／apply による管理主体を調整してください。これらの手順は、本番環境へのデプロイや測定を行っていません。
 
-Kubernetes 1.37 では object / external metric を使った HPA のゼロスケールが beta として導入され、`HPAScaleToZero` によってデフォルトで有効になります。CPU / memory のみのメトリクスからゼロ状態を起動することはできません。この変更によって KEDA 2.21 の operator / HPA の役割分担は変わらず、Kubernetes 1.37 との互換性が保証されるわけでもありません。
+Kubernetes 1.37 では、オブジェクト／外部メトリクスによる HPA のゼロへのスケーリングがベータ機能として導入され、`HPAScaleToZero` によってデフォルトで有効になります。CPU／メモリのみのメトリクスでは、ゼロからアクティベーションすることはできません。この機能によって KEDA 2.21 の Operator／HPA の役割分担が変わるわけではなく、Kubernetes 1.37 との互換性が確認されたわけでもありません。
 
 ### 前提条件
 
-- プロバイダーと利用する KEDA release がサポートする Kubernetes version を選んでください。KEDA 2.21 のデプロイ文書にある**テスト済みマトリクスは1.34～1.36**です。このマトリクスは1.37との互換性を示すものではありません。組み合わせを別途検証してください。
-- KEDA 2.20 からアップグレードする場合は、先に[2.21 移行ガイド](https://keda.sh/docs/2.21/migration/#upgrading-from-keda-220-to-221)を確認してください。CVE-2026-77524 の修正として、2.21 では Vault Kubernetes 認証と `boundServiceAccountToken` に対する service account token audience 検証がデフォルトで強制されます（`operator.serviceAccountTokens.mode: enforce-audience`）。また、Temporal Scaler の非推奨設定が削除され、Azure Pipelines の `scaleOnInFlight` のデフォルトが変更されました。この章の例では、これらの認証方式や Scaler は使いません。
-- kubectl を設定しておきます。
+- プロバイダーと選択した KEDA リリースがサポートする Kubernetes バージョンを選択してください。KEDA 2.21 のデプロイメントドキュメントでは、**1.34～1.36 のテスト済みマトリックス**が公開されています。このマトリックスは 1.37 との互換性を示すものではありません。その組み合わせは個別に検証してください。
+- KEDA 2.20 からアップグレードする場合は、まず[2.21 移行ガイド](https://keda.sh/docs/2.21/migration/#upgrading-from-keda-220-to-221)を確認してください。CVE-2026-77524 の修正として、2.21 では Vault Kubernetes 認証と `boundServiceAccountToken` に対し、デフォルトで ServiceAccount トークンの audience を強制します（`operator.serviceAccountTokens.mode: enforce-audience`）。また、Temporal Scaler の非推奨設定が削除され、Azure Pipelines の `scaleOnInFlight` のデフォルト値が変更されます。この章の例では、これらの認証方式や Scaler は使用していません。2.21.2 はセキュリティリリースであり、MySQL の `allowAllFiles` の処理と、`KEDA_RESTRICT_SECRET_ACCESS=true` の場合の Secret 解決方法も変更されています。アップグレード前にリリースノートを確認してください（この例ではデフォルト設定の namespace 単位の TriggerAuthentication を使用しています）。独自の TLS 証明書を使用する場合、KEDA の証明書 Secret にある `ca.crt` には `tls.crt` を発行した CA を含める必要があります。システムストアにしか存在しない CA は、Operator とメトリクスサーバー間では信頼されなくなりました。両方のコンポーネントで `KEDA_SERVICE_TRUST_SYSTEM_CA_POOL=true` を設定すれば従来の動作に戻せますが、推奨されません。この例では、デフォルトの自己生成証明書を使用します。
+- kubectl の設定済み環境
 - Helm（任意）
 
 ### インストール方法
 
-#### 1. Helm を使ったインストール
+#### 1. Helm を使用したインストール
 
 ```bash
 helm repo add kedacore https://kedacore.github.io/charts
 helm repo update
-helm install keda kedacore/keda --version 2.21.0 --namespace keda --create-namespace
+helm install keda kedacore/keda --version 2.21.2 --namespace keda --create-namespace
 ```
 
-#### 2. YAML manifest を使ったインストール
+#### 2. YAML マニフェストを使用したインストール
 
 ```bash
-kubectl apply --server-side -f https://github.com/kedacore/keda/releases/download/v2.21.0/keda-2.21.0.yaml
+kubectl apply --server-side -f https://github.com/kedacore/keda/releases/download/v2.21.2/keda-2.21.2.yaml
 ```
 
 #### 3. インストールの確認
@@ -103,7 +104,7 @@ kubectl wait --for=condition=Available deployment --all -n keda --timeout=180s
 kubectl get apiservice v1beta1.external.metrics.k8s.io
 ```
 
-以下は参考出力です（名前や件数は chart の設定により異なり、実行結果を記録したものではありません）。
+出力例（名前／数は Chart の設定によって異なります。これは実行時に取得した出力ではありません）:
 ```
 NAME                                      READY   STATUS    RESTARTS   AGE
 keda-operator-<hash>-<id>                  1/1     Running   0          1m
@@ -113,11 +114,11 @@ keda-admission-webhooks-<hash>-<id>        1/1     Running   0          1m
 
 ### 基本設定
 
-後述する IRSA の値は、固定した Helm values に統合してから同じ chart の upgrade に適用してください。ServiceAccount annotation の反映を確認し、ID を変更したときは通常の rollout 手順で operator Pod を再起動します。
+後述の IRSA の値は、アップグレードを適用する前に、固定した同じ Helm values にマージする必要があります。ID を変更するときは、ServiceAccount の annotation が反映されたことを確認し、通常のロールアウト手順で Operator の Pod を再起動してください。
 
-以下の値は Helm chart 2.21.0 に対応します。operator を2 replicaにしても leader-election の待機系が増えるだけで、reconcile を同時に行う active replica が2つになるわけではありません。metrics-server の冗長性も API aggregation routing に左右され、end-to-end の完全な高可用性を意味しません。resource 値は出発点であり、測定によって決めた sizing ではありません。
+以下の値は Helm chart 2.21.2 に対応しています。Operator のレプリカを 2 つにするのは、リーダー選出の待機用であり、調整を行う Operator が 2 つ同時に稼働するわけではありません。メトリクスサーバーの冗長性も API 集約ルーティングに左右され、エンドツーエンドの高可用性を完全に保証するものではありません。リソース値は開始点であり、測定に基づく値ではありません。
 
-#### Helm values ファイルによるカスタム設定
+#### Helm values ファイルを使用したカスタム設定
 
 ```yaml
 operator:
@@ -154,16 +155,16 @@ logging:
 ```
 
 ```bash
-helm upgrade --install keda kedacore/keda --version 2.21.0 --namespace keda --create-namespace -f values.yaml
+helm upgrade --install keda kedacore/keda --version 2.21.2 --namespace keda --create-namespace -f values.yaml
 ```
 
-## Scaler {#scalers}
+## Scaler
 
-KEDA はさまざまなイベントソース向けの Scaler を提供します。各 Scaler は特定のイベントソースからメトリクスを取得し、それに基づいてワークロードをスケーリングします。
+KEDA はさまざまなイベントソース向けの Scaler を提供します。それぞれの Scaler は特定のイベントソースからメトリクスを収集し、それに基づいてワークロードをスケーリングします。
 
 ### 主な Scaler
 
-KEDA は50種類以上の Scaler に対応しています。主なものを以下に示します。
+KEDA は 50 種類以上の Scaler をサポートしており、主なものは次のとおりです。
 
 1. **メッセージキュー**:
    - Apache Kafka
@@ -192,11 +193,11 @@ KEDA は50種類以上の Scaler に対応しています。主なものを以�
    - Prometheus
    - InfluxDB
    - Cron
-   - CPU / Memory
+   - CPU/Memory
 
-### ScaledObject の基本例
+### 基本的な ScaledObject の例
 
-対象 namespace に `rabbitmq-credentials` Secret を作成し、`host` key に認証済みの完全な AMQP / AMQPS 接続 URI を設定してください。参照先の `rabbitmq-consumer` Deployment は、すでにその queue を消費するよう構成しておく必要があります。隔離されていないネットワークでは、信頼性を検証した TLS を推奨します。この例は broker をデプロイせず、認証情報も生成しません。
+対象の namespace に `rabbitmq-credentials` を作成し、完全な認証済み AMQP/AMQPS 接続 URI を含む `host` キーを設定してください。参照される `rabbitmq-consumer` Deployment は、すでにそのキューからメッセージを受信するよう設定されている必要があります。ネットワークが隔離されていない環境では、信頼性を検証した TLS を優先してください。この例では、ブローカーのデプロイや認証情報の生成は行いません。
 
 ```yaml
 apiVersion: keda.sh/v1alpha1
@@ -235,9 +236,9 @@ spec:
       name: rabbitmq-auth
 ```
 
-### ScaledJob の基本例
+### 基本的な ScaledJob の例
 
-上記の `rabbitmq-auth` と `rabbitmq-credentials` を再利用します。worker image には、制限された単位の処理を受け取り、acknowledge して終了する process を用意してください。そうしなければ Job は完了しません。retry によって処理が繰り返される可能性があるため、アプリケーション側の冪等性と適切な acknowledgment / visibility timeout を設定します。`jobTargetRef` は JobSpec であり、Job や PodTemplate をさらに入れ子にする場所ではありません。
+上記の `rabbitmq-auth` と `rabbitmq-credentials` を再利用します。処理量に上限のある作業を受信し、確認応答を返して終了する、実際に利用できる Worker イメージを指定してください。そうしないと Job は完了しません。再試行によって処理が繰り返される場合があるため、アプリケーション側で冪等性を確保し、適切な確認応答／可視性タイムアウトを設定してください。`jobTargetRef` は JobSpec であり、別の Job や PodTemplate が入れ子になるものではありません。
 
 ```yaml
 apiVersion: keda.sh/v1alpha1
@@ -275,13 +276,13 @@ spec:
     authenticationRef:
       name: rabbitmq-auth
 ```
-## カスタムメトリクスによるスケーリング {#custom-metric-scaling}
+## カスタムメトリクスによるスケーリング
 
-KEDA では、組み込み Scaler に加えてカスタムメトリクスにも柔軟に対応できます。ビジネス要件に合わせた独自のスケーリングロジックを実装できます。
+KEDA では、さまざまな組み込み Scaler に加えて、カスタムメトリクスに基づくスケーリングも柔軟に行えます。これにより、ビジネス要件に合わせた独自のスケーリングロジックを実装できます。
 
-### External Metrics API の利用
+### External Metrics API の使用
 
-counter の例では `rate(...[2m])` を使うため、目標値は累積件数ではなく replica あたりの events/second です。Prometheus query は数値を1つだけ返す必要があります。`ignoreNullValues: false` にすると series の欠落が error として表面化します。空の結果をゼロとみなすのか、telemetry の停止とみなすのかを意図的に選択してください。
+このカウンターの例では `rate(...[2m])` を使用するため、目標値は累積合計ではなく、レプリカごとのイベント数／秒です。Prometheus クエリは単一の数値を返す必要があります。`ignoreNullValues: false` にすると、系列が存在しない場合にエラーとして扱われます。空の結果がゼロを意味するのか、テレメトリーの停止を意味するのかを意図的に決めてください。
 
 Prometheus などの外部メトリクスソースを使って、カスタムメトリクスに基づくスケーリングを実装できます。
 
@@ -307,11 +308,11 @@ spec:
       ignoreNullValues: 'false'
 ```
 
-### HTTP Scaler の利用
+### HTTP Scaler の使用
 
-これは数値を返す endpoint 向けの `metrics-api` Scaler です。request を横取りして buffer し、アクティベーションする別製品の KEDA HTTP add-on ではありません。特に対象ワークロードがゼロのときも、この endpoint は独立して利用可能でなければなりません。
+これは数値のエンドポイントデータを扱う `metrics-api` Scaler であり、アクティベーションのためにリクエストを傍受してバッファリングする別個の KEDA HTTP アドオンではありません。特にワークロードがゼロの場合も含め、エンドポイントはスケーリング対象のワークロードとは独立して利用可能である必要があります。
 
-HTTP endpoint からメトリクスを取得してスケーリングできます。
+スケーリング用のメトリクスは HTTP エンドポイントから取得できます。
 
 ```yaml
 apiVersion: keda.sh/v1alpha1
@@ -336,11 +337,11 @@ spec:
 
 ### カスタム Scaler の開発
 
-以下の Go の例は、組み込み `metrics-api` Scaler 向けの **HTTP JSON メトリクス producer** です。Kubernetes の external.metrics.k8s.io API や KEDA の external-scaler protocol を実装する例ではありません。KEDA の `external` / `external-push` service では、文書化された gRPC method の `IsActive`、`GetMetricSpec`、`GetMetrics` と、push activation 用の `StreamIsActive` を実装します。
+以下の Go の例は、**組み込みの `metrics-api` Scaler 用の HTTP JSON メトリクスプロデューサー**であり、Kubernetes の external.metrics.k8s.io や KEDA の external-scaler プロトコルを実装したものではありません。KEDA の `external`／`external-push` サービスは、代わりにドキュメントで規定された gRPC メソッド `IsActive`、`GetMetricSpec`、`GetMetrics` と、プッシュによるアクティベーションの場合は `StreamIsActive` を実装します。
 
-1. Metrics Server の実装:
+1. メトリクスサーバーの実装:
 
-完全な Go server は、数値の `value` と RFC3339 形式の `observed_at` を含み、原子的に置換される JSON snapshot の `METRICS_FILE` を読み込みます。別の business-metric producer がこのファイルを書き込む必要があります。ファイルがない、形式が不正、値が負、またはデータが2分より古い場合、HTTP 503 を返します。次の ScaledObject を使う前に、この server を build / deploy し、対応する Service を作成してください。これは Kubernetes の集約 API server ではありません。
+完全な Go サーバーは、数値の `value` と RFC3339 形式の `observed_at` を持つ、アトミックに置き換えられる JSON スナップショット `METRICS_FILE` を読み込みます。別個のビジネスメトリクスプロデューサーがこのファイルを書き込む必要があります。ファイルがない場合、内容が無効または負の値の場合、あるいはデータが 2 分より古い場合は HTTP503 を返します。以下の ScaledObject を使う前に、このサーバーをビルドして、対応する Service とともにデプロイしてください。これは集約 Kubernetes API サーバーではありません。
 
 ```go
 package main
@@ -434,20 +435,20 @@ spec:
       valueLocation: value
 ```
 
-## Twitter メトリクスによるスケーリング {#twitter-metric-scaling}
+## Twitter メトリクスによるスケーリング
 
-この例は X API（旧 Twitter）の v2 recent-counts endpoint を使います。収集の30秒前に終了する5分間の window 内の一致件数を数えるため、累積件数でも瞬時の投稿 rate でもありません。利用予定の account access、query の意味、料金、rate limit を確認してください。
+この例では、X API（旧 Twitter）v2 の recent-counts エンドポイントを使用します。収集時点の 30 秒前を終点とする 5 分間のウィンドウ内で一致した件数を数えます。これは累積件数でも、瞬間的な投稿速度でもありません。想定する用途に応じて、アカウントのアクセス権、クエリの意味、課金、レート制限を確認してください。
 
 ### 前提条件
 
-- recent Post count にアクセスできる X developer application と app bearer token。例を使っても API access や課金条件が付与されるわけではありません。
-- メトリクスを収集して公開する service
+- Recent Post の件数にアクセスできる X 開発者アプリケーションと、アプリの Bearer Token。この例は API アクセスや費用を保証するものではありません。
+- メトリクスを収集して公開するサービス
 
 ### 実装手順
 
-1. Twitter Metrics Collector Service を実装します。
+1. Twitter メトリクスコレクターサービスを実装する:
 
-以下の単独例を、Flask、requests、Gunicorn を含む collector image の `app.py` として保存します。deployment は Gunicorn worker を1つ使い、WSGI 起動時に background collector が動くよう `app:create_app()` を指定します。worker / replica を複数にすると API polling の回数が増えます。件数の一部しか取得できない場合や rate limit / 認証 error が発生した場合、この code は失敗として HTTP 503 を返し、切り詰められた検索ページの数を rate として黙って扱うことはありません。利用権限に合わせて polling を調整してください。
+この単独の例を `app.py` として保存し、Flask、requests、Gunicorn の依存関係とともにコレクターイメージに含めてください。デプロイでは Gunicorn の Worker を 1 つにし、`app:create_app()` を指定することで、WSGI 環境でバックグラウンドコレクターが実際に起動するようにします。Worker／レプリカが複数あると、API のポーリング回数がその分増えます。件数の一部のみが返された場合、レート制限に達した場合、または認証エラーが発生した場合は、失敗後に HTTP503 を返します。切り詰められた検索ページをレートとして黙って使用することはありません。API の利用条件に応じてポーリング間隔を調整してください。
 
 ```python
 import datetime as dt
@@ -526,15 +527,15 @@ if __name__ == "__main__":
     create_app().run(host="127.0.0.1", port=8080)
 ```
 
-2. Metrics Collector Service をデプロイします。
+2. メトリクスコレクターサービスをデプロイする:
 
-デプロイ前に collector image を build して固定します。既存の token file を Secret input として渡し、shell argument に token の値を含めないでください。
+デプロイ前にコレクターイメージをビルドし、タグを固定してください。トークンファイルをすでに用意しておき、値をシェル引数に含めずに Secret の入力として作成します。
 
 ```bash
 kubectl create secret generic twitter-api-secrets --namespace default --from-file=bearer-token=./x-bearer-token
 ```
 
-この command を実行すると Kubernetes Secret が作成されます。この監査では実行していません。source file は version control に追加しないでください。
+このコマンドを実行すると Kubernetes Secret が作成されます。この監査中には実行していません。元のファイルをバージョン管理に含めないでください。
 
 ```yaml
 apiVersion: apps/v1
@@ -600,7 +601,7 @@ spec:
     targetPort: 8080
 ```
 
-3. KEDA ScaledObject を設定します。
+3. KEDA ScaledObject を設定する:
 
 ```yaml
 apiVersion: keda.sh/v1alpha1
@@ -625,22 +626,22 @@ spec:
       valueLocation: "tweet_count"
 ```
 
-デフォルトの AverageValue では、count / target の比率から設定済みの範囲内で replica 数が提案されます。処理 throughput を直接モデル化するものではありません。collector は独立して1 replicaで稼働し、利用できないときは503を返します。upstream 停止だけを理由に再起動させる liveness probe はありません。本番利用には、テスト済みの認証情報、制限、ライフサイクル管理、observability も必要です。
+デフォルトの AverageValue では、件数と目標値の比率をもとに、設定された範囲内のレプリカ数が提案されます。これは処理スループットを直接モデル化するものではありません。コレクターは独立して 1 レプリカで動作し、利用できない場合は 503 を返します。上流の障害だけを理由に再起動させる Liveness Probe はありません。本番利用には、認証情報、制限、ライフサイクル処理、可観測性の検証も必要です。
 
-## Google Calendar によるスケーリング {#google-calendar-scaling}
+## Google Calendar によるスケーリング
 
-この例は、これから1時間の間に**一部でも重なる** Google Calendar event instance を数えます。進行中の event も含みます。`timeMin` は終了時刻、`timeMax` は開始時刻で event を絞り込みます。すべてのページを数え、取得が一部のみ、失敗、または古い場合は、誤ったゼロではなくメトリクス利用不可として扱います。
+この例では、Google Calendar の**次の 1 時間に重なる**イベントインスタンス数を数えます。進行中のイベントも含まれます。`timeMin` はイベントの終了時刻、`timeMax` は開始時刻を絞り込みます。すべてのページを数え、収集が一部にとどまった場合、失敗した場合、またはデータが古い場合は、誤ってゼロを返すのではなく、メトリクスを利用不可として返します。
 
 ### 前提条件
 
-- Calendar API を有効にし、特定の共有 calendar を読み取れる service account を使います。実際の calendar ID を指定してください。service account と共有されていないユーザー calendar では `primary` を代わりに使えません。
-- メトリクスを収集して公開する service
+- Calendar API を有効にし、特定の共有カレンダーへの読み取りアクセス権を持つサービスアカウントを使用します。実際のカレンダー ID を設定してください。`primary` は、そのサービスアカウントとユーザーのカレンダーを共有する代わりにはなりません。
+- メトリクスを収集して公開するサービス
 
 ### 実装手順
 
-1. Google Calendar Metrics Collector Service を実装します。
+1. Google Calendar メトリクスコレクターサービスを実装する:
 
-Flask、requests、google-auth、Gunicorn を含む専用 image に、別の例として `app.py` を保存してください。単一 collector thread が全ページをたどり、token の反復や page safety limit 超過を failure として報告します。数えるのは重なる event instance であり、参加者数や必要 replica 数ではありません。service account には calendar access を許可する必要があります。OAuth scope を設定するだけではアクセス権は付与されません。
+この別個の例を `app.py` として保存し、Flask、requests、google-auth、Gunicorn を含む独自のイメージを作成してください。単一のコレクタースレッドがすべてのページをたどり、トークンの繰り返しやページ数の上限に達した場合は失敗を報告します。この値は重複するイベントインスタンス数であり、参加者数や必要なレプリカ数ではありません。サービスアカウントにはカレンダーへのアクセス権を付与する必要があります。OAuth スコープだけではアクセス権は付与されません。
 
 ```python
 import datetime as dt
@@ -729,9 +730,9 @@ if __name__ == "__main__":
     create_app().run(host="127.0.0.1", port=8080)
 ```
 
-2. Metrics Collector Service をデプロイします。
+2. メトリクスコレクターサービスをデプロイする:
 
-実際に共有された calendar ID と、既存の service-account JSON file を使ってください。以下を実行すると Secret が作成されますが、レビュー時には実行していません。
+実際の共有カレンダー ID と、既存のサービスアカウント JSON ファイルを使用してください。以下を実行すると Secret が作成されますが、レビュー中には実行していません。
 
 ```bash
 kubectl create secret generic google-calendar-secrets --namespace default --from-file=service-account.json=./service-account.json
@@ -806,7 +807,7 @@ spec:
     targetPort: 8080
 ```
 
-3. KEDA ScaledObject を設定します。
+3. KEDA ScaledObject を設定する:
 
 ```yaml
 apiVersion: keda.sh/v1alpha1
@@ -831,20 +832,19 @@ spec:
       valueLocation: "upcoming_events"
 ```
 
-デフォルトの AverageValue では、count / target の比率から設定済みの範囲内で replica 数が提案されます。処理 throughput を直接モデル化するものではありません。collector は独立して1 replicaで稼働し、利用できないときは503を返します。upstream 停止だけを理由に再起動させる liveness probe はありません。本番利用には、テスト済みの認証情報、制限、ライフサイクル管理、observability も必要です。
+デフォルトの AverageValue では、件数と目標値の比率をもとに、設定された範囲内のレプリカ数が提案されます。これは処理スループットを直接モデル化するものではありません。コレクターは独立して 1 レプリカで動作し、利用できない場合は 503 を返します。上流の障害だけを理由に再起動させる Liveness Probe はありません。本番利用には、認証情報、制限、ライフサイクル処理、可観測性の検証も必要です。
+## Istio メトリクスによるスケーリング
 
-## Istio メトリクスによるスケーリング {#istio-metric-scaling}
-
-この例は Istio service mesh から収集したメトリクスに基づいてアプリケーションをスケーリングします。ここでは1秒あたりの request 数（RPS）を使います。
+この例では、Istio サービスメッシュから収集したメトリクスに基づいてアプリケーションをスケーリングする方法を示します。ここでは、1 秒あたりのリクエスト数（RPS）に基づくスケーリングを見ていきます。
 
 ### 前提条件
 
-- Istio service mesh がインストール済みであること
-- Prometheus がインストールされ、Istio と連携していること
+- Istio サービスメッシュがインストールされていること
+- Prometheus がインストールされ、Istio と統合されていること
 
 ### 実装手順
 
-1. 既存の Istio sidecar インストールと injection policy を確認します。この例は mesh 内の routing を使い、存在しない ingress Gateway resource を前提にしません。
+1. 既存の Istio サイドカーのインストールとインジェクションポリシーを確認します。この例ではメッシュ内のルーティングを使用するため、実在しない Ingress Gateway リソースを作成する必要はありません。
 
 ```bash
 istioctl proxy-status
@@ -852,7 +852,7 @@ kubectl get namespace default --show-labels
 kubectl get pods -n default
 ```
 
-2. サンプルアプリケーションをデプロイします。
+2. サンプルアプリケーションをデプロイする:
 
 ```yaml
 apiVersion: apps/v1
@@ -906,7 +906,7 @@ spec:
           number: 80
 ```
 
-3. KEDA ScaledObject を設定します。
+3. KEDA ScaledObject を設定する:
 
 ```yaml
 apiVersion: keda.sh/v1alpha1
@@ -932,11 +932,11 @@ spec:
       ignoreNullValues: 'false'
 ```
 
-デフォルトの `AverageValue` metric type では、合計100 request / second、replica あたりの target を10 request / second とすると、HPA の tolerance、stabilization、上限 / 下限を考慮する前の目安は約10 replicaです。query は destination report を選ぶことで source / destination の両方から同じ request を二重計上しないようにしています。Prometheus が対象 traffic を実際に scrape している必要があります。
+デフォルトの `AverageValue` メトリクスタイプでは、リクエスト数が合計 100 件／秒で、レプリカあたりの目標値が 10 件／秒の場合、HPA の許容範囲、安定化、上限を考慮する前の目安として約 10 レプリカが提案されます。このクエリは destination 側のレポートを選択し、source と destination の両方のプロキシで同じリクエストを数えないようにします。Prometheus が実際にそのトラフィックをスクレイプしている必要があります。
 
 ### 高度な設定
 
-次の例は **利用者が定義した `request_path` telemetry label** を必要とします。この label は Istio metric にデフォルトで存在する dimension ではありません。任意 URL による cardinality の増加を避けながら、先に label を設定して動作確認するか、直前の query を使ってください。同じ対象向けに追加で導入するものではなく、別の ScaledObject の例です。
+次の例では、**カスタムで値の範囲が限定された `request_path` テレメトリーラベル**が必要です。これは Istio のデフォルトのメトリクスディメンションではありません。まずそのラベルを設定して検証してください（URL の種類を無制限に増やさないでください）。または、前述のクエリをそのまま使用してください。これは同じ対象に対する代替の ScaledObject であり、追加のスケーリング所有者ではありません。
 
 ```yaml
 apiVersion: keda.sh/v1alpha1
@@ -962,7 +962,7 @@ spec:
       ignoreNullValues: 'false'
 ```
 
-error ratio や latency は、スケーリング入力より alerting signal に適することがよくあります。次の任意例は service 全体の ratio に `metricType: Value` を使い、分母がゼロの場合を処理して scale-up の速度を制限します。replica を増やせば診断済みの過負荷が実際に軽減することを前提にしています。下流 error や少量 sample の揺らぎがあると有害なスケーリングを起こす可能性があります。本番での効果は測定していません。
+エラー率とレイテンシーは、スケーリングの入力よりもアラートのシグナルとして適していることがよくあります。次のオプトイン例では、サービス全体の比率に `metricType: Value` を使用し、分母がゼロになる場合を防ぎ、スケールアップ速度を制限します。診断された過負荷がレプリカの追加によって実際に軽減されることを前提としています。そうでなければ、下流のエラーやサンプル数が少ない場合のノイズが、有害なスケーリングを引き起こす可能性があります。本番環境での有効性は測定されていません。
 
 ```yaml
 apiVersion: keda.sh/v1alpha1
@@ -1001,11 +1001,11 @@ spec:
           stabilizationWindowSeconds: 300
 ```
 
-## Cron によるスケーリング {#cron-based-scaling}
+## Cron に基づくスケーリング
 
-KEDA は Cron expression を使った時間ベースのスケーリングに対応します。予測可能な traffic pattern や予定に合わせて、事前にアプリケーションの規模を調整できます。
+KEDA は Cron 式を使用した時間ベースのスケーリングをサポートしています。これにより、予測可能なトラフィックパターンやスケジュールに合わせて、アプリケーションを事前にスケーリングできます。
 
-### Cron Scaler の基本例
+### 基本的な Cron Scaler
 
 ```yaml
 apiVersion: keda.sh/v1alpha1
@@ -1031,11 +1031,11 @@ spec:
       desiredReplicas: "5"
 ```
 
-毎時30～45分の間、Cron trigger は replica 数を最低5に保つよう要求します。その時間帯以外は trigger が inactive になります。ゼロまで下がる場合は polling と設定済み cooldown（この例では30秒）、および controller の処理時間を待ちます。45分ちょうどに遷移する保証はありません。
+各時間の 30～45 分の間、Cron トリガーはレプリカ数を 5 以上にするよう要求します。その時間帯以外は非アクティブになり、ゼロへのスケーリングにはポーリングと設定済みのクールダウン（ここでは 30 秒）に加えて、コントローラーのスケジューリング時間が必要です。45 分ちょうどに切り替わる保証はありません。
 
-### 営業時間と時間外のスケーリング
+### 営業時間と時間外
 
-時間外の最小数を `minReplicaCount: 2` にし、平日の営業時間帯に replica 数を5にする Cron window を1つだけ設定します。夜間と週末の window を重ねずに済みます。HPA stabilization によって営業時間後の縮小が遅れる場合があります。
+時間外の基準値として `minReplicaCount: 2` を使用し、平日の 1 つの Cron ウィンドウでレプリカ数を 5 にします。これにより、夜間／週末のウィンドウが重複するのを防げます。HPA の安定化によって、営業時間後の縮小が遅れる場合があります。
 
 ```yaml
 apiVersion: keda.sh/v1alpha1
@@ -1061,9 +1061,9 @@ spec:
       desiredReplicas: '5'
 ```
 
-### Cron と他の Scaler の併用
+### Cron と他の Scaler の組み合わせ
 
-Cron Scaler を他の Scaler と組み合わせると、基本となる規模を時間で設定し、実際の負荷に応じた追加スケーリングも行えます。
+Cron Scaler を他の Scaler と組み合わせて、基準となるスケーリング動作を設定し、実際の負荷に基づいてさらにスケーリングできます。
 
 ```yaml
 apiVersion: keda.sh/v1alpha1
@@ -1095,20 +1095,20 @@ spec:
       ignoreNullValues: 'false'
 ```
 
-## Amazon EKS との統合 {#integration-with-amazon-eks}
+## Amazon EKS との統合
 
-Kubernetes の互換性、operator の ID、権限、接続性を適切に設定すれば、KEDA は AWS のメトリクスを使って EKS workload をスケーリングできます。KEDA 自体が計算資源を増やすわけではありません。workload のスケーリングと適切な node / Fargate 容量の設計を組み合わせてください。
+Kubernetes との互換性、Operator の ID、権限、接続性が正しく設定されていれば、KEDA は AWS メトリクスを使用して EKS ワークロードをスケーリングできます。KEDA 自体がコンピューティング容量を増やすわけではありません。適切なノード／Fargate の容量設計とワークロードのスケーリングを組み合わせてください。
 
-### EKS への KEDA インストール
+### EKS への KEDA のインストール
 
 ```bash
 helm status keda -n keda
 kubectl get deployment -n keda
 ```
 
-### AWS service に基づくスケーリング
+### AWS サービスに基づくスケーリング
 
-#### SQS queue に基づくスケーリング
+#### SQS キューに基づくスケーリング
 
 ```yaml
 apiVersion: keda.sh/v1alpha1
@@ -1145,7 +1145,7 @@ spec:
       name: aws-credentials
 ```
 
-#### CloudWatch metric に基づくスケーリング
+#### CloudWatch メトリクスに基づくスケーリング
 
 ```yaml
 apiVersion: keda.sh/v1alpha1
@@ -1189,9 +1189,9 @@ spec:
       name: aws-credentials
 ```
 
-### IRSA（Service Account 向け IAM Role）との統合
+### IRSA（ServiceAccount 用 IAM ロール）との統合
 
-この例は `system:serviceaccount:keda:keda-operator` に対する**既存の** IRSA role があり、この cluster の OIDC provider に紐付けられ、`aud: sts.amazonaws.com` が設定済みであることを前提にします。対象 queue に対する `sqs:GetQueueAttributes` と、必要な CloudWatch metric 読み取り action（例: `cloudwatch:GetMetricData`）を許可してください。resource レベルの指定をサポートしない CloudWatch action は resource に wildcard が必要ですが、要求する Region で制限できます。consumer 自身の権限は別に設定します。以下の command は既存設定を調査するもので、role の作成はレビュー済みの infrastructure 設定で行ってください。
+この例では、`system:serviceaccount:keda:keda-operator` 用の既存の IRSA ロールがあり、このクラスターの OIDC プロバイダーにスコープされ、`aud: sts.amazonaws.com` が設定されていることを前提とします。選択したキューに対する `sqs:GetQueueAttributes` と、必要な CloudWatch メトリクス読み取りアクション（`cloudwatch:GetMetricData` など）を許可してください。リソースレベルでのサポートがない CloudWatch アクションにはワイルドカードのリソースが必要ですが、要求するリージョンで制限できます。コンシューマーの権限は別途必要です。以下のコマンドは設定を確認するものであり、ロールのプロビジョニングはレビュー済みのインフラ設定で行ってください。
 
 ```bash
 : "${KEDA_IAM_ROLE_NAME:?Set the existing IRSA role name}"
@@ -1209,14 +1209,14 @@ serviceAccount:
       eks.amazonaws.com/sts-regional-endpoints: 'true'
 ```
 
-## ベストプラクティス {#best-practices}
+## ベストプラクティス
 
 ### パフォーマンスの最適化
 
-1. **適切な polling 間隔を設定する**: workload の特性に合わせて間隔を調整します。
-2. **Cooldown と HPA の動作を別々に設定する**: cooldown はゼロスケールを制御し、HPA の stabilization / policy はゼロ以外の replica 数の変更を制御します。
-3. **Resource Request と Limit を設定する**: KEDA component に適切な resource を割り当てます。
-4. **効率的な query を書く**: metric query を最適化します。
+1. **適切なポーリング間隔を設定する**: ワークロードの特性に合ったポーリング間隔を設定します。
+2. **クールダウンと HPA の動作を個別に設定する**: クールダウンはゼロへのスケーリングを制御し、HPA の安定化／ポリシーはゼロでないレプリカ数間の変更を制御します。
+3. **リソース要求と上限を設定する**: KEDA コンポーネントに適切なリソースを割り当てます。
+4. **効率的なクエリを記述する**: メトリクスクエリを最適化します。
 
 ```yaml
 apiVersion: keda.sh/v1alpha1
@@ -1240,10 +1240,10 @@ spec:
 
 ### 信頼性の向上
 
-1. **複数 trigger の動作を理解する**: HPA は通常、最大の replica 推奨数を採用します。trigger の値を足し合わせて容量を決めるわけではなく、error によって scale-down が抑止される場合があります。
-2. **最小 / 最大 replica 数を適切に設定する**: workload の要件に合う範囲を設定します。
-3. **障害時の動作を決める**: KEDA 2.21 の fallback は CPU / memory 以外の Value / AverageValue trigger に対応し、ScaledObject に適用されます。ScaledJob には適用されません。停止時の挙動と認証 failure をテストしてください。
-4. **監視と alert を設定する**: KEDA の運用状態を監視します。
+1. **複数のトリガーの動作を理解する**: 通常、HPA はレプリカ数の推奨値のうち最も大きいものを採用します。トリガーの容量は合算されず、エラーによってスケールダウンが妨げられる場合があります。
+2. **適切な最小／最大レプリカ数を設定する**: ワークロードの要件に合った範囲を設定します。
+3. **障害対応の方針**: KEDA 2.21 では、CPU／メモリ以外の Value および AverageValue トリガーが fallback をサポートし、ScaledObject に適用されます（ScaledJob には適用されません）。障害時の動作と認証エラーをテストしてください。
+4. **監視とアラートを設定する**: KEDA の運用状態を監視します。
 
 ```yaml
 apiVersion: keda.sh/v1alpha1
@@ -1268,14 +1268,14 @@ spec:
       ignoreNullValues: 'false'
 ```
 
-### セキュリティの強化
+### セキュリティ強化
 
-以下の NetworkPolicy は Twitter collector への ingress を TCP 8080 の KEDA operator に制限する例です。KEDA control plane 全体を保護する policy ではありません。適用には NetworkPolicy 対応が必要です。KEDA 自体への通信を制限する前に、metrics API / admission webhook への API server access、operator と metrics-server の通信、DNS、Kubernetes API、各 Scaler endpoint を考慮してください。EKS control plane は単純に `kube-system` 内の Pod として扱えるものではありません。
+以下の NetworkPolicy は、Twitter コレクターへの Ingress を KEDA Operator からの TCP8080 に制限します。KEDA コントロールプレーン全体を対象とするポリシーではありません。適用には NetworkPolicy のサポートが必要です。KEDA 自体を制限する前に、メトリクス API／アドミッション Webhook への API サーバーアクセス、Operator とメトリクスサーバー間の通信、DNS、Kubernetes API、各 Scaler エンドポイントを考慮してください。EKS コントロールプレーンは、単純に `kube-system` 内の Pod とみなせるものではありません。
 
 1. **最小権限の原則を適用する**: 必要な権限だけを付与します。
 2. **Secret を管理する**: 機密情報を安全に管理します。
-3. **NetworkPolicy を適用する**: KEDA component への access を制限します。
-4. **RBAC を設定する**: 適切な role-based access control を構成します。
+3. **NetworkPolicy を適用する**: KEDA コンポーネントへのアクセスを制限します。
+4. **RBAC を設定する**: 適切なロールベースのアクセス制御を設定します。
 
 ```yaml
 apiVersion: keda.sh/v1alpha1
@@ -1313,18 +1313,18 @@ spec:
       port: 8080
 ```
 
-## トラブルシューティング {#troubleshooting}
+## トラブルシューティング
 
 ### よくある問題
 
-#### 1. スケーリングされない
+#### 1. スケーリングが機能しない
 
-**症状**: metric がしきい値を超えても Pod 数が変わらない
+**症状**: メトリクスがしきい値を超えているのに Pod がスケールしない
 
-**対処**:
-- KEDA log を確認します。
-- metric source への接続を確認します。
-- 認証設定を確認します。
+**解決策**:
+- KEDA のログを確認する
+- メトリクスソースへの接続を確認する
+- 認証設定を確認する
 
 ```bash
 # Check KEDA operator logs
@@ -1337,14 +1337,14 @@ kubectl logs -n keda -l app=keda-operator-metrics-apiserver
 kubectl get scaledobject -n <namespace> <name> -o yaml
 ```
 
-#### 2. ゼロスケールの問題
+#### 2. ゼロへのスケーリングに関する問題
 
-**症状**: 活動がないのに replica 数が0まで下がらない
+**症状**: アクティビティがないのにレプリカ数が 0 まで減らない
 
-**対処**:
-- minReplicaCount の設定を確認します。
-- metric value を確認します。
-- HPA の状態を確認します。
+**解決策**:
+- minReplicaCount の設定を確認する
+- メトリクス値を確認する
+- HPA の状態を確認する
 
 ```bash
 # Check HPA status
@@ -1354,14 +1354,14 @@ kubectl get hpa -n <namespace>
 kubectl get --raw "/apis/external.metrics.k8s.io/v1beta1/namespaces/<namespace>/<metric-name>?labelSelector=scaledobject.keda.sh%2Fname%3D<scaledobject-name>" | jq
 ```
 
-#### 3. 認証の問題
+#### 3. 認証に関する問題
 
-**症状**: metric source に接続できない
+**症状**: メトリクスソースに接続できない
 
-**対処**:
-- TriggerAuthentication の設定を確認します。
-- Secret または環境変数を確認します。
-- 権限を確認します。
+**解決策**:
+- TriggerAuthentication の設定を確認する
+- Secret または環境変数を確認する
+- 権限を確認する
 
 ```bash
 # Check TriggerAuthentication
@@ -1371,7 +1371,7 @@ kubectl get triggerauthentication -n <namespace> <name> -o yaml
 kubectl get secret -n <namespace> <name> -o json | jq '{name: .metadata.name, type: .type, keys: ((.data // {}) | keys)}'
 ```
 
-### デバッグ用ツール
+### デバッグツール
 
 ```bash
 # Check KEDA version
@@ -1390,32 +1390,32 @@ kubectl get --raw "/apis/external.metrics.k8s.io/v1beta1/namespaces/<namespace>/
 kubectl logs -n keda -l app=keda-operator --tail=100
 ```
 
-## まとめ {#conclusion}
+## まとめ
 
-KEDA（Kubernetes Event-driven Autoscaling）は、Kubernetes 環境でイベント駆動型のオートスケーリングを実現するツールです。Kubernetes HPA を拡張し、さまざまなイベントソースとメトリクスに基づいて workload をスケーリングします。
+KEDA（Kubernetes Event-driven Autoscaling）は、Kubernetes 環境でイベント駆動型オートスケーリングを実現する強力なツールです。Kubernetes の基本的な HPA を拡張し、さまざまなイベントソースやメトリクスに基づいてワークロードをスケーリングできます。
 
-この章では、KEDA の基本概念とインストール方法、各種 Scaler の使い方、カスタムメトリクスによるスケーリング、Twitter や Google Calendar などの外部 service との統合、Istio メトリクスと Cron によるスケーリング、Amazon EKS との統合、ベストプラクティス、トラブルシューティングを説明しました。
+このドキュメントでは、KEDA の基本概念、インストール方法、さまざまな Scaler の使用方法、カスタムメトリクスによるスケーリング、Twitter や Google Calendar などの外部サービスとの統合、Istio メトリクスに基づくスケーリング、Cron に基づくスケーリング、Amazon EKS との統合、ベストプラクティス、トラブルシューティングについて説明しました。
 
-KEDA を使うと、アプリケーションを効率的にスケーリングし、resource 使用量を最適化してコストを抑えられます。イベント駆動型アーキテクチャや serverless pattern の実装に特に役立ちます。
+KEDA を使用すると、アプリケーションをより効率的にスケーリングし、リソース使用を最適化してコストを削減できます。イベント駆動型アーキテクチャやサーバーレスのパターンを実装する際に、特に役立ちます。
 
 ### 次のステップ
 
-- KEDA で serverless architecture を実装する
-- さまざまなイベントソースとの統合を調べる
+- KEDA を使用してサーバーレスアーキテクチャを実装する
+- さまざまなイベントソースとの統合を検討する
 - カスタム Scaler を開発する
 - マルチクラスター環境で KEDA を活用する
-- 他の cloud-native tool と KEDA を連携する
+- KEDA を他のクラウドネイティブツールと統合する
 
 ## 参考資料
 
 - [KEDA 公式ドキュメント](https://keda.sh/docs/)
-- [KEDA GitHub repository](https://github.com/kedacore/keda)
+- [KEDA GitHub リポジトリ](https://github.com/kedacore/keda)
 - [KEDA Scaler 一覧](https://keda.sh/docs/latest/scalers/)
 - [KEDA Operator Hub](https://operatorhub.io/operator/keda)
-- [AWS IRSA 設定](https://docs.aws.amazon.com/eks/latest/userguide/associate-service-account-role.html)
+- [AWS IRSA の設定](https://docs.aws.amazon.com/eks/latest/userguide/associate-service-account-role.html)
 
 ## クイズ
 
-この章の内容を確認するには、[トピック別クイズ](../quizzes/autoscaling/05-keda-quiz.md)に挑戦してください。
+この章で学んだ内容を確認するには、[トピック別クイズ](../quizzes/autoscaling/05-keda-quiz.md)に挑戦してください。
 
-この改訂で確認した資料: [KEDA 互換性](https://keda.sh/docs/2.21/operate/cluster/)、[ScaledObject](https://keda.sh/docs/2.21/reference/scaledobject-spec/)、[ScaledJob](https://keda.sh/docs/2.21/reference/scaledjob-spec/)、[AWS 認証](https://keda.sh/docs/2.21/authentication-providers/aws/)、[External scaler gRPC](https://keda.sh/docs/2.21/concepts/external-scalers/)、[X の count API](https://docs.x.com/x-api/posts/counts/quickstart)、[Calendar event API](https://developers.google.com/workspace/calendar/api/v3/reference/events/list)、[HPA](https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/)。
+この改訂版で確認した参考資料: [KEDA 2.21.2 リリース](https://github.com/kedacore/keda/releases/tag/v2.21.2)（2026-12-19 閲覧）、[KEDA の互換性](https://keda.sh/docs/2.21/operate/cluster/)、[ScaledObject](https://keda.sh/docs/2.21/reference/scaledobject-spec/)、[ScaledJob](https://keda.sh/docs/2.21/reference/scaledjob-spec/)、[AWS 認証](https://keda.sh/docs/2.21/authentication-providers/aws/)、[External scaler gRPC](https://keda.sh/docs/2.21/concepts/external-scalers/)、[X 件数](https://docs.x.com/x-api/posts/counts/quickstart)、[Calendar events](https://developers.google.com/workspace/calendar/api/v3/reference/events/list)、[HPA](https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/)。

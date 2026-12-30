@@ -1,48 +1,50 @@
-# 第5部: Kafka ConnectとMirrorMaker
+# パート 5: Kafka Connect と MirrorMaker
 
-> **確認済みの基準バージョン**: Strimzi 1.3.0、Kafka 4.3.1、Debezium PostgreSQL 3.6.3.Final、Aiven S3 sink 3.4.3\
-> **最終確認日**: 2026年10月16日
+> **レビュー時の基準**: Strimzi 1.3.0、Kafka 4.3.1、Debezium PostgreSQL 3.6.3.Final、Aiven S3 sink 3.4.6（Kafka 4.3.1 との互換性は 3.4.6 では再テストされていません。sha512 はリリース zip から計算）\
+> **最終レビュー日**: 2026年12月19日
 
-## Connect workerとconnector
+## Connect ワーカーとコネクター
 
-Kafka Connectは、Kafkaと外部システムの間でデータを移動するプラグインを実行します。設定だけで動作するのは、適切なプラグインがすでに存在し、データベースやストレージの権限、形式、ネットワークなどの前提条件も満たされている場合に限られます。
+Kafka Connect は、Kafka と外部システム間でデータを移動するプラグインを実行します。
+適切なプラグインがすでに存在し、データベース／ストレージの権限、形式、ネットワークの前提条件が満たされている場合に限り、設定だけで十分です。
 
 | 方向 | 例 | 重要な違い |
 | --- | --- | --- |
-| Source: 外部システム → Kafka | Debezium PostgreSQL CDC | 初期スナップショットと論理WALストリーミングは、JDBCによるポーリングとは異なる |
-| Sink: Kafka → 外部システム | Aiven S3 sink | 対応形式と配信動作は個々のプラグインによって異なる |
+| ソース: 外部システム → Kafka | Debezium PostgreSQL CDC | 初回スナップショットと論理 WAL ストリーミングは、JDBC ポーリングとは異なります |
+| シンク: Kafka → 外部システム | Aiven S3 sink | サポートされる形式と配信動作は、個々のプラグインによって異なります |
 
-分散モードでは、**Kafka broker**がworker groupを調整し、選出されたworker leaderが割り当てを計算します。workerが停止すると再割り当てが起きますが、時間がかかり、メッセージが再処理される場合があります。connector taskの失敗は、workerの停止と常に同じ事象とは限りません。失敗内容を調べ、再起動動作を設定してください。
+分散モードでは、**Kafka ブローカー**がワーカーグループを調整し、選出されたワーカーリーダーが割り当てを計算します。ワーカーに障害が発生すると再割り当てが行われますが、時間がかかることがあり、再生が発生する可能性もあります。コネクタータスクの障害は、ワーカー障害と自動的に同じ事象になるわけではありません。障害を調査し、再起動動作を設定してください。
 
-Standalone Connectはコンテナ内やKubernetes上でも実行できますが、分散workerのフェイルオーバーはありません。Strimziの `KafkaConnect` は分散モードを管理します。workerを3つにしても、PostgreSQL connectorが1 taskしか使わないなら、3 taskに増えるわけではありません。
+スタンドアロンの Connect はコンテナ内または Kubernetes 上で実行できますが、分散ワーカーのフェイルオーバー機能はありません。Strimzi の `KafkaConnect` は分散モードを管理します。ワーカーが 3 つあっても、単一タスクの PostgreSQL コネクターが 3 タスクで実行されるわけではありません。
 
-分散Connectは、compactionを有効にしたconfig、source-offset、status topicを使います。Config topicは**1 partition**にする必要があります。Connectの各deploymentには、それぞれ異なるgroup IDとtopic名を指定してください。ここではbrokerが3台あるためRF=3を基準にしています。brokerが少ない環境でも使える普遍的な最小値ではありません。レプリケーションはバックアップではありません。Sinkのconsumer offsetは通常、source-offset保存用topicではなくKafkaのconsumer groupに保存されます。
+分散 Connect は、圧縮された config、source-offset、status トピックを使用します。
+config トピックには **1 つのパーティション**が必要です。各 Connect デプロイメントには、それぞれ独自のグループ ID とトピック名を設定してください。ここではブローカーが 3 台あるため RF=3 を基準としています。これは、ブローカーが少ない環境でも機能する普遍的な最小値ではありません。レプリケーションはバックアップではありません。シンクのコンシューマーオフセットは通常、source-offset ストレージトピックではなく、Kafka のコンシューマーグループに保存されます。
 
-## Strimzi v1はapiVersionの変更だけではない
+## Strimzi v1 は apiVersion の変更だけではありません
 
-Strimzi 1.3.0は `kafka.strimzi.io/v1` APIを提供します。古いリソースはupgradeの前にこのリリースの移行手順で変換してください。`v1beta2` という文字列だけを置き換えてはいけません。
+Strimzi 1.3.0 は `kafka.strimzi.io/v1` API を提供します。アップグレードの前に、リリースの移行手順に従って古いリソースを変換してください。`v1beta2` の名前を変更するだけではいけません。
 
-| リソース | 現行v1のfield |
+| リソース | 現在の v1 フィールド |
 | --- | --- |
-| KafkaConnect worker group | `spec.groupId` |
-| KafkaConnectの内部topic名 | `spec.configStorageTopic`、`spec.offsetStorageTopic`、`spec.statusStorageTopic` |
-| KafkaMirrorMaker2の宛先とworker保存先 | `spec.target` と、その配下の独自の `groupId` および3つのtopic名field |
-| KafkaMirrorMaker2のsource接続 | `spec.mirrors[].source` |
+| KafkaConnect ワーカーグループ | `spec.groupId` |
+| KafkaConnect 内部トピック名 | `spec.configStorageTopic`, `spec.offsetStorageTopic`, `spec.statusStorageTopic` |
+| KafkaMirrorMaker2 の宛先とワーカーストレージ | `spec.target`。独自の `groupId` と 3 つのトピック名フィールドを指定 |
+| KafkaMirrorMaker2 のソース接続 | `spec.mirrors[].source` |
 
-旧MM2の `connectCluster`、`clusters`、`sourceCluster`、`targetCluster`、`heartbeatConnector` fieldは、このv1 schemaにはありません。Apache MM2にheartbeat connectorの実装が含まれていても、`KafkaMirrorMaker2` v1で設定できるfieldになるわけではありません。
+旧 MM2 の `connectCluster`、`clusters`、`sourceCluster`、`targetCluster`、`heartbeatConnector` フィールドは、この v1 スキーマにはありません。Apache MM2 には heartbeat connector の実装が含まれますが、それによって `KafkaMirrorMaker2` v1 で設定可能なフィールドになるわけではありません。
 
-## Connectの例を準備する
+## Connect の例を準備する
 
-[第2部](./02-strimzi-operator.md)の、TLS/SCRAMとTopic/User Operatorを設定した3 brokerの `my-cluster` を使用します。デプロイする前に、例のECRアカウントとrepository、DB/S3名を置き換えてください。さらに次の依存関係を準備します。
+[パート 2](./02-strimzi-operator.md) の TLS/SCRAM と Topic/User Operator を使用する 3 ブローカー構成の `my-cluster` を使用します。デプロイ前に、例にある ECR アカウント／リポジトリ名と DB/S3 名を置き換えてください。次の追加の依存関係を準備します。
 
-- `debezium-db-credentials`: `password` keyを持つKubernetes Secret。
-- `rds-ca`: 信頼するPostgreSQL/RDS CA chainを含む `ca.crt` keyを持つSecret。
-- 既存のECR repository、有効な `kubernetes.io/dockerconfigjson` 形式で `ecr-registry-credentials` と名付けたpush Secret、およびnodeによるimage pullの許可。
-- **Connect Pod用**のAWS workload identity。対象のS3 bucket/prefixに権限を絞ります。Pod IdentityまたはIRSAを設定し、プラグインが実際に使うcredential chainを検証してください。Buildをpushするidentityと、実行時のS3 identityは別です。
+- `debezium-db-credentials`: `password` キーを含む Kubernetes Secret。
+- `rds-ca`: 信頼できる PostgreSQL/RDS CA チェーンを含む `ca.crt` を持つ Secret。
+- 既存の ECR リポジトリ、`ecr-registry-credentials` という名前の最新の `kubernetes.io/dockerconfigjson` push Secret、ノードに対するイメージの pull 権限。
+- **Connect Pod** 用のワークロード AWS アイデンティティ。使用する S3 バケット／プレフィックスにスコープを限定します。Pod Identity または IRSA を設定し、プラグインが実際に使用する認証情報チェーンを検証してください。ビルドと push に使うアイデンティティと、実行時の S3 アイデンティティは別です。
 
-ECR認証tokenは12時間で期限切れになります。build前にpush Secretを維持または更新してください。IRSA roleを割り当てただけで、選択したimage builderがECRにloginできるとは限りません。Strimzi 1.3はBuildahだけでConnect imageをbuildします。実際に使うnode上でbuild Podの要件を確認してください。
+ECR 認証トークンは 12 時間で期限切れになります。ビルド前に push Secret を維持・更新してください。IRSA ロールを割り当てるだけでは、選択したイメージビルダーが ECR にログインできることは保証されません。Strimzi 1.3 は Buildah だけで Connect イメージをビルドします。実際のノードでビルド Pod の要件を確認してください。
 
-以下を `create-topics.py` として保存して実行し、`connect-topics.json` を適用します。7日間のデータ保持はこのラボ用の設定です。パイプラインを信頼する前に、停止時間と復旧要件に合わせて保持期間を決めてください。
+以下を `create-topics.py` として保存して実行し、`connect-topics.json` を適用してください。データ保持期間の 7 日間はラボ向けの選択です。このパイプラインを利用する前に、障害と復旧の要件に合わせて保持期間を設定してください。
 
 ```python
 import json
@@ -108,13 +110,13 @@ spec:
         operations: [IdempotentWrite]
 ```
 
-Userリソースを `connect-user.yaml` として保存します。作成権限はConnect内部topicのprefixに絞ります。5つのtopicは、明示した設定でTopic Operatorが事前作成します。Sourceデータtopicの自動作成は無効です。テーブルやtopicを追加するときは、対応する設定も明示的に更新してください。
+ユーザーリソースを `connect-user.yaml` として保存してください。作成権限の範囲は Connect の内部トピックプレフィックスに限定されています。5 つのトピックは、明示的な設定を指定して Topic Operator が事前に作成します。ソースデータトピックの自動作成は無効です。テーブル／トピックを追加する場合は、それに合致する更新を明示的に行う必要があります。
 
-## Connectをbuildしてデプロイする
+## Connect をビルドしてデプロイする
 
-`connect.yaml` として保存します。ダウンロードする2つのプラグイン成果物にはSHA-512 checksumがあります。`spec.build` はサポートされる方法の1つです。テスト済みのprebuilt imageや、サポート対象のplugin image volumeも使用できます。buildの成功だけでは、DBやS3への接続確認にはなりません。
+`connect.yaml` として保存してください。ダウンロードする 2 つのプラグイン成果物には SHA-512 チェックサムがあります。`spec.build` はサポートされている選択肢の 1 つです。事前にビルドしてテストしたイメージや、サポート対象のプラグインイメージボリュームも選択肢になります。ビルドの成功は、DB/S3 にアクセスできることを証明するものではありません。
 
-Directory config providerは、許可されたpathにmountしたSecretを読み込みます。Kubernetes APIからSecretを読むRBAC権限は不要です。これにより、provider設定もアクセス権もなかった不完全な `${secrets:...}` の例を置き換えます。
+directory config provider は、許可されたパスにマウントされた Secret を読み取ります。Kubernetes API の Secret 読み取り RBAC は必要ありません。これは、provider もアクセス権限も設定されていなかった不完全な `${secrets:...}` の例に代わるものです。
 
 ```yaml
 apiVersion: kafka.strimzi.io/v1
@@ -175,7 +177,7 @@ spec:
   build:
     output:
       type: docker
-      image: 123456789012.dkr.ecr.ap-northeast-2.amazonaws.com/connect-cluster:kafka4.3.1-deb3.6.3-s3-3.4.3
+      image: 123456789012.dkr.ecr.ap-northeast-2.amazonaws.com/connect-cluster:kafka4.3.1-deb3.6.3-s3-3.4.6
       pushSecret: ecr-registry-credentials
     plugins:
       - name: debezium-postgres
@@ -186,8 +188,8 @@ spec:
       - name: aiven-s3
         artifacts:
           - type: zip
-            url: https://github.com/Aiven-Open/cloud-storage-connectors-for-apache-kafka/releases/download/v3.4.3/s3-sink-connector-for-apache-kafka-3.4.3.zip
-            sha512sum: d355c7d41713dab83384a51e28b6670f63775a0aa394eb0d9e99172d862f53d9e42c54534369cdcfefadfeb4f50e7ffac2029c65dd878f0def3db33058627758
+            url: https://github.com/Aiven-Open/cloud-storage-connectors-for-apache-kafka/releases/download/v3.4.6/s3-sink-connector-for-apache-kafka-3.4.6.zip
+            sha512sum: 12d5f20afdcda112496340ddb8ce27d5ba50adc2d292148ef3bec63435c2bcb4157f9ca05e33c38905f697df025039659bc9f55091209e6f14778d71405700a2
   resources:
     requests:
       cpu: "1"
@@ -209,20 +211,20 @@ kubectl apply -f connect.yaml
 kubectl -n kafka wait --for=condition=Ready --timeout=900s kafkaconnect/connect-cluster
 ```
 
-`strimzi.io/use-connector-resources: "true"` を設定した場合、connectorの変更はCRを通じて管理してください。REST APIへの直接変更はreconcileで元に戻される場合があります。Connect REST APIとKubernetesの更新権限を制限してください。このworker deployment内のすべてのプラグインは、mountされたSecretとworkload identityを共有します。信頼ドメインが異なる場合は、別々のConnect deploymentに分離してください。
+`strimzi.io/use-connector-resources: "true"` を指定すると、コネクターの変更は CR 経由で管理されます。REST API から直接変更すると、調整によって元に戻される場合があります。Connect REST API と Kubernetes の更新権限を制限してください。このワーカーデプロイメント内のすべてのプラグインは、マウントされた Secret とワークロードアイデンティティを共有します。異なる信頼ドメインは、別々の Connect デプロイメントに分離してください。
 
-## PostgreSQL CDC source
+## PostgreSQL CDC ソース
 
-`source.yaml` を適用する前に、PostgreSQLの論理レプリケーションを有効にし、必要なreplication slot/WAL sender、replication user、table privilegeを用意します。RDS PostgreSQLでは、論理レプリケーションparameterを有効にするため再起動が必要な場合があります。実際のengine versionに対応する手順に従ってください。保持されるWALを監視してください。slotが停止したままだと、ストレージを使い切る可能性があります。通常の再起動手順としてslotを削除してはいけません。
+`source.yaml` を適用する前に、PostgreSQL の論理レプリケーションを有効にし、必要なレプリケーションスロット／WAL sender、レプリケーションユーザー、テーブル権限を準備してください。RDS for PostgreSQL では、論理レプリケーションのパラメーターを有効にする際に再起動が必要になることがあります。実際のエンジンバージョンに応じた手順を使用してください。保持される WAL を監視してください。停止したスロットによってストレージがいっぱいになることがあります。通常の再起動手順としてスロットを削除してはいけません。
 
-権限を持つtable ownerが、`orders` database内にpublicationを作成します。
+権限を持つテーブル所有者が、データベース `orders` に publication を作成します。
 
 ```sql
 CREATE PUBLICATION debezium_orders_pub
 FOR TABLE public.orders, public.order_items;
 ```
 
-必要なupdate/delete eventを扱えるよう、適切なprimary keyまたはreplica identityがあることを確認してください。Connectorは最初にsnapshotを取り、その後WALをstreamingします。PostgreSQL connectorが使うtaskは1つです。`tasksMax` は最大数であり、並列実行が保証される値ではありません。
+必要な更新／削除イベントに適した主キー／レプリカアイデンティティが設定されていることを確認してください。コネクターは初回スナップショットを取得した後、WAL をストリーミングします。PostgreSQL コネクターが使用するタスクは 1 つです。`tasksMax` は最大数であり、並列実行を保証するものではありません。
 
 ```yaml
 apiVersion: kafka.strimzi.io/v1
@@ -252,11 +254,14 @@ spec:
     snapshot.mode: initial
 ```
 
-Mountしたpasswordはmanifestに出力されません。Secretを変更すれば既存のDB接続にも即時反映されると想定せず、認証情報のrotationと再起動・再設定時の動作をテストしてください。
+マウントされたパスワードはマニフェストに出力されません。既存の DB 接続が変更された Secret をすぐに使用すると決めつけずに、認証情報のローテーションと再起動／再設定時の動作をテストしてください。
 
 ## Aiven S3 sink
 
-`sink.yaml` として保存します。実際の3.4.3 connector classは `io.aiven.kafka.connect.s3.AivenKafkaConnectS3SinkConnector` です。以前の例で使っていた `io.aiven.kafka.connect.s3.S3SinkConnector` classは、このartifactにはありません。`flush.size` と `rotate.schedule.interval.ms` もその設定keyではないため、別vendorのS3 connectorからコピーしてはいけません。
+`sink.yaml` として保存してください。3.4.6 コネクターの実際のクラスは
+`io.aiven.kafka.connect.s3.AivenKafkaConnectS3SinkConnector` です。
+以前の例にあったクラス `io.aiven.kafka.connect.s3.S3SinkConnector` は
+この成果物には含まれていません。また、`flush.size` と `rotate.schedule.interval.ms` はこのコネクターの設定キーではありません。別ベンダーの S3 コネクターの設定をコピーしてはいけません。
 
 ```yaml
 apiVersion: kafka.strimzi.io/v1
@@ -283,41 +288,42 @@ spec:
     file.max.records: 10000
 ```
 
-ここに保存されるのは、operationと変更前後のデータを含む**CDC event envelope**であり、最新状態を表すtableが自動的に作成されるわけではありません。Sourceとsinkではschema envelopeを有効にしたJSON converterを使います。Converter設定は実際のKafka recordと一致させてください。`file.max.records` はrecordのまとめ方を制御し、workerの `offset.flush.interval.ms` は定期的なflushに影響します。いずれも、すべてのobjectが一定時間内に到着する保証ではありません。
+ここに保存されるのは、操作と変更前／変更後のデータを含む **CDC イベントエンベロープ**です。現在の状態を表すテーブルが自動的に作成されるわけではありません。ソースとシンクでは、スキーマエンベロープを有効にした JSON converter を使用します。実際の Kafka レコードに合わせて converter の設定を統一してください。`file.max.records` はレコードのグループ化を制御し、ワーカーの `offset.flush.interval.ms` は定期的なフラッシュに影響します。どちらも、すべてのオブジェクトが一定の期限内に到着することを保証するものではありません。
 
-明示的なcredential optionを指定しない場合は、AWSのdefault credential chainを使います。対象の保存先と必要なKMS keyに限って、プラグインが必要とするobject/multipart操作を許可してください。通常event、delete、tombstone、retry、再起動後のreplayを試し、archiveを復旧元として扱う前に動作を確認してください。S3 objectだけでend-to-endのexactly-once動作が得られるわけではありません。
+明示的な認証情報オプションがない場合は、AWS のデフォルト認証情報チェーンが使用されます。プラグインに必要なオブジェクト／マルチパート操作だけを、使用する宛先および必要な KMS キーに限定して許可してください。このアーカイブを復旧元として扱う前に、通常のイベント、削除、tombstone、再試行、再起動後の再生をテストしてください。S3 オブジェクトがエンドツーエンドの exactly-once 動作を自動的に実現するわけではありません。
 
 ```bash
 kubectl apply -f source.yaml -f sink.yaml
 kubectl -n kafka get kafkaconnector orders-db-source orders-s3-sink -o yaml
 ```
 
-現行generation、condition、`status.connectorStatus.connector.state`、各taskのstate/traceを確認してください。実際のsourceと宛先で進行していることも調べます。`Ready=True` はOperatorの状態観測であり、データが最新である証明ではありません。
+現在の generation、conditions、`status.connectorStatus.connector.state`、各タスクの state/trace を確認してください。実際のソースと宛先の進捗も確認します。`Ready=True` は Operator の状態観測であり、データが最新であることの証明ではありません。
 
-## MirrorMaker 2とディザスターリカバリー
+## MirrorMaker 2 と災害復旧
 
-MM2はrecordのbyte列とpartition番号を保ったまま、宛先側で新しいoffsetを付けて書き込みます。Source側のoffset番号は保持しません。また、schema registry ID、アプリケーションtransaction、外部sinkの状態、すべてのsecurity policyを自動移行するわけではありません。
+MM2 はレコードのバイト列とパーティション番号を維持しながら、宛先の新しいオフセットを書き込みます。ソースのオフセット番号は維持されず、スキーマレジストリ ID、アプリケーショントランザクション、外部シンクの状態、すべてのセキュリティポリシーが自動的に移行されるわけでもありません。
 
-| コンポーネント | 責務と制約 |
+| コンポーネント | 責務と制限 |
 | --- | --- |
-| MirrorSourceConnector | Recordをコピーし、offset-sync mappingを出力。topic/config/ACLの同期は設定による |
-| MirrorCheckpointConnector | Source group offsetを変換してcheckpointを出力。条件を満たす停止中の宛先groupを更新することもある |
-| Apache MirrorHeartbeatConnector | Heartbeat recordを出力。Taskはsource dataを読まずに送信できるため、heartbeatがあるだけではsourceの正常性や複製完了を証明しない |
+| MirrorSourceConnector | レコードをコピーしてオフセット同期マッピングを出力します。トピック／設定／ACL の同期は設定に依存します |
+| MirrorCheckpointConnector | ソースグループのオフセットを変換してチェックポイントを出力します。条件を満たす非アクティブな宛先グループを更新する場合があります |
+| Apache MirrorHeartbeatConnector | heartbeat レコードを出力します。ソースデータを読み取らずにタスクが出力できるため、heartbeat が存在するだけではソースの健全性もレプリケーションの完了も証明できません |
 
-Active-passiveでは一方向のレプリケーションと、明示的な切り替え手順を使います。Sourceを復旧できない場合、障害前に複製されていないrecordが失われることがあります。再生されるrecordは重複する可能性があり、replay期間が短いとも限りません。複製状況とcheckpointの新しさを測定し、旧writerを停止・隔離し、宛先側の権限とschemaを確認してから、アプリケーションendpointとtopic購読先を切り替え、読み取り位置から再開できることをテストしてください。これらのアプリケーション側の手順をMM2が実行するわけではありません。
+アクティブ・パッシブでは、一方向レプリケーションと明示的な切り替え手順書を使用します。
+ソースを復旧できない場合、障害前にレプリケートされなかったレコードが失われる可能性があります。レコードの再生で重複が発生することがあり、再生対象の期間が短いとは限りません。レプリケーションとチェックポイントの鮮度を測定し、古い側の書き込み元をフェンスし、宛先の権限／スキーマが利用可能であることを確認し、アプリケーションのエンドポイント／トピックサブスクリプションを変更して、再開位置をテストしてください。MM2 はこれらのアプリケーション側の手順を実行しません。
 
-Active-activeでは、`DefaultReplicationPolicy` がremote topic名にprefixを付け、origin chainにすでに含まれるaliasへ**戻る**cycleを検出します。prefix付きtopicをすべて除外するわけではありません。3つ目のクラスターへのmulti-hop複製は正当な構成になり得ます。`IdentityReplicationPolicy` はこの命名情報を失い、同等のloop保護を提供しません。方向別のfilterとownershipを明示して設定してください。これは複数writer間の競合を一般的に解決する仕組みではありません。
+アクティブ・アクティブでは、`DefaultReplicationPolicy` はリモートトピックにプレフィックスを付け、**起点チェーン内ですでに使われているエイリアスに戻る**ループを検出します。プレフィックス付きのトピックをすべて除外するわけではありません。3 つ目のクラスターへのマルチホップレプリケーションは正当な場合があります。`IdentityReplicationPolicy` はこの命名情報を失い、同等のループ保護も提供しません。方向を意識したフィルターと所有権を設定してください。これは、2 つの書き込み元間の競合を汎用的に解決するシステムではありません。
 
-## 現行KafkaMirrorMaker2 v1の例
+## 現行の KafkaMirrorMaker2 v1 の例
 
-この一方向templateでは、クラスター間のDNS/network接続、宛先側の3 broker、`kafka` namespace内に列挙するsource/target Secret、および別途用意したKafka ACLが必要です。Endpoint文字列はplaceholderです。両クラスターに到達できる場所でworkerを実行してください。`spec.target` が選ぶのはKafkaの保存先であり、Kubernetes regionではありません。
+この一方向テンプレートでは、クラスター間の DNS／ネットワークアクセスが機能していること、宛先ブローカーが 3 台あること、namespace `kafka` に記載されたソース／宛先 Secret があること、Kafka ACL を別途準備していることが必要です。エンドポイント文字列はプレースホルダーです。両方のクラスターに到達できる場所でワーカーを実行してください。`spec.target` は Kafka のストレージ先を選択するものであり、Kubernetes のリージョンを選択するものではありません。
 
-| Identity | 計画する必要がある権限範囲 |
+| アイデンティティ | 計画時に必要なスコープ |
 | --- | --- |
-| Source | 選択したtopicのread/describe、選択したgroup offsetのdescribe |
-| Target | Connect内部topicとworker group、対象remote topicおよびMM2内部topicのwrite/create、offset mapping/checkpointのread、選択した停止中group offsetの更新 |
+| ソース | 選択したトピックの読み取り／説明、選択したグループオフセットの説明 |
+| 宛先 | Connect の内部トピックとワーカーグループへのアクセス。意図したリモートトピックと MM2 内部トピックの書き込み／作成。オフセットマッピング／チェックポイントの読み取り。選択した非アクティブグループのオフセット更新 |
 
-内部topicは適切なcompaction/partition設定で事前作成するか、選択した設定で必要になる作成権限だけを付与してください。Sourceとtargetで別々の認証情報を使えます。この例ではoffset-syncをtargetに保存し、ACL/configのコピーを無効にして、宛先のpolicyを明示的に管理します。
+適切な圧縮／パーティション設定で内部トピックを事前作成するか、選択した設定で必要となる特定の作成権限を付与してください。ソースと宛先では異なる認証情報を使用できます。この例では、オフセット同期を宛先に保存し、ACL／設定のコピーを無効にすることで、宛先のポリシーを明示的に管理します。
 
 ```yaml
 apiVersion: kafka.strimzi.io/v1
@@ -384,25 +390,25 @@ spec:
       groupsPattern: 'orders-consumer-.*'
 ```
 
-このpatternは `orders.` と `payments.` で始まるprefixに一致します。`orders` や `payments` だけのtopic、および `orders-db.public.orders` は含みません。実際のtopic一覧に合わせて調整してください。Source connectorとcheckpoint connectorでは、replication policy、separator、offset-syncの保存先を一致させる必要があります。
+このパターンは `orders.` と `payments.` のプレフィックスに一致します。`orders`、`payments`、`orders-db.public.orders` だけには一致しません。実際のトピック一覧に合わせて調整してください。ソースコネクターとチェックポイントコネクターで、レプリケーションポリシー、区切り文字、オフセット同期の保存先を一致させる必要があります。
 
-`sync.group.offsets.enabled=true` が更新するのは、offsetを変換できる**停止中または存在しない**対象groupだけです。消費中のgroupを上書きするものではありません。Consumerの参加状態、権限、mapping/checkpointの有無、targetですでにcommitされた位置も結果に影響します。この設定やOperatorのReady状態だけからfailover成功を判断してはいけません。
+`sync.group.offsets.enabled=true` は、オフセットを変換できる条件を満たした **非アクティブ／不在の宛先グループ**のみを更新します。アクティブに消費しているグループを上書きするものではありません。コンシューマーのメンバーシップ、権限、マッピング／チェックポイントの利用可能性、すでにコミット済みの宛先位置が結果に影響します。この設定や Operator の Ready 状態だけから、フェイルオーバーの成功を推測してはいけません。
 
-## Networkと監視
+## ネットワークと監視
 
-Workerをtarget regionで実行すると、sourceからworkerへのfetch通信はregion間を通ります。Workerの**target producer**を圧縮しても、すでに行われたfetch通信を遡って圧縮することはできません。Source producer/topicの圧縮設定と配置が重要です。1つの設定値によるコスト削減を約束するのではなく、両方のnetwork経路、CPU、遅延を測定してください。
+宛先リージョンでワーカーを実行する場合、ソースからワーカーへのフェッチトラフィックはリージョン間を通過します。ワーカーの**宛先プロデューサー**を圧縮しても、そのフェッチトラフィックがさかのぼって圧縮されるわけではありません。ソースプロデューサー／トピックの圧縮と配置が重要です。1 つの設定値だけで節約を約束するのではなく、両方のネットワーク経路、CPU、レイテンシを測定してください。
 
-`replication-latency-ms` はrecordのtimestampを基準に、targetがrecordを確認応答した時点で測定します。Timestamp mode、過去データのreplay、clock skewが値に影響します。`record-age-ms` はread pathで観測されます。partitionごとの進捗、error、データの新しさ、checkpointの新しさも監視してください。停止または空のstreamでは、古いsampleが残るか、sampleがなくなる場合があります。Prometheusのmetric名はexporterのmappingによって異なるため、Kafkaのmetric名をそのままPromQL名として使えるとは限りません。
+`replication-latency-ms` は、宛先がレコードを確認応答した時点で、レコードのタイムスタンプを基準として測定されます。タイムスタンプモード、過去のデータの再生、クロックスキューがこの値に影響します。`record-age-ms` は読み取り経路で観測されます。パーティションごとの進捗、エラー、データの鮮度、チェックポイントの鮮度も監視してください。ストリームが停止していたり空だったりすると、サンプルが古くなったり存在しなくなったりすることがあります。Prometheus のメトリクス名は exporter のマッピングに依存するため、Kafka のメトリクス名が自動的に PromQL の名前になるわけではありません。
 
-## 参照資料と検証範囲
+## 参考資料と検証
 
-この例は、リリース済みv1 CRDとconnector本体の設定定義に照らして確認しています。ローカルでのMM2動作確認は、実際のregion間接続、database権限、ECR build、S3への配信、ディザスターリカバリーの切り替え成功を証明するものではありません。
+例は、リリース済みの v1 CRD とコネクター固有の設定定義に照らして確認しました。MM2 のローカルでの動作確認だけでは、リージョン間接続、データベース権限、ECR ビルド、S3 配信、災害復旧時の切り替え成功を確認したことにはなりません。
 
-- [Strimzi 1.3.0 CRD: 正式なresource field](https://github.com/strimzi/strimzi-kafka-operator/tree/1.3.0/install/cluster-operator)
-- [Strimzi 1.3.0デプロイガイド](https://strimzi.io/docs/operators/1.3.0/deploying.html)
-- [Debezium 3.6 PostgreSQL connector](https://debezium.io/documentation/reference/3.6/connectors/postgresql.html)
-- [Aiven S3 connector 3.4.3](https://github.com/Aiven-Open/cloud-storage-connectors-for-apache-kafka/blob/v3.4.3/s3-sink-connector/README.md)
-- [ECR認証tokenの有効期間](https://docs.aws.amazon.com/AmazonECR/latest/APIReference/API_GetAuthorizationToken.html)
+- [Strimzi 1.3.0 CRD: リソースフィールドの正式な定義](https://github.com/strimzi/strimzi-kafka-operator/tree/1.3.0/install/cluster-operator)
+- [Strimzi 1.3.0 デプロイガイド](https://strimzi.io/docs/operators/1.3.0/deploying.html)
+- [Debezium 3.6 PostgreSQL コネクター](https://debezium.io/documentation/reference/3.6/connectors/postgresql.html)
+- [Aiven S3 コネクター 3.4.6](https://github.com/Aiven-Open/cloud-storage-connectors-for-apache-kafka/blob/v3.4.6/s3-sink-connector/README.md)
+- [ECR 認証トークンの有効期間](https://docs.aws.amazon.com/AmazonECR/latest/APIReference/API_GetAuthorizationToken.html)
 - [Kafka 4.3.1 MirrorSourceConnector](https://github.com/apache/kafka/blob/4.3.1/connect/mirror/src/main/java/org/apache/kafka/connect/mirror/MirrorSourceConnector.java)
 - [Kafka 4.3.1 MirrorCheckpointTask](https://github.com/apache/kafka/blob/4.3.1/connect/mirror/src/main/java/org/apache/kafka/connect/mirror/MirrorCheckpointTask.java)
 - [Kafka 4.3.1 MirrorHeartbeatTask](https://github.com/apache/kafka/blob/4.3.1/connect/mirror/src/main/java/org/apache/kafka/connect/mirror/MirrorHeartbeatTask.java)
@@ -410,7 +416,7 @@ Workerをtarget regionで実行すると、sourceからworkerへのfetch通信�
 
 ## 次のステップ
 
-[第6部: MSK統合](./06-msk-integration.md)では、マネージドサービスの選択肢と比較します。
+[パート 6: MSK との統合](./06-msk-integration.md)では、マネージドサービスの選択肢を比較します。
 
 [メインページに戻る](./README.md)
 

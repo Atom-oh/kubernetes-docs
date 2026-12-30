@@ -134,6 +134,11 @@
     "es": "Seguridad y políticas",
     "jp": "セキュリティとポリシー"
   },
+  "Serverless": {
+    "cn": "无服务器",
+    "es": "Sin servidor",
+    "jp": "サーバーレス"
+  },
   "Service Mesh": {
     "cn": "服务网格",
     "es": "Malla de servicios",

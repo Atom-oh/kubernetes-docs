@@ -1,46 +1,46 @@
 # Gateway API クイズ
 
-v1.6 API の基準と、ガイドに記載された実装固有の前提に基づいています。各コード例はそれぞれ独立したシナリオです。
+v1.7 API のベースラインと、このガイドに記載されている実装固有の前提条件に基づいています。各コード例はそれぞれ独立したシナリオです。
 
 ## 1. Gateway API の設計目標ではないものはどれですか？
 
-- A. インフラストラクチャ、operator、アプリケーションの各リソース所有者をより明確に分ける
-- B. 複数のトラフィックプロトコルに対応した API 型を提供する
-- C. サポートレベルが定義された標準フィールドを提供する
-- D. すべてのネットワーク機能を 1 つのオブジェクトに統合する
+- A. インフラストラクチャ、オペレーター、アプリケーション間のリソース所有権をより明確にする
+- B. 複数のトラフィックプロトコルに対応する API 型
+- C. サポートレベルが定義された標準フィールド
+- D. あらゆるネットワーク機能を1つのオブジェクトにまとめる
 
 <details>
-<summary>解答を表示</summary>
+<summary>回答を表示</summary>
 
-D. GatewayClass、Gateway、Route リソースは責務を分離します。controller は、該当する API バージョン、profile、機能を実装する必要があり、RBAC／admission が所有権を強制します。標準フィールドによって移植性は高まりますが、実装固有の拡張がなくなるわけではありません。
+D. GatewayClass、Gateway、Route リソースは、それぞれの責任を分離します。コントローラーは引き続き、該当する API バージョン、プロファイル、機能を実装する必要があり、RBAC／アドミッションによって所有権が適用されます。標準フィールドは移植性を高めますが、実装固有の拡張をなくすものではありません。
 
 </details>
 
-## 2. ロール別モデルでは、通常、誰が GatewayClass を管理しますか？
+## 2. 役割ベースのモデルでは、通常、誰が GatewayClass を管理しますか？
 
 - A. 各アプリケーション開発者が個別に管理する
-- B. backend Service の所有者だけが管理する
-- C. インフラストラクチャ提供者またはプラットフォーム／ネットワークチームが管理する
+- B. バックエンド Service の所有者だけが管理する
+- C. インフラストラクチャプロバイダー、またはプラットフォーム／ネットワークチームが管理する
 - D. 認証されていないアプリケーションクライアントが管理する
 
 <details>
-<summary>解答を表示</summary>
+<summary>回答を表示</summary>
 
-C. GatewayClass は、インストール済みの controller と、サポートされる実装固有のパラメーターを選択します。プラットフォーム運用者は Gateway と Route の接続ポリシーを管理し、開発者は Route を管理します。参照先 namespace の所有者は ReferenceGrant を管理します。これらは運用上の役割であり、Kubernetes 権限が自動的に付与されるわけではありません。
+C. GatewayClass は、インストール済みのコントローラーと、サポートされる実装固有のパラメーターを選択します。プラットフォーム運用者は Gateway とアタッチメントポリシーを管理し、開発者は Route を管理します。参照先の Namespace の所有者は、その ReferenceGrant を管理します。これらは運用上の役割であり、Kubernetes の権限が自動的に付与されるわけではありません。
 
 </details>
 
-## 3. TLS termination と passthrough の違いは何ですか？
+## 3. TLS の終端とパススルーの違いは何ですか？
 
-- A. Terminate は暗号化済みバイト列をそのまま通し、Passthrough では backend に TLS を終了させる
-- B. Terminate は downstream TLS を Gateway で終了し、Passthrough は backend で終了させる
-- C. どちらも同じ HTTPS listener を使い、モードだけ切り替える
-- D. Termination では backend が必ず平文を受信する
+- A. Terminate は暗号化されたバイト列を変更せずに通過させる
+- B. Terminate は Gateway で下流側の TLS を終端し、Passthrough はバックエンドに終端させる
+- C. どちらも、モードを切り替えられる HTTPS リスナーが必要である
+- D. 終端すると、バックエンドへの通信は必ず平文になる
 
 <details>
-<summary>解答を表示</summary>
+<summary>回答を表示</summary>
 
-B. HTTPS termination と TLS passthrough では listener の設定が異なります。termination 後に backend まで暗号化するかどうかは別の判断であり、サポート対象の BackendTLSPolicy または実装設定を使います。
+B. HTTPS の終端と TLS パススルーでは、異なるリスナー設定を使用します。終端後にバックエンドへの通信を暗号化するかどうかは別の判断であり、サポートされている BackendTLSPolicy または実装の設定を使用します。
 
 ```yaml
 apiVersion: gateway.networking.k8s.io/v1
@@ -65,21 +65,21 @@ spec:
       mode: Passthrough
 ```
 
-参照先の TLS Secret と適切な Route／backend が存在している必要があります。HTTPS listener の mode を変えるだけでは passthrough を有効にできません。
+参照先の TLS Secret と、適切な Routes／バックエンドが存在している必要があります。HTTPS リスナーでは、モードを変更するだけでパススルーを有効にすることはできません。
 
 </details>
 
-## 4. HTTPRoute で重み付き backend の振り分けを表すには、どの方法を使いますか？
+## 4. HTTPRoute で重み付きバックエンドの振り分けを表すにはどうしますか？
 
-- A. `trafficSplit` フィールド
-- B. 複数の `backendRefs` に設定する `weight`
-- C. 必須の canary annotation
-- D. 別 API の TrafficSplit CRD
+- A. `trafficSplit` フィールドを使う
+- B. 複数の `backendRefs` に `weight` を設定する
+- C. 必須の canary アノテーションを使う
+- D. 別の API にある TrafficSplit CRD を使う
 
 <details>
-<summary>解答を表示</summary>
+<summary>回答を表示</summary>
 
-B. ガイドの Gateway／Namespace 設定と、既存の backend Service を使います。
+B. ガイドに記載されている Gateway／Namespace の設定と、既存のバックエンド Services を使う場合は、次のようになります。
 
 ```yaml
 apiVersion: gateway.networking.k8s.io/v1
@@ -104,21 +104,21 @@ spec:
       weight: 10
 ```
 
-weight は相対的な振り分け比率を表し、合計を 100 にする必要はありません。少ないリクエスト数では、実際の割合が指定値と一致しないことがあります。この設定は同じ Gateway の背後にある backend を選びます。旧 Ingress frontend と新 Gateway frontend の間でクライアントを切り替えるものではありません。
+重みは相対的な振り分け比率を表し、合計が100である必要はありません。サンプル数が少ない場合、実際の比率が正確に一致しないことがあります。重みで選択されるのは、この Gateway の背後にあるバックエンドです。古い Ingress のフロントエンドと新しい Gateway のフロントエンドの間で、クライアントを切り替えるものではありません。
 
 </details>
 
-## 5. namespace をまたぐ backend 参照の ReferenceGrant は、どこに作成しますか？
+## 5. Namespace をまたぐバックエンドへの ReferenceGrant は、どこに作成しますか？
 
-- A. 常に Route の namespace に作成する
-- B. 参照先 backend の namespace に、その所有者が作成する
-- C. kube-system にだけ作成できる
+- A. 常に Route の Namespace に作成する
+- B. 参照先バックエンドの Namespace に、その所有者が作成する
+- C. kube-system にだけ作成する
 - D. クライアントのワークステーションに作成する
 
 <details>
-<summary>解答を表示</summary>
+<summary>回答を表示</summary>
 
-B. 参照を受け入れる側が許可します。例:
+B. 参照を許可するのは、参照先の側です。たとえば、次のようになります。
 
 ```yaml
 apiVersion: gateway.networking.k8s.io/v1beta1
@@ -159,11 +159,11 @@ spec:
       port: 80
 ```
 
-shared-api Service は backend-services に存在する必要があります。`to.name` により許可対象はその Service に限定されます。Route から Gateway への接続には `parentRefs` と `allowedRoutes` を使い、その接続自体に ReferenceGrant は不要です。ReferenceGrant はアプリケーションユーザーを認証しません。
+shared-api Service は backend-services に存在している必要があります。to.name によって、この Service のみに許可を限定しています。Route から Gateway へのアタッチメントには parentRefs と allowedRoutes を使用します。そのアタッチメントに ReferenceGrant は必要ありません。ReferenceGrant は、アプリケーションユーザーを認証するものではありません。
 
 </details>
 
-## 6. Gateway API v1.6 Standard bundle に含まれないリソースはどれですか？
+## 6. Gateway API v1.7 の Standard バンドルに含まれないリソースはどれですか？
 
 - A. GatewayClass
 - B. GRPCRoute
@@ -171,13 +171,13 @@ shared-api Service は backend-services に存在する必要があります。`
 - D. Istio VirtualService
 
 <details>
-<summary>解答を表示</summary>
+<summary>回答を表示</summary>
 
-D. VirtualService は Istio API です。v1.6 Standard bundle には、HTTPRoute、GRPCRoute、TCPRoute、TLSRoute、UDPRoute などが含まれます。TCPRoute が Experimental という古い解答は、現在は正しくありません。channel と API version は別の概念です。ReferenceGrant v1beta1 は v1 とともに Standard で引き続き提供されますが、Experimental bundle では v1 リソースに実験的フィールドが含まれることがあります。
+D. VirtualService は Istio の API です。v1.7 の Standard バンドルには、HTTPRoute、GRPCRoute、TCPRoute、TLSRoute、UDPRoute などのリソースが含まれます。TCPRoute が Experimental だとする古い回答は、現在では正しくありません。チャネルと API バージョンは異なります。ReferenceGrant v1beta1 は v1 とともに Standard で引き続き提供される一方、Experimental バンドルでは v1 リソースに実験的なフィールドが含まれることがあります。
 
 </details>
 
-## 7. クライアントへの redirect を返さず、upstream request を書き換える filter はどれですか？
+## 7. クライアントにリダイレクトを返さずに、上流へのリクエストを書き換えるフィルターはどれですか？
 
 - A. RequestHeaderModifier
 - B. ResponseHeaderModifier
@@ -185,9 +185,9 @@ D. VirtualService は Istio API です。v1.6 Standard bundle には、HTTPRoute
 - D. RequestMirror
 
 <details>
-<summary>解答を表示</summary>
+<summary>回答を表示</summary>
 
-C. URLRewrite は upstream の path／Host を変更します。宛先 backend は引き続き `backendRefs` で選択します。RequestRedirect はクライアントに 3xx response を返します。
+C. URLRewrite は上流への path／Host を変更します。宛先の選択には引き続き backendRefs が使われます。RequestRedirect はクライアントに 3xx レスポンスを返します。
 
 ```yaml
 apiVersion: gateway.networking.k8s.io/v1
@@ -219,49 +219,49 @@ spec:
       port: 80
 ```
 
-この場合、`/old-api/users` は `/new-api/users` になります。ReplaceFullPath は path 全体を置き換えます。legacy rewrite を移行するときは、両者の動作の違いに注意してください。
+この例では、/old-api/users は /new-api/users になります。ReplaceFullPath はパス全体を置き換えます。レガシーな書き換えを移行する際には、これらの動作の違いに注意してください。
 
 </details>
 
-## 8. Gateway API リソースを reconcile しないコンポーネントはどれですか？
+## 8. Gateway API リソースを調整しないコンポーネントはどれですか？
 
-- A. Istio の Gateway controller
-- B. Cilium の Gateway controller
+- A. Istio の Gateway コントローラー
+- B. Cilium の Gateway コントローラー
 - C. kube-proxy
 - D. Envoy Gateway
 
 <details>
-<summary>解答を表示</summary>
+<summary>回答を表示</summary>
 
-C. kube-proxy は Service の転送を処理し、backend へのネットワーク経路に関与する場合もありますが、GatewayClass／Gateway／Route リソースを reconcile しません。Gateway API の CRD をインストールしただけでは、ここに挙げた controller はインストールされません。
+C. kube-proxy は Service の転送を処理し、バックエンドへのネットワーク経路に関与することもありますが、GatewayClass／Gateway／Route リソースを調整することはありません。Gateway API CRD をインストールしただけでは、挙げられたコントローラーはいずれもインストールされません。
 
 </details>
 
-## 9. legacy Ingress 設定の HTTP path rewrite を Gateway API で表す construct はどれですか？
+## 9. レガシーな Ingress 設定から HTTP パスの書き換えを表す Gateway API の構成要素はどれですか？
 
 - A. Gateway オブジェクト名
-- B. HTTPRoute の URLRewrite filter
-- C. 任意の namespace からの ReferenceGrant
-- D. namespace label だけ
+- B. HTTPRoute の URLRewrite フィルター
+- C. 任意の Namespace からの ReferenceGrant
+- D. Namespace ラベルだけ
 
 <details>
-<summary>解答を表示</summary>
+<summary>回答を表示</summary>
 
-B. `ReplaceFullPath` と `ReplacePrefixMatch` のどちらを選ぶかは、移行前に元の rewrite の動作を確認してください。ガイドにある固定値 `rewrite-target: /` では、suffix を残すのではなく path 全体を置き換える必要があります。ほかの Ingress annotation は Gateway 設定または controller policy CRD に対応する場合もありますが、サポート対象の代替がないものもあります。HTTP から HTTPS への redirect は HTTP listener に bind する必要があります。
+B. ReplaceFullPath と ReplacePrefixMatch のどちらを選ぶか決める前に、以前の書き換え動作を確認してください。このガイドの固定値 `rewrite-target: /` では、サフィックスを保持せず、パス全体を置き換える必要があります。ほかの Ingress アノテーションは、Gateway の設定やコントローラーのポリシー CRD に対応付けられる場合がありますが、サポートされる同等の機能がないものもあります。HTTP から HTTPS へのリダイレクトは、HTTP リスナーにバインドする必要があります。
 
 </details>
 
-## 10. Gateway に Route を接続できる namespace を制限するには、どう設定しますか？
+## 10. Gateway で、Route のアタッチメントを許可する Namespace を制限するにはどうしますか？
 
-- A. `from: All` は接続元を 1 つの namespace に制限する
-- B. `from: Same` は Gateway 自身の namespace を許可する
-- C. `from: Selector` は Namespace label で選択する
-- D. B と C はどちらも有効で、許可範囲が異なる
+- A. `from: All` は、アタッチメントを1つの Namespace に制限する
+- B. `from: Same` は、Gateway と同じ Namespace を許可する
+- C. `from: Selector` は、Namespace ラベルを使って選択する
+- D. B と C はどちらも有効で、適用範囲が異なる
 
 <details>
-<summary>解答を表示</summary>
+<summary>回答を表示</summary>
 
-D. `from` には、次のいずれか 1 つを選びます。Selector の場合:
+D. `from` には、いずれか1つの値を選びます。Selector を使う場合は、次のようになります。
 
 ```yaml
 apiVersion: gateway.networking.k8s.io/v1
@@ -287,11 +287,11 @@ spec:
             gateway-access: 'true'
 ```
 
-label を付ける対象は Route や Pod ではなく Namespace です。Namespace label を変更できる主体を制御してください。`allowedRoutes` が制限するのは Route の接続先です。namespace をまたぐ backend 参照を許可するものでも、アプリケーション要求を認可するものでもありません。
+ラベルを付ける対象は Namespace であり、Route や Pod ではありません。Namespace ラベルを変更できるユーザーを制御してください。allowedRoutes はアタッチメントを制限するもので、Namespace をまたぐバックエンドへのアクセスを許可したり、アプリケーションへのリクエストを認可したりするものではありません。
 
 </details>
 
-## 11. GRPCRoute で特定の service の特定の method を選択する match はどれですか？
+## 11. GRPCRoute で、サービスの特定のメソッドを選択する match はどれですか？
 
 - A. `path.service` と `path.method`
 - B. `method.service` と `method.method`
@@ -299,9 +299,9 @@ label を付ける対象は Route や Pod ではなく Namespace です。Namesp
 - D. `rpc.service` と `rpc.method`
 
 <details>
-<summary>解答を表示</summary>
+<summary>回答を表示</summary>
 
-B. ガイドの gRPC listener では、次のように指定します。
+B. このガイドの gRPC リスナーでは、次のようになります。
 
 ```yaml
 apiVersion: gateway.networking.k8s.io/v1
@@ -326,21 +326,35 @@ spec:
       port: 50051
 ```
 
-既定の Exact match では、method 名の大文字と小文字が区別されます。backend は想定する gRPC transport を提供し、適切な TLS 設定を備えている必要があります。port 番号だけでは、それらを確認できません。service だけを指定した method match は、その service の全 method を対象にします。
+デフォルトの Exact マッチングでは、メソッド名の大文字と小文字が区別されます。バックエンドは、想定される gRPC トランスポートを提供し、適切な TLS 設定を備えている必要があります。ポート番号だけでは、それらを確認できません。サービスのみを指定したメソッドマッチは、そのサービスのすべてのメソッドを対象にします。
 
 </details>
 
-## 12. Ingress との比較で、正しくない説明はどれですか？
+## 12. Ingress との比較で、誤っているものはどれですか？
 
-- A. Gateway API は listener と Route の所有権をより明確に分離する
-- B. Gateway API は専用の TCP／UDP／gRPC routing type を定義する
-- C. Standard routing field には実装上のサポート要件がある
+- A. Gateway API では、リスナーと Route の所有権がより明確に分離されている
+- B. Gateway API では、TCP／UDP／gRPC 専用のルーティング型が定義されている
+- C. 標準のルーティングフィールドには、実装のサポート要件がある
 - D. Gateway API のリソース型は Ingress より少ない
 
 <details>
-<summary>解答を表示</summary>
+<summary>回答を表示</summary>
 
-D. Gateway API は複数のリソース型を導入しています。Ingress にも IngressClass があり、RBAC／admission を利用できます。Ingress に認可や所有権の制御がないとするのは正確ではありません。Gateway API では、いくつかの責務分担や namespace をまたぐ参照の handshakes が、より明示的になっています。すべての API field があらゆる実装で同じ動作をすると仮定せず、controller とバージョンのサポート状況を確認してください。
+D. Gateway API では複数のリソース型が導入されています。Ingress にも IngressClass があり、RBAC／アドミッションを使用できます。Ingress には認可や所有権の制御がないと言うのは正確ではありません。Gateway API では、複数の責任分担や Namespace をまたぐアクセス許可のやり取りが、より明示的になっています。すべての API フィールドがどの環境でも同じように動作すると決めつけず、コントローラーとバージョンのサポート状況を確認してください。
+
+</details>
+
+## 13. Gateway API v1.7 Standard CRD で、HTTPRoute ルールの `retry.attempts: 0` は何を意味しますか？
+
+- A. 最小値が1なので、API サーバーが拒否する
+- B. そのルールではリトライが無効になる
+- C. `timeouts.request` が期限切れになるまで Gateway はリトライを続け、その後エラーを返す
+- D. Experimental バンドルをインストールした後に限り、このフィールドが受け入れられる
+
+<details>
+<summary>回答を表示</summary>
+
+B. v1.7.0 以降、HTTPRoute の `retry` は Extended サポートで Standard チャネルに含まれます。`attempts` のデフォルト値は1で、最小値は1から0に引き下げられました。明示的に0を指定すると、リトライが無効になります。以前の Experimental v1.6 フィールドでは、最小値は1でした。CRD がフィールドを受け入れても、コントローラーがそれを実装しているとは限りません。その conformance レポートに、サポート対象として `HTTPRouteRetryCodes` または `HTTPRouteRetryConnectionError` が記載されているか確認してください。
 
 </details>
 

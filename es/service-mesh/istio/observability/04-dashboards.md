@@ -1,68 +1,68 @@
 # Paneles de Istio
 
-> **Referencia de la revisión**: Istio 1.31; la compatibilidad de Kiali se detalla más adelante.
-> **Última actualización**: 11 de septiembre de 2026
+> **Referencia de revisión**: Istio 1.31; la compatibilidad de Kiali se especifica más abajo.  
+> **Última actualización**: 19 de diciembre de 2026
 
-Utilice Grafana, Kiali y Prometheus para consultar la telemetría configurada. Los ejemplos de laboratorio se contrastaron con las referencias oficiales y se validaron sin conexión; no se desplegaron ni se sometieron a pruebas de carga de producción. Para utilizarlos, se requieren backends disponibles, autenticación, permisos sobre los espacios de nombres, almacenamiento y versiones compatibles.
+Use Grafana, Kiali y Prometheus para inspeccionar la telemetría configurada. Los ejemplos son patrones de configuración de laboratorio comprobados con referencias oficiales y mediante validación sin conexión; no se implementaron ni se probaron con carga de producción. La disponibilidad de los backends, la autenticación, los permisos de los espacios de nombres, el almacenamiento y la compatibilidad de versiones son requisitos previos explícitos.
 
-## Índice
+## Tabla de contenido
 
 1. [Descripción general de los paneles](#dashboard-overview)
 2. [Kiali](#kiali)
 3. [Paneles de Grafana](#grafana-dashboards)
 4. [Prometheus](#prometheus)
-5. [Crear paneles personalizados](#creating-custom-dashboards)
+5. [Creación de paneles personalizados](#creating-custom-dashboards)
 6. [Integración de paneles](#dashboard-integration)
-7. [Buenas prácticas](#best-practices)
+7. [Prácticas recomendadas](#best-practices)
 
-## Descripción general de los paneles {#dashboard-overview}
+## Descripción general de los paneles
 
 ### Arquitectura de la pila de observabilidad
 
-Kiali lee los recursos de Istio a través de la API de Kubernetes y consulta Prometheus. istiod configura los proxies; no envía la configuración a Kiali. Grafana consulta los backends configurados para métricas, registros y trazas. Prometheus recopila las métricas de los proxies, mientras que los colectores envían los registros de acceso y los spans. Las aplicaciones con trazado deben propagar el contexto.
+Kiali lee los recursos de Istio desde la API de Kubernetes y consulta Prometheus; istiod configura los proxies en lugar de enviar la configuración a Kiali. Grafana consulta los backends configurados de métricas, registros y trazas. Prometheus recopila las métricas de los proxies, los colectores entregan los registros de acceso y los spans, y las aplicaciones de trazas deben propagar el contexto.
 
 ### Propósito de cada herramienta
 
 | Herramienta | Uso principal | Fuente de datos |
 |------|-------------|-------------|
-| **Kiali** | Topología de servicios, análisis del tráfico, validación de configuración | Prometheus, configuración de Istio |
+| **Kiali** | Topología de servicios, análisis del tráfico, validación de la configuración | Prometheus, configuración de Istio |
 | **Grafana** | Visualización de métricas, alertas, análisis de registros | Prometheus, Loki, Tempo |
 | **Prometheus** | Recopilación y consulta de métricas | Envoy, istiod |
 | **Jaeger** | Análisis de trazas distribuidas | Spans de Envoy |
 
-## Kiali {#kiali}
+## Kiali
 
 <p align="center">
-  <img src="https://istio.io/latest/docs/tasks/observability/kiali/kiali-graph.png" alt="Gráfico de servicios de Kiali" width="900">
+  <img src="https://istio.io/latest/docs/tasks/observability/kiali/kiali-graph.png" alt="Kiali Service Graph" width="900">
 </p>
 
-Kiali es una **consola de observabilidad** para la malla de servicios Istio. Visualiza la topología de servicios en tiempo real, analiza el flujo de tráfico y valida configuraciones de Istio.
+Kiali es una **consola de observabilidad** para la malla de servicios de Istio. Visualiza la topología de los servicios en tiempo real, analiza el flujo del tráfico y valida las configuraciones de Istio.
 
 ### Valor principal de Kiali
 
-1. **Visualización del gráfico de servicios**: muestra de forma intuitiva las relaciones y el flujo de tráfico entre microservicios
-2. **Monitorización en tiempo real**: permite consultar la tasa de solicitudes, la tasa de errores y el tiempo de respuesta
-3. **Validación de la configuración**: detecta errores en recursos de Istio como VirtualService y DestinationRule
-4. **Verificación del estado de mTLS**: muestra visualmente el uso de mTLS entre servicios
-5. **Integración del trazado distribuido**: permite consultar las trazas desde el gráfico de servicios mediante Jaeger
+1. **Visualización del grafo de servicios**: representa de forma intuitiva las relaciones y el flujo del tráfico entre microservicios
+2. **Supervisión en tiempo real**: permite ver en tiempo real la tasa de solicitudes, la tasa de errores y el tiempo de respuesta
+3. **Validación de la configuración**: detecta errores en los CRD de Istio, como VirtualService y DestinationRule
+4. **Verificación del estado de mTLS**: permite confirmar visualmente la aplicación de mTLS entre servicios
+5. **Integración con trazas distribuidas**: permite ver las trazas directamente desde el grafo de servicios mediante la integración con Jaeger
 
 ### Ejemplo de instalación y compatibilidad
 
-Kiali 2.31.0 y su operador se publicaron el 23 de agosto de 2026. En la referencia utilizada para esta revisión, la tabla de compatibilidad publicada incluye Istio 1.30 con Kiali 2.26+ e Istio 1.29 con Kiali 2.21+, pero **todavía no incluye explícitamente Istio 1.31**. El ejemplo siguiente muestra la configuración de Kiali 2.31 para un despliegue de Istio con compatibilidad documentada. Antes de combinarlo con Istio 1.31, confirme la compatibilidad con las indicaciones vigentes de los mantenedores y en un laboratorio representativo. Ni la coincidencia de los números de versión ni la etiqueta «latest» demuestran compatibilidad. No reduzca la versión de una malla existente solo para seguir este ejemplo.
+Kiali 2.36.1 se publicó el 14 de diciembre de 2026. La [página de requisitos previos de Kiali](https://kiali.io/docs/installation/installation-guide/prerequisites/) (consultada el 19-12-2026) indica que Istio 1.31 es compatible con Kiali 2.31 y versiones posteriores, e Istio 1.32, con Kiali 2.34 y versiones posteriores. Por lo tanto, la referencia de Istio 1.31 utilizada en este capítulo está comprendida en el intervalo indicado. Ni la coincidencia de los números de versión ni el uso de la versión «latest» demuestran compatibilidad. No revierta la versión de una malla existente solo para seguir este ejemplo.
 
-#### 1. Instalar el operador de Kiali
+#### 1. Instale el operador de Kiali
 
 ```bash
 helm repo add kiali https://kiali.org/helm-charts
 helm repo update kiali
 helm install kiali-operator kiali/kiali-operator \
-  --namespace kiali-operator --create-namespace --version 2.31.0
+  --namespace kiali-operator --create-namespace --version 2.36.1
 kubectl get pods -n kiali-operator
 ```
 
-#### 2. Crear un CR de Kiali con acceso limitado y de solo lectura
+#### 2. Cree un CR de Kiali con ámbito limitado y solo lectura
 
-Debe existir un Prometheus accesible que contenga las métricas de Istio; adapte la URL si su Service tiene otro nombre. El ejemplo de Prometheus Operator que aparece más adelante define `prometheus` en `istio-system`. El operador concede a Kiali acceso a su propio espacio de nombres y a los seleccionados para el descubrimiento. Con `cluster_wide_access: false`, concede permisos por espacio de nombres, sin dar al servidor acceso a todo el clúster. El RBAC del usuario final puede restringir aún más los espacios de nombres visibles.
+Ya debe existir un Prometheus accesible que contenga las métricas de Istio; adapte la URL si su Service tiene otro nombre. En el ejemplo del Prometheus Operator que aparece más adelante, `prometheus` se define en `istio-system`. El operador concede a Kiali acceso a su propio espacio de nombres, además de los espacios de nombres que coincidan con los selectores de descubrimiento. Con `cluster_wide_access: false`, crea acceso con ámbito de espacio de nombres en lugar de conceder al servidor acceso a todo el clúster. El RBAC de los usuarios finales puede limitar aún más los espacios de nombres visibles.
 
 ```yaml
 apiVersion: kiali.io/v1alpha1
@@ -102,7 +102,7 @@ spec:
       enabled: false
 ```
 
-Guarde el manifiesto como `kiali-cr.yaml` y aplíquelo. Cree previamente los espacios de nombres de las aplicaciones para que el operador pueda configurar el acceso. Kiali no hereda automáticamente los selectores de descubrimiento de Istio. El campo antiguo `accessible_namespaces` se eliminó en Kiali 2.0. Las integraciones con Grafana y el backend de trazado permanecen deshabilitadas hasta configurar los endpoints, las credenciales y la compatibilidad correspondientes.
+Guárdelo como `kiali-cr.yaml` y, a continuación, aplíquelo. Cree los espacios de nombres de las aplicaciones previstos antes de la reconciliación. Kiali no hereda automáticamente los selectores de descubrimiento de Istio. El campo antiguo `accessible_namespaces` se eliminó en Kiali 2.0. Las integraciones con los backends de Grafana y trazas permanecen deshabilitadas hasta que se configuren sus endpoints, credenciales y compatibilidad.
 
 ```bash
 kubectl apply -f kiali-cr.yaml
@@ -110,40 +110,40 @@ kubectl get kiali,pods -n istio-system
 kubectl port-forward -n istio-system svc/kiali 20001:20001
 ```
 
-Para habilitar el acceso externo, configure por separado un Ingress o Gateway mantenido, los certificados TLS, la autenticación y las URL accesibles desde el navegador. El ejemplo no instala un controlador Ingress, un emisor de cert-manager ni un endpoint público. Algunas funciones de estado de los proxies dependen de la API de depuración de istiod. Si la ha deshabilitado deliberadamente, establezca `external_services.istio.istio_api_enabled: false` y tenga en cuenta las limitaciones de esas funciones.
+Para el acceso externo, configure por separado una entrada o gateway mantenido, certificados TLS, autenticación y URL accesibles desde el navegador. El ejemplo no instala un controlador de entrada, un emisor de cert-manager ni un endpoint público. Las funciones de estado de los proxies pueden depender de la API de depuración de istiod; si se deshabilita intencionalmente, establezca `external_services.istio.istio_api_enabled: false` y acepte las limitaciones de esas funciones en lugar de suponer que todas las vistas estarán disponibles.
 
-### Acceder a Kiali
+### Acceso a Kiali
 
-Después de configurar la redirección de puertos, abra `http://localhost:20001`. La autenticación por token utiliza un token de una ServiceAccount de Kubernetes y respeta los permisos de esa cuenta sobre los espacios de nombres. Utilice una identidad dedicada a la consulta, con el RBAC correspondiente. Evite iniciar sesión como administrador con la ServiceAccount del servidor o del operador de Kiali por comodidad. Para una cuenta ya creada y vinculada a los permisos adecuados:
+Abra `http://localhost:20001` después de configurar el reenvío de puertos. La autenticación mediante token usa un token de ServiceAccount de Kubernetes y respeta los permisos de espacio de nombres de la cuenta. Use una identidad de solo lectura dedicada con el RBAC previsto; no use la ServiceAccount del servidor u operador de Kiali como inicio de sesión administrativo por comodidad. Para una cuenta que ya se haya creado y vinculado correctamente:
 
 ```bash
 kubectl create token kiali-viewer -n default --duration=1h
 ```
 
-El servidor de API determina la duración real del token. La estrategia de token admite un solo clúster. Los despliegues multiclúster/OIDC requieren su configuración de autenticación documentada, una URI de redirección registrada y autorización por espacio de nombres; un ID de cliente y una URL de emisor por sí solos no constituyen una configuración de producción completa. Consulte los [requisitos previos de Kiali](https://kiali.io/docs/installation/installation-guide/prerequisites/) y la [gestión de espacios de nombres](https://kiali.io/docs/configuration/namespace-management/).
+El servidor de API determina la duración real del token. La estrategia de token admite un único clúster. Las implementaciones multiclúster/OIDC requieren la configuración de autenticación documentada, un URI de redireccionamiento registrado y autorización de espacios de nombres; un ID de cliente y una URL del emisor no constituyen por sí solos una configuración de producción completa. Consulte los [requisitos previos de Kiali](https://kiali.io/docs/installation/installation-guide/prerequisites/) y la [administración de espacios de nombres](https://kiali.io/docs/configuration/namespace-management/).
 
 ### Funciones principales de Kiali
 
-#### 1. Gráfico de servicios (Graph)
+#### 1. Grafo de servicios (Graph)
 
 **Descripción general**:
-- Visualizar la topología de servicios por espacio de nombres
-- Mostrar el flujo de tráfico y la tasa de solicitudes (RPS)
-- Visualizar la tasa de errores y el tiempo de respuesta
-- Verificar la distribución del tráfico por versión
+- Visualización de la topología de servicios por espacio de nombres
+- Visualización del flujo del tráfico y de la tasa de solicitudes (RPS)
+- Visualización de la tasa de errores y del tiempo de respuesta
+- Verificación de la distribución del tráfico por versión
 
-La animación representa el tráfico agregado durante la ventana temporal y el intervalo de actualización seleccionados. No es una captura de paquetes ni asigna un punto a cada solicitud. Para el análisis cuantitativo, utilice las métricas de los enlaces del gráfico.
+La animación del tráfico ilustra el tráfico agregado durante el intervalo de tiempo seleccionado y el intervalo de actualización. No es una captura de paquetes ni muestra un punto por solicitud. Use las métricas de los enlaces para realizar análisis cuantitativos.
 
-**Tipos de vista de gráfico**:
+**Tipos de vista del grafo**:
 
-| Tipo de vista | Descripción | Escenario de uso |
+| Tipo de vista | Descripción | Caso de uso |
 |-----------|-------------|--------------|
-| **Gráfico de aplicaciones** | Nivel de aplicación | Comprender las dependencias entre servicios |
-| **Gráfico de aplicaciones por versión** | Aplicación por versión | Monitorización de despliegues canary |
-| **Gráfico de cargas de trabajo** | Nivel de carga de trabajo | Análisis a nivel de Deployment/StatefulSet |
-| **Gráfico de servicios** | Nivel de servicio | Vista centrada en Service de Kubernetes |
+| **Grafo de aplicaciones** | Nivel de aplicación | Comprender las dependencias entre servicios |
+| **Grafo de aplicaciones versionadas** | Aplicaciones por versión | Supervisar una implementación canary |
+| **Grafo de workloads** | Nivel de workload | Análisis a nivel de Deployment/StatefulSet |
+| **Grafo de servicios** | Nivel de Service | Vista centrada en los Service de Kubernetes |
 
-**Opciones de filtro del gráfico**:
+**Opciones de filtro del grafo**:
 
 ```yaml
 # Edge label display
@@ -161,7 +161,7 @@ La animación representa el tráfico agregado durante la ventana temporal y el i
 - Virtual Services: VirtualService icon
 ```
 
-**Función de búsqueda/ocultación**:
+**Función de búsqueda y ocultación**:
 ```
 # Find slow edges
 Find: response time > 1s
@@ -179,50 +179,50 @@ Hide: kube-system namespace
 
 Información detallada de cada aplicación:
 
-- **Descripción general**: resumen del estado de la aplicación
+- **Descripción general**: resumen del estado general
 - **Tráfico**: métricas del tráfico entrante y saliente
   - Volumen de solicitudes (RPS)
   - Duración de las solicitudes (P50, P95, P99)
-  - Tamaño de las solicitudes y respuestas
+  - Tamaño de la solicitud / tamaño de la respuesta
 - **Métricas de entrada**: análisis del tráfico entrante
-  - Cargas de trabajo de origen
+  - Workloads de origen
   - Protocolos de solicitud (HTTP/gRPC/TCP)
   - Códigos de respuesta
 - **Métricas de salida**: análisis del tráfico saliente
-  - Servicios de destino
+  - Services de destino
   - Tiempos de respuesta
-  - Tasas de errores
+  - Tasas de error
 
-#### 3. Vista de cargas de trabajo
+#### 3. Vista de workloads
 
-Información detallada por carga de trabajo (Deployment, StatefulSet, etc.):
+Información detallada de cada workload (Deployment, StatefulSet, etc.):
 
-- **Pods**: lista de pods y su estado
-- **Servicios**: lista de Services asociados
-- **Registros**: registros de los pods en tiempo real (Envoy y aplicación)
-- **Métricas**: métricas de la carga de trabajo
+- **Pods**: lista y estado de los Pod
+- **Services**: lista de los Service conectados
+- **Registros**: registros de los Pod en tiempo real (Envoy + aplicación)
+- **Métricas**: métricas de los workloads
   - Volumen de solicitudes
   - Duración (P50/P95/P99)
   - Tasa de errores
-- **Trazas**: trazado distribuido mediante la integración con Jaeger
-- **Envoy**: consulta de la configuración de Envoy
+- **Trazas**: trazas distribuidas mediante la integración con Jaeger
+- **Envoy**: verificación de la configuración de Envoy
   - Clústeres
   - Listeners
   - Rutas
   - Configuración de arranque
 
-#### 4. Vista de servicios
+#### 4. Vista de Services
 
-Información detallada por Service de Kubernetes:
+Información detallada de cada Service de Kubernetes:
 
-- **Descripción general**: metadatos del servicio
-- **Tráfico**: métricas de tráfico
+- **Descripción general**: metadatos del Service
+- **Tráfico**: métricas del tráfico
 - **Métricas de entrada**: análisis de solicitudes por cliente
-- **Trazas**: trazado de llamadas al servicio
+- **Trazas**: trazas de llamadas al Service
 
 #### 5. Validación de la configuración de Istio (Istio Config)
 
-Kiali valida los recursos de Istio compatibles con el estado disponible del clúster. El ejemplo de solo lectura permite consultar la configuración; para editarla, se necesitan permisos adicionales. Una marca verde indica que se superaron las comprobaciones implementadas, pero no demuestra que la configuración funcione correctamente durante la ejecución.
+Kiali valida los recursos de Istio admitidos mediante el estado disponible del clúster. El ejemplo de solo lectura permite inspeccionar la configuración; para editarla se necesitan permisos autorizados por separado. Una marca de verificación verde significa que se superaron las comprobaciones implementadas, pero no demuestra que el sistema funcione correctamente en tiempo de ejecución.
 
 **Objetivos de validación**:
 - VirtualService
@@ -240,12 +240,12 @@ Kiali valida los recursos de Istio compatibles con el estado disponible del clú
 | Icono | Nivel | Descripción |
 |------|-------|-------------|
 | ✅ | Válido | Se superaron las comprobaciones disponibles |
-| ⚠️ | Advertencia | Posible problema, como un incumplimiento de las buenas prácticas |
-| ❌ | Error | Error de configuración detectado; la API puede aceptar el recurso aun así |
+| ⚠️ | Advertencia | Posible problema (incumplimiento de una práctica recomendada) |
+| ❌ | Error | Error de configuración detectado; la admisión de la API aún podría completarse correctamente |
 
-**Ejemplo de validación: KIA1107, subconjunto no encontrado**
+**Ejemplo de validación: KIA1107, no se encuentra el subset**
 
-En el espacio de nombres `default`, el host corto `reviews` se resuelve como `reviews.default.svc.cluster.local`; utilizar solo esas dos formas no implica una discrepancia de host. KIA0101 significa que no se encontró un espacio de nombres referenciado en una AuthorizationPolicy. El siguiente ejemplo, deliberadamente incorrecto, enruta a `v2` cuando solo está definido `v1`:
+En el espacio de nombres `default`, el host corto `reviews` se resuelve como `reviews.default.svc.cluster.local`; usar únicamente esas dos formas no constituye una discrepancia de host. KIA0101 significa que no se encontró un espacio de nombres al que se hace referencia en una AuthorizationPolicy. En cambio, el siguiente ejemplo deliberadamente incorrecto enruta a `v2` aunque solo se define `v1`:
 
 ```yaml
 apiVersion: networking.istio.io/v1
@@ -275,7 +275,7 @@ spec:
       version: v1
 ```
 
-Defina el subconjunto referenciado y despliegue endpoints de servicio que coincidan con sus etiquetas, o dirija el tráfico al subconjunto existente que corresponda. Si ambas versiones de Bookinfo están desplegadas, este DestinationRule define las etiquetas para las dos:
+Defina el subset al que se hace referencia e implemente endpoints de servicio coincidentes, o enrute al subset existente previsto. Suponiendo que existen ambas versiones de Bookinfo, esta DestinationRule proporciona ambas etiquetas:
 
 ```yaml
 apiVersion: networking.istio.io/v1
@@ -294,37 +294,37 @@ spec:
       version: v2
 ```
 
-Kubernetes puede aceptar un manifiesto con errores semánticos de enrutamiento. Por tanto, las advertencias y los errores de configuración no equivalen a fallos de admisión de la API.
+Kubernetes puede aceptar un manifiesto con errores semánticos de enrutamiento, por lo que las advertencias y los errores de configuración no son lo mismo que los fallos de admisión de la API.
 
 #### 6. Seguridad
 
 **Verificación del estado de mTLS**
 
-Interprete los indicadores de seguridad del gráfico junto con la ventana de tráfico seleccionada y la PeerAuthentication efectiva. Observar tráfico mTLS no demuestra que se prohíba el tráfico sin cifrar: con PERMISSIVE, todo el tráfico observado durante una ventana puede estar cifrado. La ausencia de tráfico o telemetría tampoco demuestra que un servicio sea seguro, ni una etiqueta de política basta para confirmar que la autorización se aplica correctamente. Compruébelo con la configuración y con pruebas de tráfico permitido y denegado.
+Use los indicadores de seguridad del grafo junto con el intervalo de tráfico seleccionado y la PeerAuthentication efectiva. El tráfico mTLS observado no demuestra que se prohíba el texto sin cifrar: PERMISSIVE puede transportar tráfico totalmente cifrado durante el intervalo de observación. La falta de tráfico o telemetría no demuestra que un servicio sea seguro, y una etiqueta de política por sí sola no demuestra que la autorización sea efectiva. Confírmelo con la configuración y con pruebas de tráfico permitido y denegado.
 
 **Panel de seguridad**:
 - Estado de mTLS por espacio de nombres
 - Estado de aplicación de la política PeerAuthentication
 - Efectos de AuthorizationPolicy
 
-#### 7. Integración del trazado distribuido
+#### 7. Integración con trazas distribuidas
 
-Kiali se integra con Jaeger para ver trazas directamente desde el gráfico de servicios.
+Kiali se integra con Jaeger para ver trazas directamente desde el grafo de servicios.
 
-**Modo de uso**:
-1. Haga clic en un nodo de servicio del gráfico.
-2. Haga clic en el enlace «View Traces» (Ver trazas).
-3. La interfaz abrirá automáticamente Jaeger para mostrar las trazas de ese servicio.
+**Cómo usarla**:
+1. Haga clic en un nodo de servicio del grafo
+2. Haga clic en el enlace «Ver trazas»
+3. Vaya automáticamente a la interfaz de Jaeger para ver las trazas de ese servicio
 
 **Detalles de las trazas**:
-- Duración de cada span (tiempo de procesamiento de cada servicio)
-- Atributos y eventos instrumentados de los spans; las cabeceras no se capturan automáticamente
+- Duración del span (tiempo de procesamiento de cada servicio)
+- Atributos y eventos de los spans instrumentados (los encabezados no se capturan automáticamente)
 - Detalles de los errores
 - Mapa de dependencias entre servicios
 
 ### Funciones avanzadas de Kiali
 
-#### Visualización de la distribución del tráfico
+#### Visualización del desplazamiento del tráfico
 
 ```yaml
 apiVersion: networking.istio.io/v1
@@ -362,17 +362,17 @@ spec:
       version: v2
 ```
 
-Los pesos configurados son 90/10, mientras que Kiali muestra las tasas de solicitudes observadas en la ventana seleccionada. La variación de las muestras, los errores y las condiciones de enrutamiento pueden hacer que las proporciones observadas difieran de esos pesos. El ejemplo requiere que ambos subconjuntos tengan endpoints con las etiquetas correspondientes.
+Los pesos configurados son 90/10; Kiali muestra las tasas de solicitudes observadas durante el intervalo seleccionado. La variación de muestreo, los errores y las condiciones de enrutamiento pueden hacer que las proporciones observadas difieran. Este ejemplo supone que ambos subsets tienen endpoints coincidentes.
 
-**Monitorización de despliegues canary**:
-- Tasa de solicitudes observada por versión frente a los pesos 90/10 configurados
+**Supervisión de implementaciones canary**:
+- Tasa de solicitudes observada por versión frente a los pesos configurados de 90/10
 - Comparación de la tasa de errores por versión
 - Tiempo de respuesta por versión (P50, P95, P99)
-- Verificar la distribución con animación del tráfico en tiempo real
+- Verificación de la distribución mediante la animación del tráfico en tiempo real
 
 #### Aislamiento de espacios de nombres y control de acceso
 
-Esta configuración de selectores es una alternativa para la misma instancia de Kiali; no crea otro despliegue que se superponga al anterior. Al deshabilitar el acceso a todo el clúster, el servidor solo puede acceder a `team-a` y a su propio espacio de nombres del plano de control. El RBAC del usuario sigue aplicándose. La autenticación con OpenID debe configurarse por separado. Las versiones modernas de Keycloak usan `/realms/...` de forma predeterminada, salvo que se configure un prefijo `/auth` personalizado.
+Esta es una configuración alternativa de selectores para la misma instancia de Kiali, no una implementación adicional superpuesta. Con el acceso a todo el clúster deshabilitado, limita el acceso del servidor a `team-a` y a su propio espacio de nombres del plano de control; el RBAC de usuario sigue aplicándose. La configuración de OpenID es una tarea de autenticación aparte, y Keycloak moderno usa `/realms/...` de forma predeterminada, salvo que se configure un prefijo personalizado `/auth`.
 
 ```yaml
 apiVersion: kiali.io/v1alpha1
@@ -400,40 +400,40 @@ spec:
     strategy: token
 ```
 
-## Paneles de Grafana {#grafana-dashboards}
+## Paneles de Grafana
 
 ### Paneles oficiales de Istio
 
-El catálogo siguiente se verificó con las **revisiones descargadas para Istio 1.31.0**, además de comprobar los títulos de los paneles. Al importar un panel, seleccione la revisión correspondiente a la versión de Istio instalada y asígnele la fuente de datos Prometheus. La revisión más reciente no es necesariamente compatible con una malla anterior.
+El catálogo siguiente se comprobó con las **revisiones descargadas de Istio 1.31.0**, no solo con los títulos de los paneles. Seleccione la revisión correspondiente a la versión instalada de Istio y asigne su fuente de datos de Prometheus al importar. La revisión más reciente de un panel no es automáticamente compatible con una malla anterior.
 
 | Panel | ID | Revisión verificada | Ámbito |
 |---|---:|---:|---|
-| Istio Mesh | 7639 | 330 | Tráfico global, éxitos/4xx/5xx, resumen de cargas de trabajo y versiones de componentes |
-| Istio Service | 7636 | 329 | Volumen, duración, tamaño, tráfico TCP y cargas de trabajo de origen/destino del cliente/servidor |
-| Istio Workload | 7630 | 330 | Métricas HTTP y TCP entrantes/salientes de cargas de trabajo |
-| Istio Performance | 11829 | 329 | vCPU, memoria, disco, tasas de datos y goroutines de proxies/istiod |
-| Istio Control Plane | 7645 | 329 | Recursos, envíos/errores/tiempos de xDS, webhooks de validación e inyección |
-| Istio Wasm Extension | 13277 | 287 | Estado de VM/entorno de ejecución/caché/carga remota de Wasm |
-| Istio Ztunnel | 21306 | 97 | Conexiones L4, bytes, DNS, xDS y recursos de procesos de Ambient |
+| Istio Mesh | 7639 | 330 | Tráfico global, éxito/4xx/5xx, resumen de workloads y versiones de componentes |
+| Istio Service | 7636 | 329 | Volumen y duración del cliente/servidor, tamaño, tráfico TCP y workloads de origen/destino |
+| Istio Workload | 7630 | 330 | Métricas HTTP y TCP de entrada/salida de los workloads |
+| Istio Performance | 11829 | 329 | vCPU, memoria, disco, tasas de datos y goroutines de los proxies/istiod |
+| Istio Control Plane | 7645 | 329 | Recursos, envíos/errores/tiempos de xDS, validación y webhooks de inyección |
+| Istio Wasm Extension | 13277 | 287 | Estado de VM, tiempo de ejecución, caché y carga remota de Wasm |
+| Istio Ztunnel | 21306 | 97 | Conexiones L4 de Ambient, bytes, DNS, xDS y recursos de proceso |
 
-La variable `service` del panel Service es un host de servicio y su revisión 1.31 tiene filtros `srcns`/`dstns`, en vez de una variable `namespace` genérica. El panel Workload tiene `namespace` y `workload`. Inspeccione las variables de la revisión descargada antes de configurar enlaces directos. Los ID 7636, 11829 y 13277 corresponden respectivamente a **Service, Performance y Wasm**, no a Workload, Mesh genérico y Gateway.
+La variable `service` del panel Service es un host de servicio y su revisión 1.31 tiene filtros `srcns`/`dstns`, no una variable genérica `namespace`. El panel Workload tiene las variables `namespace` y `workload`. Inspeccione las variables de la revisión descargada antes de configurar enlaces profundos. Los ID 7636, 11829 y 13277 corresponden respectivamente a **Service, Performance y Wasm**, no a Workload, Mesh genérico y Gateway.
 
-Importe el panel desde la interfaz de Grafana y seleccione la fuente de datos. En un entorno de prueba nuevo, el archivo `samples/addons/grafana.yaml` de la versión fijada de Istio incluye sus paneles, aunque ese ejemplo no está preparado para producción. Si ya existe un despliegue de Grafana, utilice su mecanismo documentado de aprovisionamiento.
+Impórtelos mediante la interfaz de paneles de Grafana y seleccione la fuente de datos. Para un entorno de prueba nuevo, `samples/addons/grafana.yaml` de Istio incluye sus paneles en un paquete; ese ejemplo no está reforzado para producción. En una implementación existente, use el mecanismo de aprovisionamiento documentado en lugar de instalar otra instancia de Grafana.
 
 ### Panel comunitario de Loki 14876
 
-La entrada verificada del catálogo es **Grafana Loki Dashboard for Istio Service Mesh**, revisión 3. Usa un analizador `pattern` para un formato específico de texto de Envoy, con los campos `status_code` y `req_id`, y variables para la fuente de datos, las etiquetas, el job y la instancia. Sus paneles muestran recuentos de solicitudes y estados, bytes, solicitudes recientes, duración y resúmenes de visitantes, rutas y agentes de usuario. No demuestra la seguridad de mTLS ni incluye todos los paneles que se le atribuían anteriormente.
+La entrada verificada del catálogo es **Grafana Loki Dashboard for Istio Service Mesh**, revisión 3. Usa un analizador `pattern` para un formato de texto específico de Envoy, con `status_code` y `req_id`, y variables para la fuente de datos/etiqueta/job/instancia. Sus paneles incluyen recuentos de solicitudes y estados, bytes, solicitudes recientes, duración y resúmenes de visitantes/rutas/agentes de usuario. No demuestra la seguridad mTLS ni incluye todos los paneles que se afirmaban anteriormente aquí.
 
 ```bash
 curl -fL -o istio-loki-dashboard.json \
   https://grafana.com/api/dashboards/14876/revisions/3/download
 ```
 
-Revise el archivo, impórtelo desde la interfaz y asígnele la fuente de datos Loki. Crear un ConfigMap con una etiqueta no resuelve las entradas de fuentes de datos ni instala un cargador de paneles. Esta revisión comunitaria no es directamente compatible con el proveedor JSON y las etiquetas de Alloy utilizados en esta guía. Para ese formato, use el [panel y las consultas verificados del capítulo de registros](03-logging.md), o adapte expresamente el analizador, los campos y las etiquetas. Las estadísticas obtenidas de los registros describen únicamente los registros conservados y pueden estar sesgadas por el filtrado o el muestreo.
+Revise el archivo y, a continuación, impórtelo mediante la interfaz y asígnele su fuente de datos de Loki. Crear un ConfigMap con etiquetas no resuelve las entradas de la fuente de datos ni instala un cargador de paneles. Esta revisión comunitaria no es directamente compatible con el proveedor JSON ni con las etiquetas de Alloy de esta guía. Use el [panel y las consultas comprobados del capítulo de registro](03-logging.md) para ese formato, o adapte explícitamente el analizador, los campos y las etiquetas. Las estadísticas derivadas de registros describen los registros conservados y pueden estar sesgadas por el filtrado o el muestreo.
 
-### Reglas de alertas de métricas
+### Reglas de alerta de métricas
 
-El ejemplo siguiente define un **PrometheusRule de Prometheus Operator**. No es un archivo de aprovisionamiento de alertas gestionadas por Grafana: esas reglas utilizan campos de datos de consulta, condiciones y UID. Si elige esa opción, configure las reglas en Grafana y exporte el formato compatible. El operador del ejemplo selecciona reglas en `istio-system`. Los umbrales deben ajustarse a los SLO y al volumen de tráfico; los errores HTTP 5xx no cubren todos los fallos de gRPC o de la aplicación.
+Lo siguiente es un **PrometheusRule del Prometheus Operator**, no un aprovisionamiento de alertas administrado por Grafana. Las reglas administradas por Grafana usan campos de consulta de datos/condición/UID; configúrelas en Grafana y exporte el formato admitido si elige esa opción. El Operator que aparece a continuación selecciona reglas en `istio-system`. Los umbrales son ejemplos que deben ajustarse a los SLO y al volumen de tráfico; HTTP 5xx no es la definición completa de un fallo de gRPC o de la aplicación.
 
 ```yaml
 apiVersion: monitoring.coreos.com/v1
@@ -481,15 +481,15 @@ spec:
         summary: Observed plaintext traffic; inspect intended PeerAuthentication
 ```
 
-La expresión de error conserva el valor como fracción, de modo que `humanizePercentage` lo muestra correctamente. Para detectar el desbordamiento hacia el servicio de destino, se usan las métricas del proxy de origen, pues esas solicitudes pueden no llegar al destino. La ausencia de métricas de tráfico sin cifrar no demuestra que se imponga STRICT.
+La expresión de errores sigue siendo una fracción, por lo que `humanizePercentage` la muestra correctamente. Se usa el informe del origen para el desbordamiento ascendente, que quizá nunca llegue al destino. La falta de métricas de texto sin cifrar no demuestra la aplicación de STRICT.
 
-## Prometheus {#prometheus}
+## Prometheus
 
-### Configuración de laboratorio de Prometheus Operator
+### Configuración de laboratorio del Prometheus Operator
 
-El ejemplo requiere que Prometheus Operator y sus CRD compatibles estén instalados por separado. También necesita una StorageClass `gp3` operativa en los nodos EC2 de EKS, o la clase adecuada en otra plataforma. No instala el operador, aprovisiona EBS ni configura el almacenamiento o la alta disponibilidad para producción. Los valores de memoria, CPU y almacenamiento son orientativos. Utilice este despliegue o el Prometheus existente, para evitar recopilar las mismas métricas con dos sistemas.
+Se presupone que ya se instaló un Prometheus Operator/CRD compatible y que hay una StorageClass `gp3` funcional en los nodos EKS EC2 (o la clase apropiada en otra plataforma). Esto no instala el operador, aprovisiona EBS ni configura un diseño de almacenamiento/alta disponibilidad para producción. Los valores de memoria/CPU/almacenamiento son ilustrativos. Use esta implementación o una implementación de Prometheus existente, no pilas de recopilación duplicadas.
 
-De forma predeterminada, los selectores siguientes incluyen todos los recursos ServiceMonitor, PodMonitor y PrometheusRule del espacio de nombres de este CR. Por ello, también incluyen los monitores del [capítulo de métricas](01-metrics.md), que no tenían las etiquetas incompatibles del ejemplo antiguo. La selección de los recursos de monitorización y los espacios de nombres de las cargas de trabajo que descubre cada monitor se configuran por separado. El RBAC mostrado permite descubrir destinos de Kubernetes; otros tipos de recopilación pueden requerir permisos diferentes.
+De forma predeterminada, los selectores de ServiceMonitor, PodMonitor y PrometheusRule que aparecen a continuación coinciden con todos los recursos correspondientes del espacio de nombres de este CR. Por lo tanto, incluyen los monitores del [capítulo de métricas](01-metrics.md), que no tenían las etiquetas incompatibles del ejemplo antiguo. La selección de recursos de monitorización y los espacios de nombres de los workloads que descubre cada monitor son ajustes separados. El RBAC siguiente sirve para el descubrimiento de destinos de Kubernetes; otros tipos de recopilación pueden requerir permisos diferentes.
 
 ```yaml
 apiVersion: v1
@@ -583,7 +583,7 @@ spec:
   type: ClusterIP
 ```
 
-Para conservar métricas a largo plazo, incorpore el bloque de escritura remota después de desplegar y proteger el destino. La URL siguiente corresponde a un Service de VictoriaMetrics en `observability`; adáptela al backend real. Dos réplicas de Prometheus recopilan métricas de los mismos destinos. Por ello, el almacenamiento remoto necesita un diseño explícito de alta disponibilidad y deduplicación, con etiquetas de réplica. Cambiar `replicas` a 2 no basta para que la suma de las métricas remotas sea correcta. Verifique la persistencia, el comportamiento ante fallos y la capacidad en el entorno de destino.
+Para el almacenamiento a largo plazo, combine un bloque de escritura remota solo después de implementar y proteger el destino. La URL siguiente presupone un Service de VictoriaMetrics en `observability`; adáptela al backend real. Dos réplicas de Prometheus recopilan los mismos destinos, por lo que el almacenamiento remoto requiere un diseño deliberado de alta disponibilidad/eliminación de duplicados y etiquetas de réplica. Cambiar únicamente `replicas` a 2 no hace que las métricas remotas sumadas sean correctas. Verifique la persistencia, el comportamiento ante fallos y la capacidad en el entorno de destino.
 
 ```yaml
 spec:
@@ -600,7 +600,7 @@ spec:
 
 #### Señales de oro
 
-La latencia se expresa en milisegundos. Los ejemplos de saturación muestran conexiones activas y una métrica de tipo gauge para el estado del circuito. No existe una métrica estándar `cx_max` que permita calcular automáticamente el denominador de utilización.
+La latencia se expresa en milisegundos. Los ejemplos de saturación muestran las conexiones activas y una métrica de estado del disyuntor; no hay una métrica `cx_max` estándar para usar como denominador de utilización automática.
 
 ```promql
 # 1. Latency
@@ -624,11 +624,11 @@ envoy_cluster_upstream_cx_active
 envoy_cluster_circuit_breakers_default_cx_open
 ```
 
-## Crear paneles personalizados {#creating-custom-dashboards}
+## Creación de paneles personalizados
 
 ### Plantilla JSON de panel de Grafana
 
-Este es un objeto JSON de panel clásico para importar o aprovisionar mediante archivos. Indique el UID de una fuente de datos `prometheus` existente. Todos los paneles filtran por espacio de nombres y servicio; la tabla por origen conserva también el espacio de nombres de origen.
+Este es un objeto de panel clásico para importarlo o aprovisionarlo desde un archivo. Proporcione el UID de una fuente de datos `prometheus` existente. Todos los paneles filtran por espacio de nombres y servicio; la tabla por origen también conserva el espacio de nombres de origen.
 
 ```json
 {
@@ -900,9 +900,9 @@ Este es un objeto JSON de panel clásico para importar o aprovisionar mediante a
 }
 ```
 
-### Aprovisionamiento de paneles mediante archivos
+### Aprovisionamiento de paneles desde archivos
 
-Guarde el objeto JSON completo anterior como `custom-istio-service.json`. El archivo de panel aprovisionado no debe contener puntos suspensivos ni la estructura `{ "dashboard": ... }` que utiliza la API HTTP.
+Guarde el objeto JSON completo anterior como `custom-istio-service.json`. No incluya puntos suspensivos ni una envoltura de la API HTTP `{ "dashboard": ... }` en un archivo de panel aprovisionado.
 
 ```bash
 kubectl create configmap grafana-dashboard-custom-istio \
@@ -930,7 +930,7 @@ data:
         path: /var/lib/grafana/istio-dashboards
 ```
 
-Incorpore estos montajes al Deployment existente o a los valores Helm de Grafana, conservando la imagen, las credenciales, el almacenamiento, las sondas y los demás contenedores. El nombre del contenedor debe coincidir con el del Deployment real. Cuando cambie el archivo del proveedor montado con `subPath`, actualice los pods mediante un rollout controlado. Si ya utiliza un sidecar configurado para cargar paneles, siga los ajustes de su chart. La etiqueta `grafana_dashboard` por sí sola no instala ni configura un cargador.
+Combine estos montajes con el Deployment o los valores de Helm existentes de Grafana, conservando su imagen, credenciales, almacenamiento, sondas y otros contenedores. El nombre del contenedor debe coincidir con el Deployment real. El proveedor montado con `subPath` requiere un reinicio controlado del Pod cuando cambia ese archivo del proveedor. Si usa un sidecar de paneles ya configurado, siga los ajustes de su chart; una etiqueta `grafana_dashboard` por sí sola no instala ni configura un cargador.
 
 ```yaml
 spec:
@@ -955,11 +955,11 @@ spec:
           name: grafana-istio-provider
 ```
 
-## Integración de paneles {#dashboard-integration}
+## Integración de paneles
 
 ### Enlaces de Kiali → Grafana y trazas
 
-Estos fragmentos opcionales del CR de Kiali se incorporan al ejemplo anterior. El servidor Kiali debe poder acceder a `internal_url`, y el navegador del usuario, a `external_url`. Kiali necesita autenticarse en la API de Grafana y localizar los nombres exactos de los paneles. Configure las credenciales mediante las referencias a Secrets compatibles con Kiali y, cuando corresponda, la confianza en la CA privada. El fragmento no crea credenciales ni un endpoint público.
+Estos son fragmentos opcionales de Kiali CR que se pueden combinar con el ejemplo anterior. `internal_url` debe ser accesible desde el servidor de Kiali; `external_url` debe ser accesible desde el navegador del usuario. Kiali debe autenticarse en la API de Grafana y encontrar los nombres exactos de los paneles. Configure las credenciales mediante las referencias a Secret admitidas por Kiali y confíe en la CA privada cuando corresponda; este fragmento no crea credenciales ni un endpoint público.
 
 ```yaml
 spec:
@@ -981,7 +981,7 @@ spec:
           workload: var-workload
 ```
 
-Para usar el endpoint HTTP de consultas de Jaeger del capítulo de trazado, coloque la configuración en `external_services.tracing` y establezca `use_grpc: false` para el puerto 16686. Antes de habilitar la integración, valide la compatibilidad del backend y su API, así como la autenticación. La inyección de OAuth2 solo se admite con transporte HTTP. Las integraciones con Jaeger y Tempo son opcionales y se configuran por separado. Los paneles personalizados de Kiali tienen su propio esquema: no se puede insertar JSON de Grafana como una lista `external_services.custom_dashboards`.
+Para el endpoint de consulta HTTP de Jaeger del capítulo de trazas, la configuración actual debe estar bajo `external_services.tracing`, con `use_grpc: false` para el puerto 16686. Valide la compatibilidad del backend/API y la autenticación antes de habilitarla; la inyección de OAuth2 solo se admite con transporte HTTP. La integración con Jaeger y Tempo es opcional y requiere configuraciones separadas. Los paneles personalizados de Kiali tienen su propio esquema; no se puede insertar JSON de Grafana como una lista `external_services.custom_dashboards`.
 
 ```yaml
 spec:
@@ -996,7 +996,7 @@ spec:
 
 ### Enlace de Grafana → Jaeger
 
-Incorpore la correspondencia de exemplars a una fuente de datos Prometheus existente. El nombre debe coincidir con una etiqueta real del exemplar, normalmente `trace_id`, y `jaeger` debe ser el UID de una fuente de datos existente. Esta configuración no genera exemplars.
+Combine la asignación de exemplars con una fuente de datos de Prometheus existente. El nombre debe coincidir con una etiqueta de exemplar real (comúnmente `trace_id`) y `jaeger` debe ser un UID de fuente de datos existente; esto no genera exemplars.
 
 ```yaml
 # Prometheus datasource configuration
@@ -1018,7 +1018,7 @@ data:
 
 ### Integración de Loki → Tempo
 
-Incorpore los campos siguientes a la fuente de datos Loki existente. Se requiere el campo real `trace_id` en los registros, el trazado habilitado y la misma traza conservada en Tempo. `request_id` no es un ID de traza.
+Combine los siguientes campos con la fuente de datos de Loki existente. Requieren que exista el campo de registro real `trace_id`, que las trazas estén habilitadas y que la misma traza se conserve en Tempo; `request_id` no es un ID de traza.
 
 ```yaml
 # Loki datasource configuration
@@ -1035,9 +1035,9 @@ datasources:
       urlDisplayLabel: 'View Trace'
 ```
 
-## Buenas prácticas {#best-practices}
+## Prácticas recomendadas
 
-### 1. Organización de paneles
+### 1. Organización de los paneles
 
 ```
 Grafana Folder Structure:
@@ -1059,7 +1059,7 @@ Grafana Folder Structure:
 
 ### 2. Uso de variables
 
-Utilice variables coherentes en todos los paneles:
+Use variables coherentes en todos los paneles:
 
 ```json
 {
@@ -1075,9 +1075,9 @@ Utilice variables coherentes en todos los paneles:
 }
 ```
 
-### 3. Gestión de alertas
+### 3. Administración de alertas
 
-- **Alertas por niveles**: crítico (PagerDuty) → advertencia (Slack) → informativo (correo electrónico)
+- **Alertas por niveles**: Crítica (PagerDuty) → Advertencia (Slack) → Información (correo electrónico)
 - **Agrupación de alertas**: agrupar por servicio y espacio de nombres
 - **Reglas de silenciamiento**: silenciar las alertas durante el mantenimiento
 
@@ -1096,13 +1096,13 @@ timeout = 30
 ```
 
 **Optimización de consultas**:
-- Utilice reglas de registro para calcular previamente las consultas frecuentes.
-- Use `$__rate_interval` para las ventanas de cálculo de tasas de Prometheus; `$__interval` controla el paso temporal y la agrupación de la consulta.
-- Use `rate()` para obtener tasas por segundo e `increase()` para obtener totales del intervalo; ambas funciones tienen en cuenta los reinicios de contadores.
+- Use reglas de grabación para precalcular las consultas que se usan con frecuencia
+- Use `$__rate_interval` para los intervalos de tasa de Prometheus; `$__interval` controla el paso/agrupación de la consulta
+- Use `rate()` para la tasa por segundo e `increase()` para los totales del intervalo; ambas funciones tienen en cuenta los reinicios del contador
 
 ### 5. Control de acceso
 
-Estos ajustes deshabilitan el acceso anónimo y el registro de usuarios, y asignan Viewer como rol predeterminado de la organización. No constituyen una política RBAC completa para cada recurso. Antes de exponer el despliegue existente, configure la credencial del administrador mediante un Secret de Kubernetes y el mecanismo documentado de Grafana para utilizar secretos. Este ConfigMap por sí solo no establece una contraseña.
+Estos ajustes deshabilitan el acceso anónimo y el registro, y asignan el rol Viewer predeterminado de la organización; no constituyen una política RBAC completa por recurso. Antes de exponer la implementación existente, configure la credencial de administrador mediante un Secret de Kubernetes y el mecanismo de secretos documentado por Grafana. Este ConfigMap por sí solo no establece una contraseña.
 
 ```yaml
 # Grafana authentication and default organization role
@@ -1130,33 +1130,34 @@ data:
     admin_user = admin
 ```
 
-### 6. Copias de seguridad y recuperación
+### 6. Copia de seguridad y recuperación
 
-Haga copias de seguridad de los archivos aprovisionados de paneles y fuentes de datos. Exporte los paneles gestionados desde la interfaz mediante la interfaz o la API compatible de Grafana. Para una recuperación completa, también debe respaldar la base de datos, la configuración y los plugins de Grafana con un procedimiento que preserve la coherencia de la aplicación. El comando `grafana-cli admin export-dashboard` no existe.
+Haga copias de seguridad de los archivos aprovisionados de paneles y fuentes de datos, y exporte los paneles administrados desde la interfaz usando la interfaz de usuario o la API admitida por Grafana. La recuperación completa también requiere la base de datos, la configuración y los complementos de Grafana, con un procedimiento de copia de seguridad coherente con la aplicación. No existe ningún comando `grafana-cli admin export-dashboard`.
 
-Las instantáneas de Prometheus se crean con su API HTTP de administración, no con `promtool tsdb snapshot`. Habilite esa API expresamente en un endpoint protegido para mantenimiento. Después de redirigir a localhost el puerto del pod de Prometheus seleccionado, puede usar este ejemplo de mantenimiento:
+Las instantáneas de Prometheus usan su API HTTP de administración, no `promtool tsdb snapshot`. La API debe habilitarse intencionalmente en un endpoint de mantenimiento protegido. Después de reenviar a localhost el Pod de Prometheus seleccionado, un ejemplo de mantenimiento es:
 
 ```bash
 curl -fsS -X POST http://localhost:9090/api/v1/admin/tsdb/snapshot
 ```
 
-La respuesta proporciona el directorio de la instantánea dentro del directorio de datos del servidor. Copie esa instantánea terminada al destino de copia de seguridad; una instantánea en el mismo disco no es una copia de seguridad independiente. Valide por separado la restauración, la retención y la recuperación de escritura remota. No se ejecutó ninguna operación de copia de seguridad/despliegue para esta auditoría documental.
+La respuesta indica el directorio de la instantánea dentro del directorio de datos del servidor. Copie la instantánea completada al destino de copia de seguridad; una instantánea en el mismo disco no es una copia de seguridad independiente. Valide por separado la restauración, la retención y la recuperación de la escritura remota. No se ejecutó ninguna operación de copia de seguridad ni de implementación durante la auditoría de este documento.
 
 ## Referencias
 
 ### Documentación oficial
 - [Documentación de Kiali](https://kiali.io/docs/)
+- [Requisitos previos de Kiali y compatibilidad con Istio](https://kiali.io/docs/installation/installation-guide/prerequisites/) (consultado el 19-12-2026)
 - [Observabilidad de Istio](https://istio.io/latest/docs/tasks/observability/)
 - [Paneles de Grafana](https://grafana.com/grafana/dashboards/)
 - [Prometheus Operator](https://prometheus-operator.dev/)
 
 ### Paneles de la comunidad
-- [Panel Grafana Loki para Istio (#14876)](https://grafana.com/grafana/dashboards/14876)
-- [Panel Istio Workload (#7630)](https://grafana.com/grafana/dashboards/7630)
-- [Panel Istio Performance (#11829)](https://grafana.com/grafana/dashboards/11829)
-- [Panel Istio Wasm Extension (#13277)](https://grafana.com/grafana/dashboards/13277)
+- [Grafana Loki Dashboard for Istio (#14876)](https://grafana.com/grafana/dashboards/14876)
+- [Istio Workload Dashboard (#7630)](https://grafana.com/grafana/dashboards/7630)
+- [Istio Performance Dashboard (#11829)](https://grafana.com/grafana/dashboards/11829)
+- [Istio Wasm Extension Dashboard (#13277)](https://grafana.com/grafana/dashboards/13277)
 
 ### Material de referencia
 - [Arquitectura de Kiali](https://kiali.io/docs/architecture/architecture/)
-- [Buenas prácticas de Grafana](https://grafana.com/docs/grafana/latest/best-practices/)
+- [Prácticas recomendadas de Grafana](https://grafana.com/docs/grafana/latest/best-practices/)
 - [Ejemplos de consultas de Prometheus](https://prometheus.io/docs/prometheus/latest/querying/examples/)

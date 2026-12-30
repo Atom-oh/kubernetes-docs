@@ -4,24 +4,24 @@
 
 ## 目次
 
-2026年9月11日に、Linux EC2 ベースの EKS ノードと AWS Load Balancer Controller を対象に確認しました。以下の NLB passthrough、ALB 終端、NLB 終端は互いに代替となる設計です。重複する Service/Gateway リソースを同時に適用しないでください。[インストール](01-installation.md)の設定に合わせて gateway Pod のラベルと target port を指定します。Service の変更は、管理元の Helm/istioctl 設定にマージしてください。EKS Auto Mode は独自のロードバランサー連携とサポート対象 annotation を使用します。Fargate では Istio CNI/ztunnel を実行できません。
+Linux EC2 ベースの EKS ノードおよび AWS Load Balancer Controller を対象に、2026年9月11日にレビューしました。LBC のコマンドは2026年12月19日に v3.8.0 に更新されましたが、再実行していません。以下の NLB パススルー、ALB 終端、NLB 終端はそれぞれ別の設計です。重複する Service/Gateway リソースを併用しないでください。ゲートウェイの Pod ラベルとターゲットポートは、[インストール](01-installation.md)の設定に合わせてください。Service の変更は、管理元の Helm/istioctl 設定に反映してください。EKS Auto Mode は独自のロードバランサー統合とサポート対象のアノテーションを使用します。Fargate では Istio CNI/ztunnel を実行できません。
 
 1. [AWS Load Balancer 統合](04-aws-integration.md#aws-load-balancer-integration)
-2. [Istio と他のソリューションの比較](04-aws-integration.md#istio-vs-other-solutions-comparison)
+2. [Istio とその他のソリューションの比較](04-aws-integration.md#istio-vs-other-solutions-comparison)
 3. [EKS 固有の最適化](04-aws-integration.md#eks-specific-optimization)
 4. [ベストプラクティス](04-aws-integration.md#best-practices)
 
-## AWS Load Balancer 統合 {#aws-load-balancer-integration}
+## AWS Load Balancer 統合
 
-Istio Ingress Gateway は AWS Load Balancer と統合し、外部トラフィックを処理できます。
+Istio Ingress Gateway を AWS Load Balancer と統合して、外部トラフィックを処理できます。
 
 ### Network Load Balancer (NLB) 統合
 
-NLB は Layer 4（TCP/UDP）のロードバランサーで、高性能と低レイテンシーが必要な場合に適しています。
+NLB はレイヤー 4（TCP/UDP）のロードバランサーで、高いパフォーマンスと低レイテンシが求められる場合に適しています。
 
 #### NLB アーキテクチャ
 
-![クライアントの HTTPS リクエストは AWS Network Load Balancer に到達し、NLB は TCP 443 を EKS クラスター内の 2 つの Istio Ingress Gateway Envoy Pod に転送します。各 gateway は Service A と Service B の Pod に HTTP/HTTPS でルーティングします。](../../.gitbook/assets/en-service-mesh-istio-04-aws-integration-0.png)
+![クライアントからの HTTPS リクエストが AWS Network Load Balancer に到達し、NLB は TCP 443 を EKS クラスター内の 2 つの Istio Ingress Gateway Envoy Pod に転送します。各ゲートウェイは HTTP/HTTPS トラフィックを Service A と Service B の Pod にルーティングします。](../../.gitbook/assets/en-service-mesh-istio-04-aws-integration-0.png)
 
 [🔍 インタラクティブな図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-service-mesh-istio-04-aws-integration-0.html)
 
@@ -31,7 +31,7 @@ NLB は Layer 4（TCP/UDP）のロードバランサーで、高性能と低レ�
 
 ```bash
 # Create IAM policy
-curl -fsSL -o iam_policy.json https://raw.githubusercontent.com/kubernetes-sigs/aws-load-balancer-controller/v3.5.0/docs/install/iam_policy.json
+curl -fsSL -o iam_policy.json https://raw.githubusercontent.com/kubernetes-sigs/aws-load-balancer-controller/v3.8.0/docs/install/iam_policy.json
 
 aws iam create-policy \
     --policy-name AWSLoadBalancerControllerIAMPolicy \
@@ -55,7 +55,7 @@ helm repo update
 
 helm install aws-load-balancer-controller eks/aws-load-balancer-controller \
   -n kube-system \
-  --version 3.5.0 \
+  --version 3.8.0 \
   --set clusterName=my-cluster \
   --set region=us-west-2 \
   --set vpcId="<VPC_ID>" \
@@ -63,7 +63,7 @@ helm install aws-load-balancer-controller eks/aws-load-balancer-controller \
   --set serviceAccount.name=aws-load-balancer-controller
 ```
 
-**2. NLB を使った Istio Ingress Gateway の設定**
+**2. NLB を使用する Istio Ingress Gateway の設定**
 
 ```yaml
 # istio-ingress-nlb.yaml
@@ -136,30 +136,30 @@ spec:
 
 #### NLB の利点
 
-* **高性能**: 1 秒あたり数百万件のリクエストを処理できます。
-* **低レイテンシー**: Layer 4 で動作し、高速に応答します。
-* **静的 IP**: Elastic IP を割り当てられます。
-* **プロトコルサポート**: TCP、UDP、TLS に対応します。
-* **容量計画**: 接続数/転送バイトを測定し、リージョンごとの料金と比較してください。
+* **高パフォーマンス**: 毎秒数百万件のリクエストを処理
+* **低レイテンシ**: レイヤー 4 で動作するため、高速に応答
+* **静的 IP**: Elastic IP の割り当てが可能
+* **プロトコル対応**: TCP、UDP、TLS
+* **容量計画**: 接続数やバイト数の使用量を測定し、リージョンごとの料金と比較
 
 #### NLB のユースケース
 
-* WebSocket、gRPC などの長時間接続
-* 1 秒あたり数百万件のリクエストの処理
+* WebSocket、gRPC、その他の長時間接続
+* 毎秒数百万件のリクエストの処理
 * 静的 IP が必要な場合
 * TLS 終端を Istio で行う場合
 
 ### Application Load Balancer (ALB) 統合
 
-ALB は Layer 7（HTTP/HTTPS）のロードバランサーで、高度なルーティング機能が必要な場合に適しています。
+ALB はレイヤー 7（HTTP/HTTPS）のロードバランサーで、高度なルーティング機能が必要な場合に適しています。
 
 #### ALB アーキテクチャ
 
-この例では、クライアントの HTTPS リクエストを ALB が受け取り、ACM 証明書で TLS を終端して、HTTP/1.1 で Istio gateway に転送します。その後 Envoy がアプリケーションにルーティングします。
+この例では、クライアントからの HTTPS トラフィックが ALB に到達し、ALB は ACM を使用して TLS を終端した後、HTTP/1.1 を Istio ゲートウェイに転送します。Envoy はその後、アプリケーションにルーティングします。
 
 #### ALB の設定
 
-**1. Ingress リソースで ALB を作成する**
+**1. Ingress リソースを使用して ALB を作成する**
 
 ```yaml
 # istio-ingress-alb.yaml
@@ -206,7 +206,7 @@ spec:
               number: 80
 ```
 
-この ALB 設計では、gateway Service を ClusterIP に設定し、NLB も重複して作成されないようにします。ALB は TLS を終端し、既定では HTTP/1.1 で転送します。この HTTP gateway には HTTPS redirect を設定しないでください。アプリケーションの route 用に `my-alb-gateway` に bind した VirtualService を追加します。
+この ALB 設計では、ゲートウェイの Service を ClusterIP として設定し、NLB も同時に作成されないようにします。ALB は TLS を終端し、デフォルトでは HTTP/1.1 を転送します。この HTTP ゲートウェイには HTTPS リダイレクトを設定しないでください。アプリケーションのルートには、`my-alb-gateway` にバインドした VirtualService を追加します。
 
 ```yaml
 apiVersion: networking.istio.io/v1
@@ -264,93 +264,93 @@ spec:
 
 #### ALB の利点
 
-* **高度なルーティング**: Path、Header、Query String に基づくルーティング
+* **高度なルーティング**: パス、ヘッダー、クエリ文字列に基づくルーティング
 * **WAF 統合**: AWS WAF によるセキュリティ強化
 * **認証統合**: Cognito、OIDC との統合
-* **ACM 統合**: 証明書の自動管理
-* **コンテナ向けに最適化**: ECS、EKS 向けの最適化
+* **ACM 統合**: 証明書管理の自動化
+* **コンテナ向けの最適化**: ECS、EKS 向けに最適化
 
 #### ALB のユースケース
 
 * HTTP/HTTPS のみのトラフィック
 * パスベースのルーティングが必要な場合
-* WAF セキュリティが必要な場合
-* 1 つのロードバランサーで複数ドメインを扱う場合
+* WAF によるセキュリティが必要な場合
+* 1 つのロードバランサーで複数のドメインを処理する場合
 
 ### NLB と ALB の比較
 
 | 項目 | NLB | ALB |
-| --- | --- | --- |
-| **OSI レイヤー** | Layer 4（TCP/UDP） | Layer 7（HTTP/HTTPS） |
-| **容量** | トラフィックと容量設定による | トラフィックと容量設定による |
-| **レイテンシー** | 非常に低い | 低い |
-| **静的 IP** | 対応（Elastic IP） | 非対応 |
-| **TLS 終端** | TCP passthrough または NLB の TLS listener | ALB で終端可能 |
-| **ルーティング** | IP/port ベース | Path、Host、Header ベース |
-| **WAF 統合** | 非対応 | 対応 |
-| **コスト** | NLCU 使用量とリージョン料金 | LCU 使用量とリージョン料金 |
+| ------------------- | -------------------------------------- | ---------------------------------------- |
+| **OSI レイヤー** | レイヤー 4 (TCP/UDP) | レイヤー 7 (HTTP/HTTPS) |
+| **容量** | トラフィックと容量の設定による | トラフィックと容量の設定による |
+| **レイテンシ** | 非常に低い | 低い |
+| **静的 IP** | 対応 (Elastic IP) | 非対応 |
+| **TLS 終端** | TCP パススルー、または NLB で TLS リスナーを使用 | ALB で処理可能 |
+| **ルーティング** | IP/ポートベース | パス、ホスト、ヘッダーベース |
+| **WAF 統合** | 利用不可 | 利用可能 |
+| **コスト** | NLCU の使用量とリージョンごとの料金 | LCU の使用量とリージョンごとの料金 |
 | **WebSocket** | ネイティブ対応 | 対応 |
 | **gRPC** | ネイティブ対応 | HTTP/2 が必要 |
-| **推奨用途** | 高性能、WebSocket、gRPC | HTTP ルーティング、WAF、認証 |
+| **推奨用途** | 高パフォーマンス、WebSocket、gRPC | HTTP ルーティング、WAF、認証 |
 
-## Istio と他のソリューションの比較 {#istio-vs-other-solutions-comparison}
+## Istio とその他のソリューションの比較
 
 ### Istio と VPC Lattice
 
-VPC Lattice は AWS のマネージドアプリケーションネットワーキングサービスです。
+VPC Lattice は AWS のマネージド型アプリケーションネットワークサービスです。
 
 #### アーキテクチャの比較
 
-![Istio ではコントロールプレーンが Envoy sidecar に設定を配布し、sidecar は mTLS で直接 mesh を形成します。一方 AWS VPC Lattice では、マネージド service network が sidecar のないアプリケーション Pod 間で平文 HTTP をルーティングします。](../../.gitbook/assets/en-service-mesh-istio-04-aws-integration-2.png)
+![Istio のコントロールプレーンが設定を Envoy サイドカーに配信し、サイドカー同士が mTLS で直接メッシュ接続する構成と、AWS VPC Lattice のマネージドサービスネットワークがサイドカーのないアプリケーション Pod 間でプレーンな HTTP をルーティングする構成を並べて比較した図。](../../.gitbook/assets/en-service-mesh-istio-04-aws-integration-2.png)
 
 [🔍 インタラクティブな図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-service-mesh-istio-04-aws-integration-2.html)
 
-#### 機能比較
+#### 機能の比較
 
 | 項目 | Istio | VPC Lattice |
-| --- | --- | --- |
-| **管理** | 自己管理 | AWS 管理（フルマネージド） |
-| **Sidecar** | sidecar mode では使用し、ambient では不要 | 不要 |
-| **リソースオーバーヘッド** | sidecar/ambient の構成により異なる | 低い（sidecar なし） |
+| ---------------------- | ------------------------------------ | --------------------------- |
+| **管理** | セルフマネージド | AWS マネージド (フルマネージド) |
+| **サイドカー** | サイドカーモードではサイドカーあり、ambient ではなし | 不要 |
+| **リソースのオーバーヘッド** | サイドカー/ambient のトポロジーによる | 低い (サイドカーなし) |
 | **複雑さ** | 高い | 低い |
 | **学習曲線** | 急 | 緩やか |
-| **トラフィック管理** | 高度（きめ細かな制御） | 基本機能（必要十分な機能） |
-| **mTLS** | 管理された workload identity/certificate | TLS passthrough を使ったアプリケーション管理 |
-| **可観測性** | 豊富なメトリクスと trace | 基本的なメトリクス |
-| **Fault Injection** | 対応 | 非対応 |
-| **Circuit Breaker** | きめ細かな制御 | 同等の Istio policy API はありません。service quota とは別の機能です。 |
-| **Rate Limiting** | Local + Global | 同等の Istio policy API はありません。service quota とは別の機能です。 |
-| **Multi-cluster** | 強力なサポート | VPC 間接続 |
-| **クロスアカウント** | 複雑 | シンプル（ネイティブ対応） |
-| **コスト** | EC2 の計算コスト | サービス利用料 |
-| **ベンダーロックイン** | なし（オープンソース） | AWS にロックイン |
-| **Kubernetes 専用** | いいえ（VM にも対応） | いいえ（EC2、Lambda などにも対応） |
+| **トラフィック管理** | 非常に高度 (きめ細かい制御) | 基本的 (必要な機能を備える) |
+| **mTLS** | 管理対象のワークロード ID/証明書 | TLS パススルーを介してアプリケーションが管理 |
+| **可観測性** | 豊富なメトリクス、トレース | 基本的なメトリクス |
+| **フォールトインジェクション** | 対応 | 非対応 |
+| **サーキットブレーカー** | きめ細かい制御 | 同等の Istio ポリシー API はなく、サービスクォータとは異なる |
+| **レート制限** | ローカル + グローバル | 同等の Istio ポリシー API はなく、サービスクォータとは異なる |
+| **マルチクラスター** | 強力にサポート | VPC 間接続 |
+| **クロスアカウント** | 複雑 | 簡単 (ネイティブ対応) |
+| **コスト** | コンピューティングコスト (EC2) | サービスの使用料金 |
+| **ベンダーロックイン** | なし (オープンソース) | AWS へのロックイン |
+| **Kubernetes 専用** | いいえ (VM に対応) | いいえ (EC2、Lambda など) |
 
-VPC Lattice の TLS passthrough はアプリケーションの TLS/mTLS を維持しますが、その listener では IAM identity ベースの認証を強制できず、Lambda target も利用できません。HTTPS listener と TLS passthrough では、実現できるセキュリティ機能が異なります。
+VPC Lattice の TLS パススルーではアプリケーションの TLS/mTLS は維持されますが、IAM ID ベースの認証を強制できず、そのリスナーでは Lambda ターゲットも使用できません。HTTPS リスナーと TLS パススルーでは、セキュリティ機能が異なります。
 
 #### Istio を選ぶ場合
 
-**Istio が適しているケース:**
+**Istio が適しているのは、次の場合です。**
 
 1. **きめ細かなトラフィック制御が必要**
-   * Canary deployment、A/B test、Traffic Mirroring
-   * Header、Cookie などに基づく複雑なルーティングルール
-   * Chaos Engineering 用の Fault Injection
-2. **強いセキュリティ要件がある**
-   * サービス間の自動 mTLS 暗号化
+   * カナリアデプロイ、A/B テスト、トラフィックミラーリング
+   * 複雑なルーティングルール (ヘッダー、Cookie ベースなど)
+   * カオスエンジニアリングのためのフォールトインジェクション
+2. **強固なセキュリティ要件がある**
+   * サービス間の mTLS 暗号化を自動化
    * きめ細かな認可ポリシー
    * JWT 検証、RBAC
 3. **高度な可観測性が必要**
-   * P50/P95/P99 latency などの詳細なメトリクス
-   * Jaeger、Zipkin などによる分散 tracing
-   * Kiali によるサービス topology の可視化
-4. **Multi-cluster mesh が必要**
-   * 複数 EKS クラスター間の通信
-   * クラスター間の failover
-   * グローバルな負荷分散
-5. **ベンダーに依存しない構成が必要**
-   * 他のクラウドやオンプレミスへ移行できる可能性
-   * Kubernetes 標準の利用
+   * 詳細なメトリクス (レイテンシ P50/P95/P99)
+   * 分散トレーシング (Jaeger、Zipkin)
+   * サービストポロジーの可視化 (Kiali)
+4. **マルチクラスターのメッシュを構成する**
+   * 複数の EKS クラスター間の通信
+   * クラスター間のフェイルオーバー
+   * グローバルロードバランシング
+5. **ベンダーに依存しない構成にする**
+   * 他のクラウドやオンプレミスへの移行の可能性がある
+   * Kubernetes 標準を使用する
 
 **例: Istio の高度なトラフィック管理**
 
@@ -400,97 +400,97 @@ spec:
 
 #### VPC Lattice を選ぶ場合
 
-**VPC Lattice が適しているケース:**
+**VPC Lattice が適しているのは、次の場合です。**
 
 1. **シンプルなサービス接続**
    * 基本的なロードバランシングとルーティングだけが必要
-   * 迅速な導入を重視
-2. **運用オーバーヘッドを抑えたい**
-   * AWS マネージドサービスを優先
-   * sidecar 管理の負担を避けたい
-3. **VPC/アカウントをまたいだ通信**
-   * 複数 AWS アカウントのサービスを接続
-   * VPC peering なしで通信
+   * 迅速な導入が重要
+2. **運用負荷を低く抑える**
+   * AWS マネージドサービスを優先する
+   * サイドカー管理の負担を避けたい
+3. **VPC/アカウント間通信**
+   * 複数の AWS アカウントにまたがるサービスを接続する
+   * VPC ピアリングなしで通信する
 4. **混在環境**
    * EKS + EC2 + Lambda の混在環境
-   * Kubernetes 以外のコンピューティングも利用
-5. **コストを最適化したい**
-   * sidecar のリソースコストを削減
-   * 小規模サービス
+   * Kubernetes 以外のさまざまなコンピューティングタイプを使用する
+5. **コストの最適化**
+   * サイドカーのリソースコストを削減する
+   * 小規模なサービスを運用する
 
 #### Istio と VPC Lattice の併用
 
 2 つのソリューションは相互排他的ではなく、併用できます。
 
-![AWS Account 1 内の EKS クラスターでは Istio が sidecar と mTLS を構成し、VPC Lattice service network がアカウントをまたいで、そのクラスターのトラフィックを AWS Account 2 の sidecar のない service と Lambda function にルーティングします。](../../.gitbook/assets/en-service-mesh-istio-04-aws-integration-3.png)
+![AWS アカウント 1 の 1 つの EKS クラスター内で Istio がサイドカーと mTLS を設定し、VPC Lattice のサービスネットワークがクラスターのトラフィックをアカウント間でルーティングして、AWS アカウント 2 にあるサイドカーのないサービスと Lambda 関数に接続する構成を示す図。](../../.gitbook/assets/en-service-mesh-istio-04-aws-integration-3.png)
 
 [🔍 インタラクティブな図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-service-mesh-istio-04-aws-integration-3.html)
 
 **ユースケース:**
 
-* **クラスター内**: きめ細かなトラフィック管理とセキュリティに Istio を使用
-* **クラスター間/アカウント間**: シンプルな接続に VPC Lattice を使用
-* **混在環境**: Istio クラスターと Lambda/EC2 の接続に VPC Lattice を使用
+* **クラスター内**: きめ細かなトラフィック管理とセキュリティには Istio を使用
+* **クラスター間/アカウント間**: シンプルな接続には VPC Lattice を使用
+* **混在環境**: Istio クラスターと Lambda/EC2 の接続には VPC Lattice を使用
 
-### Istio と Cilium（eBPF ベース）の比較
+### Istio と Cilium (eBPF ベース)
 
-Cilium は eBPF を使う Kubernetes のネットワークおよびセキュリティソリューションです。
+Cilium は eBPF を使用する Kubernetes のネットワーキングおよびセキュリティソリューションです。
 
 #### アーキテクチャの比較
 
 | 項目 | Istio | Cilium |
-| --- | --- | --- |
-| **技術スタック** | Envoy Proxy（sidecar） | eBPF（kernel level） |
+| -------------------- | --------------------------------- | ------------------------------ |
+| **テクノロジースタック** | Envoy Proxy (サイドカー) | eBPF (カーネルレベル) |
 | **主な目的** | Service Mesh | CNI + Service Mesh |
-| **ネットワーク** | Kubernetes CNI の上で動作 | CNI 自体を提供 |
-| **性能** | 良好 | 高い（kernel level） |
-| **リソース使用量** | 高い（sidecar） | 低い（kernel level） |
+| **ネットワーキング** | Kubernetes CNI 上で動作 | CNI 自体を提供 |
+| **パフォーマンス** | 良好 | 優秀 (カーネルレベル) |
+| **リソース使用量** | 多い (サイドカー) | 少ない (カーネルレベル) |
 | **L7 機能** | 非常に強力 | 基本的 |
-| **可観測性** | 豊富 | Hubble（基本的） |
+| **可観測性** | 豊富 | Hubble (基本的) |
 | **学習曲線** | 急 | 急 |
-| **成熟度** | 高い | 中程度（Service Mesh 機能） |
+| **成熟度** | 高い | 中程度 (Service Mesh 機能) |
 
-#### 機能比較
+#### 機能の比較
 
 | 機能 | Istio | Cilium |
-| --- | --- | --- |
-| **NetworkPolicy** | Kubernetes + Istio | Kubernetes + Cilium（より強力） |
-| **L7 Load Balancing** | きめ細かく制御 | 基本的 |
-| **mTLS** | workload 間の自動 mTLS | 相互認証と WireGuard/IPsec 暗号化は別の機能 |
+| ---------------------- | ------------------------------- | ----------------------------------- |
+| **ネットワークポリシー** | Kubernetes + Istio | Kubernetes + Cilium (より強力) |
+| **L7 ロードバランシング** | 非常にきめ細かい | 基本的 |
+| **mTLS** | ワークロードの mTLS を自動化 | 相互認証と WireGuard/IPsec 暗号化は別の機能 |
 | **トラフィック管理** | 非常に高度 | 基本的 |
 | **可観測性** | Prometheus、Jaeger、Kiali | Hubble |
-| **性能** | 良好 | 高い |
-| **Multi-cluster** | 強力 | Cluster Mesh |
+| **パフォーマンス** | 良好 | 優秀 |
+| **マルチクラスター** | 強力 | Cluster Mesh |
 
 #### どちらを選ぶか
 
 **Istio を選ぶ場合:**
 
-* L7 トラフィック管理が中核要件
-* 強力な service mesh 機能が必要
-* 豊富な可観測性とデバッグツールが必要
+* L7 トラフィック管理が主要な要件である
+* 強力なサービスメッシュ機能が必要である
+* 豊富な可観測性およびデバッグツールが必要である
 
 **Cilium を選ぶ場合:**
 
-* CNI の置き換えを検討中
-* ネットワークセキュリティが主な関心事
-* 性能最適化が重要
-* eBPF を活用したい
+* CNI の置き換えを検討している
+* ネットワークセキュリティが主な懸念事項である
+* パフォーマンスの最適化が重要である
+* eBPF テクノロジーを活用したい
 
 **併用する場合:**
 
-* Cilium を CNI、Istio を Service Mesh として利用できます。
-* ただし、機能の重複と複雑さの増加を考慮してください。
+* CNI に Cilium、Service Mesh に Istio を使用できる
+* ただし、機能の重複と複雑さの増加を考慮する
 
-## EKS 固有の最適化 {#eks-specific-optimization}
+## EKS 固有の最適化
 
-VPC CNI Pod ENI trunking と SecurityGroupPolicy を使う ambient workload では、[EKS ambient の前提条件](https://istio.io/latest/docs/ambient/install/platform-prerequisites/#amazon-elastic-kubernetes-service-eks)を確認してください。厳格な pod security group 強制は link-local health probe を壊す可能性があります。文書化されている選択肢には標準の enforcing mode と exec probe があります。CNI mode を変更する前に、ポリシーへの影響を評価してください。
+VPC CNI Pod ENI trunking と SecurityGroupPolicy を使用する ambient ワークロードでは、[EKS ambient の前提条件](https://istio.io/latest/docs/ambient/install/platform-prerequisites/#amazon-elastic-kubernetes-service-eks)を確認してください。Pod のセキュリティグループを厳格に強制すると、リンクローカルのヘルスプローブが機能しなくなる場合があります。ドキュメントに記載されている選択肢には、標準の強制モードまたは exec プローブがあります。CNI モードを変更する前に、ポリシーへの影響を評価してください。
 
 ### IAM Roles for Service Accounts (IRSA) 統合
 
-EC2 ベースのノードでは、AWS API credential に EKS Pod Identity も使用できます。Pod Identity Agent と互換性のある AWS SDK が必要で、IRSA role annotation は使いません。どちらの方式も Istio SPIFFE workload identity の代わりにはなりません。
+EC2 ベースのノードで AWS API 認証情報を使用する場合、EKS Pod Identity もサポート対象の選択肢です。Pod Identity Agent と互換性のある AWS SDK が必要で、IRSA のロールアノテーションは使用しません。どちらの仕組みも Istio SPIFFE ワークロード ID の代わりにはなりません。
 
-Istio workload が AWS service に安全にアクセスできるよう IRSA を設定します。
+Istio ワークロードが AWS サービスに安全にアクセスできるように、IRSA を設定します。
 
 #### IRSA の設定
 
@@ -570,9 +570,9 @@ spec:
 
 ### AWS Certificate Manager (ACM) 統合
 
-ACM certificate を Istio Gateway で使用する方法を説明します。
+Istio Gateway で ACM 証明書を使用する方法です。
 
-#### NLB で TLS を終端する
+#### NLB での TLS 終端
 
 ```yaml
 apiVersion: v1
@@ -596,7 +596,7 @@ spec:
     targetPort: 8080
 ```
 
-これは別の構成です。ACM の TLS は NLB で終端し、target には平文 HTTP が届きます。TLS Gateway を Service port 443 の HTTP listener に置き換えてください。この backend には SIMPLE TLS や HTTPS redirect を使わないでください。
+これは独立した構成です。ACM の TLS は NLB で終端され、ターゲットは暗号化されていない HTTP を受信します。TLS Gateway を、Service のポート 443 でこの HTTP リスナーに置き換えてください。このバックエンドに SIMPLE TLS や HTTPS リダイレクトを使用しないでください。
 
 ```yaml
 apiVersion: networking.istio.io/v1
@@ -616,7 +616,7 @@ spec:
     - "myapp.example.com"
 ```
 
-#### Istio で TLS を終端する（ACM Private CA）
+#### Istio での TLS 終端 (ACM Private CA)
 
 ```bash
 # Generate a private key and CSR locally; clients must trust this private CA
@@ -662,11 +662,11 @@ spec:
     - "myapp.example.com"
 ```
 
-証明書を発行しただけでは Secret の作成や更新は行われません。更新と Secret の変更を自動化してください。ACM ARN を Istio の `credentialName` に直接指定することはできません。
+証明書を発行しただけでは、Secret のインストールや更新は行われません。更新と Secret の更新を自動化してください。ACM ARN を Istio の `credentialName` として直接使用することはできません。
 
 ### CloudWatch Container Insights 統合
 
-Istio のメトリクスを CloudWatch に送信し、統合モニタリングを構成します。
+Istio メトリクスを CloudWatch に送信して、統合監視を実装します。
 
 #### CloudWatch Agent の設定
 
@@ -683,9 +683,9 @@ kubectl apply -f prometheus-eks.yaml
 kubectl rollout status deployment/cwagent-prometheus -n amazon-cloudwatch
 ```
 
-namespace と ServiceAccount だけでは agent はデプロイされません。公式 manifest が Deployment、RBAC、mount する ConfigMap を提供します。デプロイツールが ServiceAccount を置き換える場合は IRSA annotation を維持してください。既存環境では collector を重複デプロイせず、管理元の設定を更新します。
+namespace と ServiceAccount を作成しただけでは、agent はデプロイされません。公式マニフェストには、Deployment、RBAC、マウントされた ConfigMap が含まれています。デプロイツールが ServiceAccount を置き換える場合は、IRSA アノテーションを保持してください。既存のインストール環境では、2 つ目の collector をデプロイするのではなく、管理元の設定を更新してください。
 
-#### Prometheus のメトリクススクレイピング
+#### Prometheus メトリクスのスクレイピング
 
 ```yaml
 # prometheus-config.yaml
@@ -724,7 +724,7 @@ data:
         regex: '.*-envoy-prom'
 ```
 
-custom CloudWatch metrics を公開するには、`prometheus-cwagentconfig` の `logs.metrics_collected.prometheus.emf_processor.metric_declaration` に宣言をマージします。scrape 用 ConfigMap だけでは custom CloudWatch metric は公開されません。manifest の `prometheus_config_path` と他の設定を保持し、agent を再デプロイ/再起動してください。例:
+`prometheus-cwagentconfig` の `logs.metrics_collected.prometheus.emf_processor.metric_declaration` の下に宣言を追加してください。スクレイプ用の ConfigMap だけでは、カスタム CloudWatch メトリクスは公開されません。マニフェストの `prometheus_config_path` やその他の設定は保持したうえで、agent を再デプロイまたは再起動してください。例:
 
 ```json
 {
@@ -735,9 +735,9 @@ custom CloudWatch metrics を公開するには、`prometheus-cwagentconfig` の
 }
 ```
 
-#### CloudWatch Logs Insights クエリ
+#### CloudWatch Logs Insights のクエリ
 
-以下は別々の query として実行します。log collector が取り込んだ proxy log が必要です。Prometheus collection では access log は収集されません。レイテンシー query は数値の `request_duration_ms` field を含む構造化 JSON を前提とします（Envoy の `%DURATION%` から設定するか、使用形式を先に parse してください）。
+これらは個別のクエリとして実行してください。ログコレクターによって取り込まれた proxy ログが必要です。Prometheus による収集ではアクセスログは収集されません。レイテンシクエリは、数値の `request_duration_ms` フィールドを含む構造化 JSON を前提としています (Envoy の `%DURATION%` から設定するか、最初にログ形式を解析してください)。
 
 ```text
 # Istio error log analysis
@@ -783,9 +783,9 @@ spec:
             memory: 1024Mi
 ```
 
-#### 2. Cluster Autoscaler の考慮事項
+#### 2. Cluster Autoscaler に関する考慮事項
 
-HPA は replica 数を調整し、Metrics Server と resource request が必要です。Cluster Autoscaler/Karpenter はノード数を調整します。競合する HPA を追加せず、既存の chart 管理下の HPA を構成してください。
+HPA はレプリカ数をスケールし、Metrics Server とリソースリクエストが必要です。Cluster Autoscaler/Karpenter はノードをスケールします。競合する HPA を新たに作成するのではなく、既存のチャートで管理されている HPA を設定してください。
 
 ```yaml
 # Istio Gateway Autoscaling
@@ -831,85 +831,85 @@ spec:
       app: istio-ingressgateway
 ```
 
-## ベストプラクティス {#best-practices}
+## ベストプラクティス
 
-### 1. Load Balancer の選択ガイド
+### 1. ロードバランサーの選択ガイド
 
-**NLB を使う場合:**
+**NLB を使用する場合:**
 
-* gRPC、WebSocket などの長時間接続
-* 1 秒あたり数百万件のリクエストの処理
+* gRPC、WebSocket、その他の長時間接続
+* 毎秒数百万件のリクエストの処理
 * 静的 IP が必要
-* Istio で TLS を終端
+* Istio で TLS を終端する
 
-**ALB を使う場合:**
+**ALB を使用する場合:**
 
 * HTTP/HTTPS のみ
 * パスベースのルーティング
 * WAF によるセキュリティが必要
-* Cognito 認証の統合
+* Cognito 認証との統合
 
-### 2. TLS 終端の場所
+### 2. TLS の終端場所
 
-**Load Balancer で終端する場合:**
+**ロードバランサーで終端する場合:**
 
-* ACM certificate の自動更新
+* ACM 証明書の自動更新
 * 管理が簡単
 * Istio の負荷を軽減
 
 **Istio で終端する場合:**
 
-* エンドツーエンド暗号化が必要
-* きめ細かな TLS policy 制御が必要
-* mTLS を使用
+* エンドツーエンドの暗号化が必要
+* きめ細かな TLS ポリシー制御
+* mTLS を使用する
 
-### 3. コスト最適化
+### 3. コストの最適化
 
-* **Spot Instances**: Istio Gateway workload に使用
+* **Spot Instances**: Istio Gateway のワークロードに使用
 * **Graviton Instances**: ARM ベースのインスタンスでコストを削減
-* **Resource Limits**: 適切な sidecar resource limit を設定
-* **Ambient Mode**: sidecar のオーバーヘッドをなくす選択肢として検討
+* **リソース制限**: サイドカーのリソース制限を適切に設定
+* **Ambient Mode**: サイドカーのオーバーヘッドをなくす方法として検討
 
 ### 4. セキュリティ
 
-* **IRSA**: IAM role で AWS service にアクセス
-* **Security Groups**: 最小権限の原則を適用
-* **mTLS**: service 間の暗号化を有効化
-* **NetworkPolicy**: Amazon VPC CNI、Cilium、Calico で強制します。プラットフォームの対応状況を確認してください。
+* **IRSA**: IAM ロールで AWS サービスにアクセス
+* **Security Groups**: 最小権限の原則
+* **mTLS**: サービス間の暗号化を有効化
+* **Network Policy**: Amazon VPC CNI、Cilium、または Calico で適用を有効化し、プラットフォームの対応状況を確認
 
-### 5. モニタリング
+### 5. 監視
 
-* **CloudWatch**: ログとメトリクスを一元化
-* **X-Ray**: 分散 tracing
+* **CloudWatch**: ログとメトリクスを統合
+* **X-Ray**: 分散トレーシング
 * **Prometheus + Grafana**: 詳細なメトリクス
-* **Kiali**: Service Mesh の可視化
+* **Kiali**: サービスメッシュの可視化
 
 ## 次のステップ
 
-AWS 統合が完了したら、次のドキュメントを参照してください。
+AWS 統合が完了したら、以下のドキュメントを参照してください。
 
-1. [**Traffic Management**](traffic-management/README.md): 高度なトラフィック管理機能
-2. [**Security**](security/README.md): mTLS と認証/認可
-3. [**Observability**](observability/README.md): メトリクス、ログ、trace の収集
+1. [**トラフィック管理**](traffic-management/README.md): 高度なトラフィック管理機能
+2. [**セキュリティ**](security/README.md): mTLS と認証/認可
+3. [**可観測性**](observability/README.md): メトリクス、ログ、トレースの収集
 
 ## 参考資料
 
 * [AWS Load Balancer Controller](https://kubernetes-sigs.github.io/aws-load-balancer-controller/)
 * [EKS ベストプラクティス - ネットワーキング](https://docs.aws.amazon.com/eks/latest/best-practices/networking.html)
-* [VPC Lattice のドキュメント](https://docs.aws.amazon.com/vpc-lattice/)
-* [Cilium のドキュメント](https://docs.cilium.io/)
+* [VPC Lattice ドキュメント](https://docs.aws.amazon.com/vpc-lattice/)
+* [Cilium ドキュメント](https://docs.cilium.io/)
 * [AWS Container Insights](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/ContainerInsights.html)
 
-* [Annotations](https://kubernetes-sigs.github.io/aws-load-balancer-controller/latest/guide/service/annotations/)
-* [Ingress annotations](https://kubernetes-sigs.github.io/aws-load-balancer-controller/latest/guide/ingress/annotations/)
-* [v3.5.0](https://github.com/kubernetes-sigs/aws-load-balancer-controller/releases/tag/v3.5.0)
-* [AWS Load Balancer Controller chart metadata](https://raw.githubusercontent.com/aws/eks-charts/master/stable/aws-load-balancer-controller/Chart.yaml)
-* [Helm での AWS Load Balancer Controller のインストール - Amazon EKS](https://docs.aws.amazon.com/eks/latest/userguide/lbc-helm.html)
-* [VPC Lattice service の TLS listener - Amazon VPC Lattice](https://docs.aws.amazon.com/vpc-lattice/latest/ug/tls-listeners.html)
+* [アノテーション](https://kubernetes-sigs.github.io/aws-load-balancer-controller/latest/guide/service/annotations/)
+* [Ingress アノテーション](https://kubernetes-sigs.github.io/aws-load-balancer-controller/latest/guide/ingress/annotations/)
+* [v3.8.0](https://github.com/kubernetes-sigs/aws-load-balancer-controller/releases/tag/v3.8.0)
+* [AWS Load Balancer Controller のチャートメタデータ](https://raw.githubusercontent.com/aws/eks-charts/master/stable/aws-load-balancer-controller/Chart.yaml)
+* [Helm を使用して AWS Load Balancer Controller をインストールする - Amazon EKS](https://docs.aws.amazon.com/eks/latest/userguide/lbc-helm.html)
+* [VPC Lattice サービスの TLS リスナー - Amazon VPC Lattice](https://docs.aws.amazon.com/vpc-lattice/latest/ug/tls-listeners.html)
 * [issue-certificate](https://docs.aws.amazon.com/cli/latest/reference/acm-pca/issue-certificate.html)
 * [get-certificate](https://docs.aws.amazon.com/cli/latest/reference/acm-pca/get-certificate.html)
-* [ContainerInsights Prometheus Setup](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/ContainerInsights-Prometheus-Setup.html)
-* [追加 Prometheus source のスクレイピングとメトリクスのインポート - Amazon CloudWatch](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/ContainerInsights-Prometheus-Setup-configure.html)
-* [EKS Pod Identity による Pod から AWS service へのアクセス](https://docs.aws.amazon.com/eks/latest/userguide/pod-identities.html)
-* [Kubernetes network policy で Pod traffic を制限する - Amazon EKS](https://docs.aws.amazon.com/eks/latest/userguide/cni-network-policy.html)
-* [DNS Proxying](https://istio.io/latest/docs/ops/configuration/traffic-management/dns-proxy/)
+* [ContainerInsights Prometheus のセットアップ](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/ContainerInsights-Prometheus-Setup.html)
+* [追加の Prometheus ソースをスクレイピングしてメトリクスをインポートする - Amazon CloudWatch](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/ContainerInsights-Prometheus-Setup-configure.html)
+* [EKS Pod Identity が Pod に AWS サービスへのアクセスを許可する仕組み - Amazon EKS](https://docs.aws.amazon.com/eks/latest/userguide/pod-identities.html)
+* [Kubernetes ネットワークポリシーで Pod のトラフィックを制限する - Amazon EKS](https://docs.aws.amazon.com/eks/latest/userguide/cni-network-policy.html)
+* [DNS プロキシ](https://istio.io/latest/docs/ops/configuration/traffic-management/dns-proxy/)
