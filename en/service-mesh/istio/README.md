@@ -1,8 +1,16 @@
 # Istio
 
-> **Last Updated**: December 19, 2026
+> **Last Updated**: December 21, 2026
 
 A practical guide for utilizing Istio Service Mesh on Amazon EKS.
+
+### December 2026 update: post-quantum cryptography (PQC) guidance
+
+On December 18, 2026, the Istio PSWG, Steering Committee, and TOC published an [official response and guidance](https://istio.io/latest/blog/2026/pqc-update/) addressing the NSA advisory that recommends immediate adoption of post-quantum cryptography. The underlying risk is "harvest now, decrypt later": traffic protected by quantum-vulnerable key exchange can be recorded today and decrypted in the future. Key points: upgrading to Istio **1.32+** brings support for the hybrid key exchange `X25519MLKEM768` across all components, and earlier versions can add it for gateways via `meshConfig.tlsDefaults.ecdhCurves`. Mesh mTLS (sidecar and ambient) has no curve setting yet — the only option is the experimental `COMPLIANCE_POLICY=pqc` environment variable (set on istiod, sidecars, and ztunnel; enforces TLS 1.3 with `X25519MLKEM768` only, no fallback). Post-quantum signatures (ML-DSA) for Istio certificates are not yet supported, and the project is working to make hybrid PQC key exchange the preferred default.
+
+### December 2026 update: 1.32.2, 1.31.6 and 1.30.10 security patch releases
+
+On December 17, 2026, security patch releases shipped for all three supported branches: [1.32.2](https://istio.io/latest/news/releases/1.32.x/announcing-1.32.2/), [1.31.6](https://istio.io/news/releases/1.31.x/announcing-1.31.6/) and [1.30.10](https://istio.io/news/releases/1.30.x/announcing-1.30.10/). They complete the fix for [ISTIO-SECURITY-2026-010](https://istio.io/latest/news/security/istio-security-2026-010/) (GHSA-2crx-44xc-8wq7 / CVE-2026-145367): a `DENY` AuthorizationPolicy using the `source.trustDomain` condition was still silently unenforced by ztunnel in the previous patch releases. The releases also make istiod reject an xDS connection whose claimed `CLUSTER_ID` does not match the authenticated caller's cluster (closing a bypass of GHSA-gf6w-6mxv-5fj4), and stop istiod from fetching `RequestAuthentication` `jwksUri` targets that resolve to a loopback address. Upgrade promptly if you run ambient mode or multicluster.
 
 ### December 2026 update: 1.32.1, 1.31.5 and 1.30.9 patch releases
 

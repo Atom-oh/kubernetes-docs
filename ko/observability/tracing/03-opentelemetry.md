@@ -1,7 +1,7 @@
 # OpenTelemetry
 
 > **검토 기준**: Collector Contrib 0.160.0, Operator 0.158.0, 언어별 버전은 아래 참조
-> **마지막 업데이트**: 2026년 12월 7일
+> **마지막 업데이트**: 2026년 12월 21일
 
 ## 소개
 
@@ -1491,6 +1491,10 @@ Fan-out은 backend 사이의 원자적 전달이나 동일한 보존 결과를 �
 ### 2026년 12월 업데이트: OTel Collector 스케일링과 eBPF 오버헤드 측정
 
 [12월 2일 CNCF 글](https://www.cncf.io/blog/2026/12/02/lessons-from-production-scaling-opentelemetry-and-measuring-ebpf-overhead/)에서 STCLab SRE 팀은 OTel/LGTM 플랫폼의 운영 교훈을 공유합니다. 게이트웨이 Collector를 하나의 Service 뒤에서 스케일링하자 여러 replica가 구분 label 없이 같은 누적 카운터 시리즈를 기록해 `rate()`가 교차 기록을 reset으로 읽었고(실제 약 26 req/s인 API가 service graph에는 6,801 req/s로 표시), tail sampling 이후에 생성한 span metric은 실제 트래픽이 아니라 보존된 trace만 반영했습니다. 게이트웨이를 두 단계로 나눠 trace ID로 span을 라우팅하고 sampling 전에 metric을 만들어 두 문제를 해결했습니다. 또 계측 불가능한 데몬을 OpenTelemetry eBPF Instrumentation(OBI)으로 계측해 상시 구동 시 워크로드 CPU limit의 약 1% 오버헤드를 측정했고, 캡처된 쿼리 문자열의 세션 토큰은 Collector에서 제거했습니다. 수치는 해당 팀의 측정값이지 일반적인 용량 기준이 아닙니다.
+
+### 2026년 12월 업데이트: CloudWatch Logs 구독 필터의 OTLP 전송 지원
+
+[2026년 12월 16일 발표](https://aws.amazon.com/about-aws/whats-new/2026/12/cloudwatch-logs-otlp-delivery/)에 따르면 Amazon CloudWatch Logs 구독 필터(subscription filter)가 로그와 트레이스를 **HTTP 기반 OpenTelemetry Protocol(OTLP) 엔드포인트로 직접** 거의 실시간 전송할 수 있습니다. 기존에는 Kinesis Data Streams·Data Firehose·Lambda 같은 대상만 지원해 OTel 백엔드로 보내려면 중간 파이프라인이 필요했는데, 이제 CloudWatch에 수집된 로그·트레이스 이벤트를 OTLP를 지원하는 Collector나 벤더 엔드포인트로 바로 내보낼 수 있습니다. EKS 워크로드 로그를 CloudWatch를 거쳐 OTel 기반 백엔드로 통합할 때 선택지가 하나 늘어난 셈입니다.
 
 ## Best Practices
 

@@ -1,7 +1,7 @@
 # ArgoCD
 
 > **Review baseline**: Argo CD 3.5.2, Argo Rollouts 1.10.0; Argo CD manifest pins updated to patch 3.5.5 after release-note review (examples not re-run)
-> **Last Updated**: December 14, 2026
+> **Last Updated**: December 21, 2026
 
 ## Table of Contents
 - [What is ArgoCD?](#what-is-argocd)
@@ -237,6 +237,8 @@ This is the upstream test matrix recorded in the 3.5.5 repository. It differs fr
 - 3.6.3: released 2026-11-24. A **security patch release** fixing seven advisories; the four HIGH issues are repository create with upsert overwriting existing repositories without the update permission (GHSA-mfgm-4p7x-3ccr), a single unauthenticated request crashing the API server (GHSA-w7rw-fg89-2cjf), stored XSS via the Helm chart home link (GHSA-rxm8-qc6h-3c8h), and the ApplicationSet delete API ignoring the allowed ApplicationSet namespaces (GHSA-rvmf-gjc9-wjgq). The same fixes were backported in v3.5.9/v3.4.15 the same day. **Potentially breaking**: Helm release names (`spec.source.helm.releaseName`) are now passed to Helm literally instead of being evaluated as templates and must be valid Helm release names; manifest generation fails for Applications that relied on template syntax. Review the [release notes](https://github.com/argoproj/argo-cd/releases/tag/v3.6.3) before upgrading.
 - 3.6.4: released 2026-12-02, a bug-fix patch release; v3.5.10 and v3.4.16 were published 2026-12-01. These follow the late-November patches v3.6.2 (which upgraded the dlclark/regexp2 dependency for CVE-2026-77299) and the 2026-11-24 v3.6.3/v3.5.9/v3.4.15 set, which carried security fixes for seven advisories. See the [release notes](https://github.com/argoproj/argo-cd/releases/tag/v3.6.4).
 - 3.6.6: released 2026-12-10. **v3.6.5 was tagged but never published** — its release build failed, so no binaries or images exist and v3.6.6 is the next release after v3.6.4. It includes a **security patch** that upgrades the bundled Helm to 4.3.3 ([GHSA-93vf-7wpc-3qjq](https://github.com/helm/helm/security/advisories/GHSA-93vf-7wpc-3qjq)): Helm no longer resolves external `$ref`s (`http://`, `https://`, `file://`, including subchart schemas) in `values.schema.json`. Charts using such `$ref`s fail manifest generation; inline the referenced definitions in the chart schema, or work around it with `spec.source.helm.skipSchemaValidation: true`, which disables all schema validation. The bug-fix patches v3.5.12/v3.4.18 (Go 1.26.12, Kustomize 5.8.3) were published in the same window. See the [release notes](https://github.com/argoproj/argo-cd/releases/tag/v3.6.6).
+- 3.6.7: released 2026-12-15, a **security patch release**, with the same fixes backported to v3.5.13/v3.4.19 the same day. This is the December 15, 2026 GHSA advisory patch set; it includes fixes so that `ARGOCD_GPG_ENABLED=false` no longer skips only the first source's integrity check, refusal of implicit bare repositories, no longer forwarding client-supplied Argo CD headers to extension backends, escaping text inserted into the status badge SVG, refusing a Helm post-renderer in the Kustomize Helm wrapper, and preventing a stack overflow in PodLogs on cyclic parentRefs. Review the [release notes](https://github.com/argoproj/argo-cd/releases/tag/v3.6.7) and upgrade.
+- [3.7.0-rc1](https://github.com/argoproj/argo-cd/releases/tag/v3.7.0-rc1): first release candidate of the 3.7 line, published 2026-12-16. Not a production baseline.
 
 ### October 2026 Update: Argo CD 4.0 Visioning Begins
 
