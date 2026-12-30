@@ -1,7 +1,7 @@
 # Karpenter
 
 > **Supported Versions**: Karpenter 1.14 LTS (examples: 1.14.1); select Kubernetes/EKS versions using the compatibility and provider support tables.
-> **Last Updated**: December 14, 2026
+> **Last Updated**: December 28, 2026
 
 ## Table of Contents
 - [Introduction](#introduction)
@@ -384,6 +384,18 @@ On December 7, 2026 patch releases shipped across the three supported lines: [v1
 ### December 2026 Update: Kueue CapacityBuffer Admission Check
 
 On December 8, 2026 the Kubernetes blog published [Kueue Now Works with Karpenter: Capacity-Aware Admission with CapacityBuffers](https://kubernetes.io/blog/2026/12/08/kueue-karpenter-capacitybuffers/). Karpenter does not implement ProvisioningRequest, so Kueue had no way to ask Karpenter for capacity and wait for it; the alpha CapacityBuffer admission check in Kueue v0.21 closes that gap. Kueue creates a CapacityBuffer matching the workload's Pod shape, Karpenter makes room for those Pods (adding nodes if needed), and only after the buffer reports room does Kueue admit the workload. It requires Karpenter v1.14 or later with its alpha `CapacityBuffer` support enabled (see the July update; disabled by default), and the admission check itself is alpha with documented limitations.
+
+### December 2026 Update: v1.16.0 Standard Release
+
+On December 24, 2026 the standard (non-LTS) minor [v1.16.0](https://github.com/aws/karpenter-provider-aws/releases/tag/v1.16.0) was published. Feature highlights include the ability to replace the root volume and, through it, in-place AMI drift; migrating running on-demand nodes into a capacity reservation without downtime; EBS Adaptive Volume support; and better scale-up of EBS CSI Driver backed stateful workloads. The release carries many breaking changes, so read the [v1.16 upgrade guide](https://karpenter.sh/v1.16/upgrading/upgrade-guide/#upgrading-to-1160) first:
+
+- Kubernetes **1.32+** is officially supported; 1.26 to 1.31 are dropped (no longer supported by EKS).
+- NodePool disruption budgets without `reasons` now default to `Empty`, `Drifted` and `Underutilized`, so they no longer limit Node Auto Repair.
+- EC2NodeClass requires `iops` for `io1`, `io2` and `io2a` volumes, and rejects selector terms with an empty `tags` map, `name` or `ssmParameter` (ignored on existing EC2NodeClasses).
+- `nvidia.com/gpu.present` is now a well-known label, so a NodePool that sets it only launches matching instance types.
+- The operator metrics deprecated in 1.1.0 (`operator_status_condition_*`, `operator_termination_*`) are removed, and `karpenter_scheduler_unschedulable_pods_count` drops its `controller` label.
+- With `NodeRepair=true`, EC2 status check failures go through Node Auto Repair instead of interruption handling, and the ClusterRole gains `patch` on `nodes/status`.
+- Upgrade with `helm upgrade --reset-then-reuse-values`; `--reuse-values` keeps the previous image. Upgrade the CRDs together with the controller.
 
 ## Node Classes
 

@@ -1,9 +1,9 @@
 # Cluster Architecture
 
-> **Supported Versions**: Kubernetes 1.35, 1.36, 1.37
-> **Last Updated**: December 14, 2026
+> **Supported Versions**: Kubernetes 1.36, 1.37, 1.38
+> **Last Updated**: December 28, 2026
 
-The version header refers to upstream Kubernetes. The project maintains release branches for the three most recent minor releases (1.35–1.37). Upstream 1.34 is in maintenance mode and still receives patch releases until its end of life on **October 27, 2026**, separately from its AWS support end date on EKS.
+The version header refers to upstream Kubernetes. The project maintains release branches for the three most recent minor releases (1.36–1.38 since v1.38.0 was released on December 16, 2026). Upstream 1.34 is in maintenance mode and still receives patch releases until its end of life on **October 27, 2026**, separately from its AWS support end date on EKS.
 
 As of October 12, 2026, EKS standard support covers 1.34–1.37; EKS 1.37 became available on October 1, 2026. Check the [Kubernetes release status](https://kubernetes.io/releases/) and [EKS lifecycle](https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions.html) before selecting a version.
 
@@ -1597,6 +1597,14 @@ On December 9, 2026 patch releases for all supported minor versions were publish
 ### December 2026 Update: v1.38.0-rc.1 Published
 
 [Kubernetes v1.38.0-rc.1](https://github.com/kubernetes/kubernetes/releases/tag/v1.38.0-rc.1) was published on December 10, 2026, a release candidate on the v1.38 line. Per the [v1.38 release schedule](https://www.kubernetes.dev/resources/release/), v1.38.0 GA remains targeted for December 16, 2026. An RC tag is a pre-release for testing, not a production version.
+
+### December 2026 Update: v1.38 Feature Deep Dives
+
+Following the v1.38.0 GA release on December 16, 2026, the Kubernetes blog published a series of v1.38 feature deep dives on December 21–23, 2026:
+
+- **[kubectl user preferences (kuberc) are now stable](https://kubernetes.io/blog/2026/12/21/kubernetes-v1-38-kubectl-kuberc-stable/)**: the per-user `kuberc` file, kept separate from kubeconfig, defines kubectl aliases and default command flags and graduates to stable in v1.38. It lets each user opt into safer behavior — such as guarding against unintentional deletions — without breaking anyone else's scripts.
+- **[Seccomp profiles from OCI registries (alpha)](https://kubernetes.io/blog/2026/12/22/kubernetes-v1-38-seccomp-profiles-from-oci-registries-alpha/)**: with the alpha `SecurityProfileOCI` feature gate enabled, a Pod can set the `seccompProfile` `type` to `OCI` and point `oci.ref` at a profile published to a registry, pulling its seccomp profile the same way it pulls container images. The container runtime merges the pulled profile with a base profile on the node, so a registry profile can only make a workload stricter, never looser. Runtime support is required; CRI-O supports it starting with v1.38.
+- **[Per-Pod PID Limits in Alpha](https://kubernetes.io/blog/2026/12/23/kubernetes-v1-38-per-pod-pid-limits/)**: in addition to the kubelet's node-level `podPidsLimit` available since Kubernetes 1.14 (which applies equally to every Pod on the node), an alpha feature now lets individual Pods declare their own PID limits — keeping the safety ceiling against runaway processes and fork bombs while tailoring the budget to each workload's needs.
 
 ### Upgrade Strategies
 

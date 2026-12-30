@@ -1,7 +1,7 @@
 # Karpenter
 
 > **지원 버전**: Karpenter 1.14 LTS(예제: 1.14.1); Kubernetes/EKS는 호환성 표와 공급자 지원 범위로 선택하세요.
-> **마지막 업데이트**: 2026년 12월 14일
+> **마지막 업데이트**: 2026년 12월 28일
 
 ## 목차
 - [소개](#소개)
@@ -384,6 +384,18 @@ AWS는 2026년 7월 22일 발표에서 Karpenter/EKS Auto Mode의 EFA 인터페�
 ### 2026년 12월 업데이트: Kueue CapacityBuffer admission check
 
 2026년 12월 8일 Kubernetes 블로그에 [Kueue Now Works with Karpenter: Capacity-Aware Admission with CapacityBuffers](https://kubernetes.io/blog/2026/12/08/kueue-karpenter-capacitybuffers/)가 게시되었습니다. Karpenter는 ProvisioningRequest를 구현하지 않아 Kueue가 Karpenter에 용량을 요청하고 기다릴 방법이 없었는데, Kueue v0.21의 alpha CapacityBuffer admission check가 이 간극을 메웁니다. Kueue가 워크로드 파드 모양에 맞는 CapacityBuffer를 만들면 Karpenter가 필요한 노드를 추가해 자리를 확보하고, 버퍼에 자리가 생겼다고 보고된 뒤에야 Kueue가 워크로드를 admit합니다. Karpenter v1.14 이상에서 alpha `CapacityBuffer` 지원을 켜야 하며(7월 업데이트 참고, 기본 비활성화), admission check 자체도 alpha라 문서에 제약이 정리되어 있습니다.
+
+### 2026년 12월 업데이트: v1.16.0 일반 릴리스
+
+2026년 12월 24일 일반(비 LTS) 마이너 [v1.16.0](https://github.com/aws/karpenter-provider-aws/releases/tag/v1.16.0)이 공개되었습니다. 주요 신기능은 루트 볼륨 교체(replace root volume)와 이를 이용한 in-place AMI drift, 실행 중인 온디맨드 노드를 다운타임 없이 capacity reservation으로 이전, EBS Adaptive Volume 지원, EBS CSI Driver 기반 스테이트풀 워크로드의 스케일업 개선입니다. breaking change가 많아 [v1.16 업그레이드 가이드](https://karpenter.sh/v1.16/upgrading/upgrade-guide/#upgrading-to-1160)를 먼저 확인해야 합니다:
+
+- Kubernetes **1.32 이상**만 공식 지원합니다. 1.26~1.31 지원은 제거되었습니다(EKS에서 더 이상 지원되지 않는 버전).
+- `reasons`가 없는 NodePool disruption budget의 기본값이 `Empty`·`Drifted`·`Underutilized`로 바뀌어 더 이상 Node Auto Repair를 제한하지 않습니다.
+- EC2NodeClass가 `io1`·`io2`·`io2a` 볼륨에 `iops`를 요구하고, 빈 `tags` 맵·`name`·`ssmParameter`를 가진 selector term을 거부합니다(기존 EC2NodeClass에서는 무시).
+- `nvidia.com/gpu.present`가 well-known label이 되어 이를 설정한 NodePool은 해당 인스턴스 타입만 시작합니다.
+- 1.1.0에서 deprecated된 operator 메트릭(`operator_status_condition_*`·`operator_termination_*`)이 제거되고 `karpenter_scheduler_unschedulable_pods_count`의 `controller` 레이블이 사라졌습니다.
+- `NodeRepair=true`에서 EC2 status check 실패가 interruption 처리 대신 Node Auto Repair를 거치며, ClusterRole에 `nodes/status`의 `patch` 권한이 추가됩니다.
+- 업그레이드 시 `helm upgrade --reset-then-reuse-values`를 사용하세요. `--reuse-values`는 이전 이미지를 유지합니다. CRD는 컨트롤러와 함께 업그레이드합니다.
 
 ## 노드 클래스
 

@@ -1,7 +1,7 @@
 # OpenTelemetry
 
 > **검토 기준**: Collector Contrib 0.160.0, Operator 0.158.0, 언어별 버전은 아래 참조
-> **마지막 업데이트**: 2026년 12월 7일
+> **마지막 업데이트**: 2026년 12월 28일
 
 ## 소개
 
@@ -1491,6 +1491,10 @@ Fan-out은 backend 사이의 원자적 전달이나 동일한 보존 결과를 �
 ### 2026년 12월 업데이트: OTel Collector 스케일링과 eBPF 오버헤드 측정
 
 [12월 2일 CNCF 글](https://www.cncf.io/blog/2026/12/02/lessons-from-production-scaling-opentelemetry-and-measuring-ebpf-overhead/)에서 STCLab SRE 팀은 OTel/LGTM 플랫폼의 운영 교훈을 공유합니다. 게이트웨이 Collector를 하나의 Service 뒤에서 스케일링하자 여러 replica가 구분 label 없이 같은 누적 카운터 시리즈를 기록해 `rate()`가 교차 기록을 reset으로 읽었고(실제 약 26 req/s인 API가 service graph에는 6,801 req/s로 표시), tail sampling 이후에 생성한 span metric은 실제 트래픽이 아니라 보존된 trace만 반영했습니다. 게이트웨이를 두 단계로 나눠 trace ID로 span을 라우팅하고 sampling 전에 metric을 만들어 두 문제를 해결했습니다. 또 계측 불가능한 데몬을 OpenTelemetry eBPF Instrumentation(OBI)으로 계측해 상시 구동 시 워크로드 CPU limit의 약 1% 오버헤드를 측정했고, 캡처된 쿼리 문자열의 세션 토큰은 Collector에서 제거했습니다. 수치는 해당 팀의 측정값이지 일반적인 용량 기준이 아닙니다.
+
+### 2026년 12월 업데이트: 메시지 브로커를 지나는 컨텍스트 전파
+
+[12월 25일 CNCF 글](https://www.cncf.io/blog/2026/12/25/when-opentelemetry-context-survives-a-message-broker-and-when-it-doesnt/)에서 Signadot은 Kafka·RabbitMQ 같은 메시지 브로커를 지날 때 OpenTelemetry trace context와 W3C baggage가 보존되는지를 8개 언어, 9개 OTel 구성에 대해 오픈소스 테스트 하네스로 측정한 결과(2026-12-14 실행)를 공유합니다. 발행(publish) 쪽은 9개 중 8개 구성이 trace context와 baggage를 메시지 헤더에 기록하지만, 소비(consume) 쪽에서는 5개 구성이 적어도 한 브로커에서 trace나 baggage 또는 둘 다를 잃었습니다. 코드 수정 없이 모두 통과한 것은 Java와 Node.js뿐이고, Go와 Rust는 propagator API를 직접 연결한 경우에만 통과했습니다. 헤더를 추출하는 것만으로는 부족하고 추출한 컨텍스트를 핸들러가 실행될 때의 current context로 만들어야 하며, traceparent가 도착했지만 다른 trace ID로 새 trace가 시작되는 경우(이때 `tracestate`도 함께 소실)가 추적 UI에서는 정상처럼 보여 가장 오해하기 쉽다고 지적합니다. 핸들러가 스레드 풀이나 백그라운드 잡에 작업을 넘기면 통과로 표시된 구성에서도 컨텍스트를 잃을 수 있습니다.
 
 ## Best Practices
 

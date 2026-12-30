@@ -1,7 +1,7 @@
 # Policy Management with Kyverno
 
 > **Validation baseline**: Kyverno/CLI 1.19.1, Helm chart 3.9.1. The current release guide lists Kubernetes 1.33–1.35 as tested; the chart's broader install constraint is not a compatibility guarantee.
-> **Last Updated**: December 7, 2026
+> **Last Updated**: December 28, 2026
 
 Kyverno evaluates Kubernetes policy and performs explicitly configured mutation, generation and deletion. These examples were checked locally with the real CLI and released schemas/charts. No live cluster installation, admission, network isolation, cleanup or AWS integration was executed.
 
@@ -43,6 +43,10 @@ In an [October 15 CNCF post](https://www.cncf.io/blog/2026/10/15/extending-kuber
 ### November 2026 Update: From Runtime Alert to Merge Request with Falco and Kyverno
 
 A [November 30 CNCF post](https://www.cncf.io/blog/2026/11/30/from-runtime-alert-to-merge-request-an-ai-agent-that-mitigates-kubernetes-threats-with-falco-and-kyverno/) describes an AI agent that turns Falco runtime alerts into proposed mitigations: when Falco detects suspicious behavior in a running workload, the agent drafts a matching Kyverno policy and opens a merge request for human review instead of applying changes directly. It is a community author's architecture write-up, not a Kyverno feature — the admission and background policies in this chapter work the same with or without it, and any generated policy still needs the same review and testing as a hand-written one.
+
+### December 2026 Update: Fighting Maintainer Fatigue in the Kyverno Project
+
+A [December 23 CNCF post](https://www.cncf.io/blog/2026/12/23/fighting-maintainer-fatigue-in-kyverno-automation-first-ai-second-and-an-openshell-sandbox-around-it-all/) describes how the Kyverno project responded, in three layers, to the flood of PRs, issues and security reports that cheap AI-written code brings. Layer 0 is organisation-wide AI code review plus per-repository AGENTS.md files; Layer 1 is a set of reusable GitHub Actions published in [kyverno/assistant](https://github.com/kyverno/assistant) (the PR/issue state management runs with no AI model and no secrets, with one fenced agent only for sorting new issues); Layer 2 is the Kyverno Assistant, which computes the project's context deterministically, hands it to the models maintainers already use, and runs locked inside an OpenShell sandbox, a CNCF project. It is a write-up about project operations, not a change to the Kyverno policy engine — the admission and background policy behavior in this chapter is unaffected.
 
 ## Installing Kyverno
 

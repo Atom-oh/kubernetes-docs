@@ -1,7 +1,7 @@
 # OpenTelemetry
 
 > **Review baseline**: Collector Contrib 0.160.0; Operator 0.158.0; language versions below
-> **Last Updated**: December 7, 2026
+> **Last Updated**: December 28, 2026
 
 ## Introduction
 
@@ -1487,6 +1487,10 @@ Per the [November 27, 2026 announcement](https://aws.amazon.com/about-aws/whats-
 ### December 2026 Update: Scaling OTel Collectors and Measuring eBPF Overhead
 
 In a [December 2 CNCF post](https://www.cncf.io/blog/2026/12/02/lessons-from-production-scaling-opentelemetry-and-measuring-ebpf-overhead/), STCLab's SRE team reports production lessons from its OTel/LGTM platform. With gateway Collectors scaled behind one Service, replicas wrote the same cumulative counter series without a distinguishing label — `rate()` read the interleaving as resets and a service graph showed 6,801 req/s for an API actually serving about 26 — and span metrics generated after tail sampling reflected kept traces, not served traffic; they fixed both by splitting the gateway into two stages that route spans by trace ID and build metrics before sampling. They also instrumented an uninstrumentable daemon with OpenTelemetry eBPF Instrumentation (OBI), measuring roughly 1% of the workload's CPU limit in steady use, and stripped session tokens from captured query strings in the Collector. The numbers are that team's measurements, not general sizing guidance.
+
+### December 2026 Update: Context Propagation Through Message Brokers
+
+In a [December 25 CNCF post](https://www.cncf.io/blog/2026/12/25/when-opentelemetry-context-survives-a-message-broker-and-when-it-doesnt/), Signadot shares results from an open source test harness that measures whether OpenTelemetry trace context and W3C baggage survive a hop through a message broker like Kafka or RabbitMQ, across nine OTel setups in eight languages (run of December 14, 2026). Publishing works nearly everywhere — eight of the nine setups write trace context and baggage into message headers — but consuming is where context gets lost: in five of the nine, a request arriving as a message loses its trace, its baggage or both on at least one broker. Only Java and Node.js passed everything with no code changes; Go and Rust passed only with the propagation wired up by hand through the propagator API. Extracting the headers isn't enough — the extracted context also has to be made current when the handler runs — and the most misleading outcome is a traceparent that arrives but starts a new trace with a different trace ID (losing `tracestate` too), because everything looks fine in a tracing UI. Handing work off to a thread pool or background job can lose the context even in setups that pass.
 
 ## Best Practices
 

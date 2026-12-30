@@ -1,7 +1,7 @@
 # Kyverno를 사용한 정책 관리
 
 > **검토 기준**: Kyverno/CLI 1.19.1, Helm chart 3.9.1. 현재 release 문서가 명시한 테스트 범위는 Kubernetes 1.33–1.35이며, chart의 더 넓은 설치 조건이 호환성 보장은 아닙니다.
-> **마지막 업데이트**: 2026년 12월 7일
+> **마지막 업데이트**: 2026년 12월 28일
 
 Kyverno는 Kubernetes 정책을 평가하고 명시적으로 구성한 mutation·generation·deletion을 수행합니다. 다음 예제는 실제 CLI와 배포된 schema/chart로 로컬 검증했습니다. 실제 cluster 설치·admission·network isolation·cleanup·AWS 연동은 실행하지 않았습니다.
 
@@ -47,6 +47,10 @@ Validating policy는 기존 위반 리소스를 삭제하거나 복구하지 않
 ### 2026년 11월 업데이트: Falco·Kyverno로 런타임 알림을 merge request로
 
 [11월 30일 CNCF 글](https://www.cncf.io/blog/2026/11/30/from-runtime-alert-to-merge-request-an-ai-agent-that-mitigates-kubernetes-threats-with-falco-and-kyverno/)은 Falco 런타임 알림을 완화 조치 제안으로 바꾸는 AI 에이전트를 소개합니다. Falco가 실행 중인 워크로드의 의심 행위를 감지하면 에이전트가 대응하는 Kyverno 정책 초안을 만들어 직접 적용하는 대신 사람이 검토할 merge request를 엽니다. 커뮤니티 저자의 아키텍처 소개 글이며 Kyverno 기능이 아닙니다. 이 장의 admission·background 정책은 이 구성과 무관하게 동일하게 동작하며, 생성된 정책도 손으로 작성한 정책과 같은 검토·테스트가 필요합니다.
+
+### 2026년 12월 업데이트: Kyverno 프로젝트의 메인테이너 피로 대응
+
+[12월 23일 CNCF 글](https://www.cncf.io/blog/2026/12/23/fighting-maintainer-fatigue-in-kyverno-automation-first-ai-second-and-an-openshell-sandbox-around-it-all/)은 AI로 코드 작성이 저렴해지면서 밀려드는 PR·이슈·보안 리포트에 Kyverno 프로젝트가 세 층위로 대응한 과정을 소개합니다. Layer 0은 조직 전체의 AI 코드 리뷰와 저장소별 AGENTS.md 문서, Layer 1은 [kyverno/assistant](https://github.com/kyverno/assistant)로 공개된 재사용 가능한 GitHub Actions(PR·이슈 상태 관리는 AI 모델·시크릿 없이 동작, 새 이슈 분류에만 격리된 에이전트 사용), Layer 2는 프로젝트 컨텍스트를 결정론적으로 계산해 모델에 전달하고 CNCF 프로젝트 OpenShell 샌드박스 안에서만 실행되는 Kyverno Assistant입니다. 프로젝트 운영에 관한 글이며 Kyverno 정책 엔진의 기능 변경이 아닙니다. 이 장의 admission·background 정책 동작과는 무관합니다.
 
 ## Kyverno 설치
 

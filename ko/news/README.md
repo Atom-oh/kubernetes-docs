@@ -1,5 +1,5 @@
 # 소식
-> **마지막 업데이트**: 2026년 12월 14일
+> **마지막 업데이트**: 2026년 12월 28일
 
 Kubernetes, Amazon EKS와 CNCF 소식에 따른 문서 변경 이력입니다. GitHub Actions는 매주 월요일 09:00 KST에 갱신안을 만들고 품질 검사를 통과하면 PR을 엽니다. 실제 사이트에는 PR 검토·머지와 배포가 완료된 뒤 반영됩니다.
 
@@ -12,6 +12,14 @@ Kubernetes, Amazon EKS와 CNCF 소식에 따른 문서 변경 이력입니다. G
 
 ## 갱신 로그
 
+- 2026-W53: [core/01-cluster-architecture.md](../core/01-cluster-architecture.md) — Kubernetes v1.38 기능 심층 소개: kubectl 사용자 환경설정(kuberc)의 stable 승격(사용자별 별칭·기본 플래그를 kubeconfig와 분리된 파일로 정의, 기존 스크립트와의 호환 유지) 반영 ([원문](https://kubernetes.io/blog/2026/12/21/kubernetes-v1-38-kubectl-kuberc-stable/))
+- 2026-W53: [core/01-cluster-architecture.md](../core/01-cluster-architecture.md) — Kubernetes v1.38 기능 심층 소개: alpha `SecurityProfileOCI` 기능 게이트로 OCI 레지스트리에서 seccomp 프로파일을 가져오는 기능(노드 기본 프로파일과 병합해 더 엄격하게만 적용, CRI-O v1.38부터 지원) 반영 ([원문](https://kubernetes.io/blog/2026/12/22/kubernetes-v1-38-seccomp-profiles-from-oci-registries-alpha/))
+- 2026-W53: [core/01-cluster-architecture.md](../core/01-cluster-architecture.md) — Kubernetes v1.38 기능 심층 소개: 노드 수준 `podPidsLimit`를 보완해 개별 파드가 자신의 PID 제한을 선언하는 alpha 기능 반영 ([원문](https://kubernetes.io/blog/2026/12/23/kubernetes-v1-38-per-pod-pid-limits/))
+- 2026-W53: [autoscaling/02-karpenter.md](../autoscaling/02-karpenter.md) — Karpenter v1.16.0 일반 릴리스(루트 볼륨 교체와 이를 통한 in-place AMI drift, 온디맨드 노드의 무중단 capacity reservation 이전, EBS Adaptive Volume 지원; Kubernetes 1.32 미만 지원 제거와 NodePool disruption budget 기본값 변경 등 breaking change 다수) 반영 ([원문](https://github.com/aws/karpenter-provider-aws/releases/tag/v1.16.0))
+- 2026-W53: [service-mesh/linkerd/README.md](../service-mesh/linkerd/README.md) — Linkerd edge-26.12.5 릴리스(proxy v2.381.0, Go 1.26.12, Debian 13(trixie) 베이스 이미지 전환 등 의존성 업데이트) 반영 ([원문](https://github.com/linkerd/linkerd2/releases/tag/edge-26.12.5))
+- 2026-W53: [observability/tracing/03-opentelemetry.md](../observability/tracing/03-opentelemetry.md) — Kafka·RabbitMQ를 지나는 OpenTelemetry trace context·W3C baggage 전파를 8개 언어 9개 구성으로 측정한 Signadot의 테스트 결과(발행은 대부분 보존되지만 소비 쪽 5개 구성에서 소실, 무수정 통과는 Java·Node.js뿐), CNCF 블로그 반영 ([원문](https://www.cncf.io/blog/2026/12/25/when-opentelemetry-context-survives-a-message-broker-and-when-it-doesnt/))
+- 2026-W53: [security/01-kyverno-policy-management.md](../security/01-kyverno-policy-management.md) — Kyverno 프로젝트의 메인테이너 피로 대응 사례(자동화 우선 GitHub Actions kyverno/assistant, 조직 전체 AI 코드 리뷰, CNCF OpenShell 샌드박스 안에서 실행되는 Kyverno Assistant), CNCF 블로그 반영 ([원문](https://www.cncf.io/blog/2026/12/23/fighting-maintainer-fatigue-in-kyverno-automation-first-ai-second-and-an-openshell-sandbox-around-it-all/))
+- 2026-W53: 매칭 문서 없음 — 에이전트 세션마다 Pod 하나를 두는 대신 저속 클러스터 인프라와 고빈도 에이전트 상태를 분리하는 Agent Substrate의 Kubernetes 설계(유휴 컴퓨트 낭비·API 서버/etcd 부하·콜드 스타트 지연·볼륨 churn 문제 대응), CNCF 블로그 ([원문](https://www.cncf.io/blog/2026/12/21/beyond-one-pod-per-agent-inside-agent-substrate-on-kubernetes/))
 - 2026-W51: [core/01-cluster-architecture.md](../core/01-cluster-architecture.md) — Kubernetes v1.37.4/v1.36.8/v1.35.12 패치 릴리스(CVE-2026-78663·CVE-2026-78661·CVE-2026-97045를 해결하는 golang.org/x/net·x/text 보안 패치 의존성 업데이트와 DRA admin access·client-go JSONPath 등 버그 수정) 반영 ([원문](https://github.com/kubernetes/kubernetes/releases/tag/v1.37.4))
 - 2026-W51: [core/01-cluster-architecture.md](../core/01-cluster-architecture.md) — Kubernetes v1.38.0-rc.1 release candidate 공개(v1.38.0 GA는 2026-12-16 예정) 반영 ([원문](https://github.com/kubernetes/kubernetes/releases/tag/v1.38.0-rc.1))
 - 2026-W51: [gitops/argocd/README.md](../gitops/argocd/README.md) — Argo CD v3.6.6/v3.5.12/v3.4.18 패치 릴리스(v3.6.5는 빌드 실패로 미공개; v3.6.6은 `values.schema.json`의 외부 `$ref` 해석을 중단하는 Helm 4.3.3 보안 패치 GHSA-93vf-7wpc-3qjq 포함) 반영 ([원문](https://github.com/argoproj/argo-cd/releases/tag/v3.6.6))
