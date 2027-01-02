@@ -1,18 +1,18 @@
-# Mejores prácticas de Istio
+# Prácticas recomendadas de Istio
 
-Este documento cubre las mejores prácticas y recomendaciones para operar Istio correctamente en entornos de producción.
+Este documento abarca las prácticas recomendadas y las recomendaciones para operar Istio correctamente en entornos de producción.
 
-## Tabla de contenidos
+## Índice
 
 1. [Optimización del rendimiento](#performance-optimization)
 2. [Fortalecimiento de la seguridad](#security-hardening)
 3. [Guía de operaciones](#operations-guide)
-4. [Monitoreo y observabilidad](#monitoring-and-observability)
+4. [Supervisión y observabilidad](#monitoring-and-observability)
 5. [Lista de verificación para producción](#production-checklist)
 
-Revisado para Istio 1.31 el 11 de septiembre de 2026. Los fragmentos de `IstioOperator` son entradas para `istioctl install -f`, no recursos de Kubernetes que se aplican con kubectl. Intégrelos en la configuración de instalación existente; use valores equivalentes del chart de Helm. La mayoría de los ejemplos describen sidecars; en el modo ambient, use políticas waypoint o de Gateway API. Los ajustes de recursos y las duraciones del despliegue progresivo son puntos de partida que se deben validar bajo carga.
+Revisado para Istio 1.31 el 11 de septiembre de 2026. El ejemplo de actualización canaria se cambió de 1.31.6 a 1.32.2 el 19 de diciembre de 2026 y no se volvió a ejecutar. Los fragmentos de `IstioOperator` son entradas para `istioctl install -f`, no recursos de Kubernetes que deban aplicarse con kubectl. Intégrelos en la configuración de instalación existente; para Helm, use valores equivalentes del chart. La mayoría de los ejemplos describen sidecars; para el modo ambient, use políticas de waypoint/Gateway API. Los ajustes de recursos y las duraciones de los despliegues son puntos de partida que deben validarse bajo carga.
 
-## Optimización del rendimiento {#performance-optimization}
+## Optimización del rendimiento
 
 ### 1. Optimización de recursos del plano de control
 
@@ -43,9 +43,9 @@ spec:
 ```
 
 **Recomendaciones**:
-- Istiod debe tener al menos 2 réplicas
-- CPU: Ajuste según el tamaño del clúster
-- Memoria: Mida el número de servicios/proxies, el tamaño de la configuración y la tasa de actualización; no existe una fórmula fija por servicio
+- Istiod debería tener al menos 2 réplicas
+- CPU: ajuste en función del tamaño del clúster
+- Memoria: mida la cantidad de servicios/proxies, el tamaño de la configuración y la frecuencia de actualización; no existe una fórmula fija por servicio
 
 ### 2. Optimización de recursos del plano de datos
 
@@ -71,7 +71,7 @@ spec:
 **Recomendaciones**:
 - Cargas de trabajo normales: CPU 100m, memoria 128Mi
 - Cargas de trabajo con mucho tráfico: CPU 500m, memoria 512Mi
-- Concurrencia del sidecar: normalmente déjela sin configurar para que Istio calcule los hilos de trabajo a partir de las solicitudes y los límites de CPU
+- Concurrencia del sidecar: normalmente, déjela sin definir para que Istio derive los hilos de trabajo de las solicitudes y los límites de CPU
 
 ### 3. Optimización del grupo de conexiones
 
@@ -95,9 +95,9 @@ spec:
 ```
 
 **Recomendaciones**:
-- `maxConnections`: Considere las conexiones concurrentes de la carga de trabajo
-- `maxRequestsPerConnection`: 0 significa ilimitado; los valores pequeños aumentan la rotación de conexiones y las negociaciones de TLS
-- `idleTimeout`: Auméntelo si se necesitan conexiones de larga duración
+- `maxConnections`: tenga en cuenta las conexiones simultáneas de la carga de trabajo
+- `maxRequestsPerConnection`: 0 significa ilimitado; los valores pequeños aumentan la rotación de conexiones y los protocolos de enlace TLS
+- `idleTimeout`: auméntelo si se necesitan conexiones de larga duración
 
 ### 4. Balanceo de carga por localidad
 
@@ -123,12 +123,12 @@ spec:
       baseEjectionTime: 30s
 ```
 
-**Beneficios**:
-- Posible reducción del tráfico entre AZ; el ahorro depende de la distribución del tráfico y de la facturación
+**Ventajas**:
+- Posible reducción del tráfico entre zonas de disponibilidad; el ahorro depende de la distribución del tráfico y de la facturación
 - Menor latencia de red
-- Valide la conmutación por error con detección de instancias anómalas y suficiente capacidad disponible en otras zonas
+- Valide la conmutación por error mediante la detección de valores atípicos y la disponibilidad de capacidad saludable en otras zonas
 
-### 5. Limitación del alcance del sidecar
+### 5. Limitación del ámbito del sidecar
 
 ```yaml
 apiVersion: networking.istio.io/v1
@@ -143,14 +143,14 @@ spec:
     - "istio-system/*"
 ```
 
-**Beneficios**:
-- Tamaño reducido de la configuración de Envoy
+**Ventajas**:
+- Menor tamaño de la configuración de Envoy
 - Menor uso de memoria
-- Envío de configuración más rápido
+- Propagación de la configuración más rápida
 
-## Fortalecimiento de la seguridad {#security-hardening}
+## Fortalecimiento de la seguridad
 
-### 1. Aplicar mTLS estricto
+### 1. Aplicar mTLS estricta
 
 ```yaml
 apiVersion: security.istio.io/v1
@@ -165,8 +165,8 @@ spec:
 
 **Lista de verificación**:
 - Aplique mTLS STRICT a todos los servicios
-- Use PERMISSIVE solo durante los períodos de migración
-- PeerAuthentication controla mTLS del tráfico entrante a la carga de trabajo. Configure HTTPS/TLS externo en ServiceEntry y, cuando sea necesario, DestinationRule; no deshabilite globalmente el mTLS de la malla.
+- Use PERMISSIVE solo durante los periodos de migración
+- PeerAuthentication controla mTLS entrante de las cargas de trabajo. Configure HTTPS/TLS externo en ServiceEntry y, cuando sea necesario, en DestinationRule; no deshabilite mTLS de la malla de forma global.
 
 ### 2. Política de autorización
 
@@ -196,11 +196,11 @@ spec:
         principals: ["cluster.local/ns/default/sa/frontend"]
 ```
 
-**Mejores prácticas**:
-- Use una política de denegación predeterminada
-- Aplique el principio de mínimo privilegio
-- Autenticación basada en cuentas de servicio
-- Aislamiento entre espacios de nombres
+**Prácticas recomendadas**:
+- Use una política que deniegue por defecto
+- Aplique el principio de privilegio mínimo
+- Autenticación basada en Service Account
+- Aislamiento de espacios de nombres
 
 ### 3. Control del tráfico de salida
 
@@ -214,7 +214,7 @@ spec:
       mode: REGISTRY_ONLY  # Known Kubernetes services and ServiceEntries
 ```
 
-Aplique este ServiceEntry independiente con kubectl. Imponga el aislamiento de salida con controles de red; REGISTRY_ONLY no es un límite de seguridad.
+Aplique este ServiceEntry por separado con kubectl. Imponga el aislamiento del tráfico de salida mediante controles de red; REGISTRY_ONLY no es un límite de seguridad.
 
 ```yaml
 # Allowed external services
@@ -263,13 +263,13 @@ spec:
       values: ["https://auth.example.com"]
 ```
 
-## Guía de operaciones {#operations-guide}
+## Guía de operaciones
 
 ### 1. Estrategia de despliegue
 
 #### Adopción gradual de Istio
 
-![Flujo de trabajo de la ruta de adopción gradual de Istio: comienza con la inyección de sidecar solo para observabilidad, pasa por TLS mutuo PERMISSIVE y luego STRICT, continúa con funciones avanzadas de gestión del tráfico y termina con la adopción completa.](../../.gitbook/assets/en-service-mesh-istio-best-practices-0.png)
+![Flujo de la ruta de adopción por fases de Istio: comienza con la inyección de sidecars solo para observabilidad, continúa con mTLS en modo PERMISSIVE y luego STRICT, sigue con funciones avanzadas de gestión del tráfico y termina con la adopción completa.](../../.gitbook/assets/en-service-mesh-istio-best-practices-0.png)
 
 [🔍 Ver diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-service-mesh-istio-best-practices-0.html)
 
@@ -308,32 +308,32 @@ spec:
 ```
 
 **Fase 4: Funciones avanzadas (en curso)**
-- Gestión del tráfico (actualizaciones canarias, cortacircuitos)
+- Gestión del tráfico (canary, disyuntor)
 - Política de autorización
-- Limitación de tasa
+- Limitación de la tasa
 
 ### 2. Estrategia de actualización
 
 #### Actualización canaria
 
-Use el binario de istioctl versión 1.31.0 indicado en la guía de instalación; establecer un nombre de revisión no selecciona una versión de imagen. Este ejemplo actualiza desde la versión 1.30.4, conserva los ajustes de instalación existentes y exige validar cada etapa. El perfil predeterminado permite actualizar los gateways in situ; planifique explícitamente su despliegue progresivo. Una instalación gestionada por Helm debe seguir el procedimiento de actualización de Helm.
+Use el binario de istioctl de destino 1.32.2 de la guía de instalación; definir un nombre de revisión no selecciona una versión de imagen. Este ejemplo actualiza desde 1.31.6, la última versión de parche de 1.31, porque 1.30 llegó al final de su vida útil el 17 de diciembre de 2026, conserva la configuración de instalación existente y requiere validar cada etapa. El perfil predeterminado puede actualizar los gateways in situ; planifique explícitamente su despliegue. Una instalación administrada con Helm debe seguir el flujo de actualización de Helm.
 
 ```bash
 # 1. Install new version Control Plane
-istioctl install --set revision=1-31-0 -f existing-install.yaml
+istioctl install --set revision=1-32-2 -f existing-install.yaml
 
 # 2. Move test namespace
-kubectl label namespace test istio-injection- istio.io/rev=1-31-0 --overwrite
+kubectl label namespace test istio-injection- istio.io/rev=1-32-2 --overwrite
 kubectl rollout restart deployment -n test
 
 # 3. Move production after verification
-kubectl label namespace prod istio-injection- istio.io/rev=1-31-0 --overwrite
+kubectl label namespace prod istio-injection- istio.io/rev=1-32-2 --overwrite
 kubectl rollout restart deployment -n prod
 
 # 4. Remove previous version
 istioctl proxy-status
 # Only after every proxy/gateway has migrated; substitute the actual old revision
-istioctl uninstall --revision=1-30-4
+istioctl uninstall --revision=1-31-6
 ```
 
 ### 3. Alta disponibilidad
@@ -361,11 +361,11 @@ spec:
 ```
 
 **Recomendaciones**:
-- Istiod: Mínimo 3 réplicas
-- Distribuya uniformemente entre las zonas de disponibilidad
-- Configure PodDisruptionBudget
+- Istiod: mínimo de 3 réplicas
+- Distribuya las réplicas uniformemente entre las zonas de disponibilidad
+- Configure un PodDisruptionBudget
 
-### 4. Copias de seguridad y recuperación
+### 4. Copia de seguridad y recuperación
 
 ```bash
 # Preserve the versioned installation input in source control
@@ -378,11 +378,11 @@ istioctl install -f istio-install-backup.yaml
 kubectl apply -f istio-config-backup.yaml
 ```
 
-En las instalaciones de Helm, conserve las versiones de los charts y use `helm get values <release> -n <namespace> -o yaml`. Proteja las copias de seguridad de los Secrets de CA/TLS e incluya los recursos Gateway API, EnvoyFilter o WasmPlugin que se utilicen. Vuelva a crear los espacios de nombres necesarios y revise las instantáneas generadas antes de restaurar.
+Para instalaciones con Helm, conserve las versiones del chart y use `helm get values <release> -n <namespace> -o yaml` en su lugar. Haga copias de seguridad seguras de los Secrets de CA/TLS e incluya los recursos de Gateway API, EnvoyFilter o WasmPlugin que se utilicen. Vuelva a crear los espacios de nombres necesarios y revise las instantáneas generadas antes de restaurarlas.
 
-## Monitoreo y observabilidad {#monitoring-and-observability}
+## Supervisión y observabilidad
 
-### 1. Señales de oro
+### 1. Señales doradas
 
 ```promql
 # 1. Latency (P50, P95, P99)
@@ -417,7 +417,7 @@ process_resident_memory_bytes{job="istiod"}
 
 ### 3. Supervisión del plano de datos
 
-Confirme que estas estadísticas de Envoy estén habilitadas en el filtro de estadísticas del proxy. Las etiquetas del trabajo de recolección dependen de la configuración; los ejemplos suponen `job="istiod"`. Una alerta `up` detecta si la recolección está disponible, pero no todos los casos en que una carga de trabajo no está lista.
+Confirme que estas estadísticas de Envoy estén habilitadas en el selector de estadísticas del proxy. Las etiquetas de los trabajos de extracción dependen de la configuración; los ejemplos suponen `job="istiod"`. Una alerta `up` detecta la disponibilidad de la extracción, no todos los fallos de disponibilidad.
 
 ```promql
 # Envoy connection count
@@ -470,62 +470,62 @@ groups:
       summary: "Istiod scrape target is unavailable"
 ```
 
-## Lista de verificación para producción {#production-checklist}
+## Lista de verificación para producción
 
-### Preinstalación
+### Antes de la instalación
 
-- [ ] Compruebe que se solapen las ventanas de compatibilidad de Istio, Kubernetes y EKS (ejemplo con Istio 1.31: EKS 1.34–1.37)
-- [ ] Seleccione la versión de Istio (se recomienda la versión estable)
+- [ ] Verifique la superposición de compatibilidad entre Istio/Kubernetes/EKS (ejemplo de 1.32: Istio 1.33–1.37 y soporte estándar de EKS 1.35–1.37, al 19 de diciembre de 2026)
+- [ ] Seleccione la versión de Istio (se recomienda una versión estable)
 - [ ] Calcule los requisitos de recursos
 - [ ] Revise las políticas de red
-- [ ] Establezca un plan de copias de seguridad y recuperación
+- [ ] Establezca un plan de copia de seguridad y recuperación
 
 ### Instalación
 
 - [ ] Use el perfil de producción
-- [ ] Configure alta disponibilidad del plano de control (réplicas >= 3)
+- [ ] Configure la alta disponibilidad del plano de control (réplicas >= 3)
 - [ ] Establezca límites de recursos
-- [ ] Configure PodDisruptionBudget
-- [ ] Prepare la pila de monitoreo
+- [ ] Configure un PodDisruptionBudget
+- [ ] Prepare la pila de supervisión
 
 ### Seguridad
 
 - [ ] Habilite el modo mTLS STRICT
-- [ ] Aplique Authorization Policy
+- [ ] Aplique una política de autorización
 - [ ] Controle el tráfico de salida
-- [ ] Configure la autenticación JWT (si es necesaria)
+- [ ] Configure la autenticación JWT (si es necesario)
 - [ ] Integre Network Policy
 
 ### Gestión del tráfico
 
 - [ ] Configure VirtualService
 - [ ] Configure DestinationRule
-- [ ] Configure el cortacircuitos
-- [ ] Configure los reintentos y tiempos de espera
-- [ ] Configure la limitación de tasa
+- [ ] Configure un disyuntor
+- [ ] Configure reintentos/tiempos de espera
+- [ ] Configure la limitación de la tasa
 
 ### Observabilidad
 
 - [ ] Integre Prometheus
-- [ ] Configure los paneles de Grafana
-- [ ] Configure el trazado con Jaeger/Zipkin
+- [ ] Configure paneles de Grafana
+- [ ] Configure el rastreo de Jaeger/Zipkin
 - [ ] Instale Kiali
-- [ ] Configure las reglas de alertas
+- [ ] Configure reglas de alertas
 
 ### Operaciones
 
 - [ ] Establezca un plan de actualización
 - [ ] Automatice las copias de seguridad
 - [ ] Documentación
-- [ ] Escriba una guía para los turnos de guardia
-- [ ] Prepare el manual de operaciones
+- [ ] Redacte una guía de guardia
+- [ ] Prepare un manual de procedimientos
 
 ### Rendimiento
 
 - [ ] Optimice los recursos del sidecar
 - [ ] Ajuste el grupo de conexiones
 - [ ] Configure el balanceo de carga por localidad
-- [ ] Limite el alcance del sidecar
+- [ ] Limite el ámbito del sidecar
 - [ ] Realice pruebas de rendimiento
 
 ### Pruebas
@@ -538,65 +538,65 @@ groups:
 
 ## Antipatrones comunes
 
-### Aspectos que se deben evitar
+### Qué evitar
 
-1. **Adoptarlo todo de una vez**
+1. **Adoptar todo a la vez**
    ```
    Don't enable all Istio features on Day 1
    Do add features gradually (Observability -> Security -> Traffic Management)
    ```
 
-2. **Sin límites de recursos**
+2. **No establecer límites de recursos**
    ```yaml
    Don't leave Sidecar without resource limits
    Do set appropriate requests/limits
    ```
 
-3. **Uso a largo plazo del modo PERMISSIVE**
+3. **Uso prolongado del modo PERMISSIVE**
    ```
    Don't keep using PERMISSIVE
    Do transition to STRICT quickly
    ```
 
-4. **Abuso de coincidencias con comodines**
+4. **Abuso de las coincidencias comodín**
    ```yaml
    Don't: hosts: ["*"]  # All services
    Do: hosts: ["myapp.default.svc.cluster.local"]  # Explicit
    ```
 
-5. **Despliegue sin supervisión**
+5. **Desplegar sin supervisión**
    ```
    Don't deploy to production without checking metrics
    Do require Golden Signals monitoring
    ```
 
-## Optimización de costos {#cost-optimization}
+## Optimización de costos
 
-- Compare las solicitudes de recursos medidas del sidecar con las de ztunnel, más la capacidad de waypoint que se requiera. El número de Pods por sí solo no determina un porcentaje de ahorro fijo.
-- Mida los bytes que cruzan zonas de disponibilidad y use los precios regionales vigentes de AWS para la ruta real; los pesos de localidad no se traducen directamente en una reducción universal de la factura.
-- Limite la configuración innecesaria del proxy y mida, bajo una carga representativa, los cambios en el uso de memoria y el tiempo de propagación.
+- Compare las solicitudes de recursos medidas de los sidecars con ztunnel más la capacidad de waypoint que sea necesaria. La cantidad de Pod por sí sola no permite establecer un porcentaje fijo de ahorro.
+- Mida los bytes transferidos entre zonas de disponibilidad y use los precios regionales actuales de AWS para la ruta real; las ponderaciones por localidad no se traducen directamente en una reducción universal de la facturación.
+- Limite la configuración innecesaria del proxy y mida los cambios en el uso de memoria y el tiempo de propagación bajo una carga representativa.
 
 ## Referencias
 
 ### Documentación oficial
-- [Mejores prácticas de Istio](https://istio.io/latest/docs/ops/best-practices/)
+- [Prácticas recomendadas de Istio](https://istio.io/latest/docs/ops/best-practices/)
 - [Rendimiento y escalabilidad](https://istio.io/latest/docs/ops/deployment/performance-and-scalability/)
-- [Mejores prácticas de seguridad](https://istio.io/latest/docs/ops/best-practices/security/)
+- [Prácticas recomendadas de seguridad](https://istio.io/latest/docs/ops/best-practices/security/)
 
 ### Comunidad
 - [Comunidad de Istio](https://istio.io/latest/get-involved/)
 - [Slack de Istio](https://slack.istio.io/)
-- [Incidencias de GitHub](https://github.com/istio/istio/issues)
+- [Problemas de GitHub](https://github.com/istio/istio/issues)
 
 ### Recursos adicionales
-- [Mejores prácticas de despliegue de Istio](https://istio.io/latest/docs/ops/best-practices/deployment/)
-- [Mejores prácticas de gestión del tráfico de Istio](https://istio.io/latest/docs/ops/best-practices/traffic-management/)
+- [Prácticas recomendadas para el despliegue de Istio](https://istio.io/latest/docs/ops/best-practices/deployment/)
+- [Prácticas recomendadas para la gestión del tráfico de Istio](https://istio.io/latest/docs/ops/best-practices/traffic-management/)
 
 - [Actualizaciones canarias](https://istio.io/latest/docs/setup/upgrade/canary/)
 - [Opciones de IstioOperator](https://istio.io/latest/docs/reference/config/istio.operator.v1alpha1/)
 - [Opciones globales de la malla](https://istio.io/latest/docs/reference/config/istio.mesh.v1alpha1/)
-- [Definiciones de métricas xDS de Istio (1.31.0)](https://raw.githubusercontent.com/istio/istio/1.31.0/pilot/pkg/xds/monitoring.go)
-- [Conmutación por error según localidad](https://istio.io/latest/docs/tasks/traffic-management/locality-load-balancing/failover/)
+- [Definiciones de métricas xDS de Istio (1.32.2)](https://raw.githubusercontent.com/istio/istio/1.32.2/pilot/pkg/xds/monitoring.go) (consultado el 19-12-2026)
+- [Conmutación por error por localidad](https://istio.io/latest/docs/tasks/traffic-management/locality-load-balancing/failover/)
 - [Estadísticas de Envoy](https://istio.io/latest/docs/ops/configuration/telemetry/envoy-stats/)
 - [Sidecar](https://istio.io/latest/docs/reference/config/networking/sidecar/)
 - [Versiones compatibles](https://istio.io/latest/docs/releases/supported-releases/)

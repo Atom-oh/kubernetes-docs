@@ -1,54 +1,54 @@
 # GitOps
 
-> **最終更新**: October 12, 2026
+> **最終更新日**: 2026年12月19日
 
 ## 目次
-- [GitOps とは？](#what-is-gitops)
+- [GitOpsとは？](#what-is-gitops)
 - [基本原則](#core-principles)
-- [Push モデルと Pull モデル](#push-vs-pull-model)
-- [GitOps ツールの概要](#gitops-tools-overview)
+- [プッシュモデルとプルモデル](#push-vs-pull-model)
+- [GitOpsツールの概要](#gitops-tools-overview)
 - [ツール選定ガイド](#tool-selection-guide)
-- [Amazon EKS での GitOps](#gitops-on-amazon-eks)
-- [はじめに](#getting-started)
+- [Amazon EKSでのGitOps](#gitops-on-amazon-eks)
+- [始め方](#getting-started)
 
-## GitOps とは？ {#what-is-gitops}
+## GitOpsとは？
 
-GitOps は、バージョン管理、コラボレーション、コンプライアンス、CI/CD などのインフラストラクチャ自動化に関する DevOps のベストプラクティスを、インフラストラクチャ管理に適用する運用フレームワークです。この用語は 2017 年に Weaveworks によって提唱され、その後クラウドネイティブアプリケーションデプロイのための CNCF に認められた方法論となりました。
+GitOpsは、インフラストラクチャ管理にインフラ自動化のためのDevOpsのベストプラクティス（バージョン管理、コラボレーション、コンプライアンス、CI/CDなど）を適用する運用フレームワークです。この用語は2017年にWeaveworksが提唱し、その後、クラウドネイティブアプリケーションのデプロイ手法としてCNCFに認められるようになりました。
 
-GitOps の中核では、宣言的なインフラストラクチャおよびアプリケーション設定の唯一の信頼できる情報源として Git リポジトリを使用します。望ましい状態への変更は Git コミットを通じて行われ、自動化プロセスにより実際のシステム状態が宣言された状態と一致することが保証されます。
+GitOpsの中核では、Gitリポジトリを宣言的なインフラストラクチャおよびアプリケーション設定の唯一の信頼できる情報源として使用します。望ましい状態への変更はGitのコミットを通じて行われ、自動化されたプロセスによって実際のシステム状態が宣言された状態と一致するようにします。
 
-![開発者が変更を Git に Push し、GitOps エージェントがそれを監視して Kubernetes クラスターに反映する一方、クラスターがエージェントにステータスを報告するアーキテクチャ図。](../.gitbook/assets/en-gitops-readme-10.png)
+![開発者が変更をGitにプッシュし、GitOpsエージェントがそれを監視してKubernetesクラスターに反映し、クラスターが状態をエージェントに報告する仕組みを示すアーキテクチャ図。](../.gitbook/assets/en-gitops-readme-10.png)
 
-[🔍 インタラクティブな図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-gitops-readme-10.html)
+[🔍 インタラクティブな図を見る](https://www.atomai.click/kubernetes-docs/archmaps/en-gitops-readme-10.html)
 
-### 歴史と進化
+### 歴史と発展
 
-| マイルストーン | 検証済みのプロジェクト履歴 |
+| マイルストーン | 確認済みのプロジェクト沿革 |
 |---|---|
-| Flux | CNCF Sandbox: 2019 年 7 月、Incubating: 2021 年 3 月、Graduated: 2022 年 11 月 30 日 |
-| Argo project | CNCF Incubating: 2020 年 3 月、Graduated: 2022 年 12 月 6 日 |
-| OpenGitOps | バージョニングされた原則を公開。リリース済みドキュメントと作業中の main ブランチを区別 |
+| Flux | 2019年7月にCNCF Sandboxに参加、2021年3月にIncubatingに昇格、2022年11月30日にGraduated |
+| Argoプロジェクト | 2020年3月にCNCF Incubatingに参加、2022年12月6日にGraduated |
+| OpenGitOps | バージョン付きの原則を公開。公開済みの文書と、作業中のmainブランチを区別する |
 
-### CNCF OpenGitOps の定義
+### CNCF OpenGitOpsの定義
 
-OpenGitOps プロジェクトは、4 つの原則を通じて GitOps を定義しています。
+OpenGitOpsプロジェクトは、次の4つの原則によってGitOpsを定義しています。
 
-1. **宣言的**: GitOps で管理されるシステムは、望ましい状態が宣言的に表現されていなければならない
-2. **バージョン管理され、不変である**: 望ましい状態は、不変性とバージョニングを強制し、完全なバージョン履歴を保持する方法で保存される
-3. **自動的に Pull される**: ソフトウェアエージェントが、ソースから望ましい状態の宣言を自動的に Pull する
-4. **継続的に調整される**: ソフトウェアエージェントが実際のシステム状態を継続的に監視し、望ましい状態の適用を試みる
+1. **宣言的である**: GitOpsで管理するシステムでは、望ましい状態を宣言的に表現する必要がある
+2. **バージョン管理され、不変である**: 望ましい状態は、不変性とバージョン管理が保証され、完全なバージョン履歴が保持される方法で保存される
+3. **自動的にプルされる**: ソフトウェアエージェントが、ソースから望ましい状態の宣言を自動的にプルする
+4. **継続的に調整される**: ソフトウェアエージェントが実際のシステム状態を継続的に監視し、望ましい状態を適用しようとする
 
-## 基本原則 {#core-principles}
+## 基本原則
 
-Git 履歴は望ましい設定を記録します。Git revert では、データベースマイグレーション、削除されたデータ、または外部状態は復元されません。Argo CD の automated sync、prune、selfHeal は別個の設定です。GitOps は、調整を試みる制御ループを表します。
+Gitの履歴には望ましい設定が記録されます。Gitでrevertしても、データベースのマイグレーション、削除されたデータ、外部の状態は復元されません。Argo CDの自動同期、prune、selfHealはそれぞれ独立した設定です。GitOpsとは、調整を試みる制御ループを指します。
 
-### 宣言的設定
+### 宣言的な設定
 
 インフラストラクチャ、アプリケーション、ポリシー、設定など、すべてをコードとして定義します。これにより、次のことが可能になります。
 
-- **再現性**: バージョン管理された設定に利用可能なアーティファクト、シークレット、データを組み合わせることで再作成が可能
-- **監査可能性**: 保持された設定履歴。ランタイム/API の監査ログは引き続き収集が必要
-- **一貫性**: 明示的でレビュー済みの環境差分を持つ共有ベース
+- **再現性**: バージョン管理された設定に加え、利用可能なアーティファクト、シークレット、データがあれば、環境を再作成できる
+- **監査可能性**: 設定履歴を保持できる。ただし、実行時やAPIの監査ログは別途収集する必要がある
+- **一貫性**: 共通のベースを使用し、環境ごとの差異を明示してレビューできる
 
 ```yaml
 # Example: Declarative application state
@@ -76,150 +76,150 @@ spec:
         - containerPort: 8080
 ```
 
-### 唯一の信頼できる情報源としての Git
+### 信頼できる唯一の情報源としてのGit
 
-Git リポジトリには、システム全体の望ましい状態が保存されます。
+Gitリポジトリには、システム全体の望ましい状態を保存します。
 
 - **アプリケーション設定**
-- **インフラストラクチャ定義**
+- **インフラストラクチャの定義**
 - **セキュリティポリシー**
 - **環境固有の設定**
 
 ### 自動調整
 
-GitOps エージェントは継続的に次を行います。
+GitOpsエージェントは、継続的に次の処理を行います。
 
-1. Git リポジトリの変更を監視する
+1. Gitリポジトリを監視して変更を検出する
 2. 望ましい状態と実際の状態を比較する
-3. システムをコンプライアンスに準拠させるために変更を適用する
-4. ステータスとドリフトを報告する
+3. システムを準拠した状態にするために変更を適用する
+4. 状態とドリフトを報告する
 
 ### 自己修復システム
 
-調整の試行は、sync/self-heal ポリシー、権限、およびヘルスに依存します。たとえば、Argo CD の automated sync と selfHeal には設定が必要です。インストールだけで、すべての手動変更を revert したり、失われたデータを復旧したりすることはありません。
+調整の試行は、同期/self-healポリシー、権限、ヘルス状態に依存します。たとえば、Argo CDの自動同期とselfHealには設定が必要です。インストールしただけで、手動変更がすべて元に戻ったり、失われたデータが復旧したりするわけではありません。
 
-## Push モデルと Pull モデル {#push-vs-pull-model}
+## プッシュモデルとプルモデル
 
-従来の Push デプロイと Pull ベースの GitOps を比較します。CI のみの `kubectl apply` パイプラインは、それ自体では OpenGitOps の自動 Pull および継続的調整の原則を満たしません。
+従来のプッシュ型デプロイと、プル型のGitOpsを比較します。CIから`kubectl apply`を実行するだけのパイプラインでは、それだけでOpenGitOpsの自動プルと継続的な調整の原則を満たすことはできません。
 
-![パイプラインが変更をクラスターに直接適用する従来の Push ベース CI/CD と、エージェントが Git を監視して自ら変更を適用する GitOps Pull モデルを対比するフローチャート。](../.gitbook/assets/en-gitops-readme-11.png)
+![従来のプッシュ型CI/CDではパイプラインが変更をクラスターに直接適用し、GitOpsのプルモデルではエージェントがGitを監視して自ら変更を適用する様子を対比したフローチャート。](../.gitbook/assets/en-gitops-readme-11.png)
 
-[🔍 インタラクティブな図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-gitops-readme-11.html)
+[🔍 インタラクティブな図を見る](https://www.atomai.click/kubernetes-docs/archmaps/en-gitops-readme-11.html)
 
-### Push モデル
+### プッシュモデル
 
-従来の Push モデルでは、次のとおりです。
-- CI/CD パイプラインがクラスターに直接アクセスする
-- 認証情報が CI システムに保存される
-- クラスターの外部から変更が Push される
+従来のプッシュモデルでは、次のようになります。
+- CI/CDパイプラインがクラスターに直接アクセスする
+- CIシステムに認証情報を保存する
+- クラスター外部から変更をプッシュする
 
-**欠点:**
-- CI システムにクラスターの認証情報が必要
-- 誰が変更したかの監査がより困難
-- 自動ドリフト検出がない
+**デメリット:**
+- CIシステムにクラスターの認証情報が必要
+- 誰が変更を加えたか監査しにくい
+- ドリフトを自動検出できない
 
-### Pull モデル（推奨）
+### プルモデル（推奨）
 
-GitOps Pull モデルでは、次のとおりです。
-- エージェントが対象クラスターまたは別の管理クラスターで実行される
-- エージェントが Git から変更を Pull する
-- 管理クラスターのエージェントにも、リモートターゲットへの認可されたネットワーク/API アクセスが必要
+GitOpsのプルモデルでは、次のようになります。
+- エージェントはターゲットクラスター、または別の管理クラスターで稼働する
+- エージェントがGitから変更をプルする
+- 管理クラスターのエージェントにも、リモートのターゲットへの認証済みネットワーク/APIアクセスが必要
 
-**利点:**
-- CI 内の対象クラスター認証情報を減らせる可能性がある。ただし、エージェントは引き続きソース/API アクセス権を保持する
-- Git に完全な監査証跡がある
-- 自動ドリフト検出および修正
-- ファイアウォールの背後でも動作する
+**メリット:**
+- CIに保持するターゲットクラスターの認証情報を減らせる。エージェントには引き続きソース/APIへのアクセス権限が必要
+- Gitに完全な監査証跡が残る
+- ドリフトの自動検出と修正
+- ファイアウォールの内側でも動作する
 
-## GitOps ツールの概要 {#gitops-tools-overview}
+## GitOpsツールの概要
 
 ### ArgoCD
 
-[ArgoCD](argocd/README.md) は、Kubernetes 向けの宣言的 GitOps 継続的デリバリーツールです。
+[ArgoCD](argocd/README.md)は、Kubernetes向けの宣言的なGitOps継続的デリバリーツールです。
 
 **主な機能:**
-- 可視化のための Web UI
+- 可視化のためのWeb UI
 - マルチクラスター対応
-- SSO 統合
-- Rollback 機能
-- ヘルスステータス監視
-- フリート管理のための ApplicationSet
+- SSO連携
+- ロールバック機能
+- ヘルス状態の監視
+- フリート管理用のApplicationSet
 
-**最適な対象:** ビジュアル管理、マルチクラスターのデプロイ、エンタープライズ機能を求めるチーム
+**最適な用途:** 視覚的な管理、マルチクラスターへのデプロイ、エンタープライズ機能を求めるチーム
 
 ### FluxCD
 
-FluxCD は、オープンで拡張可能な Kubernetes 向け継続的デリバリーソリューションのセットです。
+FluxCDは、オープンで拡張性の高い、Kubernetes向け継続的デリューションソリューション群です。
 
 **主な機能:**
-- 軽量かつモジュール型
-- ネイティブの Helm および Kustomize 対応
-- イメージ自動化
+- 軽量でモジュール化されている
+- HelmとKustomizeをネイティブにサポート
+- イメージの自動化
 - マルチテナンシー
-- Notification controller
+- 通知コントローラー
 
-**最適な対象:** CLI 優先の軽量ソリューション、イメージ自動化ワークフローを好むチーム
+**最適な用途:** CLI中心の軽量なソリューションや、イメージ自動化ワークフローを好むチーム
 
 ### Jenkins X / JayeX
 
-Jenkins X / JayeX は、Kubernetes 上のクラウドネイティブアプリケーション向けに CI/CD を提供します。
+Jenkins X / JayeXは、Kubernetes上のクラウドネイティブアプリケーション向けにCI/CDを提供します。
 
 **主な機能:**
-- 自動化された CI/CD パイプライン
+- CI/CDパイプラインの自動化
 - プレビュー環境
-- GitOps プロモーション
-- Tekton ベースのパイプライン
+- GitOpsによるプロモーション
+- Tektonベースのパイプライン
 
-**評価対象:** 統合された CI/CD とプレビュー環境のワークフロー。Jenkins X / JayeX は、GitOps を有効にしただけの Jenkins ではありません
+**評価に適した用途:** CI/CDとプレビュー環境のワークフローを統合したい場合。Jenkins X / JayeXは、単にGitOpsを有効化したJenkinsではありません
 
-### 比較マトリクス
+### 比較表
 
 | 要件 | Argo CD | Flux |
 |---|---|---|
-| デフォルト UI | 組み込みの Web UI と CLI | コア controller/CLI、オプションのエコシステム UI |
-| Helm の動作 | helm template、Argo CD がリソースライフサイクルを管理 | Helm Controller が Helm release のライフサイクルを管理 |
-| イメージ更新 | 別個の Argo CD Image Updater | オプションの Image Reflector/Automation controller |
-| マルチテナンシー | AppProjects、RBAC、destination/source 制限 | Kubernetes RBAC、ServiceAccount impersonation、クロス名前空間制限 |
-| OCI ソース | 汎用 OCI/Helm ソース、layer/media type を検証 | OCIRepository/Helm ソース、検証/layer 設定を検証 |
-| キャパシティ | アプリケーション/クラスター数と調整負荷を測定 | インストール済み controller、ソース、調整負荷を測定 |
+| デフォルトのUI | 組み込みのWeb UIとCLI | コアコントローラー/CLI。エコシステムのUIはオプション |
+| Helmの動作 | helm templateを使用。リソースのライフサイクルはArgo CDが管理 | Helm ControllerがHelmリリースのライフサイクルを管理 |
+| イメージの更新 | Argo CD Image Updaterは別途必要 | Image Reflector/Automationコントローラーをオプションで利用 |
+| マルチテナンシー | AppProjects、RBAC、デプロイ先/ソースの制限 | Kubernetes RBAC、ServiceAccountの偽装、名前空間をまたぐ制限 |
+| OCIソース | 汎用OCI/Helmソースに対応。レイヤー/メディアタイプを検証する | OCIRepository/Helmソースに対応。検証/レイヤーの設定を確認する |
+| 処理能力 | アプリケーション数/クラスター数と調整負荷を測定する | インストール済みコントローラー、ソース、調整負荷を測定する |
 
-## ツール選定ガイド {#tool-selection-guide}
+## ツール選定ガイド
 
-### 次の場合は ArgoCD を選択:
+### 次の場合はArgoCDを選ぶ
 
-- 運用のためのビジュアルダッシュボードが必要
+- 運用向けの視覚的なダッシュボードが必要
 - マルチクラスター管理が必要
-- エンタープライズ SSO/RBAC が重要
-- チームが UI ベースのワークフローを好む
-- フリート管理のために ApplicationSet が必要
+- エンタープライズ向けのSSO/RBACが重要
+- チームがUIベースのワークフローを好む
+- フリート管理にApplicationSetが必要
 
-### 次の場合は FluxCD を選択:
+### 次の場合はFluxCDを選ぶ
 
-- 軽量でモジュール型のアーキテクチャを好む
-- イメージ自動化が主要な要件である
-- CLI 優先のワークフローが望ましい
-- リソース制約が懸念事項である
-- Helm controller との緊密な統合が必要
+- 軽量でモジュール化されたアーキテクチャを好む
+- イメージ自動化が主な要件である
+- CLI中心のワークフローを好む
+- リソースの制約が懸念される
+- Helm Controllerとの緊密な連携が必要
 
-### 意思決定フレームワーク
+### 選定の枠組み
 
-この図は排他的な機能ではなく、選定に関する質問を示しています。表および代表的な試行とともに、現在の機能、認可境界、運用コストを比較してください。
+この図は選定時の問いを示すものであり、各ツールが特定の機能に限定されることを示すものではありません。表と実際のユースケースに即した試験を参考に、現在の機能、認可の境界、運用コストを比較してください。
 
-![Web UI のニーズ、マルチクラスターの範囲、RBAC 要件、イメージ自動化の優先度、軽量なフットプリントの優先度に基づき、ArgoCD、FluxCD、またはいずれかのツールを選ぶための決定木。](../.gitbook/assets/en-gitops-readme-12.png)
+![Web UIの必要性、マルチクラスターの適用範囲、RBAC要件、イメージ自動化の優先度、軽量な構成の優先度に基づいて、ArgoCD、FluxCD、またはいずれかを選ぶ判断を導く決定木。](../.gitbook/assets/en-gitops-readme-12.png)
 
-[🔍 インタラクティブな図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-gitops-readme-12.html)
+[🔍 インタラクティブな図を見る](https://www.atomai.click/kubernetes-docs/archmaps/en-gitops-readme-12.html)
 
-## Amazon EKS での GitOps {#gitops-on-amazon-eks}
+## Amazon EKSでのGitOps
 
-### EKS 固有の考慮事項
+### EKS固有の考慮事項
 
-Amazon EKS で GitOps を実装する場合:
+Amazon EKSでGitOpsを実装する場合は、次の点を考慮してください。
 
-#### IAM 統合
+#### IAM連携
 
-ServiceAccount アノテーションだけでは IAM アクセスは確立されません。IRSA の OIDC provider/trust policy/SDK サポート、または EKS Pod Identity association を設定してください。AWS API の権限と対象 Kubernetes API の認証/RBAC は別個のものです。
+ServiceAccountのアノテーションだけでは、IAMアクセスは確立されません。IRSAのOIDCプロバイダー/信頼ポリシー/SDKサポート、またはEKS Pod Identityの関連付けを設定してください。AWS APIの権限と、ターゲットKubernetes APIの認証/RBACは別個のものです。
 
-セキュアな AWS API アクセスには IAM Roles for Service Accounts (IRSA) を使用します。
+AWS APIに安全にアクセスするには、IAM Roles for Service Accounts (IRSA)を使用します。
 
 ```yaml
 apiVersion: v1
@@ -232,17 +232,17 @@ metadata:
 
 #### マルチアカウントアーキテクチャ
 
-![管理アカウントの ArgoCD が Git から読み取り、クロスアカウント接続を介して別個の開発、ステージング、本番アカウントの EKS クラスターを調整するアーキテクチャ図。](../.gitbook/assets/en-gitops-readme-13.png)
+![管理アカウント内のArgoCDがGitから読み取り、アカウント間接続を通じて、開発、ステージング、本番環境の各アカウントにあるEKSクラスターを調整する様子を示すアーキテクチャ図。](../.gitbook/assets/en-gitops-readme-13.png)
 
-[🔍 インタラクティブな図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-gitops-readme-13.html)
+[🔍 インタラクティブな図を見る](https://www.atomai.click/kubernetes-docs/archmaps/en-gitops-readme-13.html)
 
-#### AWS サービス統合
+#### AWSサービスとの連携
 
-GitOps は次を通じて AWS リソースを管理できます。
+GitOpsでは、次の方法でAWSリソースを管理できます。
 
-- **AWS Controllers for Kubernetes (ACK)**: AWS サービス用のネイティブ K8s CRD
-- **Crossplane**: マルチクラウドリソースのプロビジョニング
-- **Terraform Controller**: GitOps 経由の Terraform state 管理
+- **AWS Controllers for Kubernetes (ACK)**: AWSサービス向けのネイティブなK8s CRD
+- **Crossplane**: マルチクラウドのリソースプロビジョニング
+- **Terraform Controller**: GitOpsによるTerraformの状態管理
 
 ### 推奨アーキテクチャ
 
@@ -268,42 +268,42 @@ GitOps は次を通じて AWS リソースを管理できます。
     └── security/                # Security policies
 ```
 
-## はじめに {#getting-started}
+## 始め方
 
-### ArgoCD クイックスタート
+### ArgoCDクイックスタート
 
-互換性のある Kubernetes バージョン、空の専用 namespace、および CRD/RBAC のクラスター権限を使用してください。この非 HA インストール例では Argo CD 3.5.4 を固定しています。本番環境の前に完全な[インストールガイド](argocd/01-installation.md)を確認してください。初期 admin 認証情報は変更し、bootstrap Secret は使用後に削除する必要があります。
+互換性のあるKubernetesバージョンを使用し、専用の空の名前空間を用意して、CRD/RBAC用のクラスター権限を確保してください。この非HAインストール例では、Argo CD 3.5.13を固定して使用します。本番環境に導入する前に、完全版の[インストールガイド](argocd/01-installation.md)を確認してください。初期管理者の認証情報は変更し、使用後にブートストラップ用Secretを削除する必要があります。
 
-1. **ArgoCD をインストール:**
+1. **ArgoCDをインストールする:**
    ```bash
    kubectl create namespace argocd
-   kubectl apply --server-side -n argocd -f https://raw.githubusercontent.com/argoproj/argo-cd/v3.5.4/manifests/install.yaml
+   kubectl apply --server-side -n argocd -f https://raw.githubusercontent.com/argoproj/argo-cd/v3.5.13/manifests/install.yaml
    ```
 
-2. **UI にアクセス:**
+2. **UIにアクセスする:**
    ```bash
    kubectl port-forward svc/argocd-server -n argocd 8080:443
    ```
 
-3. **初期パスワードを取得:**
+3. **初期パスワードを取得する:**
    ```bash
    kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath="{.data.password}" | base64 -d
    ```
 
-詳細な ArgoCD セットアップについては、[ArgoCD ドキュメント](argocd/README.md)を参照してください。
+ArgoCDの詳細なセットアップについては、[ArgoCDのドキュメント](argocd/README.md)を参照してください。
 
-### FluxCD クイックスタート
+### FluxCDクイックスタート
 
-`GITHUB_ORG`/`GITOPS_REPOSITORY`、ドキュメント化された GitHub 認証、および Kubernetes 権限を準備してください。Bootstrap は Git に書き込み、クラスター controller をインストールします。個人所有者の場合にのみ `--personal` を追加し、必要に応じてオプションのイメージ自動化 controller を明示的に選択してください。
+`GITHUB_ORG`/`GITOPS_REPOSITORY`、ドキュメントに記載されたGitHub認証、Kubernetes権限を準備してください。ブートストラップではGitに書き込みを行い、クラスターコントローラーをインストールします。個人所有者の場合に限り`--personal`を追加し、必要に応じてオプションのイメージ自動化コントローラーを明示的に選択してください。
 
-1. **Flux CLI をインストール:**
+1. **Flux CLIをインストールする:**
    ```bash
    curl --fail --location https://fluxcd.io/install.sh -o install-flux.sh
    # Review the script and select a supported version before running it.
    sudo bash install-flux.sh
    ```
 
-2. **Flux を Bootstrap:**
+2. **Fluxをブートストラップする:**
    ```bash
    flux bootstrap github \
      --owner="$GITHUB_ORG" \
@@ -311,35 +311,35 @@ GitOps は次を通じて AWS リソースを管理できます。
      --path=clusters/my-cluster
    ```
 
-詳細な FluxCD セットアップについては、FluxCD ドキュメントを参照してください。
+FluxCDの詳細なセットアップについては、FluxCDのドキュメントを参照してください。
 
-## セクションナビゲーション
+## セクション内の案内
 
 | トピック | 説明 |
 |-------|-------------|
-| [ArgoCD](argocd/README.md) | インストール、アプリケーション、sync 戦略などを含む完全な ArgoCD ガイド |
-| [FluxCD](02-fluxcd.md) | FluxCD のセットアップ、source controller、イメージ自動化 |
+| [ArgoCD](argocd/README.md) | インストール、アプリケーション、同期戦略などを網羅したArgoCDの完全ガイド |
+| [FluxCD](02-fluxcd.md) | FluxCDのセットアップ、ソースコントローラー、イメージ自動化 |
 
 ## 参考資料
 
-- [CNCF GitOps Working Group](https://github.com/cncf/tag-app-delivery/tree/main/gitops-wg)
-- [OpenGitOps Project](https://opengitops.dev/)
-- [GitOps Principles](https://www.gitops.tech/)
+- [CNCF GitOpsワーキンググループ](https://github.com/cncf/tag-app-delivery/tree/main/gitops-wg)
+- [OpenGitOpsプロジェクト](https://opengitops.dev/)
+- [GitOpsの原則](https://www.gitops.tech/)
 
 ## クイズ
 
-学んだ内容を確認するには、次のクイズに挑戦してください。
-- [ArgoCD クイズ](../quizzes/gitops/01-argocd-quiz.md)
-- [FluxCD クイズ](../quizzes/gitops/02-fluxcd-quiz.md)
-- [GitOps 比較クイズ](../quizzes/gitops/03-gitops-comparison-quiz.md)
+学んだ内容を確認するため、次のクイズに挑戦してください。
+- [ArgoCDクイズ](../quizzes/gitops/01-argocd-quiz.md)
+- [FluxCDクイズ](../quizzes/gitops/02-fluxcd-quiz.md)
+- [GitOps比較クイズ](../quizzes/gitops/03-gitops-comparison-quiz.md)
 
-### 参考ソース
+### 参照資料
 
-- [OpenGitOps の原則](https://github.com/open-gitops/documents/blob/v1.0.0/PRINCIPLES.md)
-- [Argo project の成熟度](https://www.cncf.io/projects/argo/)
-- [Flux project の成熟度](https://www.cncf.io/projects/flux/)
-- [Argo CD OCI ソース](https://argo-cd.readthedocs.io/en/stable/user-guide/oci/)
-- [Argo CD automated sync](https://argo-cd.readthedocs.io/en/stable/user-guide/auto_sync/)
-- [Flux マルチテナンシー](https://fluxcd.io/flux/installation/configuration/multitenancy/)
-- [Flux エコシステム](https://fluxcd.io/ecosystem/)
-- [JayeX project](https://jayex.io/v3/about/)
+- [OpenGitOpsの原則](https://github.com/open-gitops/documents/blob/v1.0.0/PRINCIPLES.md)
+- [Argoプロジェクトの成熟度](https://www.cncf.io/projects/argo/)
+- [Fluxプロジェクトの成熟度](https://www.cncf.io/projects/flux/)
+- [Argo CDのOCIソース](https://argo-cd.readthedocs.io/en/stable/user-guide/oci/)
+- [Argo CDの自動同期](https://argo-cd.readthedocs.io/en/stable/user-guide/auto_sync/)
+- [Fluxのマルチテナンシー](https://fluxcd.io/flux/installation/configuration/multitenancy/)
+- [Fluxエコシステム](https://fluxcd.io/ecosystem/)
+- [JayeXプロジェクト](https://jayex.io/v3/about/)

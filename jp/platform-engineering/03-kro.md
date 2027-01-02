@@ -2,28 +2,30 @@
 
 > **最終更新日**: 2026年10月23日 · **ベースライン**: kro 0.9.4
 
+実機で検証済み: [kro にバンドルされたアプリを、バージョン行を1つ変更して EKS 上で AZ ごとにロールアウトおよびロールバックする](https://blog.atomai.click/eks-kro-zonal-rollout/)（韓国語）では kro 0.10.0 を使用し、AZ の順序は kro ではなく別のコントローラーが決定していました。
+
 ## 概念と対象範囲
 
-正式名称は Kube Resource Orchestrator で、Kubernetes SIG Cloud Provider のサブプロジェクトです。ResourceGraphDefinition (RGD) は、Kubernetes リソース間の入力スキーマ、関係性、ステータスを定義します。検証とコンパイルの後、kro は生成された CRD のインスタンスを動的に調整します。
+正式名称は Kube Resource Orchestrator で、Kubernetes SIG Cloud Provider のサブプロジェクトです。ResourceGraphDefinition (RGD) は、Kubernetes リソース間の入力スキーマ、関係、ステータスを定義します。検証とコンパイルの後、kro は生成された CRD のインスタンスを動的に調整します。
 
-RGD は API とリソースグラフを定義するものであり、アプリケーションのインスタンスではありません。インスタンスの spec で入力を指定し、spec.resources のテンプレートで Deployment や Service などのオブジェクトを作成します。ACK リソースなどの既存 CRD も参加できますが、kro はそれらのコントローラーや AWS IAM 権限を提供しません。
+RGD は API とリソースグラフを定義するものであり、アプリケーションのインスタンスではありません。インスタンスの spec で入力を指定し、spec.resources のテンプレートで Deployments や Services などのオブジェクトを作成します。ACK リソースなどの既存 CRD を利用できますが、kro はそれらのコントローラーや AWS IAM 権限を提供しません。
 
-YAML 内の `${...}` 式では CEL を使用します。以前の .parent、.children、childResources、resourceKind、statusMappings、Go テンプレートの例は、この API ではありません。同じアプリケーション CRD を独自に作成し、RGD と所有権を競合させないでください。
+YAML 内の `${...}` 式には CEL を使用します。以前の .parent、.children、childResources、resourceKind、statusMappings や Go テンプレートの例は、この API ではありません。同じアプリケーション CRD を独自に作成し、RGD と所有権を競合させないでください。
 
-## Helm、Kustomize、Operator との比較
+## Helm、Kustomize、Operators との比較
 
 | ツール | 主な役割と境界 |
 | --- | --- |
 | Helm | Go テンプレートの Chart をレンダリングし、リリース履歴を管理します。v2 の Chart 依存関係は Chart.yaml で宣言します。 |
-| Kustomize | ベースとパッチを使ってマニフェストを変換します。ランタイムコントローラーではありません。 |
-| カスタム Operator | ドメイン固有の復旧、移行、バックアップをコードで実装できます。 |
-| kro | CEL 参照からリソースグラフを推論し、インスタンスを調整します。データベースの復旧アルゴリズムを生成するものではありません。 |
+| Kustomize | bases と patches を使ってマニフェストを変換します。ランタイムコントローラーではありません。 |
+| カスタム Operator | コードでドメイン固有の復旧、移行、バックアップを実装できます。 |
+| kro | CEL 参照からリソースグラフを推論してインスタンスを調整します。データベースの復旧アルゴリズムは生成しません。 |
 
-Helm Chart で kro をインストールし、GitOps で RGD とインスタンスを管理できます。これらのツールは併用できます。Helm から kro に移行しても、セキュリティ、復旧、運用が自動的に改善されるわけではありません。Kubernetes Deployment コントローラーは、Helm が最初に作成した Deployment も引き続き管理します。
+Helm Chart で kro をインストールし、GitOps で RGD とインスタンスを管理できます。これらのツールは連携して動作します。Helm から kro に移行しても、セキュリティ、復旧、運用が自動的に改善されるわけではありません。また、Kubernetes Deployment コントローラーは、もともと Helm が作成した Deployment の管理も引き続き行います。
 
 ## インストールと権限
 
-公式リポジトリは kubernetes-sigs/kro です。以前の kro-run パスはリダイレクトされる場合があります。以下は、バージョンを固定した OCI Chart の**オフラインでの確認**です。以前の kro-project ダウンロード URL や、実在しない CLI インストール方法は使用しないでください。このリリースでは独立した CLI バイナリは配布されていません。kubectl と Helm を使用してください。
+公式リポジトリは kubernetes-sigs/kro です。以前の kro-run のパスはリダイレクトされる場合があります。以下は、バージョンを固定した OCI Chart の**オフライン検査**です。以前の kro-project ダウンロード URL や、実在しない CLI インストール方法は使用しないでください。このリリースでは独立した CLI バイナリは配布されていません。kubectl と Helm を使用してください。
 
 ```bash
 helm template kro oci://registry.k8s.io/kro/charts/kro \
@@ -31,9 +33,9 @@ helm template kro oci://registry.k8s.io/kro/charts/kro \
   --set rbac.mode=aggregation --include-crds
 ```
 
-インストール前に、対応 Kubernetes バージョン、アドミッションポリシー、Namespace、既存の CRD とコントローラーを確認してください。以前の 1.31～1.33 という一覧は、現在のサポート対象として示したものではありません。Helm upgrade では crds/ は自動更新されません。0.9.4 のリリースと CRD の変更を、別の手順で確認してください。
+インストール前に、サポート対象の Kubernetes バージョン、Admission ポリシー、Namespace、既存の CRD とコントローラーを確認してください。以前の 1.31～1.33 という一覧は、現在のサポート対象として提示されているものではありません。Helm upgrade で crds/ が自動的に更新されることはありません。0.9.4 リリースと CRD の変更を、別のプロセスで確認してください。
 
-デフォルトの rbac.mode=unrestricted は、広範なクラスターアクセスを許可します。以下の例は aggregation モードでレンダリングされますが、CRD、RGD、GraphRevisions、ConfigMaps に対する基本権限も含まれます。生成されるアプリケーション API と子リソースの権限を追加してください。この ClusterRole は例で使用するリソースタイプへのアクセスを許可し、クラスター全体にわたるアクセスを付与する可能性があります。RGD と集約ラベルは、信頼されたプラットフォーム管理者が管理してください。
+デフォルトの rbac.mode=unrestricted は、広範なクラスターアクセスを許可します。以下の例では aggregation モードをレンダリングしていますが、このモードにも CRD、RGD、GraphRevisions、ConfigMaps に対する基本権限が含まれます。生成されたアプリケーション API と子リソースへの権限を追加してください。この ClusterRole は例のリソースタイプへのアクセスを許可し、クラスター全体へのアクセスを付与する可能性があります。信頼されたプラットフォーム管理者が、RGD と aggregation ラベルを管理する必要があります。
 
 ```yaml
 apiVersion: rbac.authorization.k8s.io/v1
@@ -62,9 +64,9 @@ rules:
 
 ## NginxApp の完全な例
 
-RGD、インスタンス、RBAC のファイルは examples/platform/kro にもあります。Ingress はデフォルトで無効です。有効にする前に、承認済みの IngressClass とコントローラー、ホストの DNS、同じ Namespace 内の TLS Secret を用意してください。className=internal という文字列を指定するだけでは、内部ロードバランサーは構成されません。この例では、インスタンスから `ingress.className` と `ingress.host` を直接設定できます。マルチテナントクラスターでは、これを利用して別のチームのホストを乗っ取れる可能性があります。本番環境の RGD では、クラスを固定し、インスタンス名と Namespace からホストを導出してください。
+RGD、インスタンス、RBAC のファイルは examples/platform/kro にもあります。Ingress はデフォルトで無効です。有効にする前に、承認済みの IngressClass/コントローラー、ホストの DNS、同じ Namespace 内の TLS Secret を用意してください。文字列 className=internal だけでは、内部ロードバランサーは構成されません。この例では、インスタンスから `ingress.className` と `ingress.host` を直接設定できます。そのため、マルチテナントクラスターでは、別のチームのホストを乗っ取るために利用されるおそれがあります。本番環境の RGD では、クラスを固定し、ホストをインスタンス名と Namespace から導出してください。
 
-このイメージは、Helm の例と同じ nginx-unprivileged タグを使用します。root 以外の UID、読み取り専用ルートファイルシステム、/tmp ボリュームを設定していますが、イメージの実行確認はしていません。デプロイ前に、ダイジェスト、アーキテクチャ、ポリシーを確認してください。
+このイメージでは、Helm の例と同じ nginx-unprivileged タグを使用しています。非 root UID、読み取り専用のルートファイルシステム、/tmp ボリュームを設定していますが、イメージの実行はテストしていません。デプロイ前に、ダイジェスト、アーキテクチャ、ポリシーを確認してください。
 
 ### ResourceGraphDefinition
 
@@ -214,15 +216,15 @@ spec:
     tlsSecret: app-tls
 ```
 
-schema.spec の SimpleSchema では、型、デフォルト値、範囲を定義します。kro はこれを、生成される CRD の OpenAPI スキーマに変換します。CEL の schema.metadata/spec はインスタンスを参照し、deployment/service はリソース ID を参照します。投影するステータスは schema.status の下に定義してください。
+schema.spec の SimpleSchema では、型、デフォルト値、境界値を記述します。kro はこれを生成された CRD の OpenAPI スキーマに変換します。CEL の schema.metadata/spec はインスタンスを参照し、deployment/service はリソース ID を参照します。投影するステータスは schema.status の下に定義してください。
 
-この例の readyWhen は、Deployment 自身の availableReplicas と observedGeneration を確認します。readiness 条件がなければ、オブジェクトが存在し参照を解決できることで処理が先に進む場合があります。readyWhen は Boolean 値を返し、自身のリソース ID のみを参照する必要があります。アプリケーションの SLO とデータベースの確認は別途行います。
+この例の readyWhen は、Deployment 自身の availableReplicas と observedGeneration を確認します。readiness 条件がない場合、リソースの存在と参照の解決だけで処理が進むことがあります。readyWhen は Boolean 値を返し、自身のリソース ID だけを参照する必要があります。アプリケーションの SLO とデータベースのチェックは別途行います。
 
-Service は Deployment のセレクターを参照し、Ingress は Service 名を参照して依存関係を作成します。依存関係のないリソースは同じ Wave にまとめられます。循環依存は拒否されます。includeWhen は条件付きの組み込みを制御し、条件が変わったときにリソースを追加または削除できます。既存リソースへの externalRef は、そのリソースを所有して作成または削除することとは異なります。
+Service は Deployment の selector を参照し、Ingress は Service 名を参照するため、依存関係が作られます。相互に依存しないリソースは同じウェーブで処理できますが、循環依存は拒否されます。includeWhen は条件付きでリソースを含めるかどうかを制御し、条件が変わるとリソースの追加や刈り込みを行う場合があります。既存リソースへの externalRef は、そのリソースを作成または削除するために所有権を取得することとは異なります。
 
 ### 適用順序と確認
 
-承認済みクラスターでは、確認済みの RBAC と RGD を適用し、RGD が Active で、生成された nginxapps.platform.example.com CRD が Established であることを確認してから、インスタンスを適用してください。kubectl apply が成功しても、グラフのコンパイルやアプリケーションの準備完了が証明されるわけではありません。
+承認済みのクラスターでは、確認済みの RBAC と RGD を適用し、RGD が Active であり、生成された nginxapps.platform.example.com CRD が Established であることを確認してから、インスタンスを適用します。kubectl apply が成功しても、グラフのコンパイルやアプリケーションの準備完了が証明されるわけではありません。
 
 ```bash
 kubectl get rgd reviewed-nginxapps -o yaml
@@ -236,47 +238,47 @@ kubectl get deployments,services,ingresses -n example \
 
 ## GraphRevisions と変更
 
-バージョン 0.9.4 では、RGD の spec が変更されると、不変の GraphRevisions が記録され、コンパイルされます。最新のリビジョンが失敗しても、以前のリビジョンには自動で戻りません。インスタンスの処理が停止することがあります。GraphAccepted、GraphVerified、GraphRevisionsResolved とエラーメッセージを確認し、有効な spec を適用してください。
+バージョン 0.9.4 では、RGD の spec が変更されると、不変の GraphRevisions が記録され、コンパイルされます。最新のリビジョンに失敗しても、以前のリビジョンに自動的にフォールバックすることはなく、インスタンスの処理が停止する場合があります。GraphAccepted、GraphVerified、GraphRevisionsResolved、およびエラーメッセージを確認し、有効な spec を適用してください。
 
-GraphRevision は internal.kro.run API です。安定した外部ツールの契約があると想定せず、確認と診断に使用してください。Git の spec を以前の内容に戻しても、新しいリビジョンでの検証が必要です。また、データベースのデータや外部への影響がトランザクションとしてロールバックされるわけではありません。
+GraphRevision は internal.kro.run API です。安定した外部ツールの契約があると仮定せず、確認や診断に使用してください。Git の spec を元に戻しても、新しいリビジョンでの検証が必要です。また、データベースのデータや外部への影響がトランザクションとしてロールバックされるわけではありません。
 
-RGD 内では、group、kind、apiVersion、scope は不変です。互換性のあるスキーマ進化と新しい API への移行を区別し、既存インスタンスと保存データを確認してください。変換 Webhook が自動生成されると想定しないでください。
+RGD 内では、Group、kind、apiVersion、scope は変更できません。互換性のあるスキーマの進化と新しい API への移行を区別し、既存のインスタンスと保存データを確認してください。変換 Webhook が自動的に生成されると想定しないでください。
 
 ## 削除と所有権
 
-インスタンスが削除されると、kro は ApplySet のインベントリと削除 Wave を使い、依存するリソースから先に削除します。管理対象のリソースがなくなるまで finalizer は保持されます。子リソースの finalizer により、後続の Wave が停止する場合があります。外部参照は読み取り専用であり、kro が削除することはありません。
+インスタンスが削除されると、kro は ApplySet のインベントリと削除ウェーブを使って依存先を先に削除し、管理対象リソースがなくなるまで finalizer を保持します。子リソースの finalizer によって、その後のウェーブがブロックされる場合があります。外部参照は読み取り専用であり、kro によって削除されることはありません。
 
-すべての子リソースが直ちにガベージコレクションされるという説明は正確ではありません。ResourcesReady=Unknown/UnderDeletion、インベントリ、子リソースの finalizer を確認してください。コントローラーを削除する前に、インスタンス、RGD、CRD、データのクリーンアップと保持を計画してください。CRD の削除はインスタンスデータにも影響します。
+すべての子リソースが直ちにガベージコレクションされるという説明は正確ではありません。ResourcesReady=Unknown/UnderDeletion、インベントリ、子リソースの finalizer を確認してください。コントローラーを削除する前に、インスタンス、RGD、CRD、データのクリーンアップと保持を計画してください。CRD を削除すると、インスタンスデータにも影響します。
 
 ## 移行と運用
 
-名前、セレクター、所有権、フィールドマネージャー、GitOps コントローラーを確認し、Helm と kro が同じオブジェクトを奪い合わないようにしてください。検証済みの新しい名前を持つグラフを作成してトラフィックを切り替えるか、確認済みの所有権移管プロセスを選んでください。StatefulSet、PVC、データベースを所有するリリースを安易にアンインストールして移行しないでください。
+Helm と kro が同じオブジェクトを奪い合わないように、名前、selector、所有権、フィールドマネージャー、GitOps コントローラーを確認してください。検証済みの新しい名前のグラフを使ったトラフィック切り替えか、レビュー済みの所有権移管プロセスを選択してください。StatefulSets、PVC、データベースを所有するリリースを安易にアンインストールして移行しないでください。
 
-環境間で同じ API 契約と確認済みのイメージダイジェストを使用し、Namespace、レプリカ、Ingress、ポリシーごとに別々のインスタンスを用意してください。ApplicationSet などのフリート管理ツールを使う場合は、各ターゲットクラスターに kro、RGD、権限が必要です。kro は任意のリモートクラスターに自動接続するものではありません。
+環境間で同じ API 契約とレビュー済みのイメージダイジェストを使用し、Namespace、レプリカ、Ingress、ポリシーごとに別々のインスタンスを用意してください。ApplicationSet などのフリート管理ツールでは、各ターゲットクラスターに kro、RGD、権限が必要です。kro が任意のリモートクラスターに自動接続することはありません。
 
-ステートフルなアプリケーションには、データベース Operator またはマネージドサービスによるバックアップ、復元、フェイルオーバー、移行の動作が引き続き必要です。リソースの調整だけではデータは復旧できません。グラフの規模と権限を制限し、再利用可能な単位を定義し、有用なステータスのみを公開してください。Secret の内容をステータス、ラベル、ログにコピーしないでください。
+ステートフルアプリケーションには、引き続きデータベース Operator またはマネージドサービスのバックアップ、復元、フェイルオーバー、移行の動作が必要です。リソースの調整だけではデータを復旧できません。グラフの規模と権限を制限し、再利用可能な単位を定義して、有用なステータスだけを公開してください。Secret の内容をステータス、ラベル、ログにコピーしないでください。
 
 ## EKS マネージド kro
 
-EKS Capabilities の kro 機能は、AWS 所有のインフラストラクチャ上で同じアップストリームコントローラー（実測値 `0.9.4-eks-1`）を実行します。2026年10月のテストでは、この章の `NginxApp` RGD を使用し、Ingress クラスとホストを固定するよう変更しました。CEL 式は変更せずに動作し、インスタンスのライフサイクル時間も OSS と同等でした。異なるのは権限と運用です。
+EKS Capabilities の kro 機能は、AWS が所有するインフラストラクチャ上で同じ upstream コントローラー（実測値 `0.9.4-eks-1`）を実行します。2026年10月のテストでは、この章の `NginxApp` RGD を変更して Ingress クラスとホストを固定しました。CEL 式は変更なしで動作し、インスタンスのライフサイクル時間も OSS と一致しました。異なるのは権限と運用です。
 
-- デフォルトのアクセスエントリーポリシー `AmazonEKSKROPolicy` が対象とするのは、`kro.run` と CRD のみです。上記の `kro:controller:reviewed-nginxapps` などの ClusterRole を、アクセスエントリー上の Kubernetes グループにバインドしてください。バインドされていない場合、RGD は forbidden ではなく、`cache sync timeout` を伴う `ControllerReady=False` を報告します。ルールは同じで、異なるのはバインド方法（集約ラベルではなくグループを使用）だけです。
+- デフォルトのアクセスエントリポリシー `AmazonEKSKROPolicy` が対象とするのは `kro.run` と CRD だけです。上記の `kro:controller:reviewed-nginxapps` などの ClusterRole を、アクセスエントリ上の Kubernetes グループにバインドしてください。バインドしない場合、RGD は forbidden ではなく、`cache sync timeout` を伴う `ControllerReady=False` を報告します。ルールは同じで、バインド方法（aggregation ラベルではなくグループ）が異なるだけです。
 - バージョンは AWS が選択するため、固定できません。コントローラーフラグとリソース制限も変更できません。
-- Namespace 内に子リソースと同じ名前の CR がある場合、kro はそれを引き取り、上書きします（OSS も同じ動作です）。子リソース名には RGD 固有のサフィックスを追加してください。
+- Namespace 内に子リソースと同じ名前の CR が存在する場合、kro はそれを引き継いで上書きします（OSS でも同様です）。子リソース名には RGD 固有のサフィックスを追加してください。
 
-測定結果と選択の指針については、[EKS Capabilities](../eks/13-eks-capabilities.md) を参照してください。
+測定値と選定の指針については、[EKS Capabilities](../eks/13-eks-capabilities.md) を参照してください。
 
 ## 検証と参考資料
 
-元の 504 行のガイド 2 本と 423 行のクイズ 2 本を確認しました。言語ごとに、重複を除いた 16 個のコードブロックと 20 個の設問トピックが含まれています。公式 kro 0.9.4 Chart を aggregation モードでレンダリングし、RGD の構造を確認しました。その依存関係にある cel-go 0.31.0 で、公開されている重複のない 14 個の式をコンパイルして評価しました。Ingress の有効・無効、レプリカ不足、古い observedGeneration の 4 つの合成ケースを確認しました。
+元の 504 行のガイド2本と423行のクイズ2本をレビューしました。各言語で、固有のコードブロック16個と設問トピック20件を確認しています。公式 kro 0.9.4 Chart を aggregation モードでレンダリングし、RGD の構造を確認しました。依存関係にある cel-go 0.31.0 で、公開されている固有の式14個をコンパイルして評価しました。Ingress の有効・無効、レプリカ数の不足、古い observedGeneration を含む合成ケースを4件検証しました。
 
-これらは動的な合成入力を使用した CEL の確認であり、kro の完全なグラフコンパイラー、Kubernetes API ディスカバリー、生成 CRD のアドミッション、実行中のコントローラーによる検証ではありません。コンテナー、Ingress/TLS、データベース、クラスターリソースは実行していません。
+これらは動的な合成入力を使った CEL の検査であり、kro グラフコンパイラー全体、Kubernetes API の検出、生成された CRD による Admission、稼働中のコントローラーによる検証ではありません。コンテナ、Ingress/TLS、データベース、クラスターリソースは実行していません。
 
 - [kro 0.9.4](https://github.com/kubernetes-sigs/kro/releases/tag/v0.9.4)
-- [バージョン付き API とソース](https://github.com/kubernetes-sigs/kro/tree/v0.9.4)
+- [バージョン指定の API とソース](https://github.com/kubernetes-sigs/kro/tree/v0.9.4)
 - [RGD スキーマ](https://github.com/kubernetes-sigs/kro/blob/v0.9.4/website/docs/docs/concepts/rgd/01-schema.md)
 - [アクセス制御](https://github.com/kubernetes-sigs/kro/blob/v0.9.4/website/docs/docs/advanced/01-access-control.md)
-- [グラフリビジョン](https://github.com/kubernetes-sigs/kro/blob/v0.9.4/website/docs/docs/advanced/05-graph-revisions.md)
+- [グラフのリビジョン](https://github.com/kubernetes-sigs/kro/blob/v0.9.4/website/docs/docs/advanced/05-graph-revisions.md)
 - [インスタンスの削除](https://github.com/kubernetes-sigs/kro/blob/v0.9.4/website/docs/docs/advanced/06-instance-deletion.md)
 
 [kro クイズ](../quizzes/platform-engineering/03-kro-quiz.md)

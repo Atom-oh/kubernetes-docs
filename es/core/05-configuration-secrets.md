@@ -1,16 +1,16 @@
-# Configuración y Secrets
+# Configuración y secretos
 
 > **Versiones compatibles**: Kubernetes 1.35, 1.36, 1.37
-> **Última actualización**: 16 de octubre de 2026
+> **Última actualización**: 22 de diciembre de 2026
 
-En Kubernetes, la gestión de la configuración permite administrar los ajustes de las aplicaciones por separado de su código. En este capítulo se exploran en detalle los métodos disponibles, incluidos ConfigMaps, Secrets, las variables de entorno y el montaje de la configuración en volúmenes.
+En Kubernetes, la gestión de la configuración es una parte importante de la administración de los ajustes de las aplicaciones por separado del código. En este capítulo, exploraremos en detalle los métodos de gestión de la configuración de Kubernetes, incluidos ConfigMaps, Secrets, las variables de entorno y el montaje de la configuración mediante volúmenes.
 
 ## Configuración del entorno de laboratorio
 
-Para seguir los ejemplos de este documento, necesitarás estas herramientas y este entorno:
+Para seguir los ejemplos de este documento, necesitarás las siguientes herramientas y el siguiente entorno:
 
 ### Herramientas necesarias
-- kubectl en una versión que no se desvíe más de una versión secundaria de la del servidor de API
+- kubectl cuya versión no difiera en más de una versión menor de la del servidor de API
 - Un clúster de Kubernetes en funcionamiento (EKS, minikube, kind, etc.)
 
 ### Configuración del ejemplo de configuración
@@ -62,11 +62,11 @@ kubectl -n config-demo logs config-test-pod
 
 ## Gestión de la configuración de un vistazo
 
-![Los administradores del clúster, las canalizaciones de GitOps y los sistemas externos crean ConfigMaps y Secrets, que los Pods consumen como variables de entorno, volúmenes montados y Secrets para extraer imágenes. El ConfigMap permite la recarga automática mediante un sidecar, y el Secret permite usar KSOPS para el cifrado y Vault Injector para la inyección dinámica, como funciones avanzadas.](../.gitbook/assets/en-core-05-configuration-secrets-0.png)
+![Los administradores del clúster, las canalizaciones de GitOps y los sistemas externos crean ConfigMaps y Secrets, que los Pods consumen como variables de entorno, montajes de volúmenes y secretos para obtener imágenes; a su vez, ConfigMap alimenta la recarga automática de sidecars y Secret alimenta el cifrado de KSOPS y la inyección dinámica de Vault Injector como funciones avanzadas.](../.gitbook/assets/en-core-05-configuration-secrets-0.png)
 
-[🔍 Ver el diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-core-05-configuration-secrets-0.html)
+[🔍 Ver diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-core-05-configuration-secrets-0.html)
 
-## Tabla de contenido
+## Índice
 
 1. [ConfigMap](#configmap)
 2. [Secret](#secret)
@@ -77,21 +77,21 @@ kubectl -n config-demo logs config-test-pod
 
 ## ConfigMap
 
-> **Concepto clave**: Los ConfigMaps almacenan datos de configuración en pares clave-valor y separan la configuración del código de la aplicación.
+> **Concepto clave**: ConfigMaps almacenan datos de configuración en pares clave-valor y separan el código de la aplicación de la configuración.
 
-Los ConfigMaps son objetos de la API que almacenan datos de configuración en pares clave-valor. Al usarlos, puedes separar esos datos de las imágenes de contenedor y hacer que las aplicaciones sean más portátiles.
+Los ConfigMaps son objetos de API que almacenan datos de configuración en pares clave-valor. Usar ConfigMaps permite separar los datos de configuración de las imágenes de contenedor, lo que hace que las aplicaciones sean más portátiles.
 
 ### Comparación entre ConfigMap y Secret
 
 | Característica | ConfigMap | Secret |
 |---------|-----------|--------|
-| **Propósito** | Datos de configuración generales | Datos de configuración sensibles |
+| **Propósito** | Datos de configuración generales | Datos de configuración confidenciales |
 | **Representación en la API** | `data` en UTF-8 o `binaryData` en base64 | `data` en base64; se acepta `stringData` al escribir |
 | **Límite de tamaño** | 1 MiB | 1 MiB |
-| **Cifrado en reposo** | Depende de la configuración del servidor de API o de la plataforma | Depende de la configuración del servidor de API o de la plataforma |
+| **Cifrado en reposo** | Depende de la configuración de la plataforma o del servidor de API | Depende de la configuración de la plataforma o del servidor de API |
 | **Tipo de volumen** | configMap | secret |
 | **Casos de uso** | Variables de entorno, archivos de configuración | Contraseñas, tokens, certificados |
-| **Actualización automática** | Puede haber demora cuando se monta como volumen | Puede haber demora cuando se monta como volumen |
+| **Actualización automática** | Puede haber demoras cuando se monta como volumen | Puede haber demoras cuando se monta como volumen |
 
 ### Métodos para crear ConfigMaps
 
@@ -136,7 +136,7 @@ data:
 
 Los ConfigMaps se pueden usar de las siguientes maneras:
 
-1. **Usar como variables de entorno**:
+1. **Usarlos como variables de entorno**:
 
 ```yaml
 apiVersion: v1
@@ -160,9 +160,9 @@ spec:
         name: my-config
 ```
 
-![Los Pods consumen los datos clave-valor de un ConfigMap (key1, key2, config.properties) de tres formas: como variables de entorno, como volumen montado o como argumentos de línea de comandos. La ruta de las variables de entorno se resuelve en env.key1/env.key2, y la ruta del volumen, en archivos ubicados en /etc/config dentro del contenedor.](../.gitbook/assets/en-core-05-configuration-secrets-1.png)
+![Los Pods consumen los datos clave-valor de un ConfigMap (key1, key2, config.properties) de tres maneras: como variables de entorno, como un volumen montado o como argumentos de línea de comandos. La vía de las variables de entorno se resuelve en env.key1/env.key2 y la vía del volumen, en archivos bajo /etc/config dentro del contenedor.](../.gitbook/assets/en-core-05-configuration-secrets-1.png)
 
-[🔍 Ver el diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-core-05-configuration-secrets-1.html)
+[🔍 Ver diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-core-05-configuration-secrets-1.html)
 
 ### Creación de ConfigMaps
 
@@ -206,9 +206,9 @@ data:
 
 ### Uso de ConfigMaps
 
-Los ConfigMaps se pueden usar en Pods de las siguientes maneras:
+Los ConfigMaps se pueden usar en los Pods de las siguientes maneras:
 
-#### Usar como variables de entorno
+#### Usarlos como variables de entorno
 
 ```yaml
 apiVersion: v1
@@ -234,7 +234,7 @@ spec:
   restartPolicy: Never
 ```
 
-#### Montar como volumen
+#### Montarlos como volumen
 
 ```yaml
 apiVersion: v1
@@ -281,15 +281,15 @@ spec:
   restartPolicy: Never
 ```
 
-### Actualización de ConfigMaps
+### Actualizaciones de ConfigMaps
 
-Los ConfigMaps y los Secrets mutables montados como volúmenes completos se actualizan de forma eventual; la demora depende de la sincronización de kubelet y de la configuración de detección de cambios y caché. Las aplicaciones deben volver a leer o recargar los archivos. Los montajes `subPath` no reciben actualizaciones. Los valores de entorno no cambian en un proceso en ejecución; vuelve a crear los Pods (por ejemplo, mediante un rollout de Deployment) para usar los nuevos valores.
+Los ConfigMaps y Secrets mutables montados como volúmenes completos se actualizan con el tiempo; la demora depende de la sincronización de kubelet y de la configuración de detección de cambios y caché. Las aplicaciones deben volver a leer o recargar los archivos. Los montajes `subPath` no reciben actualizaciones. Los valores de entorno no cambian en un proceso en ejecución; vuelve a crear los Pods (por ejemplo, mediante un rollout de Deployment) para usar los valores nuevos. [Principios de las actualizaciones de volúmenes de ConfigMap y referencias a archivos](../kernel/05-configmap-volume-file-reference.md) explica por qué estos casos difieren, mediante el uso de inodos y descriptores de archivo.
 
 ```bash
 kubectl edit configmap my-config
 ```
 
-O bien
+O bien:
 
 ```yaml
 apiVersion: v1
@@ -307,17 +307,17 @@ kubectl apply -f updated-configmap.yaml
 
 ## Secret
 
-Los objetos Secret almacenan información sensible, como contraseñas, tokens de OAuth y claves SSH. Se parecen a los ConfigMaps, pero están diseñados para guardar datos sensibles y admiten controles de seguridad adicionales.
+Los Secrets son objetos de API que almacenan información confidencial, como contraseñas, tokens de OAuth y claves SSH. Los Secrets son similares a los ConfigMaps, pero ofrecen funciones de seguridad adicionales para almacenar datos confidenciales.
 
-![Tipos compatibles de Secret de Kubernetes (Opaque, TLS, dockerconfigjson, basic-auth) y su codificación base64, además del almacenamiento opcional con cifrado de etcd. También se muestran las tres formas en que un Pod lo consume: como variables de entorno, como volumen montado o como Secret para extraer imágenes.](../.gitbook/assets/en-core-05-configuration-secrets-2.png)
+![Los tipos compatibles de Secret de Kubernetes (Opaque, TLS, dockerconfigjson, basic-auth) y su codificación base64, además del almacenamiento opcional con cifrado de etcd; también se muestran las tres maneras en que un Pod los consume: como variables de entorno, como volumen montado o como secreto para extraer imágenes.](../.gitbook/assets/en-core-05-configuration-secrets-2.png)
 
-[🔍 Ver el diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-core-05-configuration-secrets-2.html)
+[🔍 Ver diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-core-05-configuration-secrets-2.html)
 
 ### Tipos de Secret
 
-Kubernetes ofrece varios tipos de objetos Secret:
+Kubernetes ofrece varios tipos de secretos:
 
-- **Opaque**: tipo predeterminado, almacena datos arbitrarios definidos por el usuario.
+- **Opaque**: tipo predeterminado que almacena datos arbitrarios definidos por el usuario.
 - **kubernetes.io/service-account-token**: almacena tokens de cuentas de servicio.
 - **kubernetes.io/dockercfg**: almacena la forma serializada de un archivo `.dockercfg`.
 - **kubernetes.io/dockerconfigjson**: almacena la forma serializada de un archivo `.docker/config.json`.
@@ -328,7 +328,7 @@ Kubernetes ofrece varios tipos de objetos Secret:
 
 ### Creación de Secrets
 
-Los objetos Secret se pueden crear de varias maneras:
+Los Secrets se pueden crear de varias maneras:
 
 #### Imperativa
 
@@ -380,9 +380,9 @@ stringData:
 
 ### Uso de Secrets
 
-Los objetos Secret se pueden usar en Pods de las siguientes maneras:
+Los Secrets se pueden usar en los Pods de las siguientes maneras:
 
-#### Usar como variables de entorno
+#### Usarlos como variables de entorno
 
 ```yaml
 apiVersion: v1
@@ -408,7 +408,7 @@ spec:
   restartPolicy: Never
 ```
 
-#### Montar como volumen
+#### Montarlos como volumen
 
 ```yaml
 apiVersion: v1
@@ -430,7 +430,7 @@ spec:
   restartPolicy: Never
 ```
 
-#### Secrets para extraer imágenes
+#### Secretos para extraer imágenes
 
 ```yaml
 apiVersion: v1
@@ -445,16 +445,16 @@ spec:
   - name: my-registry-secret
 ```
 
-### Consideraciones de seguridad de Secret
+### Consideraciones de seguridad para Secret
 
-De forma predeterminada, los datos de un Secret están codificados en base64, pero eso no equivale a cifrarlos. Para reforzar la seguridad de los Secrets, considera los siguientes métodos:
+Los Secrets se codifican en base64 de forma predeterminada, pero esto no es cifrado. Para mejorar la seguridad de los secretos, considera los siguientes métodos:
 
-1. **Cifrado de etcd**: cifra los objetos Secret almacenados en etcd.
-2. **RBAC**: restringe el acceso a los Secrets.
-3. **Políticas de red**: restringe el acceso de red a la API o a los almacenes externos cuando sea compatible; la autorización de los objetos Secret se aplica mediante RBAC, no mediante NetworkPolicy.
-4. **Herramientas externas de gestión de Secrets**: usa herramientas externas de gestión de Secrets, como AWS Secrets Manager, HashiCorp Vault, etc.
+1. **Cifrado de etcd**: cifra los secretos almacenados en etcd.
+2. **RBAC**: restringe el acceso a los secretos.
+3. **Network Policies**: restringe el acceso a la red de la API o a los almacenes externos cuando sea compatible; la autorización de objetos Secret se aplica mediante RBAC, no mediante NetworkPolicy.
+4. **Herramientas externas de gestión de secretos**: usa herramientas externas de gestión de secretos, como AWS Secrets Manager, HashiCorp Vault, etc.
 
-Todas las credenciales de estos ejemplos son valores ficticios para fines didácticos. No registres el contenido de Secret ni confirmes valores reales o sus equivalentes en base64; es preferible usar archivos de entrada protegidos o un gestor externo de Secrets en lugar de argumentos literales de CLI. Los usuarios que puedan crear Pods que usen un Secret pueden obtenerlo, incluso sin permiso directo para leer Secrets.
+Todas las credenciales que se muestran aquí son valores ficticios para el aprendizaje. No registres el contenido de Secret ni confirmes valores reales o sus equivalentes en base64; es preferible usar archivos de entrada protegidos o un gestor de secretos externo en lugar de argumentos literales de la CLI. Los usuarios que puedan crear Pods que usen un Secret pueden obtenerlo incluso sin permiso directo para leer Secret.
 
 #### Configuración del cifrado de etcd
 
@@ -472,17 +472,17 @@ resources:
     - identity: {}
 ```
 
-En clústeres autogestionados, carga este archivo con `--encryption-provider-config`, protege la clave de cifrado y vuelve a escribir los Secrets existentes para cifrarlos. No es un recurso para `kubectl apply`. EKS administra su propio cifrado (ver más abajo).
+En los clústeres autogestionados, carga este archivo con `--encryption-provider-config`, protege la clave de cifrado y vuelve a escribir los Secrets existentes para cifrarlos. No es un recurso para `kubectl apply`. EKS administra su propio cifrado (consulta más abajo).
 
-## Variables de entorno {#environment-variables}
+## Variables de entorno
 
-Las variables de entorno son una forma sencilla de pasar información de configuración a los contenedores. Kubernetes ofrece varias maneras de establecer variables de entorno.
+Las variables de entorno son una forma sencilla de pasar información de configuración a los contenedores. Kubernetes ofrece varias maneras de definir variables de entorno.
 
-![Las cuatro fuentes que Kubernetes puede usar para asignar variables de entorno a un Container: un valor estático directo, una clave de ConfigMap o una referencia envFrom completa, una clave de Secret o una referencia envFrom completa, y las referencias a campos o recursos de la API Downward.](../.gitbook/assets/en-core-05-configuration-secrets-3.png)
+![Las cuatro fuentes desde las que Kubernetes puede poblar las variables de entorno de un Container: un valor estático directo, una clave de ConfigMap o una referencia envFrom completa, una clave de Secret o una referencia envFrom completa, y referencias a campos o recursos de la Downward API.](../.gitbook/assets/en-core-05-configuration-secrets-3.png)
 
-[🔍 Ver el diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-core-05-configuration-secrets-3.html)
+[🔍 Ver diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-core-05-configuration-secrets-3.html)
 
-### Configuración directa
+### Definición directa
 
 ```yaml
 apiVersion: v1
@@ -502,7 +502,7 @@ spec:
   restartPolicy: Never
 ```
 
-### Configuración desde ConfigMap
+### Definición desde ConfigMap
 
 ```yaml
 apiVersion: v1
@@ -523,7 +523,7 @@ spec:
   restartPolicy: Never
 ```
 
-### Configuración desde Secret
+### Definición desde Secret
 
 ```yaml
 apiVersion: v1
@@ -544,9 +544,9 @@ spec:
   restartPolicy: Never
 ```
 
-### Configuración mediante la API Downward
+### Definición mediante Downward API
 
-La API Downward permite exponer información del Pod y del contenedor como variables de entorno.
+La Downward API permite exponer información del Pod y del contenedor como variables de entorno.
 
 ```yaml
 apiVersion: v1
@@ -585,13 +585,13 @@ spec:
   restartPolicy: Never
 ```
 
-## Montaje de la configuración mediante volúmenes {#mounting-configuration-through-volumes}
+## Montaje de la configuración mediante volúmenes
 
 Montar archivos de configuración en los contenedores mediante volúmenes ofrece un método de gestión de la configuración más flexible que las variables de entorno.
 
-![Un Pod define Volumes respaldados por un ConfigMap o un Secret; su Container los monta mediante Volume Mounts que hacen referencia a esos Volumes. Hay cuatro opciones de montaje disponibles: montaje de volumen completo, solo claves específicas (items), solo lectura (readOnly) y montaje subPath.](../.gitbook/assets/en-core-05-configuration-secrets-4.png)
+![Un Pod define Volumes respaldados por un ConfigMap o Secret; su Container los monta mediante Volume Mounts que hacen referencia a esos Volumes; y hay cuatro opciones de montaje disponibles: montaje del volumen completo, solo claves específicas (items), de solo lectura (readOnly) y mediante subPath.](../.gitbook/assets/en-core-05-configuration-secrets-4.png)
 
-[🔍 Ver el diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-core-05-configuration-secrets-4.html)
+[🔍 Ver diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-core-05-configuration-secrets-4.html)
 
 ### Volumen de ConfigMap
 
@@ -685,7 +685,7 @@ spec:
   restartPolicy: Never
 ```
 
-### Montaje SubPath
+### Montaje con SubPath
 
 ```yaml
 apiVersion: v1
@@ -708,17 +708,17 @@ spec:
   restartPolicy: Never
 ```
 
-## Prácticas recomendadas para la configuración {#configuration-best-practices}
+## Prácticas recomendadas para la configuración
 
-Ten en cuenta las siguientes prácticas recomendadas al administrar la configuración en Kubernetes:
+Ten en cuenta las siguientes prácticas recomendadas al gestionar la configuración en Kubernetes:
 
 ### 1. Separar la configuración del código
 
-Administra el código de la aplicación y la configuración por separado. Así se elimina la necesidad de volver a compilar la aplicación cuando se cambia la configuración.
+Administra el código y la configuración de la aplicación por separado. Así, no será necesario volver a compilar la aplicación cuando cambie la configuración.
 
 ### 2. Gestión de la configuración específica de cada entorno
 
-Administra la configuración por separado para distintos entornos, como desarrollo, pruebas y producción. Puedes usar namespaces para separar los entornos y usar distintos ConfigMaps y Secrets para cada uno.
+Administra la configuración por separado para los distintos entornos, como desarrollo, pruebas y producción. Puedes usar namespaces para separar los entornos y utilizar diferentes ConfigMaps y Secrets para cada uno.
 
 ```yaml
 apiVersion: v1
@@ -740,13 +740,13 @@ data:
   log_level: INFO
 ```
 
-### 3. Usar Secrets para información sensible
+### 3. Usar Secrets para la información confidencial
 
-Usa siempre objetos Secret para almacenar información sensible, como contraseñas, claves de API y certificados. Usa los ConfigMaps únicamente para datos de configuración no sensibles.
+Usa siempre Secrets para almacenar información confidencial, como contraseñas, claves de API y certificados. Usa ConfigMaps solo para datos de configuración no confidenciales.
 
 ### 4. Mantener la inmutabilidad
 
-Al cambiar la configuración, crea una nueva versión en lugar de modificar la existente. Esto facilita las reversiones y permite hacer un seguimiento del historial de cambios de configuración.
+Al cambiar la configuración, crea una nueva versión en lugar de modificar la existente. Esto facilita las reversiones y permite llevar un historial de los cambios de configuración.
 
 ```yaml
 apiVersion: v1
@@ -770,7 +770,7 @@ data:
 
 ### 5. Reiniciar los Pods cuando cambie la configuración
 
-La configuración que se suministra mediante variables de entorno requiere reiniciar el Pod para actualizarse. Usa Deployments para realizar actualizaciones graduales.
+La configuración que se usa como variables de entorno requiere reiniciar el Pod para actualizarse. Usa Deployments para realizar actualizaciones graduales.
 
 ```bash
 kubectl rollout restart deployment/my-deployment
@@ -782,23 +782,23 @@ Valida la configuración antes de aplicarla. Una configuración no válida puede
 
 ### 7. Documentar la configuración
 
-Documenta las opciones de configuración y sus efectos. Esto ayuda a los miembros del equipo a comprender y administrar la configuración.
+Documenta las opciones de configuración y sus efectos. Esto ayuda a los miembros del equipo a entender y administrar la configuración.
 
 ### Solicitudes de recursos y QoS
 
-Las solicitudes orientan la planificación y la asignación de recursos en tiempo de ejecución; no obligan a una aplicación a consumir esa cantidad. Los límites de CPU restringen el uso de CPU, mientras que los límites de memoria pueden provocar la terminación por OOM. En los ejemplos del cuestionario a nivel de contenedor, Guaranteed requiere solicitudes y límites de CPU y memoria iguales en cada contenedor; BestEffort no tiene ninguno, y las demás configuraciones son Burstable. Los recursos a nivel de Pod también pueden afectar a QoS. La expulsión por presión en el nodo también tiene en cuenta la prioridad y el uso en relación con las solicitudes. Consulta [gestión de recursos](https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/) y [QoS de Pod](https://kubernetes.io/docs/concepts/workloads/pods/pod-qos/).
+Las solicitudes orientan la planificación y la asignación de recursos en tiempo de ejecución; no obligan a una aplicación a consumir esa cantidad. Los límites de CPU restringen el uso de CPU, mientras que los límites de memoria pueden provocar la terminación por OOM. En los ejemplos del cuestionario a nivel de contenedor, Guaranteed requiere solicitudes y límites de CPU y memoria iguales en cada contenedor; BestEffort no tiene ninguno, y las demás configuraciones son Burstable. Los recursos a nivel de Pod también pueden afectar la QoS. La expulsión por presión en el nodo también tiene en cuenta la prioridad y el uso en relación con las solicitudes. Consulta [gestión de recursos](https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/) y [QoS de Pod](https://kubernetes.io/docs/concepts/workloads/pods/pod-qos/).
 
-## Gestión de la configuración en Amazon EKS {#configuration-management-in-amazon-eks}
+## Gestión de la configuración en Amazon EKS
 
-En Amazon EKS, además de las funciones básicas de gestión de la configuración de Kubernetes, puedes usar distintos servicios de AWS para administrar la configuración y los Secrets. En esta sección se describen varias maneras de gestionar la configuración en EKS y de integrarla con los servicios de AWS.
+En Amazon EKS, además de las funciones básicas de gestión de la configuración de Kubernetes, puedes usar diversos servicios de AWS para administrar la configuración y los secretos. En esta sección se describen varias formas de gestionar la configuración en EKS y la integración con servicios de AWS.
 
-![Un clúster de Amazon EKS usa ConfigMaps y Secrets nativos de Kubernetes e integra AWS Secrets Manager, Parameter Store, AppConfig, KMS e IAM. Herramientas de integración como External Secrets Operator, ASCP, IRSA y ACK crean o montan Secrets, los cifran con KMS y conceden a los Pods permisos de IAM con alcance limitado.](../.gitbook/assets/en-core-05-configuration-secrets-5.png)
+![Un clúster de Amazon EKS usa ConfigMaps y Secrets nativos de Kubernetes y se integra con AWS Secrets Manager, Parameter Store, AppConfig, KMS e IAM; herramientas de integración como External Secrets Operator, ASCP, IRSA y ACK crean o montan Secrets, los cifran con KMS y conceden a los Pods permisos de IAM con alcance limitado.](../.gitbook/assets/en-core-05-configuration-secrets-5.png)
 
-[🔍 Ver el diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-core-05-configuration-secrets-5.html)
+[🔍 Ver diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-core-05-configuration-secrets-5.html)
 
 ### Integración con AWS Secrets Manager
 
-AWS Secrets Manager es un servicio que permite almacenar y administrar de forma segura credenciales de bases de datos, claves de API y otros datos secretos. External Secrets Operator reconcilia objetos Secret de Kubernetes. ASCP con Secrets Store CSI Driver monta valores externos como archivos; la sincronización de Secrets de Kubernetes y la rotación automática requieren una configuración opcional del controlador.
+AWS Secrets Manager es un servicio que permite almacenar y gestionar de forma segura credenciales de bases de datos, claves de API y otros datos confidenciales. External Secrets Operator reconcilia los Secrets de Kubernetes. ASCP junto con Secrets Store CSI Driver monta valores externos como archivos; la sincronización con Kubernetes Secret y la rotación automática requieren configurar opcionalmente el driver.
 
 #### Instalación de External Secrets Operator
 
@@ -857,7 +857,7 @@ spec:
 
 #### Configuración de IRSA (IAM Roles for Service Accounts)
 
-External Secrets Operator necesita permisos de IAM adecuados para acceder a AWS Secrets Manager. Puedes usar IRSA para asociar roles de IAM a cuentas de servicio de Kubernetes.
+External Secrets Operator necesita los permisos de IAM adecuados para acceder a AWS Secrets Manager. Puedes usar IRSA para asociar roles de IAM con cuentas de servicio de Kubernetes.
 
 ```bash
 # Create OIDC provider
@@ -874,11 +874,11 @@ eksctl create iamserviceaccount \
   --approve
 ```
 
-Primero crea `ReadAppDatabaseSecret` con `secretsmanager:GetSecretValue` y `secretsmanager:DescribeSecret` restringidos al ARN completo de `prod/db/credentials`; agrega `kms:Decrypt` con alcance limitado solo si una clave administrada por el cliente lo requiere. La política de confianza de IAM debe coincidir con este clúster, namespace y ServiceAccount. Instala ESO y sus CRD v1, y crea el namespace y la ServiceAccount antes de crear el recurso `SecretStore`.
+Crea primero `ReadAppDatabaseSecret` con `secretsmanager:GetSecretValue` y `secretsmanager:DescribeSecret`, restringidos al ARN completo de `prod/db/credentials`; añade `kms:Decrypt` con alcance limitado solo si una clave administrada por el cliente lo requiere. La política de confianza de IAM debe coincidir con este clúster, namespace y ServiceAccount. Instala ESO y sus CRD v1, y crea el namespace y ServiceAccount antes de SecretStore.
 
 ### Uso de AWS Parameter Store
 
-AWS Systems Manager Parameter Store es un servicio que permite almacenar y administrar jerárquicamente datos de configuración y valores secretos. Elige entre Parameter Store y Secrets Manager según los requisitos de rotación, ciclo de vida y acceso; los cargos dependen del nivel del parámetro y del uso de la API.
+AWS Systems Manager Parameter Store es un servicio que permite almacenar y gestionar jerárquicamente datos de configuración y valores secretos. Elige entre Parameter Store y Secrets Manager según los requisitos de rotación, ciclo de vida y acceso; los cargos dependen del nivel del parámetro y del uso de la API.
 
 #### Instalación de ASCP (AWS Secrets and Configuration Provider)
 
@@ -910,7 +910,7 @@ spec:
         objectType: ssmparameter
 ```
 
-#### Uso de valores de Parameter Store en Pods
+#### Usar valores de Parameter Store en Pods
 
 ```yaml
 apiVersion: v1
@@ -936,15 +936,15 @@ spec:
         secretProviderClass: aws-parameters
 ```
 
-Crea `parameter-reader` con un rol de IRSA o una asociación de Pod Identity que conceda `ssm:GetParameters` para los ARN de los dos parámetros y, si hace falta, descifrado de KMS con alcance limitado. El rol anterior de Secrets Manager no proporciona permisos de SSM. ASCP requiere una combinación compatible de nodo y complemento; el montaje CSI no funciona en Fargate. Hybrid Nodes requiere la versión del complemento compatible indicada explícitamente y la configuración de credenciales correspondiente.
+Crea `parameter-reader` con un rol de IRSA o una asociación de Pod Identity que conceda `ssm:GetParameters` para los ARN de los dos parámetros y, si es necesario, descifrado de KMS con alcance limitado. El rol anterior de Secrets Manager no proporciona permisos de SSM. ASCP requiere una combinación compatible de nodo y complemento; el montaje CSI no funciona en Fargate. Hybrid Nodes requieren la versión del complemento explícitamente compatible y la configuración de credenciales correspondiente.
 
 ### Configuración dinámica con AWS AppConfig
 
-AWS AppConfig es un servicio que administra y despliega la configuración de aplicaciones. AppConfig permite actualizar la configuración dinámicamente sin volver a desplegar las aplicaciones.
+AWS AppConfig es un servicio que administra y despliega la configuración de las aplicaciones. Usar AppConfig permite actualizar la configuración de forma dinámica sin volver a desplegar las aplicaciones.
 
 #### Patrón de sidecar de AppConfig Agent
 
-La aplicación obtiene la configuración del endpoint HTTP local del agente y debe volver a consultarla o recargarla. Un emptyDir compartido, por sí solo, no hace que el agente escriba en `/config/config.json`. Primero crea el perfil de aplicación, entorno y configuración, y concede a la identidad del Pod los permisos `appconfig:StartConfigurationSession` y `appconfig:GetLatestConfiguration` para la configuración necesaria.
+La aplicación obtiene la configuración del endpoint HTTP local del agente y debe actualizarla o recargarla. Un emptyDir compartido por sí solo no hace que el agente escriba en `/config/config.json`. Primero crea la aplicación, el entorno y el perfil de configuración, además de un despliegue, y concede a la identidad del Pod `appconfig:StartConfigurationSession` y `appconfig:GetLatestConfiguration` para la configuración necesaria.
 
 ```yaml
 apiVersion: apps/v1
@@ -986,13 +986,13 @@ spec:
           value: MyApp:Production:MyConfig
 ```
 
-La imagen de la aplicación debe implementar la lectura de `CONFIG_URL` y los reintentos mientras se inicia el sidecar. Crea `appconfig-reader` y su identidad de AWS con alcance limitado antes del despliegue; fija una versión o un digest del agente que se haya probado en producción. Se trata de ajustes del agente de contenedor, no de variables de extensión de Lambda.
+La imagen de la aplicación debe implementar la obtención mediante CONFIG_URL y los reintentos mientras se inicia el sidecar. Crea `appconfig-reader` y su identidad de AWS con alcance limitado antes del despliegue; fija una versión o digest del agente probado para producción. Estos son ajustes del agente de contenedor, no variables de la extensión de Lambda.
 
-### Configuración con perfiles de EKS Fargate
+### Configuración con perfiles de Fargate de EKS
 
 El uso de EKS Fargate permite ejecutar Pods de Kubernetes sin administrar nodos. Puedes configurar el entorno de ejecución del Pod mediante perfiles de Fargate.
 
-Los perfiles de Fargate son recursos de la API de EKS, no objetos nativos de Kubernetes. Por ejemplo, usa esta configuración de `eksctl` con `eksctl create fargateprofile -f fargate-profile.yaml` después de reemplazar los ID de subred privada y el rol de ejecución:
+Los perfiles de Fargate son recursos de la API de EKS, no objetos nativos de Kubernetes. Por ejemplo, usa esta configuración de `eksctl` con `eksctl create fargateprofile -f fargate-profile.yaml` después de reemplazar los ID de las subredes privadas y el rol de ejecución:
 
 ```yaml
 apiVersion: eksctl.io/v1alpha5
@@ -1012,11 +1012,11 @@ fargateProfiles:
   - subnet-0abcdef1234567890
 ```
 
-### Cifrado de Secrets con AWS KMS {#secret-encryption-with-aws-kms}
+### Cifrado de Secret con AWS KMS
 
-Los clústeres de EKS con Kubernetes 1.28 o posterior tienen [cifrado de sobre predeterminado para todos los datos de la API de Kubernetes](https://docs.aws.amazon.com/eks/latest/userguide/envelope-encryption.html), incluidos Secrets y ConfigMaps, con una clave propiedad de AWS. Una clave de KMS administrada por el cliente es opcional; no es necesaria para activar el cifrado.
+Los clústeres de EKS con Kubernetes 1.28 o posterior tienen [cifrado de sobre predeterminado para todos los datos de la API de Kubernetes](https://docs.aws.amazon.com/eks/latest/userguide/envelope-encryption.html), incluidos Secrets y ConfigMaps, con una clave propiedad de AWS. Una clave de KMS administrada por el cliente es opcional; no se necesita para habilitar el cifrado.
 
-Para asociar una clave administrada por el cliente a un clúster existente que cumpla los requisitos, usa `associate-encryption-config`, no `update-cluster-config`. Revisa la región de la clave, su política, los permisos y las restricciones de asociación antes de aplicarla. El siguiente ejemplo crea una clave y vuelve a usar el ARN que devuelve:
+Para asociar una clave administrada por el cliente a un clúster existente que cumpla los requisitos, usa `associate-encryption-config`, no `update-cluster-config`. Antes de aplicarla, revisa la región, la política, los permisos y las restricciones de asociación de la clave. El siguiente ejemplo crea una clave y reutiliza el ARN que devuelve:
 
 ```bash
 set -eu
@@ -1031,11 +1031,11 @@ aws eks associate-encryption-config --region us-west-2 \
   --encryption-config "resources=secrets,provider={keyArn=$KEY_ARN}"
 ```
 
-Comprueba que la operación haya finalizado con `aws eks describe-update`, usando el ID de actualización devuelto, e inspecciona `aws eks describe-cluster --name my-cluster --region us-west-2 --query cluster.encryptionConfig`. La ausencia de una configuración administrada por el cliente no significa que el cifrado predeterminado esté desactivado.
+Comprueba que se haya completado con `aws eks describe-update` usando el ID de actualización devuelto e inspecciona `aws eks describe-cluster --name my-cluster --region us-west-2 --query cluster.encryptionConfig`. Que no haya una configuración administrada por el cliente no significa que el cifrado predeterminado esté deshabilitado.
 
-### Control de acceso a Secrets con AWS IAM
+### Control del acceso a Secret con AWS IAM
 
-El uso de IRSA (IAM Roles for Service Accounts) para asociar roles de IAM a cuentas de servicio de Kubernetes permite que los Pods accedan de forma segura a los servicios de AWS.
+El uso de IRSA (IAM Roles for Service Accounts) para asociar roles de IAM con cuentas de servicio de Kubernetes permite que los Pods accedan de forma segura a los servicios de AWS.
 
 #### Crear una cuenta de servicio
 
@@ -1049,7 +1049,7 @@ metadata:
     eks.amazonaws.com/role-arn: arn:aws:iam::123456789012:role/my-iam-role
 ```
 
-#### Uso de una cuenta de servicio en Pods
+#### Usar la cuenta de servicio en Pods
 
 ```yaml
 apiVersion: v1
@@ -1066,29 +1066,29 @@ spec:
 
 ### Prácticas recomendadas para la configuración de EKS
 
-Ten en cuenta las siguientes prácticas recomendadas al administrar la configuración en EKS:
+Ten en cuenta las siguientes prácticas recomendadas al gestionar la configuración en EKS:
 
-1. **Usa la identidad de la carga de trabajo**: usa EKS Pod Identity en cómputo compatible o IRSA, con permisos de alcance limitado. Las aplicaciones de Fargate usan IRSA; su rol de ejecución de Pod es para la infraestructura, no para las credenciales de la aplicación.
+1. **Usar la identidad de la carga de trabajo**: usa EKS Pod Identity en un entorno de cómputo compatible o IRSA, con permisos de alcance limitado. Las aplicaciones en Fargate usan IRSA; su rol de ejecución de Pod es para la infraestructura, no para las credenciales de la aplicación.
 
-2. **Cifra Secrets**: usa KMS para cifrar Secrets en tu clúster de EKS.
+2. **Cifrar Secrets**: usa KMS para cifrar los secretos del clúster de EKS.
 
-3. **Gestión externa de Secrets**: usa servicios externos de gestión de Secrets, como AWS Secrets Manager o Parameter Store, para administrar información sensible.
+3. **Gestión externa de secretos**: usa servicios externos de gestión de secretos, como AWS Secrets Manager o Parameter Store, para administrar la información confidencial.
 
-4. **Gestión de versiones de configuración**: usa AWS AppConfig o Parameter Store para administrar las versiones de configuración.
+4. **Gestión de versiones de configuración**: usa AWS AppConfig o Parameter Store para gestionar las versiones de configuración.
 
 5. **Separación de la configuración por entorno**: administra la configuración por separado para los entornos de desarrollo, pruebas y producción. Usa namespaces de Kubernetes y etiquetas de recursos de AWS.
 
-6. **Minimiza las políticas de IAM**: sigue el principio de privilegio mínimo al acceder a los servicios de AWS.
+6. **Minimizar las políticas de IAM**: sigue el principio de mínimo privilegio al acceder a los servicios de AWS.
 
 7. **Automatización de la configuración**: usa herramientas como AWS CloudFormation, AWS CDK o Terraform para automatizar la gestión de la configuración.
 
 ### Herramientas de gestión de la configuración de EKS
 
-Veamos algunas herramientas que ayudan a administrar la configuración en EKS:
+Veamos algunas herramientas que ayudan a gestionar la configuración en EKS:
 
 #### AWS Controllers for Kubernetes (ACK)
 
-ACK es una herramienta que permite administrar recursos de AWS desde Kubernetes. ACK permite crear y administrar recursos de AWS mediante manifiestos de Kubernetes.
+ACK es una herramienta que permite gestionar recursos de AWS desde Kubernetes. Con ACK, puedes crear y gestionar recursos de AWS mediante manifiestos de Kubernetes.
 
 ```yaml
 apiVersion: secretsmanager.services.k8s.aws/v1alpha1
@@ -1103,11 +1103,11 @@ spec:
   recoveryWindowInDays: 30
 ```
 
-Primero instala el controlador ACK Secrets Manager y su rol de IAM y sus CRD. Este manifiesto administra los metadatos del recurso de secreto en AWS; no genera una contraseña ni crea un objeto Secret nativo de Kubernetes. Introduce el valor del secreto mediante un flujo de trabajo controlado de gestión de secretos.
+Instala primero el controlador de ACK Secrets Manager y su rol de IAM y sus CRD. Este manifiesto administra los metadatos del contenedor del secreto; no genera una contraseña ni crea un Secret nativo de Kubernetes. Introduce el valor del secreto mediante un flujo de trabajo controlado de gestión de secretos.
 
 #### eksctl
 
-eksctl es una herramienta de línea de comandos para crear y administrar clústeres de EKS. Puedes usar eksctl para administrar la configuración del clúster.
+eksctl es una herramienta de línea de comandos para crear y gestionar clústeres de EKS. Puedes usar eksctl para gestionar la configuración del clúster.
 
 ```yaml
 # cluster.yaml
@@ -1128,7 +1128,7 @@ eksctl create cluster -f cluster.yaml
 
 AWS CDK (Cloud Development Kit) es una herramienta para definir recursos de AWS mediante lenguajes de programación. Puedes usar CDK para definir clústeres de EKS y recursos relacionados.
 
-Esta función auxiliar funciona con un clúster de EKS de CDK existente y un construct Secret; concede acceso de lectura solo a ese Secret. El namespace debe existir y el clúster debe tener configurado un proveedor kubectl compatible.
+Este helper funciona con un clúster de EKS existente de CDK y un constructo Secret; concede acceso de lectura solo a ese Secret. El namespace debe existir ya y el clúster debe tener configurado un proveedor de kubectl compatible.
 
 ```typescript
 import * as eks from 'aws-cdk-lib/aws-eks';
@@ -1149,24 +1149,24 @@ export function addSecretReader(
 
 ## Conclusión
 
-En este capítulo, aprendimos sobre los métodos de gestión de la configuración de Kubernetes. Los ConfigMaps y los Secrets ofrecen formas básicas de administrar la configuración de las aplicaciones, y puedes pasar esta configuración a los contenedores mediante variables de entorno y volúmenes. También repasamos las prácticas recomendadas para gestionar la configuración y las herramientas externas de gestión de la configuración.
+En este capítulo, aprendimos sobre los métodos de gestión de la configuración de Kubernetes. ConfigMaps y Secrets proporcionan métodos básicos para gestionar la configuración de las aplicaciones, y puedes pasar esta configuración a los contenedores mediante variables de entorno y volúmenes. También abordamos las prácticas recomendadas para la gestión de la configuración y las herramientas externas para gestionarla.
 
-En entornos de Amazon EKS, puedes lograr una gestión de la configuración más potente y segura usando servicios de AWS junto con las funciones básicas de gestión de la configuración de Kubernetes. Puedes administrar Secrets de forma segura integrando servicios como AWS Secrets Manager, Parameter Store, KMS e IAM, y conceder permisos mínimos a los Pods mediante IRSA. Además, puedes actualizar la configuración dinámicamente sin volver a desplegar las aplicaciones mediante AWS AppConfig.
+En los entornos de Amazon EKS, puedes lograr una gestión de la configuración más eficaz y segura utilizando servicios de AWS junto con las funciones básicas de gestión de la configuración de Kubernetes. Puedes gestionar secretos de forma segura mediante la integración de servicios como AWS Secrets Manager, Parameter Store, KMS e IAM, y conceder permisos mínimos a los Pods mediante IRSA. Además, puedes actualizar la configuración dinámicamente sin volver a desplegar las aplicaciones usando AWS AppConfig.
 
-Una gestión eficaz de la configuración es importante para mejorar la mantenibilidad, la escalabilidad y la seguridad de las aplicaciones de Kubernetes. Es importante elegir la estrategia de gestión de la configuración adecuada para los requisitos de tu aplicación y seguir las prácticas recomendadas. En entornos de EKS, puedes crear soluciones de gestión de la configuración más potentes mediante la integración con los servicios de AWS.
+Una gestión eficaz de la configuración es importante para mejorar la facilidad de mantenimiento, la escalabilidad y la seguridad de las aplicaciones de Kubernetes. Es importante elegir la estrategia de gestión de la configuración adecuada para los requisitos de tu aplicación y seguir las prácticas recomendadas. En los entornos de EKS, puedes crear soluciones de gestión de la configuración más eficaces integrándolas con los servicios de AWS.
 
-En el próximo capítulo aprenderemos sobre la seguridad de Kubernetes.
+En el capítulo siguiente, aprenderemos sobre la seguridad de Kubernetes.
 
 ## Cuestionario
 
-Para poner a prueba lo que aprendiste en este capítulo, prueba el [cuestionario sobre configuración y Secrets](../quizzes/core/05-configuration-secrets-quiz.md).
+Para poner a prueba lo que aprendiste en este capítulo, prueba el [Cuestionario sobre configuración y secretos](../quizzes/core/05-configuration-secrets-quiz.md).
 
 ## Referencias
 
 - [Documentación oficial de Kubernetes: ConfigMaps](https://kubernetes.io/docs/concepts/configuration/configmap/)
 - [Documentación oficial de Kubernetes: Secrets](https://kubernetes.io/docs/concepts/configuration/secret/)
 - [Documentación oficial de Kubernetes: variables de entorno](https://kubernetes.io/docs/tasks/inject-data-application/define-environment-variable-container/)
-- [Documentación oficial de Kubernetes: configurar un Pod para que use un ConfigMap](https://kubernetes.io/docs/tasks/configure-pod-container/configure-pod-configmap/)
+- [Documentación oficial de Kubernetes: configurar un Pod para usar un ConfigMap](https://kubernetes.io/docs/tasks/configure-pod-container/configure-pod-configmap/)
 - [Documentación oficial de Kubernetes: distribuir credenciales de forma segura mediante Secrets](https://kubernetes.io/docs/tasks/inject-data-application/distribute-credentials-secure/)
 - [Documentación oficial de Helm](https://helm.sh/docs/)
 - [Documentación oficial de Kustomize](https://kustomize.io/)

@@ -1,27 +1,27 @@
-# Kubernetes の概要
+# Kubernetes入門
 
-> **サポート対象バージョン**: Upstream Kubernetes 1.35–1.37、EKS の標準サポート対象は 1.34–1.37（2026 年 10 月 12 日時点）
-> **最終更新**: 2026 年 10 月 16 日
+> **サポート対象バージョン**: upstream Kubernetes 1.36–1.38、EKS標準サポート 1.35–1.37（2026年12月19日時点）
+> **最終更新日**: 2026年12月19日
 
-Kubernetes プロジェクトは、直近 3 つのマイナーリリース（1.35–1.37）のリリースブランチを維持しています。Upstream 1.34 はメンテナンスモードであり、2026 年 10 月 27 日の EOL までパッチリリースを受け取ります。この日は AWS の EKS サポート終了日とは別です。EKS の対象範囲と日付については、[AWS EKS lifecycle](https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions.html) を確認してください。
+Kubernetesプロジェクトは、直近3つのマイナーリリース（1.36–1.38）のリリースブランチを維持しています。upstream 1.35は**2027年2月28日**のサポート終了までパッチリリースを受け取り、upstream 1.34は**2026年10月27日**にサポートを終了しました。これらのupstreamの日付は、AWSにおけるEKSのサポート終了日とは別です。EKSの対象バージョンと日付は[AWS EKSのライフサイクル](https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions.html)を確認してください。2026年12月19日時点で、EKS 1.34（標準サポート終了日は2026年12月2日）は延長サポートの対象です。
 
-Kubernetes（K8s）は、コンテナ化されたアプリケーションのデプロイ、スケーリング、管理を自動化するオープンソースのコンテナオーケストレーションプラットフォームです。このドキュメントでは、Kubernetes の基本概念、アーキテクチャ、主要コンポーネント、機能を説明します。
+Kubernetes（K8s）は、コンテナ化されたアプリケーションのデプロイ、スケーリング、管理を自動化するオープンソースのコンテナオーケストレーションプラットフォームです。このドキュメントでは、Kubernetesの基本概念、アーキテクチャ、主要コンポーネント、機能について説明します。
 
-これらの独立した学習用サンプルは、スキーマおよび公式ドキュメントに対して静的にレビューされています。デプロイによって検証された本番設定ではありません。対象環境でカスタムイメージ、名前/ラベル、TLS、IAM/RBAC、CNI、ストレージの前提条件を確認し、プレースホルダーを置き換えてください。
+これらの独立した学習用サンプルは、スキーマと公式ドキュメントに照らして静的にレビューされています。デプロイによって検証された本番構成ではありません。対象環境で、カスタムイメージ、名前やラベル、TLS、IAM/RBAC、CNI、ストレージの前提条件を確認し、プレースホルダーを置き換えてください。
 
 ## ラボ環境のセットアップ
 
-このドキュメントの例に沿って進めるには、以下のツールと環境が必要です。
+このドキュメントの例を試すには、以下のツールと環境が必要です。
 
 ### 必要なツール
 
-* **kubectl**: Kubernetes クラスターと対話するためのコマンドラインツール
-* **ローカルクラスタードライバー**: minikube/kind がサポートするコンテナエンジンまたは VM ドライバー。Kubernetes ノードは CRI v1 ランタイムを使用します。
-* **minikube** または **kind**: ローカル Kubernetes クラスター（開発および学習用）
+* **kubectl**: Kubernetesクラスターを操作するためのコマンドラインツール
+* **ローカルクラスター用ドライバー**: minikube/kindがサポートするコンテナエンジンまたはVMドライバー。KubernetesノードではCRI v1ランタイムを使用します。
+* **minikube** または **kind**: ローカルKubernetesクラスター（開発・学習用）
 
 ### インストール方法
 
-**kubectl のインストール**:
+**kubectlのインストール**:
 
 ```bash
 # macOS: use a kubectl version within one minor of the API server.
@@ -55,16 +55,16 @@ if ((Get-FileHash kubectl.exe -Algorithm SHA256).Hash -ne (Get-Content kubectl.e
 # Move the verified binary to a directory included in PATH.
 ```
 
-**minikube のインストール**:
+**minikubeのインストール**:
 
-minikube の公式スタートガイドを使用して、OS/アーキテクチャに適したバイナリ、チェックサム、ドライバーを選択してください。Linux と Windows の手順はそれぞれのシェルで実行し、検証済みのバイナリを PATH に追加してください。macOS の場合:
+minikubeの公式スタートガイドを参照し、お使いのOS/アーキテクチャに合ったバイナリ、チェックサム、ドライバーを選択してください。LinuxとWindowsでは、それぞれのシェルで手順に従い、検証済みのバイナリをPATHに追加します。macOSの場合:
 
 ```bash
 brew install minikube
 minikube version
 ```
 
-### ローカルクラスターの開始
+### ローカルクラスターの起動
 
 ```bash
 minikube start
@@ -72,215 +72,215 @@ minikube start
 
 ## 目次
 
-* [Kubernetes とは？](04-kubernetes-introduction.md#what-is-kubernetes)
-* [Kubernetes の歴史](04-kubernetes-introduction.md#history-of-kubernetes)
-* [Kubernetes アーキテクチャ](04-kubernetes-introduction.md#kubernetes-architecture)
-* [Kubernetes の主要コンポーネント](04-kubernetes-introduction.md#kubernetes-main-components)
-* [Kubernetes の基本オブジェクト](04-kubernetes-introduction.md#kubernetes-basic-objects)
-* [Kubernetes のワークロードリソース](04-kubernetes-introduction.md#kubernetes-workload-resources)
-* [Kubernetes の Service とネットワーキング](04-kubernetes-introduction.md#kubernetes-services-and-networking)
-* [Kubernetes ストレージ](04-kubernetes-introduction.md#kubernetes-storage)
-* [Kubernetes の設定とセキュリティ](04-kubernetes-introduction.md#kubernetes-configuration-and-security)
-* [Kubernetes と Amazon EKS](04-kubernetes-introduction.md#kubernetes-vs-amazon-eks)
-* [Kubernetes を始める](04-kubernetes-introduction.md#getting-started-with-kubernetes)
+* [Kubernetesとは？](04-kubernetes-introduction.md#what-is-kubernetes)
+* [Kubernetesの歴史](04-kubernetes-introduction.md#history-of-kubernetes)
+* [Kubernetesのアーキテクチャ](04-kubernetes-introduction.md#kubernetes-architecture)
+* [Kubernetesの主要コンポーネント](04-kubernetes-introduction.md#kubernetes-main-components)
+* [Kubernetesの基本オブジェクト](04-kubernetes-introduction.md#kubernetes-basic-objects)
+* [Kubernetesのワークロードリソース](04-kubernetes-introduction.md#kubernetes-workload-resources)
+* [KubernetesのServiceとネットワーキング](04-kubernetes-introduction.md#kubernetes-services-and-networking)
+* [Kubernetesのストレージ](04-kubernetes-introduction.md#kubernetes-storage)
+* [Kubernetesの構成とセキュリティ](04-kubernetes-introduction.md#kubernetes-configuration-and-security)
+* [KubernetesとAmazon EKSの比較](04-kubernetes-introduction.md#kubernetes-vs-amazon-eks)
+* [Kubernetesを始める](04-kubernetes-introduction.md#getting-started-with-kubernetes)
 
-## Kubernetes とは？ {#what-is-kubernetes}
+## Kubernetesとは？
 
-Kubernetes はギリシャ語で「舵取り」または「操縦士」を意味し、コンテナ化されたアプリケーションのデプロイ、スケーリング、運用を自動化するオープンソースシステムです。Google の社内 Borg システムから着想を得て、2014 年にオープンソースとして公開されました。
+Kubernetesはギリシャ語で「舵取り」や「操縦士」を意味し、コンテナ化されたアプリケーションのデプロイ、スケーリング、運用を自動化するオープンソースシステムです。Google社内のBorgシステムに着想を得て、2014年にオープンソースとして公開されました。
 
-### Kubernetes の主な機能
+### Kubernetesの主な機能
 
-1. **Service Discovery と負荷分散**: コンテナを外部に公開し、トラフィックを分散
-2. **ストレージオーケストレーション**: ローカルまたはクラウドのストレージシステムを自動的にマウント
-3. **ロールアウトとロールバック**: アプリケーションを段階的に更新し、オペレーターまたはツールによるロールバックをサポート。失敗した Deployment が自動的にロールバックされるわけではありません。
-4. **自動ビンパッキング**: リソース要件に基づいてコンテナをノードに配置
-5. **自己修復**: 失敗したコンテナを再起動し、応答しないコンテナを置換
-6. **Secret と設定の管理**: 機密情報を保存し、設定を更新
-7. **水平スケーリング**: 簡単なコマンドまたは UI でアプリケーションをスケール
-8. **バッチ実行**: バッチおよび CI ワークロードを管理
+1. **サービスディスカバリーとロードバランシング**: コンテナを外部に公開し、トラフィックを分散する
+2. **ストレージオーケストレーション**: ローカルまたはクラウドのストレージシステムを自動的にマウントする
+3. **ロールアウトとロールバック**: アプリケーションを段階的に更新し、オペレーターやツールによるロールバックをサポートする。Deploymentが失敗しても自動的にはロールバックされない
+4. **自動ビンパッキング**: リソース要件に基づいて、コンテナをノードに配置する
+5. **自己修復**: 失敗したコンテナを再起動し、応答しないコンテナを置き換える
+6. **Secretと構成の管理**: 機密情報を保存し、構成を更新する
+7. **水平スケーリング**: 簡単なコマンドやUIでアプリケーションをスケーリングする
+8. **バッチ実行**: バッチおよびCIのワークロードを管理する
 
-### Kubernetes が解決する課題
+### Kubernetesが解決する課題
 
-* **コンテナオーケストレーション**: 数百または数千のコンテナを効率的に管理
-* **高可用性**: レプリカ、配置、Probe、容量による回復力のあるアプリケーション設計をサポート
-* **スケーラビリティ**: トラフィック増加に基づく自動スケーリング
-* **復旧**: 失敗したワークロードを調整。災害復旧には、テスト済みのバックアップと復元計画も必要です。
-* **リソース効率**: ハードウェアリソースを効率的に活用
-* **宣言的設定**: Infrastructure as Code としてインフラストラクチャを管理
-* **マルチクラウドとハイブリッドクラウド**: さまざまな環境で一貫したデプロイと管理
+* **コンテナオーケストレーション**: 数百から数千のコンテナを効率的に管理する
+* **高可用性**: レプリカ、配置、プローブ、キャパシティを活用した、耐障害性の高いアプリケーション設計をサポートする
+* **スケーラビリティ**: トラフィックの増加に応じて自動スケーリングする
+* **復旧**: 失敗したワークロードを調整する。災害復旧には、検証済みのバックアップと復元計画も必要
+* **リソース効率**: ハードウェアリソースを効率的に利用する
+* **宣言的構成**: インフラストラクチャをコードとして管理する
+* **マルチクラウドとハイブリッドクラウド**: さまざまな環境にわたる一貫したデプロイと管理を実現する
 
-## Kubernetes の歴史 {#history-of-kubernetes}
+## Kubernetesの歴史
 
 ### 背景
 
-* **2003-2013**: Google は Borg というコンテナオーケストレーションシステムを社内で使用
-* **2014 年 6 月**: Google が Kubernetes をオープンソースとして公開
-* **2015 年 7 月**: Kubernetes 1.0 がリリースされ、Cloud Native Computing Foundation（CNCF）に寄贈
-* **2016-2017**: 主要クラウドプロバイダーがマネージド Kubernetes サービスを開始
-* **2018 年以降**: コンテナオーケストレーションの事実上の標準として確立
+* **2003～2013年**: Google社内でBorgというコンテナオーケストレーションシステムを使用
+* **2014年6月**: GoogleがKubernetesをオープンソースとして公開
+* **2015年7月**: Kubernetes 1.0がリリースされ、Cloud Native Computing Foundation（CNCF）に寄贈
+* **2016～2017年**: 主要なクラウドプロバイダーがマネージドKubernetesサービスを開始
+* **2018年以降**: コンテナオーケストレーションの事実上の標準として確立
 
 ### 名前の由来
 
-Kubernetes（κυβερνήτης）はギリシャ語で「舵取り」または「操縦士」を意味します。これはコンテナ化されたアプリケーションを導く役割を象徴しています。「K」と「s」の間に 8 文字あるため、略称として K8s が使用されます。
+Kubernetes（κυβερνήτης）はギリシャ語で「舵取り」や「操縦士」を意味します。これは、コンテナ化されたアプリケーションを導く役割を表しています。「K」と「s」の間に8文字あるため、略称としてK8sが使われます。
 
 ### ロゴの意味
 
-Kubernetes のロゴは 7 本のスポークを持つ舵輪（船の操舵輪）を描いており、コンテナ化されたアプリケーションの進路を導く Kubernetes の役割を象徴しています。
+Kubernetesのロゴは、7本のスポークがある舵輪（船の操舵輪）を描いており、コンテナ化されたアプリケーションの進む方向を導くKubernetesの役割を表しています。
 
-## Kubernetes アーキテクチャ {#kubernetes-architecture}
+## Kubernetesのアーキテクチャ
 
-Kubernetes はマスター・ノードアーキテクチャに従います。マスターノード（control plane）はクラスターを管理し、ワーカーノードは実際のアプリケーションワークロードを実行します。
+Kubernetesはマスターノード型のアーキテクチャを採用しています。マスターノード（コントロールプレーン）がクラスターを管理し、ワーカーノードが実際のアプリケーションワークロードを実行します。
 
-### Control Plane（Master）コンポーネント
+### コントロールプレーン（マスター）のコンポーネント
 
-![Kubernetes control plane: kubectl のリクエストは kube-apiserver を経由して etcd に流れ、kube-scheduler、kube-controller-manager、cloud-controller-manager は API server を通じて監視および調整を行います。](../.gitbook/assets/en-basics-04-kubernetes-introduction-0.png)
+![Kubernetesコントロールプレーン: kubectlからのリクエストはkube-apiserverを経由してetcdに届き、kube-scheduler、kube-controller-manager、cloud-controller-managerはAPIサーバーを介して監視と調整を行います。](../.gitbook/assets/en-basics-04-kubernetes-introduction-0.png)
 
-[🔍 インタラクティブ図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-basics-04-kubernetes-introduction-0.html)
+[🔍 インタラクティブな図を見る](https://www.atomai.click/kubernetes-docs/archmaps/en-basics-04-kubernetes-introduction-0.html)
 
-1. **kube-apiserver**: Kubernetes API を公開する control plane のフロントエンド
-2. **etcd**: Kubernetes API オブジェクトとクラスター状態を格納する、一貫性と高可用性を備えたキーバリューストア（アプリケーションボリュームの内容は含まない）
-3. **kube-scheduler**: Pod をノードに割り当てるコンポーネント
-4. **kube-controller-manager**: Controller プロセスを実行するコンポーネント
-   * Node Controller: ノード停止時の通知と応答
-   * Replication Controller: 正しい数の Pod レプリカを維持
-   * EndpointSlice Controller: Service のエンドポイントレコードを維持（従来の Endpoints は非推奨）
-   * ServiceAccount controller はデフォルトアカウントを作成。投影された Pod トークンは TokenRequest と kubelet ローテーションを使用
+1. **kube-apiserver**: Kubernetes APIを公開するコントロールプレーンのフロントエンド
+2. **etcd**: Kubernetes APIオブジェクトとクラスター状態（アプリケーションのボリューム内容は含まない）を保存する、一貫性と高可用性を備えたKey-Valueストア
+3. **kube-scheduler**: Podをノードに割り当てるコンポーネント
+4. **kube-controller-manager**: コントローラープロセスを実行するコンポーネント
+   * Node Controller: ノード停止時の通知と対応
+   * Replication Controller: Podレプリカ数を適切な状態に維持
+   * EndpointSlice Controller: Serviceのエンドポイントレコードを維持（従来のEndpointsは非推奨）
+   * ServiceAccount controllerはデフォルトアカウントを作成する。projected Pod tokenではTokenRequestとkubeletによるローテーションを使用
 5. **cloud-controller-manager**: クラウド固有の制御ロジックを含むコンポーネント
-   * Node Controller: クラウドプロバイダーにノードが削除されたかを確認
-   * Route Controller: クラウドインフラストラクチャ内にルートを設定
+   * Node Controller: ノードが削除されたかどうかをクラウドプロバイダーに確認
+   * Route Controller: クラウドインフラストラクチャにルートを設定
    * Service Controller: クラウドプロバイダーのロードバランサーを作成、更新、削除
 
-### ノードコンポーネント
+### ノードのコンポーネント
 
-![Kubernetes worker node: kubelet は control plane から指示を受け、Pod コンテナを実行する CRI runtime（containerd/CRI-O、または外部アダプター経由の Docker Engine）を駆動します。一方、kube-proxy はネットワークルールを維持します。](../.gitbook/assets/en-basics-04-kubernetes-introduction-1.png)
+![Kubernetesワーカーノード: kubeletはコントロールプレーンから指示を受け、Podコンテナを実行するCRIランタイム（containerd/CRI-O、または外部アダプター経由のDocker Engine）を制御し、kube-proxyはネットワークルールを維持します。](../.gitbook/assets/en-basics-04-kubernetes-introduction-1.png)
 
-[🔍 インタラクティブ図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-basics-04-kubernetes-introduction-1.html)
+[🔍 インタラクティブな図を見る](https://www.atomai.click/kubernetes-docs/archmaps/en-basics-04-kubernetes-introduction-1.html)
 
-1. **kubelet**: 各ノードで実行され、Pod 内のコンテナが実行中であることを保証するエージェント
-2. **kube-proxy**: Kubernetes Service の概念を実装する、各ノードで実行されるネットワークプロキシ
-3. **Container Runtime**: containerd や CRI-O など、CRI v1 を実装するソフトウェア。Docker Engine には別途 CRI アダプターが必要
+1. **kubelet**: 各ノードで動作し、Pod内のコンテナが実行されていることを確認するエージェント
+2. **kube-proxy**: 各ノードで動作し、KubernetesのServiceの概念を実装するネットワークプロキシ
+3. **コンテナランタイム**: containerdやCRI-OなどのCRI v1を実装するソフトウェア。Docker Engineには別途CRIアダプターが必要
 
-### 完全なアーキテクチャ
+### 全体のアーキテクチャ
 
-![完全な Kubernetes クラスター: kubectl クライアントは kube-apiserver に到達し、これが etcd、kube-scheduler、kube-controller-manager、cloud-controller-manager を調整し、2 つのワーカーノード上の kubelet、container runtime、kube-proxy を駆動します。](../.gitbook/assets/en-basics-04-kubernetes-introduction-2.png)
+![Kubernetesクラスター全体: kubectlクライアントはkube-apiserverに接続し、kube-apiserverはetcd、kube-scheduler、kube-controller-manager、cloud-controller-managerと連携して、2つのワーカーノード上のkubelet、コンテナランタイム、kube-proxyを制御します。](../.gitbook/assets/en-basics-04-kubernetes-introduction-2.png)
 
-[🔍 インタラクティブ図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-basics-04-kubernetes-introduction-2.html)
+[🔍 インタラクティブな図を見る](https://www.atomai.click/kubernetes-docs/archmaps/en-basics-04-kubernetes-introduction-2.html)
 
-## Kubernetes の主要コンポーネント {#kubernetes-main-components}
+## Kubernetesの主要コンポーネント
 
 ### API Server（kube-apiserver）
 
-API server は Kubernetes API を公開する control plane のフロントエンドです。Kubernetes API リクエストはこれを通過しますが、アプリケーショントラフィックとストレージ I/O は API server を通りません。
+APIサーバーはKubernetes APIを公開するコントロールプレーンのフロントエンドです。Kubernetes APIリクエストはAPIサーバーを経由しますが、アプリケーションのトラフィックやストレージI/OはAPIサーバーを経由しません。
 
 **主な機能**:
 
-* REST API を提供
+* REST APIの提供
 * 認証と認可
-* リクエスト検証
-* etcd との通信
-* 水平スケーラブル
+* リクエストの検証
+* etcdとの通信
+* 水平スケーリングが可能
 
 ### etcd
 
-etcd は、Kubernetes API オブジェクトとクラスター状態（アプリケーションボリュームの内容を除く）を格納する、一貫性と高可用性を備えたキーバリューストアです。
+etcdはKubernetes APIオブジェクトとクラスター状態（アプリケーションのボリューム内容は含まない）を保存する、一貫性と高可用性を備えたKey-Valueストアです。
 
-**主な特徴**:
+**主な機能**:
 
 * 分散システム
 * 強い一貫性
 * 高可用性
-* 安全なデータストレージ
-* 変更を監視する Watch 機能
+* 安全なデータ保存
+* 変更を監視するWatch機能
 
 ### Scheduler（kube-scheduler）
 
-Scheduler は、新しく作成された Pod を実行するノードを選択する control plane コンポーネントです。
+Schedulerは、新しく作成されたPodを実行するノードを選択するコントロールプレーンのコンポーネントです。
 
-**スケジューリングプロセス**:
+**スケジューリングのプロセス**:
 
-1. **フィルタリング**: Pod を実行可能なノードを特定
-2. **スコアリング**: 適切なノードにスコアを割り当て
-3. **バインディング**: Pod を最適なノードに割り当て
+1. **フィルタリング**: Podを実行できるノードを特定する
+2. **スコアリング**: 条件に合うノードにスコアを付ける
+3. **バインド**: 最適なノードにPodを割り当てる
 
 **考慮事項**:
 
 * リソース要件（CPU、メモリ）
-* ハードウェア/ソフトウェア/ポリシー制約
-* Affinity/anti-affinity の指定
-* データ局所性
-* ワークロードの干渉
+* ハードウェア、ソフトウェア、ポリシー上の制約
+* アフィニティ/アンチアフィニティの指定
+* データの局所性
+* ワークロード間の干渉
 
 ### Controller Manager（kube-controller-manager）
 
-Controller Manager は複数の Controller プロセスを実行する control plane コンポーネントです。
+Controller Managerは、複数のコントローラープロセスを実行するコントロールプレーンのコンポーネントです。
 
-**主要な Controller**:
+**主なコントローラー**:
 
-* **Node Controller**: ノード状態を監視して応答
-* **Replication Controller**: Pod レプリカ数を維持
-* **EndpointSlice Controller**: Service のエンドポイントレコードを維持（従来の Endpoints は非推奨）
-* **ServiceAccount controller**: デフォルトアカウントを作成。最新の Pod トークンは TokenRequest 経由で要求され、kubelet によりローテーションされます。
-* **Job Controller**: 1 回限りのタスクを管理
+* **Node Controller**: ノードの状態を監視して対応
+* **Replication Controller**: Podのレプリカ数を維持
+* **EndpointSlice Controller**: Serviceのエンドポイントレコードを維持（従来のEndpointsは非推奨）
+* **ServiceAccount controller**: デフォルトアカウントを作成する。現在のPod tokenはTokenRequestを通じて要求され、kubeletによってローテーションされる
+* **Job Controller**: 1回限りのタスクを管理
 * **CronJob Controller**: スケジュールされたタスクを管理
-* **DaemonSet Controller**: 対象となる各ノード上の Pod を調整
+* **DaemonSet Controller**: 対象となる各ノード上のPodを調整
 * **StatefulSet Controller**: ステートフルアプリケーションを管理
-* **PV Controller**: PersistentVolume を管理
+* **PV Controller**: PersistentVolumeを管理
 
 ### Cloud Controller Manager（cloud-controller-manager）
 
-Cloud Controller Manager にはクラウド固有の制御ロジックが含まれます。CSI controller sidecar/driver と kubelet/node plugin がストレージのプロビジョニング、アタッチ、マウントを処理します。これは CCM のボリューム Controller ではありません。
+Cloud Controller Managerはクラウド固有の制御ロジックを含みます。CSIコントローラーのサイドカー/ドライバーとkubelet/ノードプラグインが、ストレージのプロビジョニング、アタッチ、マウントを処理します。これはCCMのボリュームコントローラーではありません。
 
-**主要な Controller**:
+**主なコントローラー**:
 
-* **Node Controller**: クラウドプロバイダー API を通じてノード状態を確認
+* **Node Controller**: クラウドプロバイダーAPIを通じてノードの状態を確認
 * **Route Controller**: クラウド環境にルートを設定
 * **Service Controller**: クラウドロードバランサーを作成、更新、削除
 
 ### kubelet
 
-kubelet は各ノードで実行され、Pod 内のコンテナが実行中であることを保証するエージェントです。
+kubeletは各ノードで動作し、Pod内のコンテナが実行されていることを確認するエージェントです。
 
 **主な機能**:
 
-* PodSpec に従ってコンテナを実行
-* コンテナ状態を報告
+* PodSpecに従ってコンテナを実行
+* コンテナの状態を報告
 * コンテナのヘルスチェックを実行
-* コンテナライフサイクルを管理
-* ノード状態を報告
+* コンテナのライフサイクルを管理
+* ノードの状態を報告
 
 ### kube-proxy
 
-kube-proxy は Kubernetes Service の概念を実装する、各ノードで実行されるネットワークプロキシです。
+kube-proxyは各ノードで動作し、KubernetesのServiceの概念を実装するネットワークプロキシです。
 
 **主な機能**:
 
-* Service IP とポートのネットワークルールを維持
+* ServiceのIPとポートに対応するネットワークルールを維持
 * 接続を転送
-* 負荷分散を実装
+* ロードバランシングを実装
 
 **動作モード**:
 
-* **nftables mode**: 1.33 から安定。カーネルおよびネットワークプラグインの互換性を確認
-* **iptables mode**: Linux iptables を使用する NAT 実装（デフォルト）
-* **IPVS mode**: 1.35 から非推奨。移行を計画してください。従来の userspace mode は削除されました。
+* **nftablesモード**: 1.33以降で安定版。カーネルとネットワークプラグインの互換性を確認する
+* **iptablesモード**: Linux iptablesを使用するNAT実装（デフォルト）
+* **IPVSモード**: 1.35以降非推奨。移行を計画する。従来のuserspaceモードは削除済み
 
-## Kubernetes の基本オブジェクト {#kubernetes-basic-objects}
+## Kubernetesの基本オブジェクト
 
-Kubernetes オブジェクトは、クラスターの状態を表す永続エンティティです。これらのオブジェクトは、クラスター内で実行されているアプリケーション、利用可能なリソース、ポリシーなどを記述します。
+Kubernetesオブジェクトは、クラスターの状態を表す永続的なエンティティです。これらのオブジェクトは、クラスター内で実行中のアプリケーション、利用可能なリソース、ポリシーなどを記述します。
 
 ### Pod
 
-Pod は Kubernetes でデプロイ可能な最小単位であり、1 つ以上のコンテナのグループを表します。Pod 内のコンテナはネットワーキングを共有し、明示的にマウントされたボリュームを共有できます。同じノードで実行されますが、root filesystem を自動的に共有するわけではありません。
+PodはKubernetesでデプロイ可能な最小単位で、1つ以上のコンテナのグループを表します。Pod内のコンテナはネットワークを共有し、明示的にマウントされたボリュームを共有できます。また、同じノード上で実行されます。各コンテナのルートファイルシステムが自動的に共有されることはありません。
 
-**主な特徴**:
+**主な機能**:
 
-* 一意の IP アドレスを持つ
-* ネットワーク名前空間を共有（同じ IP とポート空間）
-* IPC 名前空間を共有
-* hostname を共有
-* コンテナ間で localhost 通信が可能
+* 固有のIPアドレスを持つ
+* ネットワーク名前空間を共有する（IPアドレスとポート空間が同じ）
+* IPC名前空間を共有する
+* ホスト名を共有する
+* コンテナ間でlocalhost通信が可能
 
-**Pod の例**:
+**Podの例**:
 
 ```yaml
 apiVersion: v1
@@ -315,16 +315,16 @@ spec:
 
 ### Namespace
 
-Namespace は、単一クラスター内でリソースグループを分離する方法を提供します。チーム/プロジェクトの整理に役立ちますが、Namespace 単独ではネットワークまたは認可の分離を強制しません。
+Namespaceを使うと、1つのクラスター内でリソースグループを分離できます。チームやプロジェクトの整理に役立ちますが、Namespaceだけではネットワークや認可の分離は強制されません。
 
-**デフォルト Namespace**:
+**デフォルトのNamespace**:
 
-* **default**: デフォルト Namespace
-* **kube-system**: Kubernetes システムにより作成されるオブジェクト用 Namespace
-* **kube-public**: 慣例として公開情報に使用される Namespace。実際のオブジェクトアクセスは引き続き RBAC に依存
-* **kube-node-lease**: ノード heartbeat 用 Namespace
+* **default**: デフォルトのNamespace
+* **kube-system**: Kubernetesシステムが作成するオブジェクト用のNamespace
+* **kube-public**: 慣例的に公開情報に使われるNamespace。実際のオブジェクトへのアクセスは引き続きRBACに依存
+* **kube-node-lease**: ノードのハートビート用のNamespace
 
-**Namespace の例**:
+**Namespaceの例**:
 
 ```yaml
 apiVersion: v1
@@ -333,11 +333,11 @@ metadata:
   name: development
 ```
 
-### Labels と Selectors
+### ラベルとセレクター
 
-Labels はオブジェクトに付与するキーと値のペアで、オブジェクトの識別および選択に使用します。Selectors は Labels に基づいてオブジェクトをフィルタリングする方法を提供します。
+ラベルはオブジェクトに付与するKey-Valueペアで、オブジェクトの識別や選択に使われます。セレクターを使うと、ラベルに基づいてオブジェクトを絞り込めます。
 
-**Labels の例**:
+**ラベルの例**:
 
 ```yaml
 metadata:
@@ -347,12 +347,12 @@ metadata:
     tier: frontend
 ```
 
-**Selector の種類**:
+**セレクターの種類**:
 
 * **等価ベース**: `=`, `!=`
 * **集合ベース**: `in`, `notin`, `exists`
 
-**Selector の例**:
+**セレクターの例**:
 
 ```yaml
 selector:
@@ -363,11 +363,11 @@ selector:
     - {key: environment, operator: NotIn, values: [dev]}
 ```
 
-### Annotations
+### Annotation
 
-Annotations は、オブジェクトに関する識別以外のメタデータを格納するキーと値のペアです。Annotations はツールやライブラリで使用する情報の格納に役立ちます。
+Annotationは、オブジェクトを識別するためのものではないメタデータを保存するKey-Valueペアです。ツールやライブラリが使用する情報の保存に役立ちます。
 
-**Annotations の例**:
+**Annotationの例**:
 
 ```yaml
 metadata:
@@ -380,16 +380,16 @@ metadata:
 
 ### Node
 
-Node は Pod を実行する Kubernetes クラスター内のワーカーマシンです。Node は物理マシンまたは仮想マシンです。
+Nodeは、Podを実行するKubernetesクラスター内のワーカーマシンです。物理マシンの場合も仮想マシンの場合もあります。
 
-**Node の状態**:
+**Nodeの状態**:
 
-* **Addresses**: Hostname、Internal IP、External IP
+* **Addresses**: ホスト名、内部IP、外部IP
 * **Conditions**: Ready、DiskPressure、MemoryPressure、PIDPressure、NetworkUnavailable
-* **Capacity**: CPU、Memory、最大 Pod 数
-* **Info**: Kernel version、Container runtime version、kubelet version
+* **Capacity**: CPU、メモリ、Podの最大数
+* **Info**: カーネルバージョン、コンテナランタイムのバージョン、kubeletのバージョン
 
-**説明用の Node 状態（ノードプロビジョニング manifest ではなく、node/controllers により報告されるもの）**:
+**Nodeの状態の例（Nodeのプロビジョニング用マニフェストではなく、Node/コントローラーから報告される情報）**:
 
 ```yaml
 apiVersion: v1
@@ -411,21 +411,21 @@ status:
   # ...
 ```
 
-## Kubernetes のワークロードリソース {#kubernetes-workload-resources}
+## Kubernetesのワークロードリソース
 
-ワークロードリソースは Pod を管理および実行するために使用するオブジェクトです。これらのリソースは、Pod の作成、スケーリング、更新、終了を管理します。
+ワークロードリソースは、Podを管理して実行するためのオブジェクトです。Podの作成、スケーリング、更新、終了を管理します。
 
 ### ReplicaSet
 
-ReplicaSet は、望ましい数の Pod オブジェクトを調整します。Ready 状態は容量、有効な設定、アプリケーションにも依存します。Pod が失敗または削除されると、ReplicaSet は自動的に置換 Pod を作成します。
+ReplicaSetは、指定された数のPodオブジェクトを維持するよう調整します。Readyになるかどうかは、キャパシティ、構成の妥当性、アプリケーションにも依存します。Podが失敗または削除された場合、ReplicaSetは自動的に代わりのPodを作成します。
 
 **主な機能**:
 
-* 指定した数の Pod レプリカを維持
-* Pod テンプレートを定義
-* Selector を通じて Pod を識別
+* 指定された数のPodレプリカを維持
+* Podテンプレートを定義
+* セレクターを使ってPodを識別
 
-**ReplicaSet の例**:
+**ReplicaSetの例**:
 
 ```yaml
 apiVersion: apps/v1
@@ -453,16 +453,16 @@ spec:
 
 ### Deployment
 
-Deployment は ReplicaSet をさらに 1 層抽象化し、アプリケーションの宣言的更新を提供します。Deployment は rolling update、rollback、scaling などの機能を提供します。
+DeploymentはReplicaSetをさらに抽象化し、アプリケーションの宣言的な更新を提供します。Deploymentは、ローリングアップデート、ロールバック、スケーリングなどの機能を提供します。
 
 **主な機能**:
 
 * 宣言的なアプリケーション更新
-* Rolling update と rollback
-* Deployment 履歴の管理
+* ローリングアップデートとロールバック
+* Deploymentの履歴管理
 * スケーリング
 
-**Deployment の例**:
+**Deploymentの例**:
 
 ```yaml
 apiVersion: apps/v1
@@ -512,20 +512,20 @@ spec:
           periodSeconds: 5
 ```
 
-MySQL の例は単一の永続インスタンスです。StatefulSet はデータベースのレプリケーション、フェイルオーバー、バックアップを設定しません。先に mysql-secret/password を用意し、StorageClass のプレースホルダーを置き換えてください。レプリカ数を増やすだけでは独立したデータベースが作成されます。HA にはテスト済みの database operator/replication 設定が必要です。
+MySQLの例は、永続ストレージを使う単一インスタンスです。StatefulSetはデータベースのレプリケーション、フェイルオーバー、バックアップを構成しません。まずmysql-secret/passwordを用意し、StorageClassのプレースホルダーを置き換えてください。レプリカ数を増やすだけでは、独立したデータベースが作成されます。高可用性には、検証済みのデータベースOperator/レプリケーション構成が必要です。
 
 ### StatefulSet
 
-StatefulSet は、状態の維持を必要とするアプリケーションのためのワークロードリソースです。各 Pod に一意の識別子を割り当て、安定したネットワーク識別子と永続ストレージを提供します。
+StatefulSetは、状態の維持が必要なアプリケーション向けのワークロードリソースです。各Podに固有の識別子を割り当て、安定したネットワーク識別子と永続ストレージを提供します。
 
 **主な機能**:
 
-* 安定かつ一意のネットワーク識別子
+* 安定した固有のネットワーク識別子
 * 安定した永続ストレージ
-* 順次デプロイおよびスケーリング
-* 順次更新
+* 順序を保ったデプロイとスケーリング
+* 順序を保った更新
 
-**StatefulSet の例**:
+**StatefulSetの例**:
 
 ```yaml
 apiVersion: v1
@@ -589,20 +589,20 @@ spec:
           storage: 10Gi
 ```
 
-Linux の Fluent Bit 例は、デモンストレーションのために CRI ログを stdout に送信します。フィードバックループを防ぐため自身のログを除外し、その position DB を別に永続化します。同じログを stdout に再公開する別の collector と併用してデプロイしないでください。本番環境では外部送信先と、レビュー済みの host path、権限、PSS 例外が必要です。
+Linux上のFluent Bitの例は、デモ用にCRIログをstdoutへ送信します。フィードバックループを防ぐため自身のログを除外し、位置情報を記録するDBは別途永続化します。同じログをstdoutに再出力する別のコレクターと併用しないでください。本番環境では、外部の送信先と、レビュー済みのホストパス、権限、PSS例外が必要です。
 
 ### DaemonSet
 
-DaemonSet は、対象となる各ノードに Pod を作成します。node selector、taint、容量、admission policy は引き続き適用されます。ノードがクラスターに追加されると Pod も自動的に追加され、ノードが削除されると Pod も削除されます。
+DaemonSetは、対象となる各ノード上にPodを作成します。ただし、ノードセレクター、taint、キャパシティ、Admissionポリシーの影響は引き続き受けます。クラスターにノードが追加されるとPodが自動的に追加され、ノードが削除されるとPodも削除されます。
 
-**主なユースケース**:
+**主な用途**:
 
-* ログ collector（Fluentd、Logstash）
+* ログコレクター（Fluentd、Logstash）
 * 監視エージェント（Prometheus Node Exporter）
 * ネットワークプラグイン（Calico、Cilium）
 * ストレージデーモン（Ceph）
 
-**DaemonSet の例**:
+**DaemonSetの例**:
 
 ```yaml
 apiVersion: v1
@@ -692,16 +692,16 @@ spec:
 
 ### Job
 
-Job は 1 つ以上の Pod を作成し、指定数の Pod が正常に終了するまで実行を継続します。バッチ処理タスクに適しています。
+Jobは1つ以上のPodを作成し、指定された数のPodが正常に終了するまで実行を続けます。バッチ処理に適しています。
 
 **主な機能**:
 
-* 1 回限りのタスク実行
+* 1回限りのタスク実行
 * 並列タスク実行
-* 正常完了を追跡。失敗/期限の制限によって Job が失敗する場合もあります。
+* 成功した完了数を追跡する。ただし、失敗や期限の上限に達するとJobが失敗する場合がある
 * 失敗時の再試行
 
-**Job の例**:
+**Jobの例**:
 
 ```yaml
 apiVersion: batch/v1
@@ -721,20 +721,20 @@ spec:
       restartPolicy: Never
 ```
 
-Job は再試行/期限の制限により失敗する可能性があり、同じ作業を再度実行することもあるため、タスクは冪等であるべきです。CronJob のスケジューリングは厳密に 1 回ではありません。Forbid はその CronJob の重複する Job のみを制御します。
+再試行や期限の上限によりJobが失敗する場合があり、同じ作業が再実行されることもあるため、タスクは冪等にしてください。CronJobのスケジューリングは厳密な一度限りの実行を保証しません。Forbidは、同じCronJobから作成されたJobの重複実行だけを制御します。
 
 ### CronJob
 
-CronJob は指定されたスケジュールに従って定期的に Job を実行します。Linux cron job と同様に機能します。
+CronJobは、指定されたスケジュールに従って定期的にJobを実行します。Linuxのcronジョブと同様に動作します。
 
 **主な機能**:
 
-* スケジュールに従ったタスク実行
-* Cron 式のサポート
-* 同時実行ポリシー設定
-* 履歴制限
+* スケジュールに基づくタスク実行
+* Cron式のサポート
+* 同時実行ポリシーの設定
+* 履歴の保持数制限
 
-**CronJob の例**:
+**CronJobの例**:
 
 ```yaml
 apiVersion: batch/v1
@@ -760,26 +760,26 @@ spec:
           restartPolicy: OnFailure
 ```
 
-## Kubernetes の Service とネットワーキング {#kubernetes-services-and-networking}
+## KubernetesのServiceとネットワーキング
 
-Kubernetes ネットワーキングモデルは、互換性のある CNI が Pod ネットワーキングを提供するという前提に基づきます。到達可能性は NetworkPolicy、firewall、トポロジーに左右されます。Service は Pod のセットに安定したエンドポイントを提供します。
+Kubernetesのネットワークモデルは、互換性のあるCNIによってPodのネットワーキングが提供されることを前提としています。到達可能性はNetworkPolicy、ファイアウォール、トポロジーの影響を受けます。ServiceはPodの集合に対して安定したエンドポイントを提供します。
 
 ### Service
 
-Service は一連の Pod に単一のエンドポイントと負荷分散を提供します。Pod は動的に作成および削除されるため、Service はこれらの変更にもかかわらず安定したネットワークアドレスを提供します。
+Serviceは、Podの集合に対して単一のエンドポイントとロードバランシングを提供します。Podは動的に作成・削除されますが、Serviceによってその変化にかかわらず安定したネットワークアドレスが提供されます。
 
-**Service の種類**:
+**Serviceの種類**:
 
-* **ClusterIP**: クラスター内からのみアクセス可能な Service（デフォルト）
-* **NodePort**: 各ノードの IP と特定のポートを通じて外部からアクセス可能
-* **LoadBalancer**: クラウドプロバイダーのロードバランサーを使用して外部からアクセス可能
-* **ExternalName**: 外部 Service の CNAME レコードを作成
+* **ClusterIP**: クラスター内からのみアクセス可能なService（デフォルト）
+* **NodePort**: 各ノードのIPアドレスと特定のポートを通じて外部からアクセス可能
+* **LoadBalancer**: クラウドプロバイダーのロードバランサーを使って外部からアクセス可能
+* **ExternalName**: 外部Service向けのCNAMEレコードを作成
 
-![図は NodePort および LoadBalancer Service 経由の外部アクセスを示しています。Ingress/Gateway などの他のエントリーポイントも可能で、ClusterIP Service は内部に留まり、3 つの Service 種類すべてが同じ Pod（Pod 1、2、3）へのポート 80 リクエストを負荷分散します。](../.gitbook/assets/en-basics-04-kubernetes-introduction-3.png)
+![この図は、NodePortおよびLoadBalancer Serviceを通じた外部アクセスを示しています。Ingress/Gatewayなど、ほかの入口も使用できます。ClusterIP Serviceは内部にとどまり、3種類のServiceすべてがポート80へのリクエストを同じPod（Pod 1、2、3）にロードバランシングします。](../.gitbook/assets/en-basics-04-kubernetes-introduction-3.png)
 
-[🔍 インタラクティブ図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-basics-04-kubernetes-introduction-3.html)
+[🔍 インタラクティブな図を見る](https://www.atomai.click/kubernetes-docs/archmaps/en-basics-04-kubernetes-introduction-3.html)
 
-**Service の例**:
+**Serviceの例**:
 
 ```yaml
 apiVersion: v1
@@ -795,7 +795,7 @@ spec:
   type: ClusterIP
 ```
 
-**NodePort Service の例**:
+**NodePort Serviceの例**:
 
 ```yaml
 apiVersion: v1
@@ -812,9 +812,9 @@ spec:
   type: NodePort
 ```
 
-この AWS の例には AWS Load Balancer Controller と、その IAM/ネットワーク前提条件が必要です。EKS Auto Mode は異なる loadBalancerClass を使用します。ローカルクラスターには独自の LoadBalancer 実装が必要です。
+このAWSの例には、AWS Load Balancer ControllerとIAM/ネットワークの前提条件が必要です。EKS Auto Modeでは異なるloadBalancerClassを使用します。ローカルクラスターでは、各環境に対応する独自のLoadBalancer実装が必要です。
 
-**LoadBalancer Service の例**:
+**LoadBalancer Serviceの例**:
 
 ```yaml
 apiVersion: v1
@@ -834,20 +834,20 @@ spec:
   loadBalancerClass: service.k8s.aws/nlb
 ```
 
-この例には、インストール済みの Traefik、その traefik IngressClass、app1/app2 Service、TLS Secret が必要です。パス /app1 と /app2 は保持され、backend が提供する必要があります。Ingress リソースは Controller をインストールしません。
+この例には、インストール済みのTraefik、そのtraefik IngressClass、app1/app2 Service、TLS Secretが必要です。パス/app1と/app2は書き換えられず、バックエンド側で処理できる必要があります。Ingressリソースを作成しても、コントローラーはインストールされません。
 
 ### Ingress
 
-Ingress は、クラスター外部から内部 Service への HTTP および HTTPS ルーティングを管理する API オブジェクトです。Ingress は負荷分散、SSL termination、名前ベースの virtual hosting などを提供します。
+Ingressは、クラスター外部から内部ServiceへのHTTPおよびHTTPSルーティングを管理するAPIオブジェクトです。Ingressはロードバランシング、SSL終端、名前ベースの仮想ホスティングなどを提供します。
 
 **Ingress Controller**:
 
-* **ingress-nginx（2026 年 3 月に終了）**: 過去のコミュニティ Controller。新規インストールには保守されている Controller を選択してください。F5 NGINX Ingress Controller は別プロジェクトです。
-* **AWS Load Balancer Controller**: AWS Application Load Balancer ベースの Ingress Controller
-* **Traefik**: クラウドネイティブな edge router
-* **Istio Ingress**: Service mesh ベースの Ingress
+* **ingress-nginx（2026年3月に退役）**: コミュニティの従来型コントローラー。新規導入では保守されているコントローラーを選択してください。F5 NGINX Ingress Controllerは別のプロジェクトです。
+* **AWS Load Balancer Controller**: AWS Application Load BalancerをベースとするIngress Controller
+* **Traefik**: クラウドネイティブなエッジルーター
+* **Istio Ingress**: サービスメッシュベースのIngress
 
-**Ingress の例**:
+**Ingressの例**:
 
 ```yaml
 apiVersion: networking.k8s.io/v1
@@ -882,20 +882,20 @@ spec:
 
 ### NetworkPolicy
 
-NetworkPolicy は Pod 間の通信を制御する方法を提供します。デフォルトではすべての Pod が相互に通信できますが、ネットワークポリシーを使用して制限できます。&#x20;
+NetworkPolicyを使うと、Pod間の通信を制御できます。デフォルトではすべてのPodが相互に通信できますが、NetworkPolicyを使って制限できます。&#x20;
 
-![外部リクエストは default Namespace の frontend、API、database Pod を通過し、db-network-policy NetworkPolicy は role=db Pod を保護します。また、monitoring Namespace の Prometheus は 3 層すべてをスクレイプします。](../.gitbook/assets/en-basics-04-kubernetes-introduction-4.png)
+![default Namespaceでは、外部リクエストがfrontend、API、databaseのPodを経由します。db-network-policy NetworkPolicyがrole=dbのPodを保護し、monitoring NamespaceのPrometheusは3つの層すべてをスクレイプします。](../.gitbook/assets/en-basics-04-kubernetes-introduction-4.png)
 
-[🔍 インタラクティブ図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-basics-04-kubernetes-introduction-4.html)
+[🔍 インタラクティブな図を見る](https://www.atomai.click/kubernetes-docs/archmaps/en-basics-04-kubernetes-introduction-4.html)
 
 **主な機能**:
 
-* Pod 間の通信を制御
-* Namespace 間の通信を制御
-* Ingress（受信）および Egress（送信）トラフィックを制御
-* ポートおよびプロトコルベースのフィルタリング
+* Pod間の通信を制御
+* Namespace間の通信を制御
+* Ingress（受信）とEgress（送信）トラフィックを制御
+* ポートとプロトコルに基づくフィルタリング
 
-**NetworkPolicy の例**:
+**NetworkPolicyの例**:
 
 ```yaml
 apiVersion: networking.k8s.io/v1
@@ -943,18 +943,18 @@ spec:
       port: 53
 ```
 
-NetworkPolicy の許可は加算的です。このポリシーは、role=api から DB の port3306、および monitoring の app=prometheus から個別にインストールされた DB exporter の port9104 を許可します。DB から Prometheus9090 への接続を可能にするものではありません。実際のクラスター DNS/NodeLocal DNS 設定に合わせて DNS Egress Selector を調整してください。
+NetworkPolicyの許可ルールは加算方式です。このポリシーは、role=apiからDBのポート3306へのアクセスと、monitoring Namespace内のapp=prometheusから、別途インストールされたDB exporterのポート9104へのアクセスを許可します。DBからPrometheusのポート9090への接続は許可しません。実際のクラスターにおけるDNS/NodeLocal DNSの構成に合わせて、DNS向けEgressのセレクターを調整してください。
 
 ### DNS
 
-Kubernetes ディストリビューションは通常、Service discovery のために CoreDNS をデプロイします。その ConfigMap を編集する際は、ディストリビューションで管理される設定を保持してください。以下の pods insecure mode は Pod の存在を検証せずに従来の IP ベースレコードを提供します。そのレコードが不要な場合は disabled を使用するか、追加の watch/メモリコストを伴う verified を使用してください。
+Kubernetesディストリビューションでは、サービスディスカバリー用にCoreDNSが一般的にデプロイされています。ConfigMapを編集する際は、ディストリビューションが管理する設定を保持してください。以下のpods insecureモードは、Podの存在を確認せずに従来型のIPベースレコードを提供します。これらのレコードが不要ならdisabledを使うか、追加の監視とメモリコストを伴うverifiedを使用してください。
 
-**DNS 名の形式**:
+**DNS名の形式**:
 
 * **Service**: `<service-name>.<namespace>.svc.cluster.local`
-* **Pod**: `<pod-ip-with-dashes>.<namespace>.pod.cluster.local`（IPv4 レコード。CoreDNS の pods mode に依存）
+* **Pod**: `<pod-ip-with-dashes>.<namespace>.pod.cluster.local`（IPv4レコード。CoreDNSのpodsモードに依存）
 
-**DNS 設定例**:
+**DNS構成の例**:
 
 ```yaml
 apiVersion: v1
@@ -983,15 +983,15 @@ data:
 
 ### Service Mesh
 
-Service mesh は、マイクロサービス間の通信を管理するインフラストラクチャ層です。Service mesh はトラフィック管理、セキュリティ、可観測性を提供します。
+Service Meshは、マイクロサービス間の通信を管理するインフラストラクチャ層です。Service Meshは、トラフィック管理、セキュリティ、可観測性を提供します。
 
-**主な Service Mesh**:
+**主なService Mesh**:
 
-* **Istio**: 最も広く使用されている Service mesh
-* **Linkerd**: 軽量な Service mesh
-* **AWS App Mesh**: サポートは 2026-09-30 に終了。AWS によると console とリソースにはもうアクセスできません。
+* **Istio**: 最も広く使われているService Mesh
+* **Linkerd**: 軽量なService Mesh
+* **AWS App Mesh**: サポートは2026年9月30日に終了。AWSによると、コンソールとリソースはすでにアクセスできません。
 
-**Istio VirtualService の例**:
+**Istio VirtualServiceの例**:
 
 ```yaml
 apiVersion: networking.istio.io/v1
@@ -1030,27 +1030,27 @@ spec:
       version: v2
 ```
 
-## Kubernetes ストレージ {#kubernetes-storage}
+## Kubernetesのストレージ
 
-Kubernetes はコンテナ化されたアプリケーションにさまざまなストレージオプションを提供します。Pod が再起動または再スケジュールされた場合でもデータを永続化する方法を提供します。
+Kubernetesは、コンテナ化されたアプリケーション向けにさまざまなストレージオプションを提供します。Podの再起動や再スケジュール後もデータを永続化する方法を提供します。
 
-![Kubernetes ストレージ: Pod 1 と Pod 2 は PersistentVolumeClaim（pvc-1、pvc-2）を介して PersistentVolume（pv-1、pv-3）にバインドされ、standard StorageClass は PV を動的にプロビジョニングし、各 PV は AWS EBS volume にマッピングされます。](../.gitbook/assets/en-basics-04-kubernetes-introduction-5.png)
+![Kubernetesストレージ: Pod 1とPod 2はPersistentVolumeClaims（pvc-1、pvc-2）を介してPersistentVolume（pv-1、pv-3）にバインドされ、標準のStorageClassがPVを動的にプロビジョニングし、各PVはAWS EBSボリュームに対応します。](../.gitbook/assets/en-basics-04-kubernetes-introduction-5.png)
 
-[🔍 インタラクティブ図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-basics-04-kubernetes-introduction-5.html)
+[🔍 インタラクティブな図を見る](https://www.atomai.click/kubernetes-docs/archmaps/en-basics-04-kubernetes-introduction-5.html)
 
 ### Volume
 
-Volume は Pod 内のコンテナにマウントできるディレクトリであり、Pod のライフサイクル中データを永続化します。Volume は Pod 内のコンテナ間でデータを共有するためにも使用されます。
+Volumeは、Podのライフサイクルを通じてデータを永続化するために、Pod内のコンテナにマウントできるディレクトリです。Pod内のコンテナ間でデータを共有するためにも使われます。
 
-**主な Volume 種類**:
+**主なVolumeの種類**:
 
-* **emptyDir**: 空のディレクトリとして開始し、Pod の削除時に削除
-* **hostPath**: ホストノードの file system から Pod にマウント
-* **configMap**: ConfigMap を Volume としてマウント
-* **secret**: Secret を Volume としてマウント
-* **persistentVolumeClaim**: PersistentVolume を Pod にマウント
+* **emptyDir**: 空のディレクトリとして作成され、Podが削除されると削除される
+* **hostPath**: ホストノードのファイルシステムからPodにマウントする
+* **configMap**: ConfigMapをVolumeとしてマウントする
+* **secret**: SecretをVolumeとしてマウントする
+* **persistentVolumeClaim**: PersistentVolumeをPodにマウントする
 
-**emptyDir Volume の例**:
+**emptyDir Volumeの例**:
 
 ```yaml
 apiVersion: v1
@@ -1071,18 +1071,18 @@ spec:
 
 ### PersistentVolume（PV）
 
-PersistentVolume は、クラスター内のストレージリソースを表す API オブジェクトです。Pod から独立して存在し、管理者が静的に、またはストレージ provisioner が動的にプロビジョニングします。
+PersistentVolumeは、クラスター内のストレージリソースを表すAPIオブジェクトです。Podとは独立して存在し、管理者が静的にプロビジョニングするか、ストレージプロビジョナーが動的にプロビジョニングします。
 
 **アクセスモード**:
 
-* **ReadWriteOnce（RWO）**: 単一ノードに read/write でマウント可能
-* **ReadOnlyMany（ROX）**: 複数ノードに read-only でマウント可能
-* **ReadWriteMany（RWX）**: 複数ノードに read/write でマウント可能
-* **ReadWriteOncePod（RWOP）**: 対応する CSI Volume での単一 Pod アクセス。RWO 単独では、同一ノード上の複数 Pod を依然として許可します。
+* **ReadWriteOnce（RWO）**: 1つのノードから読み書き可能な状態でマウントできる
+* **ReadOnlyMany（ROX）**: 複数のノードから読み取り専用でマウントできる
+* **ReadWriteMany（RWX）**: 複数のノードから読み書き可能な状態でマウントできる
+* **ReadWriteOncePod（RWOP）**: 対応するCSI Volumeへのアクセスを単一のPodに限定する。RWOだけでは、同じノード上の複数のPodによるアクセスも可能
 
-EBS CSI ドライバーがインストール済みで、IAM 権限が設定済みである必要があります。既存の volume ID と実際の Availability Zone を使用してください。別の場所でまだ使用中の volume を再利用しないでください。これらのストレージ例は AWS 固有です。ローカルクラスターには独自の provisioner が必要です。
+EBS CSI driverがすでにインストールされ、IAM権限がすでに設定されている必要があります。既存のVolume IDと、そのVolumeが実際に存在するAvailability Zoneを使用してください。別の場所で使用中のVolumeを再利用しないでください。これらのストレージ例はAWS固有です。ローカルクラスターでは独自のプロビジョナーが必要です。
 
-**PersistentVolume の例**:
+**PersistentVolumeの例**:
 
 ```yaml
 apiVersion: v1
@@ -1112,9 +1112,9 @@ spec:
 
 ### PersistentVolumeClaim（PVC）
 
-PersistentVolumeClaim は、ユーザーのストレージ要求を表す API オブジェクトです。Pod は PVC を通じて PV にアクセスします。
+PersistentVolumeClaimは、ユーザーのストレージ要求を表すAPIオブジェクトです。PodはPVCを介してPVにアクセスします。
 
-**PersistentVolumeClaim の例**:
+**PersistentVolumeClaimの例**:
 
 ```yaml
 apiVersion: v1
@@ -1130,7 +1130,7 @@ spec:
   storageClassName: ebs-gp3
 ```
 
-**PVC を使用する Pod の例**:
+**PVCを使用するPodの例**:
 
 ```yaml
 apiVersion: v1
@@ -1152,9 +1152,9 @@ spec:
 
 ### StorageClass
 
-StorageClass は、管理者が提供するストレージの「クラス」を記述します。異なるサービス品質レベル、バックアップポリシー、またはクラスター管理者が決定する任意のポリシーを提供できます。
+StorageClassは、管理者が提供するストレージの「クラス」を記述します。クラスター管理者が定めるサービス品質、バックアップポリシー、その他の任意のポリシーを提供できます。
 
-**StorageClass の例**:
+**StorageClassの例**:
 
 ```yaml
 apiVersion: storage.k8s.io/v1
@@ -1173,7 +1173,7 @@ volumeBindingMode: WaitForFirstConsumer
 
 ### 動的プロビジョニング
 
-動的プロビジョニングは、StorageClass を使用して PVC が要求されたときに PV を自動作成する機能です。
+動的プロビジョニングは、StorageClassを使ったPVC要求に応じてPVを自動的に作成する機能です。
 
 **動的プロビジョニングの例**:
 
@@ -1193,17 +1193,17 @@ spec:
 
 ### CSI（Container Storage Interface）
 
-CSI は Kubernetes とストレージシステムの間に標準インターフェースを提供します。これにより、ストレージプロバイダーは Kubernetes コードを変更せずに独自のストレージ driver を開発できます。
+CSIは、Kubernetesとストレージシステム間の標準インターフェースを提供します。これにより、ストレージプロバイダーはKubernetesのコードを変更せずに、独自のストレージドライバーを開発できます。
 
-**主な CSI Driver**:
+**主なCSI driver**:
 
-* **AWS EBS CSI Driver**: Amazon EBS volume 管理
-* **AWS EFS CSI Driver**: Amazon EFS file system 管理
-* **AWS FSx for Lustre CSI Driver**: FSx for Lustre file system 管理
-* **GCE PD CSI Driver**: Google Compute Engine persistent disk 管理
-* **Azure Disk CSI Driver**: Azure disk 管理
+* **AWS EBS CSI Driver**: Amazon EBS Volumeの管理
+* **AWS EFS CSI Driver**: Amazon EFSファイルシステムの管理
+* **AWS FSx for Lustre CSI Driver**: FSx for Lustreファイルシステムの管理
+* **GCE PD CSI Driver**: Google Compute Engine Persistent Diskの管理
+* **Azure Disk CSI Driver**: Azure Diskの管理
 
-**インストール済み CSI driver を使用する StorageClass**:
+**インストール済みのCSI driverを使用するStorageClass**:
 
 ```yaml
 apiVersion: storage.k8s.io/v1
@@ -1218,15 +1218,15 @@ parameters:
 volumeBindingMode: WaitForFirstConsumer
 ```
 
-## Kubernetes の設定とセキュリティ {#kubernetes-configuration-and-security}
+## Kubernetesの構成とセキュリティ
 
-Kubernetes は、アプリケーション設定とセキュリティを管理するためのさまざまなオブジェクトとメカニズムを提供します。
+Kubernetesは、アプリケーションの構成とセキュリティを管理するためのさまざまなオブジェクトと仕組みを提供します。
 
 ### ConfigMap
 
-ConfigMap は、設定データをキーと値のペアとして格納する API オブジェクトです。Pod は ConfigMap データを環境変数、コマンドライン引数、設定ファイルとして使用できます。
+ConfigMapは、構成データをKey-Valueペアとして保存するAPIオブジェクトです。PodはConfigMapのデータを環境変数、コマンドライン引数、または構成ファイルとして使用できます。
 
-**ConfigMap の例**:
+**ConfigMapの例**:
 
 ```yaml
 apiVersion: v1
@@ -1242,9 +1242,9 @@ data:
   max-connections: "100"
 ```
 
-環境変数の値は自動更新されません。変更後に Pod を再作成してください。Volume 更新は結果整合的であり、アプリケーションのリロードが必要です。subPath mount は更新を受け取りません。
+環境変数の値は自動的には更新されません。変更後はPodを再作成してください。Volumeの更新は最終的に反映されるため、アプリケーションの再読み込みが必要です。subPathでマウントしたVolumeには更新が反映されません。
 
-**ConfigMap を使用する Pod の例**:
+**ConfigMapを使用するPodの例**:
 
 ```yaml
 apiVersion: v1
@@ -1272,21 +1272,21 @@ spec:
 
 ### Secret
 
-Secret は、password、token、key などの機密情報を格納する API オブジェクトです。ConfigMap に似ていますが、機密データ向けに設計されています。
+Secretは、パスワード、token、鍵などの機密情報を保存するAPIオブジェクトです。ConfigMapと似ていますが、機密データ用に設計されています。
 
-**Secret の種類**:
+**Secretの種類**:
 
 * **Opaque**: 任意のユーザー定義データ（デフォルト）
-* **kubernetes.io/service-account-token**: 手動で要求する長期間有効な従来 token Secret。TokenRequest/projected token を推奨
-* **kubernetes.io/dockercfg**: シリアル化された \~/.dockercfg ファイル
-* **kubernetes.io/dockerconfigjson**: シリアル化された \~/.docker/config.json ファイル
-* **kubernetes.io/basic-auth**: basic authentication 用認証情報
-* **kubernetes.io/ssh-auth**: SSH authentication 用認証情報
-* **kubernetes.io/tls**: TLS client または server 用データ
+* **kubernetes.io/service-account-token**: 手動で要求する、従来型の長期間有効なtoken Secret。TokenRequest/projected tokenを推奨
+* **kubernetes.io/dockercfg**: シリアライズされた\~/.dockercfgファイル
+* **kubernetes.io/dockerconfigjson**: シリアライズされた\~/.docker/config.jsonファイル
+* **kubernetes.io/basic-auth**: Basic認証用の認証情報
+* **kubernetes.io/ssh-auth**: SSH認証用の認証情報
+* **kubernetes.io/tls**: TLSクライアントまたはサーバー用のデータ
 
-データフィールドは暗号化ではなく base64 encoding を使用します。クラスターに適した RBAC と保存時の暗号化で Secret を保護してください。EKS は 1.28+ でデフォルトで全 Kubernetes API データを暗号化します。以下の値はデモ専用であり、置き換える必要があります。
+dataフィールドではbase64エンコードを使用しますが、暗号化は行いません。RBACと、クラスターに適した保存時暗号化でSecretを保護してください。EKS 1.28以降では、すべてのKubernetes APIデータがデフォルトで暗号化されます。以下の値はデモ専用のため、置き換える必要があります。
 
-**Secret の例**:
+**Secretの例**:
 
 ```yaml
 apiVersion: v1
@@ -1299,7 +1299,7 @@ data:
   password: cGFzc3dvcmQxMjM=  # base64 encoded "password123"
 ```
 
-**Secret を使用する Pod の例**:
+**Secretを使用するPodの例**:
 
 ```yaml
 apiVersion: v1
@@ -1325,16 +1325,16 @@ spec:
 
 ### RBAC（Role-Based Access Control）
 
-RBAC は Kubernetes API へのアクセスを制御するメカニズムです。Role および RoleBinding を使用して、ユーザーまたは ServiceAccount に特定の権限を付与します。
+RBACはKubernetes APIへのアクセスを制御する仕組みです。RoleとRoleBindingを使って、ユーザーやServiceAccountに特定の権限を付与します。
 
-**主な RBAC オブジェクト**:
+**主なRBACオブジェクト**:
 
-* **Role**: Namespace 内の権限セットを定義
-* **ClusterRole**: クラスター/Namespace リソースに再利用可能なルール。binding がその有効スコープを決定
-* **RoleBinding**: Role をユーザー、グループ、または ServiceAccount にバインド
-* **ClusterRoleBinding**: ClusterRole をユーザー、グループ、または ServiceAccount にバインド
+* **Role**: Namespace内の権限セットを定義する
+* **ClusterRole**: クラスターリソース/Namespaceリソースに再利用可能なルールを定義する。有効な適用範囲はバインド先によって決まる
+* **RoleBinding**: Roleをユーザー、グループ、ServiceAccountにバインドする
+* **ClusterRoleBinding**: ClusterRoleをユーザー、グループ、ServiceAccountにバインドする
 
-**Role の例**:
+**Roleの例**:
 
 ```yaml
 apiVersion: rbac.authorization.k8s.io/v1
@@ -1348,7 +1348,7 @@ rules:
   verbs: ["get", "watch", "list"]
 ```
 
-**RoleBinding の例**:
+**RoleBindingの例**:
 
 ```yaml
 apiVersion: rbac.authorization.k8s.io/v1
@@ -1368,9 +1368,9 @@ roleRef:
 
 ### ServiceAccount
 
-ServiceAccount は Pod 内で実行されるプロセスに identity を提供します。Pod は ServiceAccount を使用して Kubernetes API と通信します。
+ServiceAccountは、Pod内で実行されるプロセスのIDを提供します。PodはServiceAccountを使ってKubernetes APIと通信します。
 
-**ServiceAccount の例**:
+**ServiceAccountの例**:
 
 ```yaml
 apiVersion: v1
@@ -1380,7 +1380,7 @@ metadata:
   namespace: default
 ```
 
-**ServiceAccount を使用する Pod の例**:
+**ServiceAccountを使用するPodの例**:
 
 ```yaml
 apiVersion: v1
@@ -1396,9 +1396,9 @@ spec:
 
 ### NetworkPolicy
 
-NetworkPolicy は Pod 間の通信を制御する方法を提供します。デフォルトではすべての Pod が相互に通信できますが、ネットワークポリシーを使用して制限できます。
+NetworkPolicyを使うと、Pod間の通信を制御できます。デフォルトではすべてのPodが相互に通信できますが、NetworkPolicyを使って制限できます。
 
-**NetworkPolicy の例**:
+**NetworkPolicyの例**:
 
 ```yaml
 apiVersion: networking.k8s.io/v1
@@ -1446,11 +1446,11 @@ spec:
       port: 53
 ```
 
-### Pod Security Admission と SecurityContext
+### Pod Security AdmissionとSecurityContext
 
-PodSecurityPolicy は 1.25 で削除されました。Pod Security Admission は Namespace Label を使用して Pod Security Standards を強制します。SecurityContext はワークロード自体を設定しますが、admission enforcement を置き換えるものではありません。
+PodSecurityPolicyは1.25で削除されました。Pod Security AdmissionはNamespaceラベルを使ってPod Security Standardsを適用します。SecurityContextはワークロード自体を構成するものであり、Admissionによる適用を代替するものではありません。
 
-**Pod SecurityContext の例**:
+**Pod SecurityContextの例**:
 
 ```yaml
 apiVersion: v1
@@ -1477,13 +1477,13 @@ spec:
 
 ### Pod Security Standards
 
-Pod Security Standards は、Pod のセキュリティ要件を定義する 3 つのポリシーレベルを提供します:
+Pod Security Standardsは、Podのセキュリティ要件を定める3つのポリシーレベルを提供します。
 
-1. **Privileged**: 制限なし。すべての機能を許可
-2. **Baseline**: 既知の権限昇格を防止
-3. **Restricted**: ベストプラクティスを適用する強い制限
+1. **Privileged**: 制限なし。すべての機能が許可される
+2. **Baseline**: 既知の権限昇格を防止する
+3. **Restricted**: ベストプラクティスを適用する厳格な制限
 
-**Pod Security Standards の適用例**:
+**Pod Security Standardsの適用例**:
 
 ```yaml
 apiVersion: v1
@@ -1496,51 +1496,51 @@ metadata:
     pod-security.kubernetes.io/warn: restricted
 ```
 
-## Kubernetes と Amazon EKS {#kubernetes-vs-amazon-eks}
+## KubernetesとAmazon EKSの比較
 
-Amazon EKS（Elastic Kubernetes Service）は AWS が提供するマネージド Kubernetes サービスです。EKS は AWS 統合を備えた標準 Kubernetes API を公開します。以下の比較は従来の EC2 node group を前提としています。Auto Mode、Fargate、Hybrid Nodes では責任範囲とサポートされる機能が異なります。
+Amazon EKS（Elastic Kubernetes Service）はAWSが提供するマネージドKubernetesサービスです。EKSはAWSとの統合機能を備えた標準Kubernetes APIを公開します。以下の比較は従来型のEC2ノードグループを前提としています。Auto Mode、Fargate、Hybrid Nodesでは責任範囲とサポートされる機能が異なります。
 
 ### 主な違い
 
-| 特性           | 自己管理 Kubernetes                         | Amazon EKS                                                        |
+| 特性 | セルフマネージドKubernetes | Amazon EKS |
 | ------------------------ | ----------------------------------------------- | ----------------------------------------------------------------- |
-| Control Plane 管理 | ユーザーが直接管理                           | AWS が管理                                                    |
-| 高可用性        | ユーザーが設定する必要がある                             | デフォルトで提供（複数の Availability Zone にデプロイ） |
-| アップグレード                 | ユーザーが直接実行                          | Control plane のアップグレードは AWS が管理。node/add-on のアップグレードを調整                                |
-| セキュリティパッチ         | ユーザーが直接適用                           | AWS が control plane にパッチを適用。managed-node AMI のロールアウトは引き続きユーザーの責任（Auto Mode は異なる）                                      |
-| 認証           | さまざまなオプションの設定が必要              | AWS IAM と統合                                           |
-| ネットワーキング               | CNI plugin の選択と設定が必要 | Amazon VPC CNI をデフォルトで提供                                |
-| 負荷分散           | 手動設定が必要                   | AWS Load Balancer Controller 統合                          |
-| ストレージ                  | ストレージ driver の設定が必要           | EBS、EFS、FSx CSI driver 統合                              |
-| 監視               | 手動セットアップが必要                           | CloudWatch Container Insights 統合                         |
-| コスト                     | インフラストラクチャと運用労力                       | Control plane のコスト + インフラストラクチャコスト                         |
+| コントロールプレーンの管理 | ユーザーが直接管理 | AWSが管理 |
+| 高可用性 | ユーザーが構成する必要がある | デフォルトで提供（複数のAvailability Zoneにデプロイ） |
+| アップグレード | ユーザーが直接実施 | コントロールプレーンのアップグレードはAWSが管理。ノード/アドオンのアップグレードは調整が必要 |
+| セキュリティパッチ | ユーザーが直接適用 | AWSはコントロールプレーンにパッチを適用。マネージドノードのAMIロールアウトは引き続きユーザーの責任（Auto Modeでは異なる） |
+| 認証 | さまざまな選択肢を構成する必要がある | AWS IAMと統合 |
+| ネットワーキング | CNIプラグインの選択と構成が必要 | Amazon VPC CNIをデフォルトで提供 |
+| ロードバランシング | 手動で構成する必要がある | AWS Load Balancer Controllerと統合 |
+| ストレージ | ストレージdriverの構成が必要 | EBS、EFS、FSx CSI driverと統合 |
+| 監視 | 手動でセットアップする必要がある | CloudWatch Container Insightsと統合 |
+| コスト | インフラストラクチャ費用と運用負荷 | コントロールプレーン費用＋インフラストラクチャ費用 |
 
-### EKS の追加機能
+### EKSの追加機能
 
-1. **AWS IAM Integration**: Kubernetes RBAC と AWS IAM の統合
-2. **AWS Load Balancer Controller**: ALB および NLB と Kubernetes Service/Ingress の統合
-3. **EKS Managed Node Groups**: Node lifecycle 管理の自動化
-4. **Fargate Profiles**: サーバーレス Kubernetes Pod 実行
-5. **VPC CNI Plugin**: AWS VPC networking との統合
+1. **AWS IAMとの統合**: Kubernetes RBACとAWS IAMの統合
+2. **AWS Load Balancer Controller**: ALBおよびNLBとKubernetes Service/Ingressの統合
+3. **EKS Managed Node Groups**: ノードのライフサイクル管理を自動化
+4. **Fargate Profiles**: サーバーレスなKubernetes Pod実行
+5. **VPC CNI Plugin**: AWS VPCネットワーキングとの統合
 6. **CloudWatch Container Insights**: コンテナの監視とログ記録
-7. **AWS App Mesh**: サポートは 2026-09-30 に終了。AWS によると console とリソースにはもうアクセスできません。
+7. **AWS App Mesh**: サポートは2026年9月30日に終了。AWSによると、コンソールとリソースはすでにアクセスできません
 8. **AWS Distro for OpenTelemetry**: 分散トレーシングと監視
-9. **EKS Console and CLI**: 管理インターフェース
-10. **EKS Blueprints**: ベストプラクティスに基づくクラスター設定
+9. **EKS ConsoleとCLI**: 管理インターフェース
+10. **EKS Blueprints**: ベストプラクティスに基づくクラスター構成
 
-### EKS 固有のコンポーネント
+### EKS固有のコンポーネント
 
-1. **EKS Control Plane**: 複数の Availability Zone にまたがる高可用性
-2. **EKS Node AMI**: AWS 提供の AL2023/Bottlerocket/Windows オプションと、Ubuntu など別途提供される互換 AMI
-3. **EKS Managed Node Groups**: Node group 更新ワークフロー。ワークロード起因の Node scaling には autoscaler が必要
-4. **EKS Fargate**: サーバーレスコンテナ実行環境
-5. **EKS Connector**: 外部 Kubernetes クラスターを AWS console に接続
-6. **EKS Anywhere**: オンプレミス環境で EKS 互換クラスターを実行
-7. **EKS Distro**: AWS 管理の Kubernetes ディストリビューション
+1. **EKS Control Plane**: 複数のAvailability Zoneにまたがる高可用性
+2. **EKS Node AMI**: AWSが提供するAL2023/Bottlerocket/Windowsの選択肢と、Ubuntuなど別途提供される互換AMI
+3. **EKS Managed Node Groups**: ノードグループの更新ワークフロー。ワークロードに応じたノードのスケーリングにはautoscalerが必要
+4. **EKS Fargate**: サーバーレスのコンテナ実行環境
+5. **EKS Connector**: 外部のKubernetesクラスターをAWSコンソールに接続
+6. **EKS Anywhere**: オンプレミス環境でEKS互換クラスターを実行
+7. **EKS Distro**: AWSが管理するKubernetesディストリビューション
 
-### AWS サービス統合
+### AWSサービスとの統合
 
-EKS は次の AWS サービスと統合します:
+EKSは、次のAWSサービスと統合されます。
 
 1. **Amazon VPC**: ネットワークインフラストラクチャ
 2. **AWS IAM**: 認証と認可
@@ -1548,26 +1548,26 @@ EKS は次の AWS サービスと統合します:
 4. **AWS Load Balancer**: アプリケーショントラフィックの分散
 5. **Amazon EBS/EFS/FSx**: 永続ストレージ
 6. **AWS CloudWatch**: 監視とログ記録
-7. **AWS CloudTrail**: AWS API audit。Kubernetes API audit には EKS audit logging が必要
-8. **AWS KMS**: 暗号化キー管理
-9. **AWS WAF**: ALB など、サポートされる application front door にアタッチ。EKS API endpoint には直接アタッチ不可
-10. **AWS Shield**: DDoS protection
+7. **AWS CloudTrail**: AWS APIの監査。Kubernetes APIの監査にはEKS監査ログが必要
+8. **AWS KMS**: 暗号化キーの管理
+9. **AWS WAF**: ALBなど、サポートされるアプリケーションの入口にアタッチする。EKS APIエンドポイントに直接アタッチすることはできない
+10. **AWS Shield**: DDoS保護
 11. **AWS X-Ray**: 分散トレーシング
-12. **AWS App Mesh**: サポートは 2026-09-30 に終了。既存ワークロードには移行が必要
+12. **AWS App Mesh**: サポートは2026年9月30日に終了。既存のワークロードは移行が必要
 13. **AWS SageMaker**: 機械学習ワークロード
-14. **AWS Bedrock**: 生成 AI ワークロード
+14. **AWS Bedrock**: 生成AIワークロード
 
-## Kubernetes を始める {#getting-started-with-kubernetes}
+## Kubernetesを始める
 
-Kubernetes を始める方法はいくつかあります。ここでは、ローカル開発環境および AWS EKS で Kubernetes を開始する方法を簡単に紹介します。
+Kubernetesを始める方法はいくつかあります。ここでは、ローカル開発環境とAWS EKSでKubernetesを起動する方法を簡単に紹介します。
 
 ### ローカル開発環境
 
 #### Minikube
 
-Minikube はローカル Kubernetes クラスターを実行し、single-node と multi-node の両方の構成をサポートします。
+MinikubeはローカルKubernetesクラスターを実行し、シングルノードとマルチノードの両方の構成をサポートします。
 
-**インストールと開始**:
+**インストールと起動**:
 
 ```bash
 # Install
@@ -1585,9 +1585,9 @@ kubectl get pods -A
 
 #### Kind（Kubernetes in Docker）
 
-Kind は、コンテナを Node として使用してローカルクラスターを実行し、サポートされる Docker/Podman/nerdctl provider を使用します。
+Kindはコンテナをノードとして使ってローカルクラスターを実行し、サポート対象のDocker/Podman/nerdctlプロバイダーを利用できます。
 
-**インストールと開始**:
+**インストールと起動**:
 
 ```bash
 # Install
@@ -1603,21 +1603,21 @@ kubectl cluster-info --context kind-my-cluster
 
 #### Docker Desktop
 
-Docker Desktop は Mac および Windows で Kubernetes を容易に実行する機能を提供します。
+Docker Desktopは、MacとWindowsでKubernetesを簡単に実行する機能を提供します。
 
 **セットアップ**:
 
-1. Docker Desktop をインストール
-2. Settings > Kubernetes > 「Enable Kubernetes」をチェック
-3. 「Apply & Restart」をクリック
+1. Docker Desktopをインストールする
+2. Settings > Kubernetes > 「Enable Kubernetes」にチェックを入れる
+3. 「Apply & Restart」をクリックする
 
 ### AWS EKS
 
-#### eksctl による EKS クラスターの作成
+#### eksctlを使ったEKSクラスターの作成
 
-eksctl は EKS クラスターを作成および管理するためのシンプルな CLI ツールです。
+eksctlは、EKSクラスターを作成・管理するためのシンプルなCLIツールです。
 
-**インストールとクラスター作成**:
+**インストールとクラスターの作成**:
 
 ```bash
 # Install a reviewed eksctl release from the official eksctl-io GitHub releases,
@@ -1640,24 +1640,24 @@ eksctl create cluster \
 kubectl get nodes
 ```
 
-#### AWS Management Console による EKS クラスターの作成
+#### AWS Management Consoleを使ったEKSクラスターの作成
 
-AWS Management Console からも EKS クラスターを作成できます。
+AWS Management ConsoleからEKSクラスターを作成することもできます。
 
 **手順**:
 
-1. AWS Management Console にログイン
-2. EKS service に移動
-3. 「Create cluster」をクリック
-4. クラスター名、IAM role、VPC、subnet を設定
-5. Security group を設定
-6. Logging option を設定
-7. クラスターを作成
-8. Node group を追加
+1. AWS Management Consoleにログインする
+2. EKSサービスに移動する
+3. 「Create cluster」をクリックする
+4. クラスター名、IAMロール、VPC、サブネットを構成する
+5. セキュリティグループを構成する
+6. ログ記録のオプションを構成する
+7. クラスターを作成する
+8. ノードグループを追加する
 
-### kubectl のインストールと設定
+### kubectlのインストールと構成
 
-kubectl は Kubernetes クラスターと対話するためのコマンドラインツールです。
+kubectlは、Kubernetesクラスターを操作するためのコマンドラインツールです。
 
 **インストール**:
 
@@ -1720,9 +1720,9 @@ kubectl logs <pod-name>
 kubectl exec -it <pod-name> -- /bin/bash
 ```
 
-### Headlamp UI の使用
+### Headlamp UIの使用
 
-Kubernetes Dashboard はアーカイブ済みで保守されていません。既存の RBAC で制限された identity を使用して Headlamp を利用してください。Helm の例では自動 cluster-admin binding を無効化し、安全でない共有 service-account-token mode を有効化していません。管理者は別途、狭いスコープの権限を付与できます。
+Kubernetes Dashboardはアーカイブされ、保守されていません。既存のRBACによって権限が制限されたIDを使い、Headlampを使用してください。以下のHelmの例では、cluster-adminへの自動バインドを無効にし、安全ではない共有service-account-tokenモードも有効にしません。管理者は、別途、範囲を絞った権限を付与できます。
 
 ```bash
 helm repo add headlamp https://kubernetes-sigs.github.io/headlamp/
@@ -1735,88 +1735,90 @@ helm upgrade --install headlamp headlamp/headlamp \
 kubectl -n kube-system port-forward service/headlamp 8080:80
 ```
 
-ローカルで `http://localhost:8080` を開き、インストールした Headlamp バージョンのログインフローに従ってください。Public Ingress には別途設定した TLS と認証が必要です。
+ローカルで`http://localhost:8080`を開き、インストールされているHeadlampのバージョンに応じたログイン手順に従ってください。公開Ingressには、別途TLSと認証の構成が必要です。
 
-## 結論
+## まとめ
 
-Kubernetes は、コンテナ化されたアプリケーションのデプロイ、スケーリング、管理を自動化する強力なプラットフォームです。このドキュメントで扱った主な内容のまとめ:
+Kubernetesは、コンテナ化されたアプリケーションのデプロイ、スケーリング、管理を自動化する強力なプラットフォームです。このドキュメントで扱った主な内容をまとめます。
 
 ### コアアーキテクチャ
 
-* **Control Plane**: クラスターの頭脳（API Server、etcd、Scheduler、Controller Manager）
-* **Worker Nodes**: 実際のアプリケーションを実行するノード（kubelet、kube-proxy、Container Runtime）
-* **宣言的設定**: 望ましい状態を定義し、Kubernetes が現在の状態を望ましい状態に一致させる
+* **コントロールプレーン**: クラスターの中枢（API Server、etcd、Scheduler、Controller Manager）
+* **ワーカーノード**: 実際のアプリケーションを実行するノード（kubelet、kube-proxy、コンテナランタイム）
+* **宣言的構成**: 望ましい状態を定義すると、Kubernetesが現在の状態を望ましい状態に一致させる
 
 ### 主なオブジェクトとリソース
 
 * **基本オブジェクト**: Pod、Service、Volume、Namespace
 * **ワークロードリソース**: Deployment、StatefulSet、DaemonSet、Job、CronJob
-* **設定とセキュリティ**: ConfigMap、Secret、RBAC、ServiceAccount
+* **構成とセキュリティ**: ConfigMap、Secret、RBAC、ServiceAccount
 * **ネットワーキング**: Service、Ingress、NetworkPolicy
 * **ストレージ**: PersistentVolume、PersistentVolumeClaim、StorageClass
 
-### 推奨学習パス
+### 推奨する学習手順
 
-**ステップ 1: ローカル環境の構築**
+**ステップ1: ローカル環境を構築する**
 
-* minikube または kind でローカルクラスターを作成
-* kubectl コマンドを学習
-* 基本オブジェクト（Pod、Deployment、Service）を練習
+* minikubeまたはkindでローカルクラスターを作成する
+* kubectlコマンドを学ぶ
+* 基本オブジェクト（Pod、Deployment、Service）を使って練習する
 
-**ステップ 2: コア概念の習得**
+**ステップ2: コア概念を習得する**
 
-* ワークロードリソースを理解して実践
-* ConfigMap と Secret による設定管理
-* Service と Ingress でネットワーキングを設定
-* PV と PVC でストレージを管理
+* ワークロードリソースを理解し、実践する
+* ConfigMapとSecretを使った構成管理
+* ServiceとIngressでネットワーキングを構成する
+* PVとPVCでストレージを管理する
 
-**ステップ 3: 高度な機能の学習**
+**ステップ3: 高度な機能を学ぶ**
 
-* RBAC とセキュリティポリシー
+* RBACとセキュリティポリシー
 * 自動スケーリング（HPA、VPA、Cluster Autoscaler）
 * 監視とログ記録（Prometheus、Grafana）
-* Service mesh（Istio、Linkerd）
+* Service Mesh（Istio、Linkerd）
 
-**ステップ 4: 本番運用**
+**ステップ4: 本番運用**
 
-* Amazon EKS またはその他のマネージド Kubernetes を使用
-* CI/CD pipeline 統合
-* 災害復旧とバックアップ戦略
+* Amazon EKSなどのマネージドKubernetesを使う
+* CI/CDパイプラインと統合する
+* 災害復旧とバックアップの戦略
 * コスト最適化とリソース管理
 
 ### 次のステップ
 
-* **EKS の詳細**: EKS 固有の機能（Fargate、VPC CNI、ALB Controller）
-* **高度なネットワーキング**: CNI plugin（Calico、Cilium）
-* **可観測性**: Metrics、logs、tracing
+* **EKSの詳細**: EKS固有の機能（Fargate、VPC CNI、ALB Controller）
+* **高度なネットワーキング**: CNIプラグイン（Calico、Cilium）
+* **可観測性**: メトリクス、ログ、トレーシング
 * **GitOps**: ArgoCD、Flux
 * **セキュリティ強化**: Pod Security Standards、Network Policies、OPA/Gatekeeper
 
-Kubernetes は進化を続け、クラウドネイティブなアプリケーション開発および運用の中核要素になっています。このドキュメントが Kubernetes の学習を始める助けになることを願っています。
+Kubernetesは進化を続け、クラウドネイティブなアプリケーション開発と運用の中核となっています。このドキュメントが、Kubernetesを使い始める一助となれば幸いです。
 
 ### 追加の学習リソース
 
-* **公式ドキュメント**: [Kubernetes 公式ドキュメント](https://kubernetes.io/docs/) は最も正確で最新の情報を提供します
-* **インタラクティブチュートリアル**: [Kubernetes Tutorials](https://kubernetes.io/docs/tutorials/) でハンズオン練習を利用可能
+* **公式ドキュメント**: [Kubernetes公式ドキュメント](https://kubernetes.io/docs/)では、最も正確で最新の情報を確認できます
+* **インタラクティブチュートリアル**: [Kubernetesチュートリアル](https://kubernetes.io/docs/tutorials/)で実践的な演習ができます
 * **コミュニティ**: [Kubernetes Slack](https://slack.k8s.io/)、[Reddit r/kubernetes](https://reddit.com/r/kubernetes)
 * **認定資格**: CKA（Certified Kubernetes Administrator）、CKAD（Certified Kubernetes Application Developer）
-* **韓国コミュニティ**: Kubernetes Korea User Group、AWS Korea User Group
+* **韓国のコミュニティ**: Kubernetes Korea User Group、AWS Korea User Group
 
 ## クイズ
 
-この章で学んだ内容をテストするには、[Kubernetes の概要クイズ](../quizzes/basics/04-kubernetes-introduction-quiz.md) を受けてください。
+この章で学んだ内容を確認するには、[Kubernetes入門クイズ](../quizzes/basics/04-kubernetes-introduction-quiz.md)に挑戦してください。
 
 ## 参考資料
 
-* [Kubernetes 公式ドキュメント](https://kubernetes.io/docs/)
-* [Amazon EKS ドキュメント](https://docs.aws.amazon.com/eks/)
-* [Kubernetes GitHub リポジトリ](https://github.com/kubernetes/kubernetes)
+* [Kubernetes公式ドキュメント](https://kubernetes.io/docs/)
+* [Amazon EKSドキュメント](https://docs.aws.amazon.com/eks/)
+* [Kubernetes GitHubリポジトリ](https://github.com/kubernetes/kubernetes)
 * [CNCF（Cloud Native Computing Foundation）](https://www.cncf.io/)
 * [Kubernetes The Hard Way](https://github.com/kelseyhightower/kubernetes-the-hard-way)
 * [Kubernetes Patterns](https://www.oreilly.com/library/view/kubernetes-patterns/9781492050278/)
 
 ## 検証用参考資料
 
+- https://kubernetes.io/releases/ (2026年12月19日閲覧)
+- https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions.html (2026年12月19日閲覧)
 - https://kubernetes.io/releases/version-skew-policy/
 - https://kubernetes.io/docs/tasks/tools/install-kubectl-windows/
 - https://kubernetes.io/docs/setup/production-environment/container-runtimes/

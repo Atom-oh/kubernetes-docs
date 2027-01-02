@@ -1,44 +1,46 @@
-# Enrutamiento según la zona
+# Enrutamiento consciente de la zona
 
-> **Última actualización**: 11 de septiembre de 2026 · Istio 1.31. Este capítulo utiliza `localityLbSetting` para ponderar el tráfico por ubicación y configurar la conmutación ante fallos mediante prioridades. La API independiente `zoneAwareLbSetting` tiene otros requisitos y un comportamiento distinto; no combine los campos de ambas. Los ejemplos presuponen una malla con sidecars y presentan políticas alternativas para un mismo host. No se han desplegado ni sometido a pruebas de carga.
+> **Última actualización**: 11 de septiembre de 2026 · Istio1.31. Este capítulo usa `localityLbSetting` para ponderar la localidad y realizar la conmutación por error según prioridades. La API independiente `zoneAwareLbSetting` tiene requisitos previos y semánticas diferentes; no mezcles sus campos. Los ejemplos presuponen una malla con sidecar y alternativas independientes de políticas para el mismo host. No se han implementado ni se han sometido a pruebas de carga.
 
-El enrutamiento según la zona optimiza el tráfico teniendo en cuenta las zonas de disponibilidad de Kubernetes. Al dar preferencia a la comunicación dentro de una misma AZ, reduce la latencia y los costes de transferencia entre zonas.
+El enrutamiento consciente de la zona es una función que optimiza el tráfico al reconocer las zonas de disponibilidad de Kubernetes. Reduce la latencia y los costos de transferencia de datos entre zonas de disponibilidad al priorizar las comunicaciones dentro de una misma zona.
 
-## Índice
+Probado de primera mano en AWS: [cuánto reduce el enrutamiento dentro de una misma zona el costo del tráfico entre zonas en EKS y cómo fallan las solicitudes cuando la carga se concentra en una zona](https://blog.atomai.click/eks-locality-network-cost/) (en coreano). El volumen de tráfico entre zonas se midió con registros de flujo de VPC.
+
+## Tabla de contenido
 
 1. [Descripción general](#overview)
-2. [Funcionamiento](#how-it-works)
+2. [Cómo funciona](#how-it-works)
 3. [Configuración básica](#basic-configuration)
 4. [Configuración avanzada](#advanced-configuration)
 5. [Configuración en AWS EKS](#configuration-on-aws-eks)
 6. [Ejemplos prácticos](#practical-examples)
-7. [Monitorización](#monitoring)
+7. [Supervisión](#monitoring)
 8. [Solución de problemas](#troubleshooting)
 
-## Descripción general {#overview}
+## Descripción general
 
-El enrutamiento según la zona ofrece las siguientes ventajas:
+El enrutamiento consciente de la zona ofrece los siguientes beneficios:
 
 
-### Ventajas
+### Beneficios
 
-1. **Menor latencia**: Reducir la latencia de red mediante la comunicación dentro de una misma AZ.
-2. **Ahorro de costes**: Reducir la transferencia de datos entre AZ.
-   - Calcule los bytes realmente facturables, la dirección del tráfico, la región y la ruta por los servicios de AWS. No existe una tarifa universal por GB aplicable a todas las solicitudes de EKS.
-3. **Apoyo a la disponibilidad**: Requiere endpoints en buen estado y accesibles, además de capacidad de reserva en otras zonas.
-4. **Optimización del rendimiento**: Aprovechar mejor el ancho de banda de la red.
+1. **Menor latencia**: reduce al mínimo la latencia de red mediante la comunicación dentro de una misma zona de disponibilidad.
+2. **Ahorro de costos**: reduce los costos de transferencia de datos entre zonas de disponibilidad.
+   - Calcula los bytes facturables reales, la dirección, la región y la ruta del servicio de AWS; no existe un precio universal por GB para todas las solicitudes de EKS.
+3. **Apoyo a la disponibilidad**: requiere endpoints accesibles en buen estado y capacidad disponible en otras zonas.
+4. **Optimización del rendimiento**: optimiza el ancho de banda de la red.
 
-## Funcionamiento {#how-it-works}
+## Cómo funciona
 
-### Algoritmo de equilibrio de carga por localidad
+### Algoritmo de balanceo de carga por localidad
 
-Una política `distribute` con proporciones 80/10/10 envía tráfico normal a las tres zonas mientras estén en buen estado. Los dos tramos del 10% no son reservas que se activen únicamente ante un fallo. La conmutación por ubicación basada en prioridades es un modo distinto. La ponderación según el estado y la capacidad puede desviar tráfico antes de que fallen todos los hosts locales. Las letras de las AZ no indican proximidad física ni latencia.
+Una política `distribute` 80/10/10 envía el tráfico normal a las tres zonas en buen estado; los segmentos del 10 % no son una conmutación por error en espera. La conmutación por error de localidad basada en prioridades es un modo independiente. La ponderación según el estado y la capacidad puede desviar tráfico antes de que fallen todos los hosts locales. Las letras de las zonas de disponibilidad no indican proximidad física ni latencia.
 
 
 
 ### Jerarquía de localidad
 
-Istio utiliza la siguiente jerarquía de ubicación:
+Istio utiliza la siguiente jerarquía de localidad:
 
 ```
 Region/Zone/SubZone
@@ -49,26 +51,26 @@ us-east-1/us-east-1b/*
 us-west-2/us-west-2a/*
 ```
 
-**Prioridades de localidad predeterminadas** (cuando está activa la conmutación por prioridades):
+**Prioridades de localidad predeterminadas** (cuando la conmutación por error basada en prioridades está activa):
 
 1. Misma región, zona y subzona.
-2. Misma región y zona, pero distinta subzona.
-3. Misma región, pero distinta zona.
-4. Otras regiones, ordenadas según la política de conmutación regional, cuando exista una configurada.
+2. Misma región y zona, subzona distinta.
+3. Misma región, zona distinta.
+4. Otras regiones, ordenadas según la política de conmutación por error regional configurada, si la hay.
 
-### Funcionamiento sin etiquetas de AZ en los Pods
+### Cómo funciona sin etiquetas de zona en los Pod
 
-**Importante**: los propios Pods no necesitan etiquetas de AZ. Istio lee las **etiquetas de topología del nodo** para determinar automáticamente la localidad del Pod.
+**Importante**: los Pod no necesitan etiquetas de zona. Istio lee las **etiquetas de topología del Node** para determinar automáticamente la localidad de los Pod.
 
-#### Funcionamiento
+#### Cómo funciona
 
-![El descubrimiento de servicios de Istiod lee la etiqueta topology.kubernetes.io/zone de cada Node para determinar la localidad del Pod sin necesitar etiquetas de zona en los propios pods, y luego genera EDS y envía esa información de localidad al proxy Envoy.](../../../.gitbook/assets/en-service-mesh-istio-resilience-03-zone-aware-routing-2.png)
+![El descubrimiento de servicios de Istiod lee la etiqueta topology.kubernetes.io/zone de cada Node para determinar la localidad de los Pod sin necesitar etiquetas de zona en los propios Pod; luego genera EDS y envía esa información de localidad al proxy Envoy.](../../../.gitbook/assets/en-service-mesh-istio-resilience-03-zone-aware-routing-2.png)
 
 [🔍 Ver diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-service-mesh-istio-resilience-03-zone-aware-routing-2.html)
 
 #### Proceso paso a paso
 
-**Paso 1: Istiod recopila información de los Pods**
+**Paso 1: Istiod recopila información de los Pod**
 
 ```bash
 # Istiod queries Pod information via Kubernetes API
@@ -76,7 +78,7 @@ kubectl get pod <pod-name> -o json | jq '.spec.nodeName'
 # Output: "ip-10-0-1-10.ec2.internal"
 ```
 
-**Paso 2: consultar las etiquetas de topología del nodo que ejecuta el Pod**
+**Paso 2: Consultar las etiquetas de topología del Node que ejecuta el Pod**
 
 ```bash
 # Query Node info using Pod's nodeName
@@ -85,9 +87,9 @@ kubectl get node ip-10-0-1-10.ec2.internal -o json | \
 # Output: "us-east-1a"
 ```
 
-**Paso 3: generar EDS (servicio de descubrimiento de endpoints)**
+**Paso 3: Generar EDS (Endpoint Discovery Service)**
 
-El siguiente ClusterLoadAssignment es una representación esquemática, no una salida capturada de la CLI. La información EDS real también incluye los pesos y las prioridades generados, junto con el estado de los endpoints:
+Lo siguiente es una asignación ClusterLoadAssignment esquemática, no una salida de CLI capturada. EDS real también incluye pesos y prioridades generados, así como el estado de salud:
 
 ```json
 {
@@ -133,9 +135,9 @@ El siguiente ClusterLoadAssignment es una representación esquemática, no una s
 }
 ```
 
-**Paso 4: Envoy realiza el enrutamiento basado en localidad**
+**Paso 4: Envoy realiza el enrutamiento basado en la localidad**
 
-Para decidir el enrutamiento, Envoy compara su propia ubicación con la información EDS recibida:
+Envoy compara su propia localidad con la información EDS recibida para enrutar el tráfico:
 
 ```bash
 # Check Envoy's Locality (based on node it's running on)
@@ -171,9 +173,9 @@ istioctl proxy-config all <pod-name> -n default -o json | \
       .endpoints[] | {locality, priority}'
 ```
 
-#### Por qué no se necesitan etiquetas de Pod
+#### Por qué no hacen falta etiquetas en los Pod
 
-Un Pod conserva el nodo que se le ha asignado durante toda la vida de su UID. Un controlador puede reemplazarlo por otro Pod con un UID nuevo en un nodo diferente. Istiod relaciona los endpoints con la topología de los nodos mediante el descubrimiento de Kubernetes; este mecanismo normal de enrutamiento no requiere etiquetas de zona adicionales en los Pods. Los mecanismos de seguimiento y caché de la API y la configuración de los proxies convergen de forma asíncrona. Compruebe la configuración efectiva, en lugar de dar por supuesto que los cambios se aplican inmediatamente. Añadir información personalizada a la telemetría es una tarea independiente.
+Un Pod programado permanece en su Node mientras conserve ese UID de Pod; un controlador puede reemplazarlo por un Pod nuevo en otro Node. Istiod asocia los endpoints con la topología del Node mediante el descubrimiento de Kubernetes. Esta ruta normal de enrutamiento por localidad no requiere etiquetas adicionales de zona en los Pod. Las observaciones y cachés de la API, así como la configuración del proxy, convergen de forma asíncrona; inspecciona la configuración efectiva en lugar de dar por sentado que una actualización es inmediata. El enriquecimiento de telemetría personalizado es un asunto aparte.
 
 ```yaml
 # Relevant existing Node metadata; do not overwrite actual cloud topology
@@ -185,7 +187,7 @@ metadata:
 
 #### Configuración automática de AWS EKS
 
-AWS EKS añade automáticamente etiquetas de topología al crear nodos:
+AWS EKS añade automáticamente etiquetas de topología al crear los Node:
 
 ```bash
 # Check EKS nodes
@@ -198,11 +200,11 @@ kubectl get nodes -L topology.kubernetes.io/zone,topology.kubernetes.io/region
 # ip-10-0-3-30.ec2.internal      us-east-1c   us-east-1
 ```
 
-En los nodos sobre EC2, la integración con la nube y la configuración de arranque utilizan la información de ubicación de las instancias de AWS. `spec.providerID` identifica la instancia del proveedor, pero su valor completo no es un ID de instancia EC2. El acceso a IMDS desde una carga de trabajo puede estar restringido, e IMDSv2 requiere un token. Cuando corresponda, utilice el diagnóstico de EC2 de solo lectura que aparece más adelante. Los nodos Fargate necesitan diagnósticos propios de esa plataforma.
+En los Node respaldados por EC2, la integración de la nube y el proceso de arranque utilizan la información de ubicación de la instancia de AWS. `spec.providerID` identifica la instancia del proveedor; no es en sí mismo un ID de instancia de EC2. El acceso a IMDS desde una carga de trabajo puede estar restringido, e IMDSv2 requiere un token; cuando corresponda, utiliza el diagnóstico de EC2 de solo lectura que aparece a continuación. Los Node de Fargate requieren sus propios diagnósticos de plataforma.
 
-## Configuración básica {#basic-configuration}
+## Configuración básica
 
-### 1. Establecer etiquetas de topología en nodos de Kubernetes
+### 1. Establecer etiquetas de topología en los Node de Kubernetes
 
 AWS EKS añade automáticamente las siguientes etiquetas:
 
@@ -222,7 +224,7 @@ kubectl get nodes -L topology.kubernetes.io/zone -L topology.kubernetes.io/regio
 # ip-10-0-3-30.ec2.internal     us-east-1c   us-east-1
 ```
 
-### 2. Habilitar el enrutamiento según la zona en DestinationRule
+### 2. Habilitar el enrutamiento consciente de la zona en DestinationRule
 
 ```yaml
 apiVersion: networking.istio.io/v1
@@ -244,9 +246,9 @@ spec:
       minHealthPercent: 0
 ```
 
-El ejemplo básico combina prioridades por ubicación con detección de endpoints que fallan. Su límite de expulsión del 100% permite excluir todos los endpoints en mal estado. Si no queda capacidad disponible, puede producirse el error «no healthy upstream». Es un ejemplo de configuración de conmutación ante fallos, no un límite seguro para cualquier entorno.
+El ejemplo básico utiliza prioridad por localidad junto con la detección de valores atípicos. Su límite de expulsión del 100 % permite excluir todos los endpoints en mal estado, lo que puede provocar «no healthy upstream» si no queda capacidad disponible. Es una configuración ilustrativa de conmutación por error, no un límite seguro universal.
 
-### 3. Configurar proporciones de distribución
+### 3. Configurar las proporciones de distribución
 
 ```yaml
 apiVersion: networking.istio.io/v1
@@ -284,7 +286,7 @@ spec:
       minHealthPercent: 0
 ```
 
-## Configuración avanzada {#advanced-configuration}
+## Configuración avanzada
 
 ### Configuración de conmutación por error
 
@@ -311,9 +313,9 @@ spec:
       minHealthPercent: 0
 ```
 
-En `localityLbSetting`, `failoverPriority` puede comparar los metadatos de región y zona, como en el ejemplo anterior. En cambio, `failover` recibe **nombres de regiones**, no rutas `region/zone`, y no define un orden de zonas A→B→C. Elija una sola opción entre `distribute`, `failover` y `failoverPriority`. Estas reglas son distintas de las de la API independiente `zoneAwareLbSetting`.
+En `localityLbSetting`, `failoverPriority` puede comparar metadatos de región y zona como en el ejemplo anterior. En cambio, el campo `failover` acepta **nombres de región**, no rutas `region/zone`; no expresa un orden de zonas A→B→C. Aquí se debe utilizar una de estas opciones: `distribute`, `failover` o `failoverPriority`. Estas reglas difieren de las de la API independiente `zoneAwareLbSetting`.
 
-### Uso con detección de endpoints que fallan
+### Uso con la detección de valores atípicos
 
 ```yaml
 apiVersion: networking.istio.io/v1
@@ -340,9 +342,9 @@ spec:
       minHealthPercent: 0
 ```
 
-`minHealthPercent` establece el umbral de pánico del conjunto de endpoints, que puede permitir su uso ante fallos; no representa una capacidad mínima disponible por zona. El valor cero deshabilita ese umbral. La distribución ponderada 80/20 sigue enviando tráfico a ambas zonas mientras estén en buen estado. No mantiene una de ellas como reserva.
+`minHealthPercent` es un umbral de modo de emergencia/fail-open del conjunto, no la capacidad mínima en buen estado por zona. El valor cero deshabilita ese umbral. La distribución ponderada 80/20 sigue utilizando ambas zonas en buen estado; no es una conmutación por error en espera.
 
-### Configuración multirregión
+### Configuración multirregional
 
 ```yaml
 apiVersion: networking.istio.io/v1
@@ -373,7 +375,7 @@ spec:
       minHealthPercent: 0
 ```
 
-El ejemplo 90/10 solo distribuye tráfico. Requiere una configuración real de clústeres y redes que exponga el servicio en ambas regiones; `myapp.global` no se crea automáticamente. Si necesita conmutación mediante prioridades, utilice en su lugar esta política alternativa y compruebe los endpoints y la conectividad reales:
+El ejemplo 90/10 solo define la distribución. Requiere una configuración real de varias redes o clústeres que exponga ese servicio en ambas regiones; `myapp.global` no es un servicio que se cree automáticamente. Para utilizar en su lugar la conmutación por error por prioridad, usa esta política independiente y verifica los endpoints y la conectividad reales:
 
 ```yaml
 # Alternative to distribute: region-name priority failover
@@ -401,9 +403,9 @@ spec:
       minHealthPercent: 0
 ```
 
-## Configuración en AWS EKS {#configuration-on-aws-eks}
+## Configuración en AWS EKS
 
-### 1. Crear grupos de nodos en varias AZ
+### 1. Crear grupos de Node en varias zonas de disponibilidad
 
 ```yaml
 apiVersion: eksctl.io/v1alpha5
@@ -433,11 +435,11 @@ nodeGroups:
   amiFamily: AmazonLinux2023
 ```
 
-El archivo de eksctl muestra un diseño de clúster y grupos de nodos que genera costes. No se ejecutó en la revisión documentada. Fija Kubernetes 1.36 dentro del intervalo de compatibilidad documentado de Istio y EKS, y utiliza AL2023. Seleccione las subredes y AZ reales, la capacidad de las instancias y la configuración de acceso. Para un clúster existente, prepare un plan de cambios adecuado para sus grupos de nodos.
+El archivo de eksctl es un ejemplo facturable de diseño de clúster y grupos de Node, no un comando ejecutado por esta auditoría. Fija Kubernetes 1.36 para el rango de compatibilidad documentado de Istio/EKS y utiliza AL2023. Selecciona subredes y zonas de disponibilidad reales, capacidad de instancias y parámetros de acceso; los clústeres existentes necesitan un plan adecuado para modificar los grupos de Node.
 
-### 2. Distribuir Pods entre zonas
+### 2. Distribuir los Pod entre las zonas
 
-Sustituya la referencia de imagen, que deliberadamente no puede resolverse, por una imagen de aplicación probada que atienda HTTP en el puerto 8080. Configure también cómo se determina que está lista para recibir tráfico. El Service siguiente proporciona el destino `myapp` utilizado por las políticas. `maxSkew: 1` se aplica entre los dominios que cumplen los requisitos; no garantiza por sí solo que haya Pods en tres zonas. La afinidad de nodos, los taints, la capacidad disponible y `minDomains` también influyen en la programación.
+Sustituye la referencia de imagen que intencionalmente no resuelve por una imagen de aplicación probada que sirva HTTP en el puerto 8080 y configura su comportamiento de disponibilidad. El Service siguiente proporciona el destino `myapp` utilizado por las políticas. `maxSkew: 1` se aplica a los dominios aptos, no garantiza incondicionalmente la distribución entre tres zonas; la afinidad de Node, los taints, la capacidad de recursos y `minDomains` afectan a la programación.
 
 
 ```yaml
@@ -490,7 +492,7 @@ spec:
     targetPort: 8080
 ```
 
-### 3. Habilitar el enrutamiento según la zona en Istio
+### 3. Habilitar el enrutamiento consciente de la zona en Istio
 
 ```yaml
 apiVersion: networking.istio.io/v1
@@ -518,11 +520,11 @@ spec:
       minHealthPercent: 0
 ```
 
-## Ejemplos prácticos {#practical-examples}
+## Ejemplos prácticos
 
-### Ejemplo 1: cadena de microservicios
+### Ejemplo 1: Cadena de microservicios
 
-Los tres primeros documentos son **parches de plantillas de Pods** para Deployments existentes de frontend y backend y para una carga de trabajo de base de datos. No son recursos completos de Kubernetes. Incorpórelos a cargas con contenedores, selectores, Services y almacenamiento reales. La afinidad de la base de datos representa un volumen o una instancia que ya está vinculado a una zona. Colocar todas las réplicas de una base de datos en una misma AZ no es una recomendación de alta disponibilidad. El DestinationRule final presupone un Service `backend` real.
+Los tres primeros documentos son **parches para plantillas de Pod** de Deployments existentes de frontend y backend, y de una carga de trabajo de base de datos; no son recursos completos de Kubernetes. Incorpóralos a cargas de trabajo que tengan contenedores, selectores, Service y almacenamiento reales. La afinidad de la base de datos ilustra un volumen/instancia ya vinculado a una zona; ubicar todas las réplicas de la base de datos en una sola zona de disponibilidad no es una recomendación de alta disponibilidad. El DestinationRule final presupone que existe un Service `backend` real.
 
 
 ```yaml
@@ -595,7 +597,7 @@ spec:
       minHealthPercent: 0
 ```
 
-### Ejemplo 2: optimización de costes
+### Ejemplo 2: Optimización de costos
 
 ```yaml
 apiVersion: networking.istio.io/v1
@@ -623,9 +625,9 @@ spec:
       minHealthPercent: 0
 ```
 
-La política 95/3/2 solo incluye a los clientes de zoneA. Defina otras ubicaciones de origen si las necesita. Concentrar el tráfico puede sobrecargar los endpoints locales. Compare los bytes facturables medidos y las tarifas del servicio correspondiente con la [guía de costes de red de EKS](https://docs.aws.amazon.com/eks/latest/best-practices/cost-opt-networking.html). El número de solicitudes y los pesos configurados no bastan para calcular el coste.
+La política 95/3/2 solo cubre a los clientes de zoneA; define otras localidades de origen si es necesario. La concentración puede sobrecargar los endpoints locales. Compara los bytes facturables medidos y los precios específicos del servicio con la [guía de costos de red de EKS](https://docs.aws.amazon.com/eks/latest/best-practices/cost-opt-networking.html); el número o los pesos de las solicitudes por sí solos no permiten calcular el costo.
 
-### Ejemplo 3: alta disponibilidad
+### Ejemplo 3: Alta disponibilidad
 
 ```yaml
 apiVersion: networking.istio.io/v1
@@ -653,13 +655,13 @@ spec:
       minHealthPercent: 0
 ```
 
-## Monitorización {#monitoring}
+## Supervisión
 
 ### Métricas de Prometheus
 
-`source_zone` y `destination_zone` **no son etiquetas estándar de las métricas de Istio**. Las consultas opcionales siguientes requieren una canalización de enriquecimiento implementada y validada por separado, que relacione ambos endpoints con sus zonas reales y conserve las etiquetas de servicio habituales. Este capítulo no despliega esa canalización. Etiquetar Nodes, habilitar el enrutamiento por ubicación o añadir un panel de Grafana no crea estas métricas. Cuando sea necesario, conserve también el contexto de clúster y cuenta: los nombres de AZ de AWS pueden representar zonas físicas distintas según la cuenta, mientras que los ID de AZ identifican una misma zona física.
+`source_zone` y `destination_zone` **no son etiquetas estándar de las métricas de Istio**. Las siguientes consultas opcionales requieren una canalización de enriquecimiento implementada y validada por separado, que asigne zonas reales a ambos endpoints y conserve las etiquetas de servicio normales. Este capítulo no implementa esa canalización. Etiquetar los Node, habilitar el enrutamiento por localidad o añadir un panel de Grafana no crea estas métricas. Conserva el contexto del clúster y la cuenta cuando sea necesario; los nombres de zonas de disponibilidad de AWS pueden variar entre cuentas, mientras que los ID de zona de disponibilidad identifican la misma zona física.
 
-Los ejemplos abarcan expresamente el tráfico entre us-east-1a, us-east-1b y us-east-1c dentro de un clúster y una cuenta. Las zonas desconocidas, otras regiones y otros destinos quedan fuera tanto del numerador como del denominador. PromQL no permite comparar dos valores de etiqueta dentro de un selector como `{source_zone=destination_zone}`. Utilice pares explícitos de zonas coincidentes, como en las consultas siguientes. Las tasas se expresan por segundo, y el resultado del tráfico dentro de una misma zona es un porcentaje entre 0 y 100.
+Los ejemplos cubren explícitamente el tráfico entre us-east-1a/b/c dentro de un mismo clúster y cuenta. Las zonas desconocidas, otras regiones y otros destinos se excluyen tanto del numerador como del denominador. PromQL no puede comparar dos valores de etiqueta dentro de un selector como `{source_zone=destination_zone}`; usa los pares explícitos que se muestran a continuación. Las tasas son por segundo y el resultado para la misma zona está entre el 0 y el 100 por ciento.
 
 ```promql
 sum by (source_zone, destination_zone) (rate(istio_requests_total{reporter="source",source_workload_namespace="default",destination_service="myapp.default.svc.cluster.local",source_zone=~"us-east-1[abc]",destination_zone=~"us-east-1[abc]"}[5m]))
@@ -669,11 +671,11 @@ sum by (source_zone, destination_zone) (rate(istio_requests_total{reporter="sour
 sum by (destination_zone) (rate(istio_requests_total{reporter="source",source_workload_namespace="default",destination_service="myapp.default.svc.cluster.local",source_zone=~"us-east-1[abc]",destination_zone=~"us-east-1[abc]",response_code=~"5.."}[5m])) / sum by (destination_zone) (rate(istio_requests_total{reporter="source",source_workload_namespace="default",destination_service="myapp.default.svc.cluster.local",source_zone=~"us-east-1[abc]",destination_zone=~"us-east-1[abc]"}[5m]))
 ```
 
-Trate por separado la ausencia de tráfico, la falta de enriquecimiento y los fallos de recopilación. Los informes del origen cuentan solicitudes, no bytes facturables. Los informes del destino omiten los fallos de las solicitudes que nunca llegaron al servicio. El número de conexiones activas del clúster no indica su zona de destino ni demuestra que el enrutamiento por ubicación funcione como se espera.
+Trata por separado la ausencia de tráfico, la falta de enriquecimiento y los fallos de extracción de métricas. Los informes de origen cuentan solicitudes, no bytes facturables; los informes de destino omiten los fallos que nunca llegaron al servicio. Las conexiones activas del clúster no indican la zona de destino y no demuestran que el enrutamiento por localidad sea eficaz.
 
 ### Panel de Grafana
 
-Este panel requiere el enriquecimiento descrito anteriormente y una fuente de datos con el UID `prometheus`. Aprovisione el objeto completo mediante el procedimiento del [capítulo de paneles](../observability/04-dashboards.md). Sin ese enriquecimiento, los paneles no permiten medir el tráfico entre AZ.
+Este panel requiere el enriquecimiento descrito y el UID de origen de datos `prometheus`. Aprovisiona el objeto completo mediante el [capítulo sobre paneles](../observability/04-dashboards.md). Sin enriquecimiento, estos paneles no permiten medir correctamente el tráfico de AZ.
 
 ```json
 {
@@ -745,7 +747,7 @@ Este panel requiere el enriquecimiento descrito anteriormente y una fuente de da
 
 ### Verificación en tiempo real
 
-`proxy-config endpoints` permite consultar el estado de los hosts, pero presenta la información de otra forma que la asignación de ubicaciones de EDS. `proxy-config all -o json` incluye EDS; consulte el ClusterLoadAssignment correspondiente. La consulta admite nombres de campos JSON originales en snake_case y normalizados en camelCase. Su resultado muestra la configuración, no la distribución observada del tráfico.
+`proxy-config endpoints` es útil para comprobar el estado de los hosts, pero su presentación difiere de la asignación de localidad de EDS. `proxy-config all -o json` incluye EDS; inspecciona el ClusterLoadAssignment correspondiente. La consulta acepta nombres de campos JSON snake_case sin procesar y nombres normalizados camelCase. Esto es una prueba de la configuración, no una observación de la distribución del tráfico.
 
 ```bash
 istioctl proxy-config endpoints <pod-name> -n <namespace>
@@ -758,11 +760,11 @@ istioctl proxy-config all <pod-name> -n <namespace> -o json | \
       .endpoints[] | {locality, priority}'
 ```
 
-## Solución de problemas {#troubleshooting}
+## Solución de problemas
 
-### El enrutamiento según la zona no funciona
+### El enrutamiento consciente de la zona no funciona
 
-Compruebe la topología real de la nube antes de corregir las etiquetas. Aplicar una misma etiqueta de zona a todos los nodos de forma arbitraria altera las decisiones de programación, almacenamiento y enrutamiento, y puede hacer que los metadatos no reflejen la realidad. El ejemplo requiere que la política prevista llegue al proxy del cliente y que puedan descubrirse los endpoints de destino.
+Comprueba la topología real de la nube antes de reparar las etiquetas. Aplicar arbitrariamente la misma etiqueta de zona a todos los Node cambia las decisiones del planificador, el almacenamiento y el enrutamiento, y puede falsear los metadatos. El ejemplo de enrutamiento requiere que la política prevista llegue al proxy del cliente y que se puedan descubrir los endpoints de destino.
 
 ```bash
 kubectl get nodes -L topology.kubernetes.io/region,topology.kubernetes.io/zone
@@ -773,11 +775,11 @@ istioctl proxy-config clusters <pod-name> -n <namespace> --fqdn myapp.default.sv
 kubectl get pods -n <namespace> -l app=myapp -o wide
 ```
 
-Consulte EDS mediante el comando anterior. En los clústeres de Kubernetes que utilizan EDS, `.loadAssignment` en la configuración del clúster no es la fuente de endpoints. Las etiquetas de zona no se copian automáticamente de los Nodes a los Pods; relacione ambos mediante `.spec.nodeName`.
+Lee EDS con el comando anterior. En los clústeres EDS de Kubernetes, `.loadAssignment` en la configuración del clúster no es la fuente de los endpoints. Las etiquetas de zona de los Pod no se copian automáticamente de los Node; relaciónalos mediante `.spec.nodeName`.
 
-### Alta proporción de tráfico hacia otras zonas
+### Una proporción elevada del tráfico se dirige a otras zonas
 
-Compruebe el nodo asignado a cada Pod y si está listo para recibir tráfico, utilizando campos estructurados. Un Pod en estado Running puede no estar listo, y contar nodos no equivale a contar AZ. Durante un despliegue gradual, las dos instantáneas pueden corresponder a momentos diferentes.
+Inspecciona la ubicación de los Pod en los Node y su disponibilidad mediante campos estructurados. Un Pod en estado Running puede no estar listo, y un resumen del número de Node no equivale a un resumen del número de zonas de disponibilidad. Estas dos capturas pueden corresponder a momentos distintos durante los despliegues.
 
 ```bash
 kubectl get nodes -o json > /tmp/zone-nodes.json
@@ -793,11 +795,11 @@ jq -r --slurpfile nodes /tmp/zone-nodes.json '
 istioctl x envoy-stats <pod-name> -n <namespace> --output prom | grep outlier_detection
 ```
 
-Revise también el estado de los endpoints y las expulsiones, la coincidencia `from` de la ubicación de origen, la reutilización de conexiones, el volumen de tráfico y la capacidad de reserva de cada zona. La distribución ponderada envía deliberadamente parte del tráfico a otras zonas en buen estado. Que haya distinto número de réplicas por zona no redefine por sí solo los pesos configurados.
+Inspecciona también el estado de los endpoints y las expulsiones, la coincidencia `from` de la localidad de origen, la reutilización de conexiones, el volumen de tráfico y la capacidad disponible en cada zona. La distribución ponderada envía intencionalmente parte del tráfico a otras zonas en buen estado; las diferencias en el número de réplicas no modifican por sí solas los pesos de zona configurados.
 
 ### Faltan etiquetas de topología en EKS
 
-AWS Node Termination Handler responde a eventos de interrupción y terminación; instalarlo no corrige las etiquetas de topología. Revise la configuración de arranque del nodo EKS, su integración con la nube y la ubicación real de la instancia. El siguiente diagnóstico es **de solo lectura y exclusivo para nodos EC2**: extrae el ID de instancia de providerID y especifica la región del clúster. No cambia las etiquetas de los nodos. Para Fargate o un proveedor distinto de EC2, utilice el diagnóstico de la plataforma correspondiente.
+AWS Node Termination Handler responde a eventos de interrupción o terminación; instalarlo no corrige las etiquetas de topología. Inspecciona el proceso de arranque de los Node de EKS, la integración de la nube y la ubicación real de las instancias. El siguiente diagnóstico es **de solo lectura y exclusivo para Node de EC2**; extrae el ID de instancia de providerID e indica la región del clúster. No modifica las etiquetas de los Node. Usa los diagnósticos de plataforma adecuados para Fargate o para proveedores que no sean EC2.
 
 ```bash
 CLUSTER_REGION=us-east-1
@@ -814,13 +816,13 @@ aws ec2 describe-instances --region "$CLUSTER_REGION" \
   --output table
 ```
 
-Confirme la cuenta, la región y la identidad real del nodo antes de aplicar una corrección revisada de arranque o etiquetas. No pase la URI completa `aws:///zone/i-...` a `--instance-ids`, ni dé por supuesto que puede acceder a IMDSv1 sin autenticación.
+Confirma la cuenta, la región y la identidad real del Node antes de aplicar una reparación revisada de arranque o de etiquetas. No pases la URI completa `aws:///zone/i-...` a `--instance-ids` ni supongas que funciona el acceso no autenticado a IMDSv1.
 
-## Buenas prácticas
+## Prácticas recomendadas
 
-### 1. Distribución uniforme de Pods entre zonas
+### 1. Distribución uniforme de los Pod entre las zonas
 
-Incluya este fragmento en `spec`, dentro de una plantilla de Pod, y compruebe que el selector coincide con sus etiquetas. Las restricciones cuentan los dominios que cumplen los requisitos. Decida si, cuando una zona no esté disponible, la programación estricta debe dejar los Pods en estado Pending.
+Coloca este fragmento bajo el `spec` de una plantilla de Pod y asegúrate de que su selector coincida con las etiquetas de los Pod. Las restricciones cuentan los dominios aptos; considera si una programación estricta debería dejar los Pod en estado Pending cuando una zona no esté disponible.
 
 
 ```yaml
@@ -834,7 +836,7 @@ topologySpreadConstraints:
       app: myapp
 ```
 
-### 2. Optimización de costes
+### 2. Optimización de costos
 
 ```yaml
 # Prioritize same zone (80% or more)
@@ -846,9 +848,9 @@ distribute:
     "us-east-1/us-east-1c/*": 10
 ```
 
-### 3. Configurar la alta disponibilidad
+### 3. Garantizar la alta disponibilidad
 
-Utilice prioridades por ubicación y detección de endpoints que fallan, con una capacidad de reserva que haya probado. Este fragmento se incluye en `trafficPolicy.loadBalancer.localityLbSetting`. El campo `failover` ordena regiones, no zonas, y se utiliza como alternativa a `distribute`.
+Usa prioridades de localidad y detección de valores atípicos con capacidad disponible probada. Este fragmento pertenece a `trafficPolicy.loadBalancer.localityLbSetting`; `failover` ordena regiones, no zonas, y es una alternativa a `distribute`.
 
 ```yaml
 failover:
@@ -858,7 +860,7 @@ failover:
 
 ### 4. Almacenamiento y disponibilidad de cargas de trabajo con estado
 
-Un volumen EBS y la instancia EC2 a la que está conectado deben estar en la misma AZ. Esa condición afecta a cada volumen y réplica, no obliga a colocar todas las réplicas de un StatefulSet en una sola zona. Diseñe la replicación y la conmutación de la base de datos entre dominios de fallo con almacenamiento y programación compatibles. El enrutamiento según la topología no puede elegir un primario que admita escrituras de forma segura. La afinidad siguiente solo corresponde a una carga vinculada expresamente a un volumen existente en zoneA; no recomienda agrupar todas las réplicas con estado en una misma AZ.
+Un volumen de EBS y la instancia de EC2 a la que está conectado deben estar en la misma zona de disponibilidad. Esto limita un volumen o una réplica individual, no todas las réplicas de un StatefulSet. Diseña la replicación y la conmutación por error de la base de datos en varios dominios de fallo, con almacenamiento y programación compatibles; el enrutamiento consciente de la topología no puede elegir una réplica primaria escribible segura. La afinidad siguiente solo es para una carga de trabajo vinculada intencionalmente a un volumen existente de zoneA. No es una recomendación general de ubicar todas las réplicas con estado en una sola zona de disponibilidad.
 
 
 ```yaml
@@ -874,13 +876,13 @@ affinity:
           - us-east-1a
 ```
 
-Las indicaciones de topología y la distribución de tráfico de los Services de Kubernetes son mecanismos distintos del balanceo de carga de Envoy en Istio. Habilitar una anotación de Service no configura por sí solo la política de ubicación del sidecar del cliente.
+Las sugerencias de topología o la distribución del tráfico de Kubernetes Service y el balanceo de carga de Envoy de Istio son mecanismos distintos. No des por sentado que habilitar una anotación de Service configura la política de localidad del sidecar del cliente.
 
 ## Referencias
 
-- [Equilibrio de carga por localidad de Istio](https://istio.io/latest/docs/tasks/traffic-management/locality-load-balancing/)
-- [Enrutamiento con reconocimiento de topología de Kubernetes](https://kubernetes.io/docs/concepts/services-networking/topology-aware-routing/)
+- [Balanceo de carga por localidad de Istio](https://istio.io/latest/docs/tasks/traffic-management/locality-load-balancing/)
+- [Enrutamiento consciente de la topología de Kubernetes](https://kubernetes.io/docs/concepts/services-networking/topology-aware-routing/)
 - [Resiliencia de AWS EKS](https://docs.aws.amazon.com/eks/latest/userguide/disaster-recovery-resiliency.html)
-- [Optimización de costes de red de EKS](https://docs.aws.amazon.com/eks/latest/best-practices/cost-opt-networking.html)
-- [Zonas de disponibilidad de volúmenes EBS](https://docs.aws.amazon.com/ebs/latest/userguide/ebs-volumes.html)
+- [Optimización de costos de red de EKS](https://docs.aws.amazon.com/eks/latest/best-practices/cost-opt-networking.html)
+- [Zonas de disponibilidad de los volúmenes de EBS](https://docs.aws.amazon.com/ebs/latest/userguide/ebs-volumes.html)
 - [ID de zonas de disponibilidad de AWS](https://docs.aws.amazon.com/global-infrastructure/latest/regions/az-ids.html)

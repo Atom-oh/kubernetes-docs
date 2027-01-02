@@ -1,34 +1,34 @@
-# Proyectos y RBAC de Argo CD
+# Proyectos y RBAC de ArgoCD
 
-> **Revisado con respecto a**: Argo CD 3.5.2; actualizado al parche 3.5.5 tras revisar las notas de la versión (los ejemplos no se volvieron a ejecutar)
-> **Última actualización**: 16 de octubre de 2026
+> **Revisado con**: Argo CD 3.5.2; actualizado al parche 3.5.13 (ejemplos no vueltos a ejecutar)
+> **Última actualización**: 19 de diciembre de 2026
 
 ## Tabla de contenido
 - [Descripción general de AppProject](#appproject-overview)
 - [Proyecto predeterminado](#default-project)
 - [Proyectos personalizados](#custom-projects)
 - [Configuración de RBAC](#rbac-configuration)
-- [Patrones multiinquilino](#multi-tenancy-patterns)
+- [Patrones de multiinquilinato](#multi-tenancy-patterns)
 - [Tokens JWT para CI/CD](#jwt-tokens-for-cicd)
 - [Supervisión de recursos huérfanos](#orphaned-resource-monitoring)
 
-## Descripción general de AppProject {#appproject-overview}
+## Descripción general de AppProject
 
-Los AppProject agrupan Applications de forma lógica y definen controles de acceso para determinar qué recursos pueden desplegarse, dónde y quién puede administrarlos.
+AppProjects agrupa lógicamente las Applications y define controles de acceso sobre qué recursos se pueden implementar, dónde se pueden implementar y quién los puede administrar.
 
-Un AppProject restringe los repositorios de origen, los destinos, los tipos de recursos renderizados y los permisos de la API de Argo CD. No sustituye RBAC de Kubernetes, Pod Security Admission, NetworkPolicy ni ResourceQuota. Denegar el tipo de recurso Pod no impide que un Deployment cree Pods privilegiados.
+AppProject restringe las fuentes, los destinos, los tipos de recursos renderizados y los permisos de la API de Argo CD. No reemplaza RBAC de Kubernetes, Pod Security Admission, NetworkPolicy ni ResourceQuota. Denegar el tipo Pod no impide que un Deployment cree Pods con privilegios.
 
-Usa URL reales de repositorios, grupos, clústeres registrados y espacios de nombres. Los administradores de la plataforma crean de antemano los espacios de nombres de las aplicaciones y son responsables de sus políticas de seguridad y cuotas. Los proyectos de equipo y entorno que aparecen a continuación no permiten recursos con ámbito de clúster; el proyecto de plataforma independiente es para administradores de confianza. Los ejemplos completos de proyectos son alternativas independientes, incluso cuando comparten un nombre.
+Proporcione URL reales de repositorios, grupos, clústeres registrados y espacios de nombres. Los administradores de la plataforma crean de antemano los espacios de nombres de las aplicaciones y son responsables de sus políticas de seguridad y cuotas. Los proyectos de equipo y entorno que se muestran a continuación no permiten recursos con ámbito de clúster; el proyecto de plataforma independiente está destinado a administradores de confianza. Los ejemplos completos de proyectos son alternativas independientes, incluso cuando comparten un nombre.
 
-### Capacidades principales
+### Funcionalidades clave
 
-| Característica | Descripción |
+| Funcionalidad | Descripción |
 |---------|-------------|
-| Restricciones de origen | Limita qué repositorios Git se pueden usar |
-| Restricciones de destino | Limita los clústeres y espacios de nombres de destino |
-| Lista de permitidos/denegados de recursos | Controla qué recursos de Kubernetes se pueden crear |
-| Definiciones de roles | Define roles RBAC específicos del proyecto |
-| Ventanas de sincronización | Define cuándo se pueden sincronizar las aplicaciones |
+| Restricciones de fuentes | Limitar qué repositorios Git se pueden usar |
+| Restricciones de destino | Limitar los clústeres y espacios de nombres de destino |
+| Lista de permitidos/denegados de recursos | Controlar qué recursos de K8s se pueden crear |
+| Definiciones de roles | Definir roles de RBAC específicos del proyecto |
+| Ventanas de sincronización | Definir cuándo se pueden sincronizar las aplicaciones |
 
 ### Ejemplo de configuración de AppProject
 
@@ -82,9 +82,9 @@ spec:
       name: kube-root-ca.crt
 ```
 
-## Proyecto predeterminado {#default-project}
+## Proyecto predeterminado
 
-Argo CD crea un proyecto predeterminado que permite todos los orígenes, destinos y tipos de recursos. Se puede restringir, pero no eliminar.
+ArgoCD crea un proyecto predeterminado que permite todas las fuentes, los destinos y los tipos de recursos. Se puede restringir, pero no eliminar.
 
 ### Especificación del proyecto predeterminado
 
@@ -110,11 +110,11 @@ spec:
 
 - Entornos de desarrollo
 - Pruebas rápidas
-- Equipos pequeños sin requisitos multiinquilino
+- Equipos pequeños sin requisitos de multiinquilinato
 
 ### Restricción del proyecto predeterminado
 
-En producción, restringe el proyecto predeterminado:
+En producción, restrinja el proyecto predeterminado:
 
 ```yaml
 apiVersion: argoproj.io/v1alpha1
@@ -133,9 +133,9 @@ spec:
     kind: '*'
 ```
 
-## Proyectos personalizados {#custom-projects}
+## Proyectos personalizados
 
-### Proyecto por equipo
+### Proyecto basado en equipos
 
 ```yaml
 apiVersion: argoproj.io/v1alpha1
@@ -180,7 +180,7 @@ spec:
     - myorg:frontend-viewers
 ```
 
-### Proyecto por entorno
+### Proyecto basado en entornos
 
 ```yaml
 apiVersion: argoproj.io/v1alpha1
@@ -225,7 +225,7 @@ spec:
     - p, proj:production:deployer, applications, get, production/*, allow
 ```
 
-### Proyecto de infraestructura de la plataforma
+### Proyecto de infraestructura de plataforma
 
 ```yaml
 apiVersion: argoproj.io/v1alpha1
@@ -288,18 +288,18 @@ spec:
 
 ### Interpretación del ámbito y verificación
 
-- Un destino de AppProject coincide con `(server OR registered name) AND namespace`; indicar ambos identificadores de clúster no añade una condición AND. Estos ejemplos usan solo server. En cambio, el destino de una Application requiere elegir server o name.
-- ResourceQuota y LimitRange tienen ámbito de espacio de nombres; clusterResourceBlacklist no puede bloquearlos. Usa namespaceResourceBlacklist para la ruta de despliegue de Argo CD.
-- Si se omite namespaceResourceWhitelist, se permiten de forma predeterminada los tipos con ámbito de espacio de nombres; las listas explícitas de permitidos y denegados se evalúan conjuntamente. Los tipos con ámbito de clúster requieren una lista de permitidos. Argo CD 3.5.4 también admite patrones de nombre en las listas de recursos de clúster.
-- Si delegas la gestión de Namespace, restringe también su nombre (group:'', kind:Namespace, name:team-a-*). Aun así se pueden cambiar las etiquetas de Namespace; el aprovisionamiento previo y los controles de admisión ofrecen límites multiinquilino más seguros.
-- manualSync permite excepciones manuales fuera de una ventana permitida; no deshabilita la sincronización automática ni limita la excepción a un rol de guardia. Revisa las ventanas de denegación superpuestas y las zonas horarias explícitas en el capítulo de sincronización.
-- Migra las Applications existentes a proyectos explícitos y verifica el acceso antes de restringir el proyecto predeterminado.
+- Un destino de AppProject coincide con `(server OR registered name) AND namespace`; especificar ambos identificadores del clúster no añade una restricción AND. Estos ejemplos usan solo el servidor. En cambio, el destino de una Application requiere elegir entre servidor y nombre.
+- ResourceQuota y LimitRange tienen ámbito de espacio de nombres; clusterResourceBlacklist no puede bloquearlos. Use namespaceResourceBlacklist para la ruta de implementación de Argo CD.
+- Si se omite namespaceResourceWhitelist, los tipos con ámbito de espacio de nombres se permiten de forma predeterminada; las listas explícitas de permitidos y denegados se evalúan conjuntamente. Los tipos con ámbito de clúster requieren una lista de permitidos. Argo CD 3.5.4 también admite patrones de nombres en las listas de recursos del clúster.
+- Si delega la administración de Namespace, restrinja también su nombre (group:'', kind:Namespace, name:team-a-*). Esto sigue permitiendo cambios en las etiquetas de Namespace; el aprovisionamiento previo y los controles de admisión son más seguros para establecer límites entre inquilinos.
+- manualSync permite excepciones manuales fuera de una ventana permitida; no desactiva la sincronización automatizada ni limita la excepción a un rol de guardia. Revise las ventanas de denegación superpuestas y las zonas horarias explícitas en el capítulo de sincronización.
+- Mueva las Applications existentes a proyectos explícitos y verifique el acceso antes de restringir el proyecto predeterminado.
 
-## Configuración de RBAC {#rbac-configuration}
+## Configuración de RBAC
 
-RBAC de Argo CD se configura en el ConfigMap `argocd-rbac-cm`.
+RBAC de ArgoCD se configura en el ConfigMap `argocd-rbac-cm`.
 
-### Sintaxis de la política RBAC
+### Sintaxis de políticas RBAC
 
 ```
 p, <subject>, <resource>, <action>, <object>, <effect>
@@ -311,7 +311,7 @@ g, <subject>, <role>
 | `subject` | Usuario, grupo o rol |
 | `resource` | applications, clusters, repositories, etc. |
 | `action` | get, create, update, delete, sync, etc. |
-| `object` | Identificador del recurso (project/app o *) |
+| `object` | Identificador del recurso (proyecto/app o *) |
 | `effect` | allow o deny |
 
 ### Roles integrados
@@ -323,7 +323,7 @@ g, <subject>, <role>
 
 ### Configuración completa de RBAC
 
-Este ejemplo no concede acceso implícito a las aplicaciones y asigna permisos explícitos a los grupos. El acceso de los desarrolladores se limita a team-frontend. Deja role:authenticated sin entradas de política. Los permisos concedidos por la política predeterminada no se pueden revocar mediante una denegación del usuario; usar role:readonly como rol predeterminado expone lecturas entre proyectos. No copies ni redefinas en policy.csv las reglas de los roles integrados.
+Este ejemplo no concede acceso implícito a las aplicaciones y asigna permisos explícitos a los grupos. Los desarrolladores tienen acceso limitado a team-frontend. Deje role:authenticated sin entradas de políticas. Los permisos concedidos por la política predeterminada no se pueden revocar mediante una denegación de usuario; usar role:readonly como rol predeterminado expone lecturas entre proyectos. No copie ni vuelva a definir las reglas de los roles integrados en policy.csv.
 
 ```yaml
 apiVersion: v1
@@ -370,13 +370,13 @@ data:
     p, role:sre, projects, get, production, allow
 ```
 
-Combina fragmentos adicionales de política con los datos del ConfigMap existente mediante Kustomize o Helm. Argo CD agrega las claves policy.example-N.csv a policy.csv. No apliques cada fragmento como sustitución de todo el ConfigMap ni acumules ejemplos amplios de permisos allow que no estén relacionados.
+Combine fragmentos de políticas adicionales con los datos existentes del ConfigMap mediante Kustomize/Helm. Argo CD añade las claves policy.example-N.csv a policy.csv. No aplique cada fragmento como reemplazo de todo el ConfigMap ni acumule ejemplos amplios de permisos que no estén relacionados.
 
-El RBAC de la API de Argo CD es independiente del RBAC de Kubernetes. El objeto project/app no identifica un espacio de nombres de destino; las Applications que están fuera del espacio de nombres del plano de control también usan project/application-namespace/app. La coincidencia glob no trata la barra como separador, por lo que debes incluir las rutas completas de recurso y acción.
+RBAC de la API de Argo CD es independiente de RBAC de Kubernetes. El objeto proyecto/app no identifica un espacio de nombres de destino; las Applications fuera del espacio de nombres del plano de control también usan proyecto/espacio-de-nombres-de-la-aplicación/app. La coincidencia glob no trata la barra como separador, así que incluya las rutas completas de acciones de recursos.
 
-Con el valor predeterminado de 3.x, los permisos de actualización y eliminación de una Application no conceden automáticamente las mismas operaciones sobre sus recursos secundarios de Kubernetes. Usa `update/<group>/<kind>/<namespace>/<name>` o `delete/...` para esas operaciones y ten en cuenta `server.rbac.disableApplicationFineGrainedRBACInheritance`.
+Con el valor predeterminado de 3.x, los permisos de actualización/eliminación de Application no conceden automáticamente la misma operación sobre recursos secundarios de Kubernetes. Para esas operaciones, use `update/<group>/<kind>/<namespace>/<name>` o `delete/...`, teniendo en cuenta `server.rbac.disableApplicationFineGrainedRBACInheritance`.
 
-sync puede crear, actualizar y eliminar mediante prune los recursos desplegados. Denegar la eliminación de una Application no impide que se eliminen recursos mediante sync/prune. La API de rollback también comprueba sync; no existe un permiso independiente action/rollback ni otro exclusivo para rollback. override permite reemplazar el origen, por ejemplo con manifiestos locales, no se limita a forzar una sincronización. application.sync.requireOverridePrivilegeForRevisionSync puede exigir override cuando se proporciona una revisión.
+sync puede crear, actualizar y podar los recursos implementados. Denegar la eliminación de Application no impide que se elimine mediante sync/prune. La API de rollback también comprueba sync; no existe una acción independiente action/rollback ni un permiso exclusivo para rollback. override permite reemplazar la fuente, por ejemplo, con manifiestos locales; no se limita a forzar la sincronización. application.sync.requireOverridePrivilegeForRevisionSync puede exigir override cuando se proporciona una revisión.
 
 ### Permisos específicos de recursos
 
@@ -421,11 +421,11 @@ policy.example-2.csv: |
   p, role:operator, applications, get, production/*, allow
 ```
 
-## Patrones multiinquilino {#multi-tenancy-patterns}
+## Patrones de multiinquilinato
 
 ### Un espacio de nombres por equipo
 
-![Los equipos A, B y de plataforma reciben roles de aplicación en un AppProject de Argo CD cuyos destinos limitan los despliegues a sus propios espacios de nombres, team-a y team-b, y a los espacios compartidos de monitorización y registro.](../../.gitbook/assets/en-gitops-argocd-06-projects-rbac-0.png)
+![El equipo A, el equipo B y el equipo de plataforma reciben roles de aplicación en un AppProject de ArgoCD cuyos destinos limitan las implementaciones de Argo CD a sus propios espacios de nombres, team-a y team-b, y a los espacios de nombres compartidos de supervisión y registro.](../../.gitbook/assets/en-gitops-argocd-06-projects-rbac-0.png)
 
 [🔍 Ver diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-gitops-argocd-06-projects-rbac-0.html)
 
@@ -521,11 +521,11 @@ spec:
 
 ## Tokens JWT para CI/CD
 
-Crea tokens con ámbito de proyecto para la automatización.
+Cree tokens con ámbito de proyecto para la automatización.
 
 ### Crear un token JWT
 
-Un operador autorizado para actualizar el proyecto emite y revoca los tokens; el rol de CI solo tiene get/sync. Prepara primero my-project, su rol ci-deployer y la Application my-app. Rota el token antes de que venza; de forma predeterminada, la CLI no establece una fecha de expiración.
+Un operador autorizado para actualizar el proyecto emite y revoca los tokens; el propio rol de CI solo tiene permisos get/sync. Prepare primero my-project, su rol ci-deployer y la Application my-app. Rote el token antes de que caduque; de forma predeterminada, la CLI no establece una fecha de expiración.
 
 ```bash
 set -euo pipefail
@@ -536,11 +536,11 @@ argocd proj role create-token my-project ci-deployer \
 # Store this file's value in the approved CI secret store; do not commit or print it.
 ```
 
-Usa `--id UNIQUE_ID` cuando necesites un identificador explícito; --token-id no es una opción de la versión 3.5.4. expires-in acepta una duración, como 24h. El valor del token firmado se devuelve al emitirlo y no se almacena para recuperarlo después.
+Use `--id UNIQUE_ID` cuando se necesite un identificador explícito; --token-id no es una opción de 3.5.4. expires-in acepta una duración, como 24h. El valor del token firmado se devuelve al emitirlo y no se guarda para recuperarlo posteriormente.
 
 ### Usar el token en CI/CD
 
-Integra este rol en el AppProject my-project existente; por sí solo no crea permisos de origen o destino ni una Application:
+Combine este rol con el AppProject my-project existente; por sí solo, no crea permisos de origen/destino ni una Application:
 
 ```yaml
 spec:
@@ -551,7 +551,7 @@ spec:
     - p, proj:my-project:ci-deployer, applications, sync, my-project/*, allow
 ```
 
-El workflow sincroniza la revisión declarada por la Application, en lugar de forzar el SHA del propio workflow. Fija targetRevision en Git cuando necesites revisiones inmutables. Revisa la opción override del servidor antes de usar --revision. Configura aparte las reglas de aprobación y protección del entorno de producción.
+El flujo de trabajo sincroniza la revisión declarada por la Application, en lugar de forzar el SHA del flujo de trabajo. Fije targetRevision en Git cuando se requieran revisiones inmutables. Revise la configuración de override del servidor antes de usar --revision. Configure por separado las reglas de aprobación/protección del entorno de producción.
 
 ```yaml
 name: Sync declared Argo CD application
@@ -574,7 +574,7 @@ jobs:
       shell: bash
       run: |
         set -euo pipefail
-        ARGOCD_VERSION=v3.5.5
+        ARGOCD_VERSION=v3.5.13
         case "$(uname -m)" in
           x86_64) cli_arch=amd64 ;;
           aarch64|arm64) cli_arch=arm64 ;;
@@ -601,9 +601,9 @@ jobs:
         "$RUNNER_TEMP/argocd" app wait my-app --server "$ARGOCD_SERVER" --grpc-web --sync --health --timeout 300
 ```
 
-### Gestión de tokens
+### Administración de tokens
 
-Los metadatos del token se guardan y normalizan en los registros de roles y status del proyecto. Declarar manualmente iat/exp/id no emite un token firmado. Los cambios en la política del rol afectan a los tokens que ya se emitieron. Usa credenciales de operador para revocar un token por el valor entero del campo ISSUED AT, no por la etiqueta ID:
+Los metadatos de los tokens se almacenan/normalizan en los registros de rol/estado del proyecto. Declarar iat/exp/id manualmente no emite un token firmado. Los cambios en las políticas del rol afectan a los tokens ya emitidos. Use credenciales de operador para revocar un token mediante su valor entero ISSUED AT, no mediante la etiqueta ID:
 
 ```bash
 argocd proj role list-tokens my-project ci-deployer --unixtime
@@ -613,22 +613,22 @@ argocd proj role list-tokens my-project ci-deployer --unixtime
 argocd proj role delete-token my-project ci-deployer "$SELECTED_ISSUED_AT"
 ```
 
-### Guardar tokens para CI dentro del clúster
+### Almacenamiento de tokens para CI dentro del clúster
 
-Un Secret de Kubernetes puede guardar un token emitido previamente para un trabajo de CI. No emite tokens de Argo CD y no existe un tipo especial de Secret argocd-token. Usa el espacio de nombres del trabajo de CI y una entrada segura desde archivo, por ejemplo:
+Un Secret de Kubernetes puede almacenar un token emitido previamente para un trabajo de CI. No es un emisor de tokens de Argo CD y no existe ningún tipo especial de Secret llamado argocd-token. Use el espacio de nombres del trabajo de CI y una entrada de archivo segura, por ejemplo:
 
 ```bash
 kubectl create secret generic argocd-ci-token -n ci \
   --from-file=token=./argocd-ci.token
 ```
 
-Aprovisiona primero el espacio de nombres ci y el RBAC del trabajo. Monta y lee el Secret solo desde el trabajo de CI autorizado, y rota su valor antes de que venza el token. No pongas el valor del token en Git.
+Aprovisione primero el espacio de nombres ci y el RBAC del trabajo. Monte/lea el Secret solo en el trabajo de CI autorizado y rote su valor antes de que caduque el token. No incluya el valor del token en Git.
 
-## Supervisión de recursos huérfanos {#orphaned-resource-monitoring}
+## Supervisión de recursos huérfanos
 
-Detecta recursos en espacios de nombres de destino que Argo CD no gestiona.
+Detecte recursos en los espacios de nombres de destino que no estén administrados por ArgoCD.
 
-### Activar la supervisión de recursos huérfanos
+### Habilitar la supervisión de recursos huérfanos
 
 ```yaml
 apiVersion: argoproj.io/v1alpha1
@@ -664,17 +664,17 @@ curl --fail --silent --show-error --max-time 30 \
   | jq '.orphanedNodes'
 ```
 
-Las advertencias son opcionales: warn:false sigue permitiendo ver candidatos huérfanos. Los recursos denegados por el proyecto y los objetos integrados por defecto tienen excepciones; limita los espacios de nombres supervisados para evitar un análisis excesivo de kube-system.
+Las advertencias son opcionales: warn:false sigue permitiendo ver los posibles recursos huérfanos. Hay excepciones para los recursos denegados por el proyecto y los objetos predeterminados integrados; limite los espacios de nombres supervisados para evitar exploraciones extensas de kube-system.
 
 ### Revisar antes de limpiar
 
-La supervisión de huérfanos informa sobre recursos de nivel superior con ámbito de espacio de nombres que no rastrea ninguna Application de Argo CD. Aun así, pueden pertenecer a otro operador o gestionarse intencionalmente fuera de GitOps. El selector `managed-by!=argocd` también coincide con recursos que no tienen esa etiqueta y no aplica el seguimiento de Argo CD. No conviertas ese selector en un trabajo PostSync que elimine recursos.
+La supervisión de recursos huérfanos informa sobre recursos de nivel superior con ámbito de espacio de nombres que no están bajo seguimiento de una Application de Argo CD. Aun así, pueden pertenecer a otro operador o estar administrados intencionadamente fuera de GitOps. El selector de etiquetas `managed-by!=argocd` también coincide con recursos que no tienen esa etiqueta y no implementa el seguimiento de Argo CD. No convierta ese selector en un trabajo de eliminación PostSync.
 
-Antes de decidir si un recurso está obsoleto, inspecciona la lista de huérfanos, las referencias de propietario, los metadatos reales de seguimiento de Argo CD y el controlador responsable. Excluye los recursos legítimos mediante reglas de omisión de alcance limitado para la supervisión de huérfanos. Cualquier eliminación debe usar una lista de recursos revisada explícitamente y el procedimiento de copia de seguridad y recuperación adecuado; los ejemplos de aquí solo informan de candidatos.
+Inspeccione la lista de recursos huérfanos, las referencias de propietario, los metadatos reales de seguimiento de Argo CD y el controlador responsable antes de decidir si un recurso está obsoleto. Excluya los recursos legítimos mediante reglas de exclusión de supervisión de recursos huérfanos de ámbito reducido. Toda eliminación debe usar una lista de recursos revisada explícitamente y el procedimiento de copia de seguridad/recuperación adecuado; los ejemplos aquí solo informan sobre posibles candidatos.
 
 ## Validación de políticas
 
-Guarda el ejemplo base del ConfigMap como argocd-rbac-cm.yaml. La CLI también inicializa un kubeconfig válido, pero las comprobaciones de los archivos de política no modifican la configuración activa. Comprueba por separado los roles dinámicos de AppProject, las claims de SSO reales y la admisión de Kubernetes.
+Guarde el ejemplo del ConfigMap base como argocd-rbac-cm.yaml. La CLI también inicializa un kubeconfig válido, pero las comprobaciones de archivos de políticas no modifican la configuración activa. Compruebe por separado los roles dinámicos de AppProject, las claims SSO reales y la admisión de Kubernetes.
 
 ```bash
 argocd admin settings rbac validate --policy-file ./argocd-rbac-cm.yaml
@@ -685,15 +685,15 @@ argocd admin settings rbac can developers get applications team-b/my-app \
   --policy-file ./argocd-rbac-cm.yaml
 ```
 
-validate puede advertir que role:admin, un rol integrado, no aparece en el CSV del usuario. can incluye la política integrada de forma predeterminada; no dupliques roles integrados para silenciar esa advertencia. Comprueba colisiones entre usuarios locales y grupos de SSO, así como las claims reales de grupo. Una política exec no habilita por sí sola la terminal: comprueba también exec.enabled y los permisos subyacentes de Kubernetes.
+validate puede advertir que role:admin, un rol integrado, no aparece en el CSV del usuario. can incluye la política integrada de forma predeterminada; no duplique los roles integrados para silenciar la advertencia. Compruebe si hay colisiones entre usuarios locales y grupos SSO, así como las claims de grupo reales. Una política exec no habilita por sí sola el terminal: compruebe también exec.enabled y los permisos subyacentes de Kubernetes.
 
 ## Referencias
 
-- [RBAC de Argo CD 3.5.4](https://github.com/argoproj/argo-cd/blob/v3.5.4/docs/operator-manual/rbac.md)
-- [Coincidencia y validación de proyectos](https://github.com/argoproj/argo-cd/blob/v3.5.4/pkg/apis/application/v1alpha1/app_project_types.go)
-- [Integridad del origen](https://github.com/argoproj/argo-cd/blob/v3.5.4/docs/user-guide/source-integrity-git-gpg.md)
-- [CLI de tokens de proyecto](https://github.com/argoproj/argo-cd/blob/v3.5.4/cmd/argocd/commands/project_role.go)
+- [RBAC de Argo CD 3.5.13](https://github.com/argoproj/argo-cd/blob/v3.5.13/docs/operator-manual/rbac.md)
+- [Coincidencia y validación de proyectos](https://github.com/argoproj/argo-cd/blob/v3.5.13/pkg/apis/application/v1alpha1/app_project_types.go)
+- [Integridad de las fuentes](https://github.com/argoproj/argo-cd/blob/v3.5.13/docs/user-guide/source-integrity-git-gpg.md)
+- [CLI de tokens de proyecto](https://github.com/argoproj/argo-cd/blob/v3.5.13/cmd/argocd/commands/project_role.go)
 
 ## Cuestionario
 
-Para comprobar lo que aprendiste, prueba el [cuestionario de proyectos y RBAC de Argo CD](../../quizzes/gitops/argocd/06-projects-rbac-quiz.md).
+Para poner a prueba lo que has aprendido, prueba el [cuestionario sobre proyectos y RBAC de ArgoCD](../../quizzes/gitops/argocd/06-projects-rbac-quiz.md).

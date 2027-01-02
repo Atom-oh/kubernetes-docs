@@ -1,37 +1,37 @@
 # Istio 安装与初始设置
 
-> **最后更新**：2026年10月16日 · 安装固定版本：Istio 1.31.2
+> **最后更新**：2026 年 12 月 19 日 · 安装固定版本：Istio 1.32.2
 
-截至2026年10月16日，Istio 1.31.2 是当前的 1.31 补丁版本；它包含 [ISTIO-SECURITY-2026-007](https://istio.io/latest/news/security/istio-security-2026-007/) 安全修复，以及 1.31.1 的 `BackendTLSPolicy` 明文回退修复。以下命令示例已从 1.31.1 更新；较早版本的 chart 渲染结果并不能验证 1.31.2 的所有值，因此应用前请渲染并检查所选 chart。
+截至 2026 年 12 月 19 日，Istio 1.32.2 是最新的稳定版本。它于 2026 年 12 月 17 日发布，包含 ISTIO-SECURITY-2026-011 修复；Istio 1.32.0 于 2026 年 11 月 9 日正式发布。以下命令示例的固定版本已从 1.31.2 更新为 1.32.2；已下载并检查 1.32.2 的 chart 压缩包，但本次审查未对其进行渲染，因此应用前请先渲染并检查所选 chart。
 
-本文介绍如何在 Amazon EKS 集群上安装和初始配置 Istio。
+本文介绍如何在 Amazon EKS 集群上安装并初步配置 Istio。
 
 ## 目录
 
-1. [先决条件](#prerequisites)
-2. [选择安装方法](#choosing-an-installation-method)
+1. [前提条件](#prerequisites)
+2. [选择安装方式](#choosing-an-installation-method)
 3. [使用 istioctl 安装](#installation-using-istioctl)
 4. [使用 Helm 安装](#installation-using-helm)
 5. [使用 istioctl 声明式安装](#declarative-installation-with-istioctl)
-6. [安装配置文件](#installation-profiles)
+6. [安装配置方案](#installation-profiles)
 7. [验证安装](#installation-verification)
-8. [部署示例应用程序](#sample-application-deployment)
+8. [部署示例应用](#sample-application-deployment)
 9. [卸载 Istio](#istio-removal)
-10. [故障排除](#troubleshooting)
+10. [故障排查](#troubleshooting)
 
-## 先决条件 {#prerequisites}
+## 前提条件
 
 安装 Istio 前，必须满足以下要求：
 
 ### 1. Amazon EKS 集群
 
-- **Kubernetes 版本**：本 Istio 1.31.2 示例适用于 EKS 1.34–1.37（于2026年10月16日审阅）。Istio 1.31 支持 1.32–1.37；EKS 1.31–1.33 处于扩展支持阶段，1.34–1.37 处于标准支持阶段。请同时查看 [Istio 版本矩阵](https://istio.io/latest/docs/releases/supported-releases/)和 [EKS 生命周期](https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions.html)。
-- **节点类型**：至少 2 个工作节点（建议：3 个或更多）
-- **节点规格**：至少 2 个 vCPU、4GB RAM（建议：t3.medium 或更高规格）
+- **Kubernetes 版本**：选择一个同时处于 Istio 1.32 支持范围（根据 Istio 1.32.0 发布公告，为 1.33–1.37）和 Amazon EKS 支持范围内的集群版本。截至 2026 年 12 月 19 日，EKS 标准支持涵盖 1.35–1.37，延长支持涵盖 1.32–1.34。请查看 [Istio 版本矩阵](https://istio.io/latest/docs/releases/supported-releases/) 和 [EKS 生命周期](https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions.html)。
+- **节点类型**：至少 2 个工作节点（建议 3 个或更多）
+- **节点规格**：至少 2 vCPU、4GB RAM（建议使用 t3.medium 或更大的实例）
 
-这些示例面向 Linux EC2 工作节点。Fargate 无法运行这些 Istio 安装路径所需的 DaemonSet/特权网络功能。EKS Auto Mode 采用不同的托管网络/负载均衡模型；请单独验证其先决条件。
+这些示例面向 Linux EC2 工作节点。Fargate 无法运行这些 Istio 安装方式所需的 DaemonSet 和特权网络功能。EKS Auto Mode 使用不同的托管网络和负载均衡模型；请单独验证其前提条件。
 
-### 2. kubectl 安装与配置
+### 2. 安装和配置 kubectl
 
 ```bash
 # Verify kubectl installation
@@ -41,39 +41,39 @@ kubectl version --client
 kubectl get nodes
 ```
 
-### 3. 所需工具
+### 3. 必需工具
 
 - **AWS CLI**：2.x 或更高版本
-- **eksctl**：（可选）用于集群管理
-- **Helm**：当前受支持的 Helm 3 或 Helm 4 版本（最低 3.6；参见官方安装指南）
+- **eksctl**：（可选）用于管理集群
+- **Helm**：当前受支持的 Helm 3 或 Helm 4 版本（最低版本为 3.6；请参阅官方安装指南）
 
 ### 4. 集群资源
 
-以下资源 requests 值仅供规划参考，并非通用最低配置；请根据实测负载进行容量规划：
-- **控制平面**：1 vCPU，1.5GB RAM
-- **Sidecar（每个 Pod）**：0.1 vCPU，128MB RAM
+以下是用于规划的示例资源请求，并非通用最低要求；请根据实测负载确定规格：
+- **控制平面**：1 vCPU、1.5GB RAM
+- **Sidecar（每个 Pod）**：0.1 vCPU、128MB RAM
 
-## 选择安装方法 {#choosing-an-installation-method}
+## 选择安装方式
 
-选择一种受支持的安装路径；不要在同一个控制平面上同时运行 istioctl 和 Helm 安装：
+请选择一种受支持的安装方式；不要在同一控制平面上同时使用 istioctl 和 Helm 安装：
 
-| 方法 | 优点 | 缺点 | 推荐用例 |
+| 方式 | 优点 | 缺点 | 推荐使用场景 |
 |------|------|------|---------------|
-| **istioctl** | 简单快速，提供验证功能 | 在自动化中需要显式协调 | 开发和生产 |
-| **Helm** | 适合 GitOps，版本管理方便 | 配置可能较复杂 | 生产环境、CI/CD 管道 |
+| **istioctl** | 简单快捷，提供验证功能 | 自动化中需要显式执行协调操作 | 开发和生产环境 |
+| **Helm** | 适合 GitOps，易于管理版本 | 配置可能较复杂 | 生产环境、CI/CD 流水线 |
 
-## 使用 istioctl 安装 {#installation-using-istioctl}
+## 使用 istioctl 安装
 
-istioctl 是 Istio 官方 CLI 工具，也是最简单的安装方法。
+istioctl 是 Istio 官方 CLI 工具，也是最简单的安装方式。
 
 ### 1. 安装 istioctl
 
 ```bash
-# Download the current 1.31 patch
-curl -fsSL https://istio.io/downloadIstio | ISTIO_VERSION=1.31.2 sh -
+# Download the latest stable release (1.32.2)
+curl -fsSL https://istio.io/downloadIstio | ISTIO_VERSION=1.32.2 sh -
 
 # Add istioctl to PATH
-cd istio-1.31.2
+cd istio-1.32.2
 export PATH=$PWD/bin:$PATH
 
 # Verify installation
@@ -107,9 +107,9 @@ kubectl get all -n istio-system
 kubectl logs -n istio-system -l app=istiod
 ```
 
-## 使用 Helm 安装 {#installation-using-helm}
+## 使用 Helm 安装
 
-istiod 1.31.0 和 1.31.2 的 chart 存档中不包含 `eks` 平台配置文件（`files/profile-platform-eks.yaml`；于2026年10月16日检查）。以下 chart 示例现已固定为 1.31.2，但本次审阅未渲染该 chart；安装前请检查所选 chart。这些示例不设置 `global.platform=eks`，以免假设该配置文件存在，并明确设置 EKS 先决条件和负载均衡器参数。
+istiod 1.32.2 chart 压缩包中不包含 `eks` 平台配置方案（`files/profile-platform-eks.yaml`；于 2026 年 12 月 19 日检查）。以下 chart 示例固定使用 1.32.2，但本次审查未对该 chart 进行渲染；安装前请检查所选 chart。这些示例不会设置 `global.platform=eks`，以免假设该配置方案存在；示例改为明确列出 EKS 前提条件和负载均衡器设置。
 
 Helm 是适用于 GitOps 工作流的 Kubernetes 包管理器。
 
@@ -133,7 +133,7 @@ kubectl create namespace istio-system
 helm install istio-base istio/base \
   -n istio-system \
   --set defaultRevision=default \
-  --version 1.31.2
+  --version 1.32.2
 ```
 
 ### 3. 安装 istiod
@@ -144,7 +144,7 @@ istiod 是 Istio 控制平面。
 # Install istiod chart
 helm install istiod istio/istiod \
   -n istio-system \
-  --version 1.31.2 \
+  --version 1.32.2 \
   --wait
 ```
 
@@ -159,7 +159,7 @@ helm install istio-ingressgateway istio/gateway \
   -n istio-system \
   --set labels.istio=ingressgateway \
   --set labels.app=istio-ingressgateway \
-  --version 1.31.2 \
+  --version 1.32.2 \
   --wait
 ```
 
@@ -169,7 +169,7 @@ helm install istio-ingressgateway istio/gateway \
 # values.yaml
 global:
   hub: docker.io/istio
-  tag: 1.31.2
+  tag: 1.32.2
 
 autoscaleEnabled: true
 autoscaleMin: 2
@@ -187,14 +187,14 @@ meshConfig:
 # Install using values.yaml file
 helm upgrade --install istiod istio/istiod \
   -n istio-system \
-  --version 1.31.2 \
+  --version 1.32.2 \
   -f values.yaml \
   --wait
 ```
 
-## 使用 istioctl 声明式安装 {#declarative-installation-with-istioctl}
+## 使用 istioctl 声明式安装
 
-上游集群内 operator 已在 1.23 中弃用，并在 1.24 中移除。`istioctl operator init/remove` 和向集群应用 IstioOperator 对象都不是当前的安装方法。[IstioOperator 文件格式仍受支持，可作为 istioctl 的输入](https://istio.io/latest/blog/2024/in-cluster-operator-deprecation-announcement/)。
+上游的集群内 Operator 已在 1.23 中弃用，并在 1.24 中移除。`istioctl operator init/remove` 和向集群应用 IstioOperator 对象都不是当前的安装方式。[IstioOperator 文件格式仍可作为 istioctl 的输入](https://istio.io/latest/blog/2024/in-cluster-operator-deprecation-announcement/)。
 
 ```yaml
 # istio-operator.yaml
@@ -227,34 +227,34 @@ istioctl install -f istio-operator.yaml
 kubectl rollout status deployment/istiod -n istio-system
 ```
 
-## 安装配置文件 {#installation-profiles}
+## 安装配置方案
 
-Istio 提供多种适用于不同用例的配置文件。
+Istio 提供多种配置方案，以适用于不同的使用场景。
 
-### 可用配置文件
+### 可用配置方案
 
-| 配置文件 | 描述 | 组件 | 推荐用途 |
+| 配置方案 | 描述 | 组件 | 推荐用途 |
 |-------|------|----------|----------|
-| **default** | 适用于生产部署的默认设置 | istiod、Ingress Gateway | 大多数生产环境 |
-| **demo** | 演示设置，并非包含所有功能 | istiod、Ingress Gateway、egress gateway、高跟踪采样率 | 开发和演示 |
-| **minimal** | 仅安装最少组件 | 仅 istiod | 资源受限的环境 |
-| **remote** | 用于多集群环境中的远程集群 | - | 多集群设置 |
-| **empty** | 无默认配置 | - | 完全自定义设置 |
-| **preview** | 包含实验性功能 | 各种实验性功能 | 测试环境 |
+| **default** | 适用于生产部署的默认设置 | istiod、ingress gateway | 大多数生产环境 |
+| **demo** | 演示用设置，不包含所有功能 | istiod、ingress gateway、egress gateway、高追踪采样率 | 开发和演示 |
+| **minimal** | 仅安装最少量的组件 | 仅 istiod | 资源受限的环境 |
+| **remote** | 用于多集群环境中的远程集群 | - | 多集群部署 |
+| **empty** | 不包含默认配置 | - | 完全自定义部署 |
+| **preview** | 包含实验性功能 | 多种实验性功能 | 测试环境 |
 | **ambient** | 无 Sidecar 的 L4 网格 | istiod、CNI、ztunnel；L7 waypoint 需单独配置 | Ambient 部署 |
 
-组件列表适用于 istioctl。使用 Helm 时必须分别安装每个 chart；配置文件不会安装其他 chart。
+组件列表适用于 istioctl。使用 Helm 时必须分别安装各个 chart；配置方案不会安装其他 chart。
 
-### 查看配置文件
+### 查看配置方案
 
 ```bash
-helm show values istio/istiod --version 1.31.2
+helm show values istio/istiod --version 1.32.2
 istioctl manifest generate --set profile=default > default.yaml
 istioctl manifest generate --set profile=demo > demo.yaml
 diff -u default.yaml demo.yaml
 ```
 
-### 按配置文件安装
+### 按配置方案安装
 
 ```bash
 # Install with demo profile
@@ -264,7 +264,7 @@ istioctl install --set profile=demo -y
 istioctl install --set profile=minimal -y
 ```
 
-### 自定义配置文件
+### 自定义配置方案
 
 ```bash
 # Modify specific settings based on profile
@@ -274,7 +274,7 @@ istioctl install --set profile=default \
   -y
 ```
 
-## 验证安装 {#installation-verification}
+## 验证安装
 
 ### 1. 检查控制平面
 
@@ -320,13 +320,13 @@ kubectl get mutatingwebhookconfiguration
 kubectl get validatingwebhookconfiguration
 ```
 
-## 部署示例应用程序 {#sample-application-deployment}
+## 部署示例应用
 
-Istio 包含一个名为 Bookinfo 的示例应用程序。
+Istio 包含一个名为 Bookinfo 的示例应用。
 
-请从解压后的 `istio-1.31.2` 目录运行以下命令，并先将默认命名空间（`kubectl config set-context --current --namespace=default`）设为当前命名空间。如果使用 Helm，请先安装上文所述的可选 Gateway。后续的仪表板命令还要求单独安装遥测插件。
+请在解压后的 `istio-1.32.2` 目录中运行以下命令，并将默认命名空间设为当前命名空间（`kubectl config set-context --current --namespace=default`）。如果使用 Helm，请先安装上文中的可选 gateway。后续的 dashboard 命令要求已单独安装遥测插件。
 
-### 1. 为命名空间启用自动 Sidecar 注入
+### 1. 为命名空间启用 Sidecar 自动注入
 
 ```bash
 # Add label to default namespace
@@ -336,9 +336,9 @@ kubectl label namespace default istio-injection=enabled --overwrite
 kubectl get namespace -L istio-injection
 ```
 
-更改注入标签后，现有 Pod 需要重新创建。请使用未设置冲突的 `istio.io/rev` 或 ambient 标签的命名空间。
+更改注入标签后，需要重新创建现有 Pod。请使用没有冲突的 `istio.io/rev` 标签或 ambient 标签的命名空间。
 
-### 2. 部署 Bookinfo 应用程序
+### 2. 部署 Bookinfo 应用
 
 ```bash
 # Deploy Bookinfo application
@@ -351,7 +351,7 @@ kubectl get pods
 kubectl get services
 ```
 
-### 3. 验证应用程序访问
+### 3. 验证应用访问
 
 ```bash
 # Test productpage service
@@ -425,9 +425,9 @@ echo "http://$GATEWAY_URL/productpage"
 curl -s "http://$GATEWAY_URL/productpage" | grep -o "<title>.*</title>"
 ```
 
-## 卸载 Istio {#istio-removal}
+## 卸载 Istio
 
-这些清理命令适用于一次性实验环境。清除操作会移除共享网格资源；从运行中的网格卸载前，请先移除已注入的工作负载，或在不启用注入的情况下重启它们。Helm 卸载会保留 CRD。
+这些清理命令适用于一次性实验环境。清除操作会删除共享的网格资源；在卸载生产网格前，请先删除注入了 Sidecar 的工作负载，或重启这些工作负载以移除注入。通过 Helm 卸载会保留 CRD。
 
 ### 使用 istioctl 卸载
 
@@ -462,7 +462,7 @@ helm delete istio-base -n istio-system
 kubectl delete namespace istio-system
 ```
 
-## 故障排除 {#troubleshooting}
+## 故障排查
 
 ### 常见问题
 
@@ -502,7 +502,7 @@ kubectl top nodes
 kubectl describe nodes
 ```
 
-#### 3. Ingress Gateway 未获取外部 IP
+#### 3. Ingress Gateway 未获得外部 IP
 
 **症状**：LoadBalancer 类型的 Service 处于 Pending 状态
 
@@ -574,18 +574,21 @@ istioctl bug-report
 
 ## 后续步骤
 
-Istio 安装已完成！请参阅以下文档，开始使用 Istio：
+Istio 已安装完成！请参阅以下文档，开始使用 Istio：
 
-1. **[基本概念](02-basic-concepts.md)**：了解 Istio 核心概念和架构
-2. **[流量管理](traffic-management/README.md)**：了解 Gateway、VirtualService、DestinationRule
+1. **[基本概念](02-basic-concepts.md)**：了解 Istio 的核心概念和架构
+2. **[流量管理](traffic-management/README.md)**：了解 Gateway、VirtualService 和 DestinationRule
 3. **[安全](security/README.md)**：配置 mTLS、身份验证和授权
 
 ## 参考资料
 
 - [Istio 官方安装指南](https://istio.io/latest/docs/setup/install/)
-- [Istio 配置文件文档](https://istio.io/latest/docs/setup/additional-setup/config-profiles/)
+- [Istio 配置方案文档](https://istio.io/latest/docs/setup/additional-setup/config-profiles/)
 - [Istio EKS 平台指南](https://istio.io/latest/docs/setup/platform-setup/amazon-eks/)
-- [Istio 故障排除指南](https://istio.io/latest/docs/ops/diagnostic-tools/)
+- [Istio 故障排查指南](https://istio.io/latest/docs/ops/diagnostic-tools/)
 
 - [EKS Fargate 限制](https://docs.aws.amazon.com/eks/latest/userguide/fargate.html)
-- [Istio 1.31 发布说明和制品迁移](https://istio.io/latest/news/releases/1.31.x/announcing-1.31/)
+- [Istio 1.32.0 发布公告](https://istio.io/latest/news/releases/1.32.x/announcing-1.32/)（访问于 2026-12-19）
+- [Istio 1.32.2 补丁版本发布公告](https://istio.io/latest/news/releases/1.32.x/announcing-1.32.2/)（访问于 2026-12-19）
+- [Istio 支持的版本](https://istio.io/latest/docs/releases/supported-releases/)（访问于 2026-12-19）
+- [Amazon EKS Kubernetes 版本生命周期](https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions.html)（访问于 2026-12-19）

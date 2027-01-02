@@ -1,18 +1,18 @@
-# Planificación, desalojo por prioridad y expulsión en Kubernetes
+# Planificación, expulsión preventiva y desalojo en Kubernetes
 
-> **Versiones compatibles**: Kubernetes 1.34 - 1.37 (ejemplo de Descheduler v0.37)
-> **Última actualización**: 16 de octubre de 2026
+> **Versiones compatibles**: Kubernetes 1.35 - 1.37 (ejemplo con Descheduler v0.37)
+> **Última actualización**: 19 de diciembre de 2026
 
-En Kubernetes, la planificación es el proceso de colocar Pods en nodos adecuados. El desalojo por prioridad es el proceso de eliminar Pods de menor prioridad para hacer espacio para Pods de mayor prioridad, y la expulsión termina un Pod; su controlador de carga de trabajo puede crear un reemplazo que el planificador coloca por separado. En este capítulo, aprenderemos sobre los mecanismos de planificación de Kubernetes, la selección de nodos, el desalojo por prioridad, la expulsión y los métodos de optimización de la planificación en Amazon EKS.
+En Kubernetes, la planificación es el proceso de ubicar Pods en los nodos adecuados. La expulsión preventiva es el proceso de eliminar Pods de menor prioridad para hacer espacio a Pods de mayor prioridad, y el desalojo termina un Pod; su controlador de carga de trabajo puede crear un reemplazo que el planificador ubica por separado. En este capítulo, aprenderemos sobre los mecanismos de planificación de Kubernetes, la selección de nodos, la expulsión preventiva, el desalojo y los métodos de optimización de la planificación en Amazon EKS.
 
-## Configuración del entorno de laboratorio
+## Configuración del entorno del laboratorio
 
 Para seguir los ejemplos de este documento, necesitas las siguientes herramientas y el siguiente entorno:
 
 ### Herramientas necesarias
-- kubectl con una diferencia máxima de una versión menor respecto al servidor de API
+- kubectl cuya versión secundaria esté como máximo a una versión de la del servidor de API
 - Un clúster de Kubernetes funcional (EKS, minikube, kind, etc.)
-- Un clúster con varios nodos (para las pruebas de planificación)
+- Un clúster con varios nodos (para realizar pruebas de planificación)
 
 ### Configuración del ejemplo de planificación
 
@@ -72,9 +72,9 @@ spec:
 EOF
 ```
 
-## Arquitectura de planificación de Kubernetes
+## Arquitectura de la planificación de Kubernetes
 
-![Arquitectura de planificación de Kubernetes: kube-scheduler asigna los Pods mediante las etapas de cola, filtrado, puntuación y vinculación, respetando las políticas de ubicación. El desalojo por prioridad y la expulsión realimentan este proceso.](../.gitbook/assets/en-core-08-scheduling-preemption-eviction-0.png)
+![Arquitectura de planificación de Kubernetes: kube-scheduler procesa los Pods mediante las etapas de encolamiento, filtrado, puntuación y vinculación, con restricciones impuestas por las políticas de ubicación, mientras que la expulsión preventiva basada en prioridades y el desalojo se retroalimentan al proceso.](../.gitbook/assets/en-core-08-scheduling-preemption-eviction-0.png)
 
 [🔍 Ver diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-core-08-scheduling-preemption-eviction-0.html)
 
@@ -82,29 +82,29 @@ EOF
 
 | Concepto | Propósito | Casos de uso | Versión de Kubernetes |
 |---------|---------|-----------|-------------------|
-| **Selector de nodo** | Colocar Pods en nodos con etiquetas específicas | Selección sencilla de nodos | Todas las versiones |
-| **Afinidad de nodo** | Definir reglas complejas de selección de nodos | Selección avanzada de nodos | 1.6+ |
-| **Afinidad de Pods** | Colocar Pods cerca de otros Pods | Ubicar juntos servicios relacionados | 1.6+ |
-| **Antiafinidad de Pods** | Colocar Pods lejos de otros Pods | Garantizar alta disponibilidad | 1.6+ |
-| **Taints y tolerancias** | Permitir solo ciertos Pods en los nodos | Nodos dedicados, aislamiento de nodos | 1.6+ |
-| **Restricciones de distribución de topología** | Distribuir Pods entre dominios de topología | Distribución entre zonas de disponibilidad | 1.16+ (GA en 1.19) |
-| **Prioridad y desalojo por prioridad** | Dar prioridad a las cargas de trabajo importantes | Garantías para servicios críticos | 1.8+ (GA en 1.14) |
-| **Presupuesto de interrupción de Pods** | Limitar los Pods interrumpidos simultáneamente | Garantizar alta disponibilidad | 1.4+ (GA en 1.21) |
+| **Node Selector** | Ubicar Pods en nodos con etiquetas específicas | Selección sencilla de nodos | Todas las versiones |
+| **Node Affinity** | Definir reglas complejas de selección de nodos | Selección avanzada de nodos | 1.6+ |
+| **Pod Affinity** | Ubicar Pods cerca de otros Pods | Ubicación conjunta de servicios relacionados | 1.6+ |
+| **Pod Anti-Affinity** | Ubicar Pods lejos de otros Pods | Garantizar una alta disponibilidad | 1.6+ |
+| **Taints and Tolerations** | Permitir que solo ciertos Pods se ejecuten en los nodos | Nodos dedicados, aislamiento de nodos | 1.6+ |
+| **Topology Spread Constraints** | Distribuir Pods entre dominios de topología | Distribución entre zonas de disponibilidad | 1.16+ (GA en 1.19) |
+| **Priority and Preemption** | Dar prioridad a las cargas de trabajo importantes | Garantías para servicios críticos | 1.8+ (GA en 1.14) |
+| **Pod Disruption Budget** | Limitar los Pods que se interrumpen simultáneamente | Garantizar una alta disponibilidad | 1.4+ (GA en 1.21) |
 
 ## Conceptos básicos de planificación
 
-> **Concepto clave**: El planificador de Kubernetes es un componente del plano de control que selecciona el nodo óptimo para ejecutar Pods y opera en dos fases: filtrado y puntuación.
+> **Concepto clave**: El planificador de Kubernetes es un componente del plano de control que selecciona el nodo óptimo para ejecutar Pods y funciona en dos fases: filtrado y puntuación.
 
 ### Proceso de planificación
 
 1. **Fase de filtrado (predicados)**
-   - Identifica un conjunto adecuado de nodos donde se puede ejecutar el Pod
-   - Tiene en cuenta los requisitos de recursos, los selectores de nodo, las reglas de afinidad, los taints/tolerancias, etc.
+   - Identifica un conjunto adecuado de nodos en los que se puede ejecutar el Pod
+   - Tiene en cuenta los requisitos de recursos, los selectores de nodos, las reglas de afinidad, las taints y tolerations, etc.
    - Excluye un nodo si no se cumple alguna condición
 
 2. **Fase de puntuación (prioridades)**
    - Asigna puntuaciones a los nodos que superaron el filtrado
-   - Tiene en cuenta la utilización de recursos, la distribución de Pods, las preferencias de afinidad, etc.
+   - Tiene en cuenta el uso de recursos, la distribución de Pods, las preferencias de afinidad, etc.
    - Selecciona el nodo con la puntuación más alta
 
 3. **Fase de vinculación**
@@ -116,12 +116,12 @@ EOF
 2. [Cómo funciona el planificador](#how-the-scheduler-works)
 3. [Selección de nodos](#node-selection)
 4. [Afinidad y antiafinidad de Pods](#pod-affinity-and-anti-affinity)
-5. [Taints y tolerancias](#taints-and-tolerations)
-6. [Afinidad de nodo](#node-affinity)
-7. [Prioridad de Pods y desalojo por prioridad](#pod-priority-and-preemption)
-8. [Expulsión de Pods](#pod-eviction)
-9. [Presupuesto de interrupción de Pods (PDB)](#pod-disruption-budget-pdb)
-10. [Expulsión por presión en el nodo](#node-pressure-eviction)
+5. [Taints y tolerations](#taints-and-tolerations)
+6. [Afinidad de nodos](#node-affinity)
+7. [Prioridad y expulsión preventiva de Pods](#pod-priority-and-preemption)
+8. [Desalojo de Pods](#pod-eviction)
+9. [Pod Disruption Budget (PDB)](#pod-disruption-budget-pdb)
+10. [Desalojo por presión en los nodos](#node-pressure-eviction)
 11. [TopologySpreadConstraints](#topologyspreadconstraints)
 12. [Costo de eliminación de Pods](#pod-deletion-cost)
 13. [Descheduler](#descheduler)
@@ -129,68 +129,68 @@ EOF
 15. [Prácticas recomendadas de planificación](#scheduling-best-practices)
 16. [Conclusión](#conclusion)
 
-## Descripción general de la planificación {#scheduling-overview}
+## Descripción general de la planificación
 
-El planificador de Kubernetes es un componente del plano de control que coloca Pods en nodos adecuados. El planificador tiene en cuenta diversos factores para determinar el nodo óptimo donde colocar los Pods:
+El planificador de Kubernetes es un componente del plano de control que ubica Pods en los nodos adecuados. El planificador tiene en cuenta varios factores para determinar el nodo óptimo donde ubicar los Pods:
 
-1. **Requisitos de recursos**: CPU, memoria y otros recursos solicitados por el Pod
-2. **Restricciones de hardware/software/políticas**: selectores de nodo, afinidad de nodo, taints, etc.
-3. **Especificaciones de afinidad/antiafinidad**: relaciones de colocación con otros Pods
-4. **Localidad de los datos**: colocar Pods cerca de los datos
+1. **Requisitos de recursos**: CPU, memoria y otros recursos que solicita el Pod
+2. **Restricciones de hardware/software/políticas**: selectores de nodos, afinidad de nodos, taints, etc.
+3. **Especificaciones de afinidad/antiafinidad**: relaciones de ubicación con otros Pods
+4. **Localidad de los datos**: ubicar los Pods cerca de los datos
 5. **Interferencia entre cargas de trabajo**: minimizar la interferencia entre distintas cargas de trabajo
-6. **Objetivos personalizados**: la planificación que tiene en cuenta los plazos o la interferencia entre cargas de trabajo requiere lógica personalizada adecuada; el planificador predeterminado no infiere los plazos de las aplicaciones
+6. **Objetivos personalizados**: la planificación que tiene en cuenta los plazos o la interferencia entre cargas de trabajo requiere una lógica personalizada adecuada; el planificador predeterminado no deduce los plazos de las aplicaciones
 
 ### Proceso de planificación
 
-El proceso de planificación se divide, en términos generales, en dos fases:
+En términos generales, el proceso de planificación se divide en dos fases:
 
-1. **Filtrado**: identifica un conjunto de nodos donde se puede ejecutar el Pod
+1. **Filtrado**: identifica un conjunto de nodos en los que se puede ejecutar el Pod
    - Comprueba si se cumplen los requisitos de recursos
-   - Comprueba restricciones como selectores de nodo, afinidad y taints
+   - Comprueba restricciones como los selectores de nodos, la afinidad, las taints
 
 2. **Puntuación**: asigna puntuaciones a los nodos filtrados para seleccionar el nodo óptimo
-   - Equilibrio de la utilización de recursos
+   - Equilibrio del uso de recursos
    - Afinidad/antiafinidad entre Pods
    - Localidad de los datos
-   - Taints/tolerancias
+   - Taints/tolerations
 
-## Cómo funciona el planificador {#how-the-scheduler-works}
+## Cómo funciona el planificador
 
-El planificador de Kubernetes opera mediante el siguiente proceso:
+El planificador de Kubernetes funciona mediante el siguiente proceso:
 
-![Diagrama de flujo que muestra un evento de creación de un Pod que avanza por la cola de planificación, kube-scheduler, los complementos de filtrado y puntuación, la selección del mejor nodo y una solicitud de vinculación al servidor de API, hasta que el Pod queda en un nodo.](../.gitbook/assets/en-core-08-scheduling-preemption-eviction-1.png)
+![Diagrama del proceso que muestra un evento de creación de un Pod que pasa por la cola de planificación, kube-scheduler, los complementos de filtrado, los complementos de puntuación, la selección del mejor nodo y una solicitud de vinculación al servidor de API, hasta que el Pod queda ubicado en un nodo.](../.gitbook/assets/en-core-08-scheduling-preemption-eviction-1.png)
 
 [🔍 Ver diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-core-08-scheduling-preemption-eviction-1.html)
 
-1. **Supervisión de la cola de Pods**: el planificador observa el servidor de API para detectar Pods que aún no tienen un nodo asignado.
-2. **Filtrado de nodos**: identifica los nodos donde puede ejecutarse el Pod.
-3. **Puntuación de nodos**: asigna puntuaciones a los nodos que superaron el filtrado.
-4. **Selección de nodo**: selecciona el nodo con la puntuación más alta.
+1. **Observación de la cola de Pods**: el planificador observa el servidor de API en busca de Pods que aún no se hayan planificado.
+2. **Filtrado de nodos**: identifica un conjunto de nodos en los que se puede ejecutar el Pod.
+3. **Puntuación de nodos**: asigna puntuaciones a los nodos filtrados.
+4. **Selección de nodos**: selecciona el nodo con la puntuación más alta.
 5. **Vinculación**: vincula el Pod al nodo seleccionado.
 
 ### Complementos de planificación
 
-El planificador de Kubernetes está diseñado para ser extensible mediante una arquitectura de complementos. Varios complementos operan en distintas etapas del proceso de planificación:
+El planificador de Kubernetes está diseñado para ampliarse mediante una arquitectura de complementos. Varios complementos operan en distintas etapas del proceso de planificación:
 
 1. **Complementos de filtrado**: descartan los nodos donde no se puede ejecutar el Pod
    - NodeResourcesFit: comprueba la capacidad de recursos del nodo
    - NodeName: comprueba el campo nodeName del Pod
-   - NodeUnschedulable: comprueba si el nodo admite nuevas asignaciones de Pods
-   - TaintToleration: comprueba los taints y las tolerancias
+   - NodeUnschedulable: comprueba si el nodo admite planificación
+   - TaintToleration: comprueba las taints y tolerations
 
 2. **Complementos de puntuación**: asignan puntuaciones a los nodos
    - NodeResourcesBalancedAllocation: tiene en cuenta el equilibrio del uso de recursos
    - ImageLocality: tiene en cuenta la localidad de las imágenes
    - InterPodAffinity: tiene en cuenta la afinidad entre Pods
-   - NodeAffinity: tiene en cuenta la afinidad de nodo
+   - NodeAffinity: tiene en cuenta la afinidad de nodos
 
-### Estrategia de puntuación de NodeResourcesFit: LeastAllocated frente a MostAllocated {#noderesourcesfit-scoring-strategy-leastallocated-vs-mostallocated}
+### Estrategia de puntuación de NodeResourcesFit: LeastAllocated frente a MostAllocated
 
-`NodeResourcesFit` es tanto un complemento de filtrado (¿el nodo tiene suficiente CPU/memoria asignable para el Pod?) como un complemento de puntuación. El comportamiento de su complemento de puntuación se controla mediante `scoringStrategy.type`, configurado a través de `KubeSchedulerConfiguration`:
+`NodeResourcesFit` es tanto un complemento de filtrado (¿tiene el nodo suficiente CPU/memoria asignable para el Pod?) como un complemento de puntuación. El comportamiento del complemento de puntuación se controla mediante `scoringStrategy.type`, que se configura a través de `KubeSchedulerConfiguration`:
 
-- **`LeastAllocated`** (predeterminado): asigna puntuaciones más altas a los nodos cuanto *menos* recursos tengan asignados. Los nuevos Pods se dirigen a los nodos más vacíos para distribuir la carga de manera uniforme.
-- **`MostAllocated`**: asigna puntuaciones más altas a los nodos cuanto *más* recursos tengan asignados (siempre que el nodo disponga de recursos suficientes para el Pod). Los nuevos Pods se agrupan primero en los nodos más ocupados y dejan los demás nodos intactos o vacíos.
-- **`RequestedToCapacityRatio`**: una curva configurable entre ambas estrategias, útil para recursos extendidos como las GPU, cuando se necesita una curva de puntuación personalizada en lugar de favorecer únicamente la asignación mínima o máxima.
+- **`LeastAllocated`** (predeterminado): asigna puntuaciones más altas a los nodos cuanto *menos* asignados estén. Los Pods nuevos se dirigen a los nodos más vacíos para distribuir la carga de manera uniforme.
+- **`MostAllocated`**: asigna puntuaciones más altas a los nodos cuanto *más* asignados estén (siempre que el Pod todavía quepa). Los Pods nuevos se concentran primero en los nodos más ocupados, dejando los demás intactos o vacíos.
+- **`RequestedToCapacityRatio`**: una curva configurable entre las dos opciones, útil para recursos ampliados como las GPU cuando se necesita una forma personalizada, en lugar de un mínimo o máximo estrictos.
 
 ```yaml
 apiVersion: kubescheduler.config.k8s.io/v1
@@ -209,22 +209,22 @@ profiles:
           weight: 1
 ```
 
-El plano de control de Amazon EKS está totalmente administrado, por lo que no puedes editar directamente `KubeSchedulerConfiguration` del kube-scheduler predeterminado. Para usar `MostAllocated`, ejecuta un segundo planificador (un `Deployment` que ejecute el binario `kube-scheduler` con esta configuración, vinculado a `system:kube-scheduler`/`system:volume-scheduler` mediante un `ServiceAccount` dedicado) y dirige Pods específicos a él con `spec.schedulerName`, como se muestra más abajo en [Varios planificadores](#multiple-schedulers), siguiendo el mismo patrón que en [Crear un planificador personalizado](../scheduling/01-custom-scheduler-part1.md).
+El plano de control de Amazon EKS está totalmente administrado, por lo que no puedes editar directamente la `KubeSchedulerConfiguration` del kube-scheduler predeterminado. Para usar `MostAllocated`, ejecuta un segundo planificador (un `Deployment` que ejecuta el binario `kube-scheduler` con esta configuración, vinculado a `system:kube-scheduler`/`system:volume-scheduler` mediante una `ServiceAccount` dedicada) y dirige Pods específicos a él con `spec.schedulerName`, como se muestra más abajo en [Varios planificadores](#multiple-schedulers), siguiendo el mismo patrón que se usa en [Crear un planificador personalizado](../scheduling/01-custom-scheduler-part1.md).
 
-**Prueba verificada: comportamiento de distribución frente a empaquetado compacto.** Para confirmar la diferencia práctica, se preparó un clúster `kind` desechable de 3 nodos de trabajo (`kubectl version` v1.37.0, aislado y eliminado tras la prueba; no se afectó ninguna infraestructura compartida) con una carga de referencia desigual mediante Pods de relleno fijados con `nodeName` (16 CPU asignables por nodo): `worker`=12 Pods (75%), `worker2`=6 Pods (37%), `worker3`=0 Pods (0%). Luego se asignaron seis Pods idénticos de 1 CPU dos veces, una con el planificador predeterminado (`LeastAllocated`) y otra con un segundo planificador configurado con `MostAllocated`, usando el mismo estado inicial:
+**Prueba verificada: comportamiento de distribución frente a empaquetado en nodos.** Para confirmar la diferencia práctica, se preparó un clúster `kind` desechable de 3 nodos de trabajo (`kubectl version` v1.37.0, aislado y eliminado al terminar la prueba; no se modificó ninguna infraestructura compartida) con una carga de referencia desigual mediante Pods de relleno fijados con `nodeName` (16 CPU asignables por nodo): `worker`=12 Pods (75%), `worker2`=6 Pods (37%), `worker3`=0 Pods (0%). Luego se planificaron seis Pods idénticos de 1 CPU dos veces, una con el planificador predeterminado (`LeastAllocated`) y otra con un segundo planificador configurado con `MostAllocated`, partiendo del mismo estado inicial:
 
-| Planificador / estrategia | Dónde quedaron los 6 Pods nuevos | Utilización final de CPU (worker / worker2 / worker3) |
+| Planificador / estrategia | Dónde quedaron los 6 Pods nuevos | Uso final de CPU (worker / worker2 / worker3) |
 |---|---|---|
-| Predeterminado (`LeastAllocated`) | Los 6 en `worker3` (el nodo más vacío) | 75% / 37% / 37% (los tres nodos ahora están ocupados) |
+| Predeterminado (`LeastAllocated`) | Los 6 en `worker3` (el nodo más vacío) | 75% / 37% / 37% (los tres nodos quedaron ocupados) |
 | `MostAllocated` | 3 en `worker`, 3 en `worker2` (los dos nodos más ocupados) | 93% / 56% / 0% (`worker3` quedó completamente inactivo) |
 
-`LeastAllocated` aumentó la carga de `worker3` hasta igualar a `worker2`, de modo que todos los nodos quedaron parcialmente utilizados y ninguno podía retirarse con seguridad. `MostAllocated` siguió concentrando la carga en los nodos ya ocupados y dejó `worker3` vacío: precisamente el nodo que Cluster Autoscaler o la consolidación de Karpenter podría retirar después.
+`LeastAllocated` elevó el uso de `worker3` hasta igualarlo con `worker2`, así que todos los nodos terminan parcialmente utilizados y ninguno se puede reducir de forma segura. `MostAllocated` siguió concentrando la carga en los nodos que ya estaban ocupados y dejó `worker3` intacto: justamente el nodo que después terminaría un escalador automático de clústeres o un proceso de consolidación de Karpenter.
 
-Por eso se suele recomendar `MostAllocated` para las **cargas de trabajo por lotes o los trabajos de corta duración** que se ejecutan junto con Karpenter o Cluster Autoscaler: empaquetar los trabajos en menos nodos maximiza la cantidad de nodos que quedan completamente inactivos y pasan a ser aptos para la consolidación, lo que reduce directamente el costo de cómputo. `LeastAllocated` sigue siendo la mejor opción predeterminada para servicios de larga duración sensibles a la latencia, ya que distribuir la carga deja capacidad disponible en cada nodo para absorber picos de tráfico o un `kubectl drain` sin concentrar la presión en un único nodo saturado.
+Por eso suele recomendarse `MostAllocated` para las **cargas de trabajo por lotes o de corta duración** que se ejecutan junto con Karpenter o Cluster Autoscaler: empaquetar los trabajos en menos nodos maximiza la cantidad de nodos que quedan completamente inactivos y pueden consolidarse, lo que reduce directamente los costos de cómputo. `LeastAllocated` sigue siendo la mejor opción predeterminada para los servicios de larga duración y sensibles a la latencia, ya que distribuir la carga deja capacidad libre en cada nodo para absorber picos de tráfico o ejecutar un `kubectl drain` sin concentrar la presión de forma sucesiva en un único nodo abarrotado.
 
-Reproduce esta comparación exacta, paso a paso, en el [Laboratorio de estrategias de puntuación del planificador](../labs/core/08-scheduling-preemption-eviction-lab.md).
+Reproduce esta misma comparación, paso a paso, en el [Laboratorio de estrategias de puntuación del planificador](../labs/core/08-scheduling-preemption-eviction-lab.md).
 
-### Varios planificadores {#multiple-schedulers}
+### Varios planificadores
 
 Kubernetes puede ejecutar varios planificadores al mismo tiempo. Esto permite implementar lógica de planificación personalizada para cargas de trabajo específicas.
 
@@ -240,19 +240,19 @@ spec:
     image: nginx
 ```
 
-En el ejemplo anterior, el campo `schedulerName` especifica el planificador encargado de asignar el Pod a un nodo.
+En el ejemplo anterior, el campo `schedulerName` especifica el planificador que se encargará de planificar el Pod.
 
-## Selección de nodos {#node-selection}
+## Selección de nodos
 
-Kubernetes proporciona varios mecanismos para colocar Pods en nodos específicos.
+Kubernetes proporciona varios mecanismos para ubicar Pods en nodos específicos.
 
-![Diagrama que compara tres mecanismos de colocación en nodos: nodeSelector que coincide con una etiqueta del nodo, nodeName que fija un Pod a un nodo específico y nodeAffinity que evalúa una expresión frente a las zonas candidatas.](../.gitbook/assets/en-core-08-scheduling-preemption-eviction-2.png)
+![Diagrama que compara tres mecanismos de ubicación en nodos: nodeSelector, que coincide con una etiqueta del nodo; nodeName, que fija el Pod a un nodo específico; y nodeAffinity, que evalúa una expresión frente a las zonas candidatas.](../.gitbook/assets/en-core-08-scheduling-preemption-eviction-2.png)
 
 [🔍 Ver diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-core-08-scheduling-preemption-eviction-2.html)
 
-### Selector de nodo
+### Node Selector
 
-El selector de nodo es la manera más sencilla de restringir la colocación de Pods a nodos con etiquetas específicas.
+Un selector de nodos es la manera más sencilla de restringir los Pods a nodos con etiquetas específicas.
 
 ```yaml
 apiVersion: v1
@@ -271,13 +271,13 @@ spec:
         nvidia.com/gpu: 1
 ```
 
-En el ejemplo anterior, el Pod solo se coloca en nodos con la etiqueta `gpu=true`.
+En el ejemplo anterior, el Pod solo se ubica en nodos con la etiqueta `gpu=true`.
 
-El ejemplo de GPU solo prueba la planificación: el nodo debe tener realmente una GPU y un complemento de dispositivo funcional que anuncie `nvidia.com/gpu`. Una etiqueta `gpu=true` por sí sola no asigna recursos de GPU.
+El ejemplo de GPU solo comprueba la planificación: el nodo debe tener realmente una GPU y un complemento de dispositivo funcional que anuncie `nvidia.com/gpu`. La etiqueta `gpu=true` por sí sola no asigna recursos de GPU.
 
 ### nodeName
 
-Puedes usar el campo `nodeName` para colocar directamente un Pod en un nodo específico. Este método omite el planificador y, por lo general, no se recomienda.
+Puedes usar el campo `nodeName` para ubicar directamente un Pod en un nodo específico. Este método omite el planificador y, por lo general, no se recomienda.
 
 ```yaml
 apiVersion: v1
@@ -291,19 +291,19 @@ spec:
     image: nginx
 ```
 
-En el ejemplo anterior, el Pod se coloca directamente en el nodo llamado `worker-node-1`.
+En el ejemplo anterior, el Pod se ubica directamente en el nodo llamado `worker-node-1`.
 
-## Afinidad y antiafinidad de Pods {#pod-affinity-and-anti-affinity}
+## Afinidad y antiafinidad de Pods
 
-La afinidad y la antiafinidad de Pods permiten colocarlos según las relaciones entre Pods.
+La afinidad y la antiafinidad de Pods permiten ubicarlos según las relaciones entre ellos.
 
-![Diagrama que contrasta la afinidad de Pods, que coloca un Pod web junto a un Pod de caché en el mismo nodo, con la antiafinidad de Pods, que separa dos réplicas de Pods web entre distintos nodos; ambas se pueden configurar como requisitos estrictos o flexibles.](../.gitbook/assets/en-core-08-scheduling-preemption-eviction-3.png)
+![Diagrama que contrasta la afinidad de Pods, que ubica conjuntamente un Pod web y un Pod de caché en el mismo nodo, con la antiafinidad de Pods, que separa dos réplicas de un Pod web en nodos distintos; ambas se pueden configurar como requisitos estrictos o flexibles.](../.gitbook/assets/en-core-08-scheduling-preemption-eviction-3.png)
 
 [🔍 Ver diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-core-08-scheduling-preemption-eviction-3.html)
 
-### Afinidad de Pods
+### Pod Affinity
 
-La afinidad de Pods hace que los Pods se coloquen en el mismo nodo o dominio de topología que otros Pods con etiquetas específicas.
+La afinidad de Pods hace que los Pods se ubiquen en el mismo nodo o dominio de topología que los Pods con etiquetas específicas.
 
 ```yaml
 apiVersion: v1
@@ -326,11 +326,11 @@ spec:
     image: nginx
 ```
 
-En el ejemplo anterior, el Pod `frontend` se coloca en el mismo host que los Pods con la etiqueta `app=cache`.
+En el ejemplo anterior, el Pod `frontend` se ubica en el mismo host que los Pods con la etiqueta `app=cache`.
 
-### Antiafinidad de Pods
+### Pod Anti-Affinity
 
-La antiafinidad de Pods hace que los Pods se coloquen en un nodo o dominio de topología distinto al de otros Pods con etiquetas específicas.
+La antiafinidad de Pods hace que los Pods se ubiquen en un nodo o dominio de topología distinto al de los Pods con etiquetas específicas.
 
 ```yaml
 apiVersion: v1
@@ -355,7 +355,7 @@ spec:
     image: nginx
 ```
 
-En el ejemplo anterior, el Pod `frontend` se coloca en un host distinto al de otros Pods con la etiqueta `app=frontend`. Esto es útil para distribuir instancias de una misma aplicación entre varios nodos con el fin de lograr una alta disponibilidad.
+En el ejemplo anterior, el Pod `frontend` se ubica en un host distinto al de los demás Pods con la etiqueta `app=frontend`. Esto resulta útil para distribuir instancias de una misma aplicación entre varios nodos y lograr una alta disponibilidad.
 
 ### Tipos de afinidad
 
@@ -380,19 +380,19 @@ affinity:
         topologyKey: kubernetes.io/hostname
 ```
 
-En el ejemplo anterior, el campo `weight` indica el peso de esta preferencia. Si hay varias preferencias, las de mayor peso se consideran más importantes.
+En el ejemplo anterior, el campo `weight` indica el peso de esta preferencia. Si hay varias preferencias, se consideran más importantes las que tienen mayor peso.
 
-## Taints y tolerancias {#taints-and-tolerations}
+## Taints y tolerations
 
-Los taints y las tolerancias son mecanismos que permiten a los nodos rechazar determinados Pods.
+Las taints y tolerations son mecanismos que permiten a los nodos rechazar Pods específicos.
 
-![Diagrama que muestra un taint de nodo que rechaza Pods salvo que tengan una tolerancia coincidente, los tres efectos de taint NoSchedule, PreferNoSchedule y NoExecute, y un ejemplo práctico en el que un nodo GPU con el taint key=gpu:NoSchedule rechaza un Pod normal, pero admite un Pod GPU con una tolerancia coincidente.](../.gitbook/assets/en-core-08-scheduling-preemption-eviction-4.png)
+![Diagrama que muestra una taint de nodo que rechaza Pods, salvo que tengan una toleration coincidente; los tres efectos de taint NoSchedule, PreferNoSchedule y NoExecute; y un ejemplo práctico en el que un nodo GPU con la taint key=gpu:NoSchedule rechaza un Pod normal, pero admite un Pod GPU con una toleration coincidente.](../.gitbook/assets/en-core-08-scheduling-preemption-eviction-4.png)
 
 [🔍 Ver diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-core-08-scheduling-preemption-eviction-4.html)
 
 ### Taints
 
-Los taints se aplican a los nodos para restringir la planificación de Pods en ellos.
+Las taints se aplican a los nodos para restringir la planificación de Pods en ellos.
 
 ```bash
 # Add taint to node
@@ -401,13 +401,13 @@ kubectl taint nodes node1 key=value:NoSchedule
 
 Hay tres efectos de taint:
 
-1. **NoSchedule**: los Pods sin tolerancias no se asignan al nodo
-2. **PreferNoSchedule**: se procura no asignar al nodo Pods sin tolerancias
-3. **NoExecute**: los Pods sin tolerancias se expulsan del nodo
+1. **NoSchedule**: los Pods sin tolerations no se planifican en el nodo
+2. **PreferNoSchedule**: se prefiere no planificar en el nodo Pods sin tolerations
+3. **NoExecute**: los Pods sin tolerations se desalojan del nodo
 
-### Tolerancias
+### Tolerations
 
-Las tolerancias se aplican a los Pods para permitir su planificación en nodos con taints.
+Las tolerations se aplican a los Pods para permitir que se planifiquen en nodos con taints.
 
 ```yaml
 apiVersion: v1
@@ -425,36 +425,36 @@ spec:
     image: nginx
 ```
 
-En el ejemplo anterior, el Pod se puede asignar a nodos con el taint `key=value:NoSchedule`.
+En el ejemplo anterior, el Pod se puede planificar en nodos con la taint `key=value:NoSchedule`.
 
 ### Casos de uso
 
-Casos de uso habituales de taints y tolerancias:
+Casos de uso habituales de las taints y tolerations:
 
-1. **Nodos dedicados**: designar nodos para ejecutar solo cargas de trabajo específicas
-2. **Hardware especializado**: administrar nodos con hardware especializado, como GPU
-3. **Mantenimiento de nodos**: impedir que se asignen nuevos Pods en nodos en mantenimiento
-4. **Problemas en los nodos**: expulsar Pods de nodos con problemas
+1. **Nodos dedicados**: designar nodos para que ejecuten únicamente cargas de trabajo específicas
+2. **Hardware especial**: administrar nodos con hardware especial, como GPU
+3. **Mantenimiento de nodos**: impedir que se planifiquen nuevos Pods en nodos en mantenimiento
+4. **Problemas en nodos**: desalojar Pods de nodos con problemas
 
-### Taints predeterminados
+### Taints predeterminadas
 
-Kubernetes aplica taints predeterminados a algunos nodos:
+Kubernetes aplica taints predeterminadas a algunos nodos:
 
 - **node.kubernetes.io/not-ready**: el nodo no está listo
 - **node.kubernetes.io/unreachable**: no se puede acceder al nodo
-- **node.kubernetes.io/memory-pressure**: el nodo tiene presión de memoria
-- **node.kubernetes.io/disk-pressure**: el nodo tiene presión de disco
-- **node.kubernetes.io/pid-pressure**: el nodo tiene presión de PID
+- **node.kubernetes.io/memory-pressure**: el nodo está bajo presión de memoria
+- **node.kubernetes.io/disk-pressure**: el nodo está bajo presión de disco
+- **node.kubernetes.io/pid-pressure**: el nodo está bajo presión de PID
 - **node.kubernetes.io/network-unavailable**: la red del nodo no está disponible
-- **node.kubernetes.io/unschedulable**: el nodo no admite nuevas asignaciones de Pods
+- **node.kubernetes.io/unschedulable**: no se puede planificar en el nodo
 
-## Afinidad de nodo {#node-affinity}
+## Afinidad de nodos
 
-La afinidad de nodo ofrece una manera más expresiva de colocar Pods en conjuntos específicos de nodos. Permite especificar condiciones más complejas que un selector de nodo.
+La afinidad de nodos ofrece una forma más expresiva de ubicar Pods en conjuntos específicos de nodos. Permite especificar condiciones más complejas que un selector de nodos.
 
-### Tipos de afinidad de nodo
+### Tipos de afinidad de nodos
 
-La afinidad de nodo tiene dos tipos:
+La afinidad de nodos tiene dos tipos:
 
 1. **requiredDuringSchedulingIgnoredDuringExecution**: requisito estricto que debe cumplirse durante la planificación
 2. **preferredDuringSchedulingIgnoredDuringExecution**: requisito flexible que se prefiere, pero no es obligatorio
@@ -488,11 +488,11 @@ spec:
     image: nginx
 ```
 
-En el ejemplo anterior, el Pod solo se coloca en nodos donde la etiqueta `topology.kubernetes.io/zone` tiene el valor `us-west-2a` o `us-west-2b`. Además, se prefiere colocarlo en nodos con la etiqueta `another-node-label-key=another-node-label-value`.
+En el ejemplo anterior, el Pod solo se ubica en nodos donde la etiqueta `topology.kubernetes.io/zone` tenga el valor `us-west-2a` o `us-west-2b`. Además, se prefiere ubicarlo en nodos con la etiqueta `another-node-label-key=another-node-label-value`.
 
 ### Operadores
 
-La afinidad de nodo admite varios operadores:
+La afinidad de nodos admite varios operadores:
 
 - **In**: el valor de la etiqueta coincide con uno de los valores especificados
 - **NotIn**: el valor de la etiqueta no coincide con los valores especificados
@@ -501,11 +501,11 @@ La afinidad de nodo admite varios operadores:
 - **Gt**: el valor de la etiqueta es mayor que el valor especificado
 - **Lt**: el valor de la etiqueta es menor que el valor especificado
 
-## Prioridad de Pods y desalojo por prioridad {#pod-priority-and-preemption}
+## Prioridad y expulsión preventiva de Pods
 
-Kubernetes ofrece funciones de prioridad y desalojo por prioridad de Pods para garantizar que las cargas de trabajo importantes puedan obtener recursos del clúster.
+Kubernetes ofrece funciones de prioridad y expulsión preventiva de Pods para garantizar que las cargas de trabajo importantes puedan obtener recursos del clúster.
 
-![Diagrama que muestra cómo PriorityClass asigna prioridad a un Pod y activa el desalojo por prioridad de Pods de menor prioridad cuando los recursos son insuficientes, junto con el proceso de desalojo por prioridad de cuatro pasos, desde el fallo de planificación hasta la planificación del Pod de mayor prioridad, y ejemplos de clases de prioridad integradas.](../.gitbook/assets/en-core-08-scheduling-preemption-eviction-5.png)
+![Diagrama que muestra una PriorityClass que asigna prioridad a un Pod y activa la expulsión preventiva de Pods de menor prioridad cuando los recursos son insuficientes; también muestra el proceso de expulsión preventiva en cuatro pasos, desde el fallo de planificación hasta la planificación del Pod de mayor prioridad, y ejemplos de clases de prioridad integradas.](../.gitbook/assets/en-core-08-scheduling-preemption-eviction-5.png)
 
 [🔍 Ver diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-core-08-scheduling-preemption-eviction-5.html)
 
@@ -523,9 +523,9 @@ globalDefault: false
 description: "This priority class should be used for critical workloads."
 ```
 
-En el ejemplo anterior, el campo `value` indica el valor de prioridad. Cuanto mayor sea el valor, mayor será la prioridad. Si el campo `globalDefault` se establece en `true`, esta clase de prioridad se aplica a los Pods que no especifican una clase de prioridad.
+En el ejemplo anterior, el campo `value` indica el valor de prioridad. Cuanto mayor sea el valor, mayor será la prioridad. Si el campo `globalDefault` se establece en `true`, esta clase de prioridad se aplica a los Pods que no tengan especificada una clase de prioridad.
 
-### Aplicación de PriorityClass a los Pods
+### Aplicar PriorityClass a los Pods
 
 Para aplicar una clase de prioridad a un Pod, usa el campo `priorityClassName`.
 
@@ -541,51 +541,51 @@ spec:
     image: nginx
 ```
 
-### Desalojo por prioridad
+### Expulsión preventiva
 
-El desalojo por prioridad es el proceso de eliminar Pods de menor prioridad para asignar Pods de mayor prioridad. Cuando el planificador no puede encontrar un nodo para asignar un Pod de mayor prioridad, desaloja Pods de menor prioridad para obtener recursos.
+La expulsión preventiva consiste en eliminar Pods de menor prioridad para planificar Pods de mayor prioridad. Cuando el planificador no puede encontrar un nodo donde planificar un Pod de mayor prioridad, expulsa preventivamente Pods de menor prioridad para obtener recursos.
 
-Proceso de desalojo por prioridad:
-1. El planificador no encuentra un nodo para el Pod de mayor prioridad
-2. Selecciona un nodo en el que desalojará Pods de menor prioridad
-3. Solicita la eliminación de los Pods seleccionados mediante la API; kubelet y el entorno de ejecución realizan su terminación
-4. Una vez que los Pods completan su cierre ordenado, asigna el Pod de mayor prioridad a ese nodo
+Proceso de expulsión preventiva:
+1. El planificador no puede encontrar un nodo donde planificar un Pod de mayor prioridad
+2. El planificador selecciona un nodo del que eliminar Pods de menor prioridad mediante la expulsión preventiva
+3. Solicita la eliminación de los Pods seleccionados de menor prioridad a través de la API; kubelet o el entorno de ejecución realizan su terminación
+4. Cuando los Pods terminan de forma ordenada, se planifica el Pod de mayor prioridad en ese nodo
 
-### Consideraciones sobre el desalojo por prioridad
+### Aspectos que se deben tener en cuenta sobre la expulsión preventiva
 
-Aspectos que se deben tener en cuenta al usar el desalojo por prioridad:
+Aspectos que se deben tener en cuenta al usar la expulsión preventiva:
 
-1. **Período de cierre ordenado**: los Pods desalojados por prioridad atraviesan el proceso de cierre ordenado durante el tiempo especificado en `terminationGracePeriodSeconds`
-2. **PodDisruptionBudget**: el planificador intenta evitar incumplimientos, pero el desalojo por prioridad puede incumplir un PDB si no puede seleccionar Pods para desalojar sin incumplirlo
-3. **Clases de prioridad del sistema**: Kubernetes proporciona clases de prioridad para componentes del sistema
+1. **Período de terminación ordenada**: los Pods expulsados preventivamente pasan por el proceso de terminación ordenada durante el tiempo especificado en `terminationGracePeriodSeconds`
+2. **PodDisruptionBudget**: el planificador intenta evitar infracciones, pero la expulsión preventiva puede infringir un PDB si no hay víctimas adecuadas que permitan evitarlo
+3. **Clases de prioridad del sistema**: Kubernetes ofrece clases de prioridad para los componentes del sistema
    - `system-cluster-critical`: Pods críticos para el funcionamiento del clúster
    - `system-node-critical`: Pods críticos para el funcionamiento del nodo
 
-## Expulsión de Pods {#pod-eviction}
+## Desalojo de Pods
 
-La expulsión termina un Pod; su controlador de carga de trabajo puede crear un reemplazo que el planificador coloca por separado. La expulsión puede ocurrir por varios motivos.
+El desalojo termina un Pod; su controlador de carga de trabajo puede crear un reemplazo que el planificador ubica por separado. El desalojo puede ocurrir por distintos motivos.
 
-![Diagrama que agrupa la expulsión de Pods en tres orígenes: el administrador de controladores que expulsa Pods de nodos NotReady o Unreachable; kubelet que expulsa Pods por escasez de recursos o problemas de hardware mientras supervisa las señales de expulsión memory, nodefs, imagefs y pid; y los usuarios que vacían nodos para realizar mantenimiento.](../.gitbook/assets/en-core-08-scheduling-preemption-eviction-6.png)
+![Diagrama que agrupa el desalojo de Pods en tres orígenes: el controller manager desalojando Pods de nodos NotReady o Unreachable; kubelet desalojando Pods por escasez de recursos o problemas de hardware mientras supervisa las señales de desalojo memory, nodefs, imagefs y pid; y los usuarios drenando nodos para mantenimiento.](../.gitbook/assets/en-core-08-scheduling-preemption-eviction-6.png)
 
 [🔍 Ver diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-core-08-scheduling-preemption-eviction-6.html)
 
-### Tipos de expulsión
+### Tipos de desalojo
 
-1. **Expulsión por kube-controller-manager**:
-   - El taint-eviction-controller gestiona los taints NoExecute. Normalmente, los Pods reciben tolerancias de 300 segundos para los estados not-ready/unreachable; la expulsión sigue la configuración de sus tolerancias
+1. **Desalojo por kube-controller-manager**:
+   - El taint-eviction-controller gestiona las taints NoExecute. Normalmente, los Pods reciben tolerations de 300 segundos para los estados not-ready/unreachable; el desalojo sigue la configuración de sus tolerations
    - Cuando un nodo está en estado Unreachable
 
-2. **Expulsión por kubelet**:
-   - Escasez de recursos del nodo (memoria, disco, etc.)
-   - Los fallos de hardware pueden provocar que un nodo deje de estar disponible; no son una señal genérica de expulsión por presión de kubelet
+2. **Desalojo por kubelet**:
+   - Escasez de recursos en el nodo (memoria, disco, etc.)
+   - Los fallos de hardware pueden provocar que el nodo no esté disponible; no son una señal genérica de kubelet para el desalojo por presión
 
-3. **Expulsión iniciada por el usuario**:
-   - Ejecución del comando `kubectl drain`
+3. **Desalojo por parte del usuario**:
+   - Ejecutar el comando `kubectl drain`
    - Tareas de mantenimiento de nodos
 
-### Señales de expulsión de kubelet
+### Señales de desalojo de kubelet
 
-kubelet supervisa las siguientes señales de expulsión:
+kubelet supervisa las siguientes señales de desalojo:
 
 1. **memory.available**: memoria disponible
 2. **nodefs.available**: espacio disponible en el sistema de archivos del nodo
@@ -596,8 +596,8 @@ kubelet supervisa las siguientes señales de expulsión:
 
 Se pueden establecer umbrales suaves y estrictos para cada señal:
 
-- **Umbral suave**: expulsa Pods después de `grace-period` cuando se supera el umbral
-- **Umbral estricto**: expulsa Pods inmediatamente cuando se supera el umbral
+- **Umbral suave**: desaloja Pods después de `grace-period` cuando se supera el umbral
+- **Umbral estricto**: desaloja Pods inmediatamente cuando se supera el umbral
 
 ```yaml
 # kubelet configuration example
@@ -617,15 +617,15 @@ evictionMaxPodGracePeriod: 30
 evictionPressureTransitionPeriod: "30s"
 ```
 
-### Prioridad de expulsión
+### Prioridad de desalojo
 
-kubelet ordena los candidatos según si su uso supera los recursos solicitados, después según la prioridad del Pod y, por último, según su uso relativo a las solicitudes. No expulsa simplemente todos los Pods BestEffort, luego todos los Burstable y después todos los Guaranteed. El cálculo del consumo bajo presión de disco o de PID tiene restricciones distintas; QoS no determina un orden universal de expulsión.
+kubelet clasifica los candidatos según si el uso supera las solicitudes, luego según la prioridad del Pod y, por último, según el uso relativo a las solicitudes. No desaloja simplemente primero todos los Pods BestEffort, luego todos los Burstable y después todos los Guaranteed. La presión de disco/PID tiene restricciones contables distintas; QoS no establece un orden universal de desalojo.
 
-## Presupuesto de interrupción de Pods (PDB) {#pod-disruption-budget-pdb}
+## Pod Disruption Budget (PDB)
 
-El presupuesto de interrupción de Pods (PDB) es una forma de mantener la disponibilidad de las aplicaciones durante interrupciones voluntarias. El PDB limita la cantidad de Pods que pueden interrumpirse simultáneamente.
+Un Pod Disruption Budget (PDB) permite mantener la disponibilidad de las aplicaciones durante interrupciones voluntarias. Un PDB limita el número de Pods que pueden interrumpirse simultáneamente.
 
-![Diagrama que muestra cómo la configuración minAvailable, maxUnavailable y selector de un PodDisruptionBudget controla una interrupción voluntaria, como el vaciado de un nodo, permitiendo o denegando la expulsión; incluye un ejemplo de Deployment donde valores equivalentes de minAvailable y maxUnavailable producen el mismo efecto.](../.gitbook/assets/en-core-08-scheduling-preemption-eviction-7.png)
+![Diagrama que muestra cómo la configuración minAvailable, maxUnavailable y selector de un PodDisruptionBudget controla una interrupción voluntaria, como el drenaje de un nodo, permitiendo o denegando el desalojo; también incluye un ejemplo de Deployment en el que configuraciones equivalentes de minAvailable y maxUnavailable producen el mismo efecto.](../.gitbook/assets/en-core-08-scheduling-preemption-eviction-7.png)
 
 [🔍 Ver diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-core-08-scheduling-preemption-eviction-7.html)
 
@@ -658,42 +658,42 @@ spec:
 ```
 
 En los ejemplos anteriores:
-- `minAvailable`: cantidad mínima de Pods que siempre deben estar disponibles
-- `maxUnavailable`: cantidad máxima de Pods que pueden estar no disponibles al mismo tiempo
-- `selector`: selector de etiquetas que selecciona los Pods a los que se aplica el PDB
+- `minAvailable`: número mínimo de Pods que siempre deben estar disponibles
+- `maxUnavailable`: número máximo de Pods que pueden estar no disponibles al mismo tiempo
+- `selector`: selector de etiquetas que elige los Pods a los que se aplica el PDB
 
 ### Funcionamiento del PDB
 
-1. Cuando ocurren interrupciones voluntarias, como el vaciado de un nodo, Kubernetes comprueba el PDB
-2. Si se cumplen las condiciones del PDB, se procede con la expulsión del Pod
-3. Si no se cumplen las condiciones del PDB, se deniega la expulsión del Pod
+1. Cuando se producen interrupciones voluntarias, como el drenaje de un nodo, Kubernetes comprueba el PDB
+2. Si se cumplen las condiciones del PDB, se procede al desalojo del Pod
+3. Si no se cumplen las condiciones del PDB, se deniega el desalojo del Pod
 
-Los PDB controlan las solicitudes a la API de expulsión, como las operaciones normales de vaciado de nodos y de Descheduler. La eliminación directa de Pods, las actualizaciones de cargas de trabajo realizadas por sus controladores y la expulsión por presión en el nodo no pasan por este control. `minAvailable: 2` y `maxUnavailable: 1` solo son equivalentes para una carga de trabajo con tres réplicas deseadas; ninguna de las opciones crea capacidad de reemplazo.
+Los PDB controlan las solicitudes a la API de desalojo, como las operaciones normales de drenaje y de Descheduler. La eliminación directa de Pods, los despliegues progresivos de controladores y el desalojo por presión en los nodos omiten este control. `minAvailable: 2` y `maxUnavailable: 1` son equivalentes únicamente para una carga de trabajo con tres réplicas deseadas; ninguna de las dos opciones crea capacidad de reemplazo.
 
 ### Prácticas recomendadas para PDB
 
-1. **Configura un PDB para todas las cargas de trabajo críticas**: configura un PDB para todas las cargas de trabajo que requieran alta disponibilidad
-2. **Elige valores adecuados**: selecciona valores de `minAvailable` o `maxUnavailable` apropiados para las características de la carga de trabajo
-3. **Ten en cuenta el número de réplicas**: `minAvailable` puede ser igual al número de réplicas para bloquear expulsiones voluntarias, pero el mantenimiento podría detenerse; configura deliberadamente el margen de interrupción permitido
-4. **Realiza pruebas periódicas**: prueba el funcionamiento del PDB mediante el vaciado de nodos y tareas similares
+1. **Configura un PDB para todas las cargas de trabajo críticas**: configura un PDB para todas las cargas de trabajo que requieran una alta disponibilidad
+2. **Elige valores apropiados**: selecciona valores de `minAvailable` o `maxUnavailable` adecuados para las características de la carga de trabajo
+3. **Ten en cuenta el número de réplicas**: `minAvailable` puede ser igual al número de réplicas para bloquear los desalojos voluntarios, pero el mantenimiento podría quedar detenido; configura deliberadamente el margen de interrupción permitido
+4. **Realiza pruebas periódicas**: prueba el funcionamiento del PDB mediante el drenaje de nodos y tareas similares
 
-## Expulsión por presión en el nodo {#node-pressure-eviction}
+## Desalojo por presión en los nodos
 
-La expulsión por presión en el nodo es un mecanismo que expulsa Pods cuando escasean los recursos del nodo.
+El desalojo por presión en los nodos es un mecanismo que desaloja Pods debido a la escasez de recursos del nodo.
 
 ### Estado de las condiciones del nodo
 
-kubelet informa los siguientes estados de condición del nodo:
+kubelet informa los siguientes estados de las condiciones del nodo:
 
 1. **MemoryPressure**: el nodo tiene poca memoria
-2. **DiskPressure**: el nodo tiene poco espacio en disco
-3. **PIDPressure**: el nodo tiene pocos identificadores de proceso
+2. **DiskPressure**: al nodo le queda poco espacio en disco
+3. **PIDPressure**: al nodo le quedan pocos identificadores de proceso
 
-Cuando se producen estas condiciones, kubelet expulsa Pods para recuperar recursos.
+Cuando se producen estas condiciones, kubelet desaloja Pods para obtener recursos.
 
-### Configuración de la política de expulsión
+### Configuración de la política de desalojo
 
-Las políticas de expulsión se pueden establecer en la configuración de kubelet:
+Las políticas de desalojo se pueden establecer en la configuración de kubelet:
 
 ```yaml
 # kubelet configuration example
@@ -717,14 +717,14 @@ evictionPressureTransitionPeriod: "30s"
 ```
 
 En el ejemplo anterior:
-- `evictionMinimumReclaim`: cantidad mínima de recursos que se deben recuperar después de la expulsión
-- `evictionPressureTransitionPeriod`: tiempo de espera entre transiciones del estado de presión
+- `evictionMinimumReclaim`: recursos mínimos que deben recuperarse después del desalojo
+- `evictionPressureTransitionPeriod`: tiempo de espera entre las transiciones del estado de presión
 
 ## TopologySpreadConstraints
 
-TopologySpreadConstraints permiten controlar de forma precisa cómo se distribuyen los Pods entre dominios de topología, como zonas de disponibilidad, nodos o regiones. Esta función ofrece más flexibilidad que la antiafinidad de Pods para lograr una alta disponibilidad y un uso eficiente de los recursos.
+TopologySpreadConstraints ofrece un control detallado sobre cómo se distribuyen los Pods entre dominios de topología, como zonas de disponibilidad, nodos o regiones. Esta función ofrece más flexibilidad que Pod anti-affinity para lograr una alta disponibilidad y un uso eficiente de los recursos.
 
-![Diagrama que muestra cómo TopologySpreadConstraints controla la distribución de Pods entre zonas de disponibilidad mediante maxSkew, topologyKey, whenUnsatisfiable y el habitual labelSelector, las opciones DoNotSchedule y ScheduleAnyway de whenUnsatisfiable y un ejemplo de EKS en el que un nuevo Pod con maxSkew=1 queda en ap-northeast-2b, la zona que tiene menos Pods.](../.gitbook/assets/en-core-08-scheduling-preemption-eviction-8.png)
+![Diagrama que muestra cómo TopologySpreadConstraints controla la distribución de Pods entre zonas de disponibilidad mediante maxSkew, topologyKey, whenUnsatisfiable y el labelSelector habitual; también muestra las opciones DoNotSchedule y ScheduleAnyway de whenUnsatisfiable, y un ejemplo de EKS en el que un nuevo Pod con maxSkew=1 se ubica en ap-northeast-2b, la zona que tiene menos Pods.](../.gitbook/assets/en-core-08-scheduling-preemption-eviction-8.png)
 
 [🔍 Ver diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-core-08-scheduling-preemption-eviction-8.html)
 
@@ -732,17 +732,17 @@ TopologySpreadConstraints permiten controlar de forma precisa cómo se distribuy
 
 | Campo | Descripción | Obligatorio |
 |-------|-------------|----------|
-| **maxSkew** | Para DoNotSchedule, diferencia permitida entre un dominio objetivo y el mínimo global; ScheduleAnyway usa la desviación como preferencia | Sí |
+| **maxSkew** | Para DoNotSchedule, diferencia permitida entre un dominio de destino y el mínimo global; ScheduleAnyway usa la desviación como preferencia | Sí |
 | **topologyKey** | Clave de etiqueta del nodo que define los dominios de topología | Sí |
-| **whenUnsatisfiable** | Acción cuando no se pueden satisfacer las restricciones: `DoNotSchedule` o `ScheduleAnyway` | Sí |
-| **labelSelector** | Selecciona los Pods que se contabilizan; normalmente se especifica junto con las etiquetas coincidentes de los Pods | No (null no coincide con ningún Pod) |
-| **minDomains** | Cantidad mínima de dominios aptos para calcular la desviación (estable desde v1.30) | No |
-| **matchLabelKeys** | Claves de etiqueta del Pod que se deben comparar para calcular la distribución (1.27+) | No |
+| **whenUnsatisfiable** | Acción cuando no se pueden cumplir las restricciones: `DoNotSchedule` o `ScheduleAnyway` | Sí |
+| **labelSelector** | Selecciona los Pods que se cuentan; normalmente se especifica junto con las etiquetas de los Pods coincidentes | No (null no coincide con ningún Pod) |
+| **minDomains** | Número mínimo de dominios aptos para calcular la desviación (estable desde v1.30) | No |
+| **matchLabelKeys** | Claves de etiquetas de Pods que se deben hacer coincidir para calcular la distribución (1.27+) | No |
 
 ### Opciones de whenUnsatisfiable
 
-- **DoNotSchedule**: el planificador no asigna el Pod si no se puede satisfacer la restricción (restricción estricta)
-- **ScheduleAnyway**: el planificador sigue asignando el Pod y da mayor prioridad a los nodos que minimizan la desviación (restricción flexible)
+- **DoNotSchedule**: el planificador no planificará el Pod si no se puede cumplir la restricción (restricción estricta)
+- **ScheduleAnyway**: el planificador planifica el Pod de todos modos y da mayor prioridad a los nodos que minimizan la desviación (restricción flexible)
 
 ### Ejemplo de distribución entre zonas de disponibilidad en EKS
 
@@ -784,7 +784,7 @@ spec:
 ```
 
 Esta configuración garantiza que:
-1. Los Pods se distribuyan uniformemente entre las zonas de disponibilidad (restricción estricta)
+1. Los Pods se distribuyan de manera uniforme entre las zonas de disponibilidad (restricción estricta)
 2. Se prefiera distribuir los Pods entre los nodos de cada zona (restricción flexible)
 
 ### minDomains y matchLabelKeys
@@ -820,22 +820,22 @@ spec:
         image: myapp:v1
 ```
 
-- **minDomains**: si hay menos de 3 dominios aptos, el mínimo global pasa a ser cero. Con maxSkew 1, todavía se puede asignar un Pod coincidente en cada dominio apto; los Pods adicionales pueden quedar en estado Pending. No bloquea todos los Pods de inmediato.
-- **matchLabelKeys**: usa automáticamente en el selector el valor de la etiqueta `version` del Pod, lo que permite distribuir cada revisión sin modificar el selector.
+- **minDomains**: si hay menos de 3 dominios aptos, el mínimo global pasa a ser cero. Con maxSkew 1, todavía se puede planificar un Pod coincidente por dominio apto; otros Pods pueden quedar en estado Pending. No bloquea de inmediato todos los Pods.
+- **matchLabelKeys**: usa automáticamente en el selector el valor de la etiqueta `version` del Pod, lo que permite distribuir cada revisión por separado sin modificar el selector.
 
-### Ventajas frente a la antiafinidad de Pods
+### Ventajas frente a Pod Anti-Affinity
 
-| Aspecto | TopologySpreadConstraints | Antiafinidad de Pods |
+| Aspecto | TopologySpreadConstraints | Pod Anti-Affinity |
 |--------|---------------------------|-------------------|
-| **Flexibilidad** | Permite una desviación controlada (maxSkew > 1) | Binaria: mismo dominio o dominio diferente |
-| **Restricciones flexibles** | `ScheduleAnyway` para intentar distribuir los Pods | `preferredDuringScheduling`, pero con menos control |
-| **Varios niveles** | Varias restricciones con distintos topologyKeys | Requiere reglas anidadas complejas |
+| **Flexibilidad** | Permite una desviación controlada (maxSkew > 1) | Binaria: dominio igual o distinto |
+| **Restricciones flexibles** | `ScheduleAnyway` para el mejor esfuerzo | `preferredDuringScheduling`, pero con menos control |
+| **Varios niveles** | Varias restricciones con diferentes topologyKeys | Requiere reglas anidadas complejas |
 | **Rendimiento** | Mejor rendimiento del planificador a escala | Puede ralentizar la planificación con muchos Pods |
 | **Caso de uso** | Distribución uniforme con tolerancia | Separación estricta |
 
-## Costo de eliminación de Pods {#pod-deletion-cost}
+## Costo de eliminación de Pods
 
-El costo de eliminación de Pods es una preferencia que el controlador ReplicaSet intenta respetar al reducir el número de réplicas. HPA cambia el número deseado de réplicas; no selecciona los Pods concretos que se eliminarán. La anotación no protege Jobs ni StatefulSets, no impide la expulsión y no garantiza el orden de eliminación.
+El costo de eliminación de Pods es una preferencia de mejor esfuerzo que usa el controlador ReplicaSet al reducir la escala. HPA cambia el número de réplicas deseado; no elige Pods individuales como víctimas. La anotación no protege Jobs ni StatefulSets, no impide el desalojo ni garantiza el orden de eliminación.
 
 ### Cómo funciona
 
@@ -859,7 +859,7 @@ spec:
     image: worker:latest
 ```
 
-### Control de prioridad al reducir la escala de HPA
+### Control de prioridades al reducir la escala de HPA
 
 Usa el costo de eliminación para proteger Pods importantes durante la reducción de escala de HPA:
 
@@ -886,9 +886,9 @@ spec:
         image: nginx:1.30.6
 ```
 
-### Patrón de protección de caché
+### Patrón de protección de la caché
 
-Ejecuta la caché con solicitudes de CPU explícitas si se va a escalar mediante HPA basado en la utilización de CPU. Lo siguiente es un ejemplo de planificación, no una configuración de Redis completa para producción:
+Ejecuta la caché con solicitudes de CPU explícitas si se va a escalar mediante un HPA basado en el uso de CPU. El siguiente es un ejemplo de planificación, no una configuración de Redis completa para producción:
 
 ```yaml
 apiVersion: apps/v1
@@ -915,36 +915,36 @@ spec:
             memory: 128Mi
 ```
 
-Después de medir cuánto se ha calentado realmente la caché, un operador o controlador autorizado puede añadir una anotación una sola vez a un Pod seleccionado que pertenezca a un ReplicaSet, antes de reducir el número de réplicas:
+Después de medir el calentamiento real de la caché, un operador/controlador autorizado puede anotar una vez, antes de reducir la escala, un Pod seleccionado que pertenezca a ReplicaSet:
 
 ```bash
 kubectl -n default annotate pod "$CACHE_POD" \
   controller.kubernetes.io/pod-deletion-cost="1000" --overwrite
 ```
 
-Asigna a `CACHE_POD` el nombre de un Pod de caché real. Escribir anotaciones con frecuencia genera carga en la API. Un actualizador personalizado necesitaría herramientas cliente tanto de Redis como de Kubernetes, además de permisos de modificación de Pods estrictamente acotados; el tiempo transcurrido por sí solo no demuestra que la caché esté caliente. Este ejemplo no instala ningún actualizador.
+Asigna a `CACHE_POD` un Pod de caché real. Escribir anotaciones con frecuencia genera carga en la API. Un actualizador personalizado necesitaría herramientas cliente tanto para Redis como para Kubernetes, además de permisos de actualización de Pods con alcance reducido; el mero tiempo transcurrido no demuestra que la caché esté caliente. Este ejemplo no instala ningún actualizador.
 
 ### Casos de uso prácticos
 
-1. **Cachés con estado administradas por un ReplicaSet**: preferir conservar las réplicas cuya caché ya está preparada
+1. **Cachés con estado administradas por un ReplicaSet**: favorecer la conservación de las réplicas calientes
 2. **Elección de líder**: mantener los Pods líderes en ejecución durante más tiempo
 3. **Drenaje de conexiones**: dar tiempo a las conexiones de larga duración
-4. **Calentamiento de caché**: conservar los Pods cuya caché ya está preparada
+4. **Calentamiento de la caché**: conservar los Pods con cachés calientes
 5. **Limitaciones**: los controladores Job y StatefulSet no usan esta preferencia
 
 ## Descheduler
 
-Descheduler es un componente de Kubernetes que expulsa Pods de los nodos para que el planificador pueda colocar sus reemplazos en nodos más adecuados. Mientras que el planificador se ocupa de asignar nuevos Pods, Descheduler ayuda a mantener una distribución adecuada a lo largo del tiempo.
+Descheduler es un componente de Kubernetes que desaloja Pods de los nodos para que el planificador pueda volver a planificarlos en nodos más adecuados. A diferencia del planificador, que solo ubica Pods nuevos, Descheduler ayuda a mantener una ubicación óptima de los Pods a lo largo del tiempo.
 
-![Diagrama que muestra cómo Descheduler restablece el equilibrio cuando las incorporaciones o eliminaciones de nodos o los cambios en Pods alteran la distribución uniforme del clúster, expulsando Pods en ejecución para que el planificador los coloque de nuevo, junto con seis estrategias representativas de Descheduler, como RemoveDuplicates, LowNodeUtilization y PodLifeTime.](../.gitbook/assets/en-core-08-scheduling-preemption-eviction-9.png)
+![Diagrama que muestra cómo Descheduler restablece el equilibrio cuando la incorporación o eliminación de nodos o los cambios en los Pods alteran la distribución uniforme del clúster, desalojando Pods en ejecución para que el planificador vuelva a ubicarlos; también incluye seis estrategias representativas de Descheduler, como RemoveDuplicates, LowNodeUtilization y PodLifeTime.](../.gitbook/assets/en-core-08-scheduling-preemption-eviction-9.png)
 
 [🔍 Ver diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-core-08-scheduling-preemption-eviction-9.html)
 
-### Por qué se necesita Descheduler
+### Por qué se necesita la desplanificación
 
-1. **Cambios en el clúster**: se agregan nodos nuevos o cambian las etiquetas de nodo
-2. **Cambios en la ubicación de los Pods**: la distribución inicial deja de ser adecuada con el tiempo
-3. **Incumplimientos de afinidad**: se infringen reglas tras cambios en el clúster
+1. **Cambios en el clúster**: se agregan nodos nuevos o se cambian las etiquetas de los nodos
+2. **Deriva de los Pods**: la ubicación inicial se vuelve subóptima con el tiempo
+3. **Infracciones de afinidad**: se infringen reglas después de cambios en el clúster
 4. **Desequilibrio de recursos**: algunos nodos están sobreutilizados y otros infrautilizados
 5. **Pods fallidos**: Pods atascados en bucles de reinicio
 
@@ -952,17 +952,17 @@ Descheduler es un componente de Kubernetes que expulsa Pods de los nodos para qu
 
 | Estrategia | Descripción | Caso de uso |
 |----------|-------------|----------|
-| **RemoveDuplicates** | Elimina Pods duplicados del mismo nodo | Garantizar alta disponibilidad después de fallos de nodo |
+| **RemoveDuplicates** | Elimina Pods duplicados del mismo nodo | Garantizar la alta disponibilidad después de fallos de nodos |
 | **LowNodeUtilization** | Mueve Pods de nodos sobreutilizados a nodos infrautilizados | Equilibrar los recursos del clúster |
-| **RemovePodsHavingTooManyRestarts** | Expulsa Pods con demasiados reinicios | Limpiar Pods problemáticos |
-| **PodLifeTime** | Expulsa Pods que superan la antigüedad especificada | Forzar una nueva planificación |
-| **RemovePodsViolatingInterPodAntiAffinity** | Expulsa Pods que incumplen las reglas de antiafinidad | Restablecer el cumplimiento de las reglas de afinidad |
-| **RemovePodsViolatingNodeAffinity** | Expulsa Pods que incumplen las reglas de afinidad de nodo | Restablecer el cumplimiento de las reglas de afinidad |
-| **RemovePodsViolatingTopologySpreadConstraint** | Expulsa Pods que incumplen las restricciones de distribución | Restablecer una distribución uniforme |
+| **RemovePodsHavingTooManyRestarts** | Desaloja Pods con demasiados reinicios | Limpiar Pods problemáticos |
+| **PodLifeTime** | Desaloja Pods que superan la antigüedad especificada | Forzar una nueva planificación |
+| **RemovePodsViolatingInterPodAntiAffinity** | Desaloja Pods que infringen las reglas de antiafinidad | Restablecer el cumplimiento de las reglas de afinidad |
+| **RemovePodsViolatingNodeAffinity** | Desaloja Pods que infringen la afinidad de nodos | Restablecer el cumplimiento de las reglas de afinidad |
+| **RemovePodsViolatingTopologySpreadConstraint** | Desaloja Pods que infringen las restricciones de distribución | Restablecer una distribución uniforme |
 
 ### Instalación con Helm
 
-Descheduler v0.37.0 es la versión verificada del ejemplo. Su intervalo de pruebas incluye Kubernetes v1.37 y las dos versiones menores anteriores. Comprueba la matriz de compatibilidad antes de usarla con otra versión. Guarda los valores de Helm revisados en `descheduler-values.yaml`, con `schedule` y `deschedulerPolicy.profiles` (los perfiles de política que se muestran más abajo); los antiguos valores `strategies.*.enabled` no configuran esta API.
+Descheduler v0.37.0 es la versión de ejemplo verificada; su objetivo es Kubernetes v1.37 y las dos versiones secundarias anteriores dentro de su ventana de pruebas. Consulta la matriz de compatibilidad antes de aplicarla a otra versión. Guarda los valores de Helm revisados en `descheduler-values.yaml` con `schedule` y `deschedulerPolicy.profiles` (los perfiles de políticas que se muestran a continuación); los valores antiguos `strategies.*.enabled` no configuran esta API.
 
 ```bash
 helm repo add descheduler https://kubernetes-sigs.github.io/descheduler/
@@ -1026,7 +1026,7 @@ profiles:
 
 ### Respeto de los PDB
 
-Descheduler respeta los presupuestos de interrupción de Pods (PDB). Si la expulsión de un Pod incumpliera un PDB, Descheduler no lo expulsaría:
+Descheduler respeta los Pod Disruption Budgets (PDB). Si desalojar un Pod infringiera un PDB, Descheduler no lo desalojará:
 
 ```yaml
 apiVersion: policy/v1
@@ -1040,9 +1040,9 @@ spec:
       app: web
 ```
 
-Con este PDB, Descheduler garantiza que al menos 2 Pods con la etiqueta `app: web` sigan disponibles durante las operaciones de replanificación.
+Con este PDB, Descheduler garantizará que al menos 2 Pods con la etiqueta `app: web` sigan disponibles durante las operaciones de desplanificación.
 
-La política anterior es un archivo de configuración de Descheduler, no un objeto de API para kubectl apply. Usa complementos Balance para redistribuir grupos y complementos Deschedule para tomar decisiones por Pod. LowNodeUtilization normalmente evalúa las solicitudes de recursos, en lugar del uso real de CPU, y la expulsión no garantiza que el Pod de reemplazo termine en otro lugar. Revisa las medidas de seguridad y prueba en modo de ejecución en seco antes de habilitar expulsiones recurrentes.
+La política anterior es un archivo de configuración de Descheduler, no un objeto de API para aplicar con kubectl. Usa complementos Balance para redistribuir grupos y complementos Deschedule para tomar decisiones sobre cada Pod. LowNodeUtilization normalmente evalúa las solicitudes de recursos, no el uso real de CPU, y el desalojo no garantiza que el Pod de reemplazo se ubique en otro lugar. Revisa las medidas de protección y prueba en modo de ejecución de prueba antes de habilitar desalojos recurrentes.
 
 ### Ejemplo de CronJob de Descheduler
 
@@ -1076,18 +1076,18 @@ spec:
           restartPolicy: OnFailure
 ```
 
-El CronJob independiente es una alternativa a la instalación con Helm, no una segunda instalación. Requiere la ServiceAccount y los permisos RBAC `descheduler`, además de un ConfigMap `descheduler-policy` con la clave `policy.yaml`; usa el chart o los manifiestos oficiales para proporcionar estos requisitos previos.
+El CronJob independiente es una alternativa a Helm, no una instalación adicional. Requiere la ServiceAccount/RBAC `descheduler` y un ConfigMap `descheduler-policy` con la clave `policy.yaml`; usa el chart o los manifiestos oficiales para proporcionar estos requisitos previos.
 
-> **Análisis detallado**: para obtener información detallada sobre planificadores personalizados, consulta:
+> **Análisis en profundidad**: Para obtener información detallada sobre los planificadores personalizados, consulta:
 > - [Planificador personalizado, parte 1: conceptos básicos](../scheduling/01-custom-scheduler-part1.md)
 > - [Planificador personalizado, parte 2: implementación](../scheduling/02-custom-scheduler-part2.md)
 > - [Planificador personalizado, parte 3: funciones avanzadas](../scheduling/03-custom-scheduler-part3.md)
 
-## Optimización de la planificación en Amazon EKS {#scheduling-optimization-in-amazon-eks}
+## Optimización de la planificación en Amazon EKS
 
 En Amazon EKS, puedes optimizar las cargas de trabajo mediante las funciones de planificación de Kubernetes.
 
-![Diagrama que muestra cuatro mecanismos de optimización de la planificación en EKS: selección de grupos de nodos y tipos de instancia, distribución entre zonas de disponibilidad, escalado automático de Karpenter y ajuste de solicitudes y límites de recursos; cada uno está conectado al mecanismo o herramienta de automatización que lo implementa: Cluster Autoscaler, despliegue en varias zonas de disponibilidad, NodePool de Karpenter y Vertical Pod Autoscaler.](../.gitbook/assets/en-core-08-scheduling-preemption-eviction-11.png)
+![Diagrama que muestra cuatro mecanismos de optimización de la planificación en EKS: elección del grupo de nodos y del tipo de instancia, distribución entre zonas de disponibilidad, escalado automático con Karpenter y ajuste de las solicitudes y límites de recursos; cada uno se vincula al mecanismo o herramienta de automatización que lo implementa: Cluster Autoscaler, implementación en varias zonas de disponibilidad, NodePool de Karpenter y Vertical Pod Autoscaler.](../.gitbook/assets/en-core-08-scheduling-preemption-eviction-11.png)
 
 [🔍 Ver diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-core-08-scheduling-preemption-eviction-11.html)
 
@@ -1095,13 +1095,13 @@ En Amazon EKS, puedes optimizar las cargas de trabajo mediante las funciones de 
 
 En EKS, puedes proporcionar recursos adecuados para las cargas de trabajo mediante distintos grupos de nodos y tipos de instancia:
 
-1. **Distintos tipos de instancia**: optimizados para cómputo, memoria, almacenamiento, etc.
-2. **Instancias Spot**: instancias Spot para cargas de trabajo en las que se busca reducir costos
+1. **Varios tipos de instancia**: optimizados para cómputo, memoria, almacenamiento, etc.
+2. **Instancias Spot**: instancias Spot para cargas de trabajo de bajo costo
 3. **Instancias GPU**: instancias GPU para cargas de trabajo de IA/ML
 
-Puedes usar etiquetas de nodo y taints para colocar cargas de trabajo específicas en grupos de nodos específicos:
+Puedes usar etiquetas de nodos y taints para ubicar cargas de trabajo específicas en grupos de nodos determinados:
 
-Usa una configuración de eksctl revisada para el clúster existente, con la Región correspondiente, una instancia/AMI GPU compatible y los permisos de IAM necesarios:
+Usa una configuración de eksctl revisada para el clúster existente, con la Región correspondiente, una instancia/AMI de GPU compatible y los permisos de IAM necesarios:
 
 ```yaml
 # gpu-nodegroup.yaml
@@ -1206,14 +1206,14 @@ spec:
         karpenter.sh/discovery: my-cluster
 ```
 
-Karpenter optimiza los costos seleccionando el tipo de instancia óptimo para los requisitos de recursos de los Pods.
+Karpenter optimiza los costos al seleccionar el tipo de instancia óptimo para los requisitos de recursos de los Pods.
 
-### Optimización de solicitudes y límites de recursos
+### Optimización de las solicitudes y los límites de recursos
 
 Es importante optimizar las solicitudes y los límites de recursos de las cargas de trabajo en EKS:
 
 1. **Vertical Pod Autoscaler (VPA)**: optimiza las solicitudes de recursos según el uso real de recursos de la carga de trabajo
-2. **Goldilocks**: visualiza las recomendaciones de VPA para facilitar la optimización de las solicitudes de recursos
+2. **Goldilocks**: visualiza las recomendaciones de VPA para ayudar a optimizar las solicitudes de recursos
 3. **Cuotas de recursos**: limita el uso de recursos por espacio de nombres
 
 ```yaml
@@ -1231,22 +1231,22 @@ spec:
     updateMode: "Recreate"
 ```
 
-## Prácticas recomendadas de planificación {#scheduling-best-practices}
+## Prácticas recomendadas de planificación
 
 Prácticas recomendadas para optimizar la planificación en Kubernetes y EKS:
 
-1. **Configura solicitudes y límites de recursos adecuados**:
-   - Configura las solicitudes de recursos según el uso real de recursos de la carga de trabajo
-   - Configura límites de recursos adecuados para las cargas de trabajo importantes
+1. **Establece solicitudes y límites de recursos adecuados**:
+   - Establece las solicitudes de recursos según el uso real de recursos de la carga de trabajo
+   - Establece límites de recursos adecuados para las cargas de trabajo importantes
    - Usa VPA para optimizar automáticamente las solicitudes de recursos
 
-2. **Distribución de las cargas de trabajo**:
-   - Usa la antiafinidad de Pods para distribuir cargas de trabajo importantes entre varios nodos
-   - Usa restricciones de distribución de topología para distribuir cargas de trabajo entre varias zonas de disponibilidad
-   - Usa la afinidad de nodo para colocar cargas de trabajo específicas en nodos específicos
+2. **Distribución de cargas de trabajo**:
+   - Usa la antiafinidad de Pods para distribuir las cargas de trabajo importantes entre varios nodos
+   - Usa restricciones de distribución de topología para distribuir las cargas de trabajo entre varias zonas de disponibilidad
+   - Usa la afinidad de nodos para ubicar cargas de trabajo específicas en nodos determinados
 
-3. **Optimización de los recursos de los nodos**:
-   - Usa distintos tipos de instancia para proporcionar recursos adecuados a las cargas de trabajo
+3. **Optimización de recursos de los nodos**:
+   - Usa varios tipos de instancia para proporcionar recursos adecuados a las cargas de trabajo
    - Usa instancias Spot para optimizar los costos
    - Usa Karpenter para aprovisionar automáticamente nodos adecuados para las cargas de trabajo
 
@@ -1255,22 +1255,22 @@ Prácticas recomendadas para optimizar la planificación en Kubernetes y EKS:
    - Selecciona valores de `minAvailable` o `maxUnavailable` adecuados para las características de la carga de trabajo
    - Prueba periódicamente el funcionamiento del PDB
 
-5. **Configuración de prioridad y desalojo por prioridad**:
-   - Configura clases de prioridad altas para las cargas de trabajo importantes
+5. **Configuración de prioridad y expulsión preventiva**:
+   - Establece clases de prioridad altas para las cargas de trabajo importantes
    - Usa las clases de prioridad `system-cluster-critical` o `system-node-critical` para los componentes del sistema
-   - Comprende y prueba el impacto del desalojo por prioridad
+   - Comprende y prueba el impacto de la expulsión preventiva
 
-6. **Taints y tolerancias de nodos**:
+6. **Taints y tolerations de nodos**:
    - Configura nodos dedicados para cargas de trabajo especializadas
    - Aplica taints a los nodos en mantenimiento
-   - Configura tolerancias adecuadas
+   - Establece tolerations adecuadas
 
 ## Conclusión
 
-Los mecanismos de planificación, desalojo por prioridad y expulsión de Kubernetes cumplen funciones importantes en la gestión eficiente de los recursos del clúster y el mantenimiento de la disponibilidad de las cargas de trabajo. Al comprender y utilizar estas funciones, puedes optimizar y operar de forma fiable las cargas de trabajo en clústeres de Amazon EKS.
+Los mecanismos de planificación, expulsión preventiva y desalojo de Kubernetes desempeñan un papel importante en la administración eficiente de los recursos del clúster y en el mantenimiento de la disponibilidad de las cargas de trabajo. Al comprender y utilizar estas funciones, puedes optimizar y operar de forma fiable las cargas de trabajo en clústeres de Amazon EKS.
 
-La optimización de la planificación es un proceso continuo, y los ajustes deben realizarse de manera constante según las características de las cargas de trabajo y el estado del clúster. Es importante hacer un seguimiento del uso de recursos del clúster mediante herramientas de supervisión y ajustar las políticas de planificación según sea necesario.
+La optimización de la planificación es un proceso continuo; los ajustes deben realizarse continuamente según las características de las cargas de trabajo y el estado del clúster. Es importante hacer un seguimiento del uso de los recursos del clúster con herramientas de supervisión y ajustar las políticas de planificación según sea necesario.
 
 ## Cuestionario
 
-Para comprobar lo que aprendiste en este capítulo, prueba el [Cuestionario sobre planificación, desalojo por prioridad y expulsión](../quizzes/core/08-scheduling-preemption-eviction-quiz.md).
+Para comprobar lo que aprendiste en este capítulo, prueba el [Cuestionario sobre planificación, expulsión preventiva y desalojo](../quizzes/core/08-scheduling-preemption-eviction-quiz.md).

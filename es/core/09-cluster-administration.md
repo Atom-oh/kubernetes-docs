@@ -1,30 +1,30 @@
 # Administración de clústeres de Kubernetes
 
-> **Versiones compatibles**: soporte estándar de EKS para Kubernetes 1.34–1.37 (verificado el 12 de octubre de 2026)
-> **Última actualización**: 16 de octubre de 2026
+> **Versiones compatibles**: compatibilidad estándar de EKS para Kubernetes 1.35–1.37 (verificado el 19 de diciembre de 2026)
+> **Última actualización**: 19 de diciembre de 2026
 
-La administración de clústeres de Kubernetes es una tarea importante que incluye la configuración, el mantenimiento, la supervisión, la solución de problemas y las actualizaciones del clúster. En este capítulo, exploraremos diversos aspectos de la administración de clústeres de Kubernetes y las prácticas recomendadas para la gestión de clústeres en Amazon EKS.
+La administración de clústeres de Kubernetes es una tarea importante que incluye la configuración, el mantenimiento, la supervisión, la resolución de problemas y las actualizaciones del clúster. En este capítulo, exploraremos varios aspectos de la administración de clústeres de Kubernetes y las prácticas recomendadas para administrar clústeres en Amazon EKS.
 
-Las operaciones de kubeadm autogestionadas y las operaciones del servicio EKS son distintas. EKS no expone los hosts del plano de control, los manifiestos de Pod estáticos ni el acceso directo a etcd. Considera los bloques siguientes como ejemplos independientes, no como un único script que se debe ejecutar en secuencia. Comprueba el soporte del proyecto original de Kubernetes y la compatibilidad de los complementos con la versión real del clúster.
+Las operaciones con kubeadm autoadministrado y las operaciones del servicio EKS son distintas. EKS no expone los hosts del plano de control, los manifiestos de Pod estáticos ni el acceso directo a etcd. Trata los bloques siguientes como ejemplos independientes, no como un único script que se deba ejecutar de forma secuencial. Comprueba la compatibilidad del proyecto upstream y de los complementos con la versión real del clúster.
 
 ## Conceptos básicos
 
-- **Gestión del ciclo de vida del clúster**: todo el proceso, desde la creación del clúster hasta su retirada
-- **Gestión del plano de control**: gestión de componentes principales como el servidor de API, el planificador y el administrador de controladores
-- **Gestión de nodos**: incorporación, eliminación y mantenimiento de nodos de trabajo
-- **Asignación de recursos**: configuración de la asignación y los límites de recursos para CPU, memoria, almacenamiento, etc.
+- **Administración del ciclo de vida del clúster**: todo el proceso, desde la creación del clúster hasta su desmantelamiento
+- **Administración del plano de control**: administración de componentes centrales como el API server, el scheduler y el controller manager
+- **Administración de nodos**: incorporación, eliminación y mantenimiento de los nodos de trabajo
+- **Asignación de recursos**: establecimiento de la asignación y los límites de recursos para la CPU, la memoria, el almacenamiento, etc.
 - **Estrategia de actualización**: estrategias de actualización del clúster y las aplicaciones para minimizar el tiempo de inactividad
 
 ## Tabla de contenido
 1. [Descripción general de la administración de clústeres](#cluster-administration-overview)
-2. [Gestión de los componentes del clúster](#cluster-component-management)
-3. [Gestión de recursos](#resource-management)
+2. [Administración de los componentes del clúster](#cluster-component-management)
+3. [Administración de recursos](#resource-management)
 4. [Redes del clúster](#cluster-networking)
-5. [Gestión de la autenticación y la autorización](#authentication-and-authorization-management)
+5. [Administración de la autenticación y la autorización](#authentication-and-authorization-management)
 6. [Actualizaciones del clúster](#cluster-upgrades)
-7. [Copia de seguridad y recuperación](#backup-and-recovery)
+7. [Copias de seguridad y recuperación](#backup-and-recovery)
 8. [Supervisión y registro](#monitoring-and-logging)
-9. [Solución de problemas](#troubleshooting)
+9. [Resolución de problemas](#troubleshooting)
 10. [Administración de clústeres de Amazon EKS](#amazon-eks-cluster-administration)
 11. [Prácticas recomendadas para la administración de clústeres](#cluster-administration-best-practices)
 12. [Conclusión](#conclusion)
@@ -33,9 +33,9 @@ Las operaciones de kubeadm autogestionadas y las operaciones del servicio EKS so
 
 Se necesitan las siguientes herramientas para administrar clústeres:
 
-Usa la [guía oficial de instalación de kubectl](https://kubernetes.io/docs/tasks/tools/install-kubectl-linux/) y mantén una diferencia máxima de una versión menor entre kubectl y el servidor de API. Para clústeres autogestionados, instala kubeadm/kubelet desde el repositorio `pkgs.k8s.io` de la versión menor de destino; los ejemplos antiguos de paquetes `1.x.y-00` ya no son válidos. Antes de la instalación, selecciona una versión exacta del paquete del repositorio configurado.
+Usa la [guía oficial de instalación de kubectl](https://kubernetes.io/docs/tasks/tools/install-kubectl-linux/) y mantén kubectl dentro de una versión secundaria de diferencia respecto al API server. En clústeres autoadministrados, instala kubeadm/kubelet desde el repositorio `pkgs.k8s.io` de la versión secundaria de destino; los ejemplos antiguos de paquetes `1.x.y-00` están obsoletos. Antes de la instalación, elige una versión exacta del paquete disponible en el repositorio configurado.
 
-Instala Helm y k9s siguiendo las [instrucciones oficiales de Helm](https://helm.sh/docs/intro/install/) y las [versiones de k9s](https://github.com/derailed/k9s/releases); comprueba la arquitectura de la plataforma y las sumas de comprobación. La administración de EKS también requiere una CLI de AWS autenticada y una versión compatible de eksctl.
+Instala Helm y k9s siguiendo las [instrucciones oficiales de Helm](https://helm.sh/docs/intro/install/) y las [versiones de k9s](https://github.com/derailed/k9s/releases); comprueba la arquitectura de la plataforma y las sumas de comprobación. La administración de EKS también requiere una AWS CLI autenticada y una versión compatible de eksctl.
 
 ```bash
 kubectl version --client
@@ -46,31 +46,31 @@ apt-cache madison kubeadm
 ```
 
 
-## Descripción general de la administración de clústeres {#cluster-administration-overview}
+## Descripción general de la administración de clústeres
 
-La administración de clústeres de Kubernetes es el proceso de gestionar todo el ciclo de vida de un clúster. Esto incluye las siguientes áreas principales:
+La administración de clústeres de Kubernetes es el proceso de gestionar todo el ciclo de vida de un clúster. Incluye las siguientes áreas principales:
 
-1. **Configuración del clúster**: creación del clúster, incorporación de nodos, configuración de redes, configuración del almacenamiento, etc.
-2. **Gestión de operaciones**: supervisión de recursos, optimización del rendimiento, planificación de capacidad y solución de problemas
-3. **Gestión de la seguridad**: autenticación, autorización, políticas de red, contextos de seguridad, etc.
+1. **Configuración del clúster**: creación del clúster, incorporación de nodos, configuración de la red, configuración del almacenamiento, etc.
+2. **Administración de operaciones**: supervisión de recursos, optimización del rendimiento, planificación de la capacidad y resolución de problemas
+3. **Administración de la seguridad**: autenticación, autorización, políticas de red, contextos de seguridad, etc.
 4. **Actualizaciones y parches**: actualizaciones de la versión del clúster y aplicación de parches de seguridad
-5. **Copia de seguridad y recuperación**: copias de seguridad de los datos del clúster y planificación de la recuperación ante desastres
+5. **Copias de seguridad y recuperación**: copias de seguridad de los datos del clúster y planificación de la recuperación ante desastres
 
-El diagrama siguiente muestra las principales áreas de la administración de clústeres de Kubernetes y las herramientas relacionadas:
+El siguiente diagrama muestra las principales áreas de la administración de clústeres de Kubernetes y las herramientas relacionadas:
 
-## Gestión de los componentes del clúster {#cluster-component-management}
+## Administración de los componentes del clúster
 
-Un clúster de Kubernetes consta de componentes del plano de control y componentes de los nodos. La gestión de cada componente es fundamental para la estabilidad y el rendimiento del clúster.
+Un clúster de Kubernetes consta de componentes del plano de control y componentes de los nodos. Administrar cada componente es fundamental para la estabilidad y el rendimiento del clúster.
 
-### Gestión de los componentes del plano de control
+### Administración de los componentes del plano de control
 
-![Diagrama de árbol que muestra el plano de control de Kubernetes ramificándose en sus cinco componentes (servidor de API, etcd, planificador, administrador de controladores y administrador de controladores de nube), cada uno asociado con el aspecto operativo de su responsabilidad: autenticación y autorización, copia de seguridad de datos, políticas de planificación, supervisión del estado de los controladores y gestión de recursos de la nube.](../.gitbook/assets/en-core-09-cluster-administration-0.png)
+![Diagrama de árbol que muestra cómo el plano de control de Kubernetes se ramifica en cinco componentes (API server, etcd, scheduler, controller manager y cloud controller manager), cada uno asociado con el aspecto operativo del que se encarga: autenticación y autorización, copia de seguridad de datos, políticas de planificación, supervisión del estado de los controladores y administración de recursos de la nube.](../.gitbook/assets/en-core-09-cluster-administration-0.png)
 
 [🔍 Ver el diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-core-09-cluster-administration-0.html)
 
-#### Gestión del servidor de API
+#### Administración del API server
 
-El servidor de API es un componente básico del plano de control que expone la API de Kubernetes.
+El API server es un componente central del plano de control que expone la API de Kubernetes.
 
 ```bash
 # Check API server logs
@@ -83,9 +83,9 @@ sudo cat /etc/kubernetes/manifests/kube-apiserver.yaml
 kubectl get --raw='/readyz?verbose'
 ```
 
-#### Gestión de etcd
+#### Administración de etcd
 
-etcd es un almacén distribuido de clave-valor que guarda el estado de la API de Kubernetes.
+etcd es un almacén distribuido de pares clave-valor en el que se guarda el estado de la API de Kubernetes.
 
 ```bash
 # etcd backup
@@ -103,7 +103,7 @@ ETCDCTL_API=3 etcdctl --endpoints=https://127.0.0.1:2379 \
   endpoint health
 ```
 
-### Gestión de nodos
+### Administración de nodos
 
 Los nodos son máquinas de trabajo que ejecutan aplicaciones en contenedores.
 
@@ -137,7 +137,7 @@ kubectl get pods -n kube-system
 kubectl top nodes
 ```
 
-![Diagrama que muestra las cinco áreas de responsabilidad de un administrador de clústeres, cada una asociada con las herramientas utilizadas para llevarla a cabo.](../.gitbook/assets/en-core-09-cluster-administration-1.png)
+![Diagrama que muestra las cinco áreas de responsabilidad de un administrador de clústeres y las herramientas utilizadas para llevar a cabo cada una.](../.gitbook/assets/en-core-09-cluster-administration-1.png)
 
 [🔍 Ver el diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-core-09-cluster-administration-1.html)
 
@@ -149,28 +149,28 @@ Hay varias herramientas disponibles para administrar clústeres de Kubernetes:
 2. **kubeadm**: herramienta para crear y administrar clústeres de Kubernetes
 3. **kops**: herramienta para crear, actualizar y administrar clústeres de Kubernetes
 4. **eksctl**: herramienta para crear y administrar clústeres de Amazon EKS
-5. **Helm**: gestor de paquetes para aplicaciones de Kubernetes
+5. **Helm**: administrador de paquetes de aplicaciones de Kubernetes
 6. **Headlamp**: interfaz web de Kubernetes; el antiguo proyecto Kubernetes Dashboard está archivado
 7. **Prometheus y Grafana**: herramientas de supervisión y alertas
 8. **Fluentd y Elasticsearch**: herramientas de registro
 
-## Gestión de los componentes del clúster
+## Administración de los componentes del clúster
 
-Un clúster de Kubernetes consta de varios componentes, y gestionarlos de manera eficaz es importante.
+Un clúster de Kubernetes consta de varios componentes, y es importante administrarlos de forma eficaz.
 
 ### Componentes del plano de control
 
 Los componentes del plano de control administran el estado general del clúster:
 
 1. **kube-apiserver**: componente que expone la API de Kubernetes
-2. **etcd**: almacén de clave-valor que guarda los datos del clúster
+2. **etcd**: almacén de pares clave-valor donde se guardan los datos del clúster
 3. **kube-scheduler**: componente que asigna Pods a los nodos
-4. **kube-controller-manager**: componente que ejecuta controladores
+4. **kube-controller-manager**: componente que ejecuta los controladores
 5. **cloud-controller-manager**: componente que interactúa con los proveedores de nube
 
-El diagrama siguiente muestra los componentes del plano de control de Kubernetes y sus interacciones:
+El siguiente diagrama muestra los componentes del plano de control de Kubernetes y sus interacciones:
 
-![Diagrama de arquitectura que muestra etcd, kube-scheduler, kube-controller-manager y cloud-controller-manager comunicándose bidireccionalmente con kube-apiserver, situado en el centro, y kubelet de un nodo de trabajo comunicándose bidireccionalmente con el servidor de API mientras utiliza el entorno de ejecución de contenedores; kube-proxy observa de forma independiente el estado de Service/EndpointSlice.](../.gitbook/assets/en-core-09-cluster-administration-2.png)
+![Diagrama de arquitectura que muestra etcd, kube-scheduler, kube-controller-manager y cloud-controller-manager comunicándose bidireccionalmente con kube-apiserver, situado en el centro. El kubelet de un nodo de trabajo también se comunica bidireccionalmente con el API server mientras utiliza el runtime de contenedores; kube-proxy observa por separado el estado de Service y EndpointSlice.](../.gitbook/assets/en-core-09-cluster-administration-2.png)
 
 [🔍 Ver el diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-core-09-cluster-administration-2.html)
 
@@ -195,9 +195,9 @@ kubectl exec -n kube-system etcd-<node-name> -- etcdctl \
 
 #### Configuración de los componentes del plano de control
 
-El manifiesto siguiente es solo un fragmento de opciones y configuración. Omite la red del host, los montajes de certificados y otros parámetros generados por kubeadm; no sustituyas el manifiesto del plano de control en ejecución por este fragmento. Asegúrate de que la imagen coincida con el plan de actualización del clúster.
+El manifiesto siguiente solo es un fragmento de indicadores/configuración. Omite la red del host, los montajes de certificados y otros ajustes generados por kubeadm; no reemplaces con este fragmento un manifiesto del plano de control en ejecución. Ajusta la imagen al plan de actualización del clúster.
 
-Cómo gestionar la configuración de los componentes del plano de control:
+Cómo administrar la configuración de los componentes del plano de control:
 
 ```yaml
 # kube-apiserver configuration example
@@ -238,13 +238,13 @@ spec:
 
 Los componentes de los nodos se ejecutan en cada nodo y administran los Pods:
 
-1. **kubelet**: agente que se ejecuta en cada nodo y se asegura de que los Pods y los contenedores estén en ejecución
+1. **kubelet**: agente que se ejecuta en cada nodo y garantiza que los Pods y los contenedores estén en ejecución
 2. **kube-proxy**: mantiene las reglas de red y gestiona el reenvío de conexiones
-3. **Entorno de ejecución de contenedores**: software que ejecuta contenedores (containerd, CRI-O o Docker Engine con un adaptador CRI externo)
+3. **Runtime de contenedores**: software que ejecuta contenedores (containerd, CRI-O o Docker Engine con un adaptador CRI externo)
 
-#### Gestión de nodos
+#### Administración de nodos
 
-Comandos clave para administrar nodos:
+Comandos importantes para administrar nodos:
 
 ```bash
 # List nodes
@@ -266,11 +266,11 @@ kubectl cordon <node-name>
 kubectl drain <node-name> --ignore-daemonsets
 ```
 
-El vaciado del nodo (drain) puede detenerse ante Pods independientes, PDB o datos locales. Investiga la causa en lugar de añadir `--force` o `--delete-emptydir-data` de forma predeterminada; esta última opción autoriza explícitamente la pérdida de datos de emptyDir. Espera a que finalice el vaciado y comprueba el estado de las cargas de trabajo antes del mantenimiento.
+El vaciado de un nodo puede detenerse ante Pods independientes, PDB o datos locales. Investiga el problema en lugar de añadir `--force` o `--delete-emptydir-data` de forma predeterminada; este último autoriza explícitamente la pérdida de datos de emptyDir. Espera a que termine el vaciado y a que las cargas de trabajo estén en buen estado antes de iniciar el mantenimiento.
 
-#### Solución de problemas de nodos
+#### Resolución de problemas de nodos
 
-Comandos para solucionar problemas de nodos:
+Comandos para resolver problemas de nodos:
 
 ```bash
 # Check node status
@@ -287,13 +287,13 @@ systemctl status docker  # When using Docker
 systemctl status containerd  # When using containerd
 ```
 
-## Gestión de recursos {#resource-management}
+## Administración de recursos
 
-Gestionar eficazmente los recursos de un clúster de Kubernetes es importante para mantener su estabilidad y rendimiento.
+Administrar eficazmente los recursos de un clúster de Kubernetes es importante para mantener su estabilidad y rendimiento.
 
-### Gestión de namespaces
+### Administración de namespaces
 
-Usa un namespace desechable para practicar las operaciones del ciclo de vida. Al eliminar un namespace, se eliminan sus recursos con ámbito de namespace; primero inspecciona y haz una copia de seguridad de los datos necesarios. `get all` solo muestra un subconjunto de las cargas de trabajo.
+Usa un namespace desechable para practicar operaciones del ciclo de vida. Al eliminar un namespace, se eliminan sus recursos asociados a ese namespace; primero inspecciona y haz copias de seguridad de los datos necesarios. `get all` solo muestra un subconjunto de las cargas de trabajo.
 
 ```bash
 kubectl create namespace admin-demo
@@ -325,7 +325,7 @@ En el ejemplo anterior, el namespace `dev` puede tener un máximo de 10 Pods, so
 
 ### Rangos de límites
 
-Los rangos de límites establecen valores predeterminados y límites para recursos individuales dentro de un namespace:
+Los rangos de límites establecen valores predeterminados y límites para cada recurso de un namespace:
 
 ```yaml
 apiVersion: v1
@@ -350,11 +350,11 @@ spec:
     type: Container
 ```
 
-En el ejemplo anterior, todos los contenedores del namespace `dev` tienen límites predeterminados de 500m de CPU y 512Mi de memoria, solicitudes predeterminadas de 200m de CPU y 256Mi de memoria, máximos de 1 CPU y 1Gi de memoria, y mínimos de 100m de CPU y 128Mi de memoria.
+En el ejemplo anterior, todos los contenedores del namespace `dev` tienen límites predeterminados de 500m de CPU y 512Mi de memoria, solicitudes predeterminadas de 200m de CPU y 256Mi de memoria, un máximo de 1 CPU y 1Gi de memoria, y un mínimo de 100m de CPU y 128Mi de memoria.
 
 ### Horizontal Pod Autoscaler (HPA)
 
-HPA ajusta automáticamente el número de Pods según el uso de CPU o métricas personalizadas:
+HPA ajusta automáticamente la cantidad de Pods en función del uso de CPU o de métricas personalizadas:
 
 ```yaml
 apiVersion: autoscaling/v2
@@ -377,7 +377,7 @@ spec:
         averageUtilization: 80
 ```
 
-En el ejemplo anterior, el Deployment `frontend` tiene como objetivo una utilización media de CPU del 80 % de la CPU solicitada, sujeta a tolerancias, métricas ausentes, ventanas de estabilización y políticas de escalado. Mantiene un mínimo de 2 réplicas y un máximo de 10.
+En el ejemplo anterior, el Deployment `frontend` establece como objetivo una utilización media de CPU del 80 % de la CPU solicitada, sujeta a la tolerancia, a las métricas que falten, a los periodos de estabilización y a las políticas de escalado. Mantiene un mínimo de 2 réplicas y un máximo de 10.
 
 ### Vertical Pod Autoscaler (VPA)
 
@@ -397,41 +397,40 @@ spec:
     updateMode: "Recreate"
 ```
 
-En el ejemplo anterior, las solicitudes de CPU y memoria de los Pods del Deployment `frontend` se ajustan automáticamente según el uso real de recursos.
+En el ejemplo anterior, las solicitudes de CPU y memoria de los Pods del Deployment `frontend` se ajustan automáticamente en función del uso real de los recursos.
+## Redes del clúster
 
-## Redes del clúster {#cluster-networking}
-
-Las redes del clúster de Kubernetes gestionan la comunicación entre Pods, Services y nodos.
+Las redes de un clúster de Kubernetes administran la comunicación entre Pods, Services y nodos.
 
 ### Modelo de red del clúster
 
 Requisitos básicos del modelo de red de Kubernetes:
 
-1. Todos los Pods pueden comunicarse con los demás sin NAT
-2. Los agentes de nodo (kubelet) pueden comunicarse con todos los Pods de ese nodo
-3. La conectividad externa depende del enrutamiento y de la política de salida; no existe un requisito universal de modo NAT para los Pod
+1. Todos los Pods pueden comunicarse con los demás Pods sin NAT
+2. Los agentes de los nodos (kubelet) pueden comunicarse con todos los Pods de ese nodo
+3. La conectividad externa depende del enrutamiento y de la política de salida; no existe un requisito universal de modo NAT para los Pods
 
-El diagrama siguiente muestra los componentes de red de Kubernetes y los flujos de comunicación:
+El siguiente diagrama muestra los componentes de red de Kubernetes y los flujos de comunicación:
 
-![Diagrama de arquitectura que muestra el tráfico de cliente entrando mediante Ingress a un Service que distribuye la carga entre dos Pods en nodos distintos; estos se comunican entre sí y acceden a un servicio externo.](../.gitbook/assets/en-core-09-cluster-administration-3.png)
+![Diagrama de arquitectura que muestra el tráfico de clientes entrando por Ingress hasta un Service que distribuye la carga entre dos Pods en nodos distintos. Los Pods se comunican entre sí y acceden a un servicio externo.](../.gitbook/assets/en-core-09-cluster-administration-3.png)
 
 [🔍 Ver el diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-core-09-cluster-administration-3.html)
 
 ### Complementos CNI (Container Network Interface)
 
-Kubernetes implementa las redes mediante complementos CNI. Algunos complementos CNI comunes son:
+Kubernetes implementa las redes mediante complementos CNI. Algunos complementos CNI habituales:
 
 1. **Calico**: CNI con funciones mejoradas de políticas de red y seguridad
-2. **Flannel**: proporciona redes overlay sencillas
+2. **Flannel**: proporciona una red superpuesta sencilla
 3. **Cilium**: solución de redes y seguridad basada en eBPF
 4. **AWS VPC CNI**: CNI integrado con AWS VPC
-5. **Weave Net (histórico)**: está archivado; para instalaciones nuevas, elige una alternativa mantenida
+5. **Weave Net (histórico)**: archivado; elige una alternativa mantenida para las nuevas instalaciones
 
 #### Instalación y configuración de complementos CNI
 
 Ejemplo de instalación de un complemento CNI (Calico):
 
-Elige un único CNI o una configuración documentada de encadenamiento/migración. Las alternativas Calico, Flannel y Cilium no deben instalarse secuencialmente en el mismo clúster en ejecución. Usa una versión compatible y fijada, y sigue las instrucciones específicas del proveedor; en EKS, sigue el procedimiento del VPC CNI o de la alternativa CNI planificada en el [capítulo de redes](./03-services-networking.md).
+Elige un solo CNI o una configuración documentada de encadenamiento/migración. Las alternativas Calico, Flannel y Cilium no deben instalarse de forma secuencial en el mismo clúster en ejecución. Usa una versión compatible fijada y sigue las instrucciones específicas del proveedor; en EKS, sigue el procedimiento de VPC CNI o de la alternativa CNI prevista que se describe en el [capítulo sobre redes](./03-services-networking.md).
 
 ```bash
 # Inspect the installed networking components before making changes
@@ -442,23 +441,23 @@ kubectl get pods -A -l k8s-app=calico-node
 
 ### Redes de Service
 
-Los Service de Kubernetes proporcionan puntos de conexión estables para conjuntos de Pods:
+Los Services de Kubernetes proporcionan puntos de conexión estables para grupos de Pods:
 
-1. **ClusterIP**: Service accesible solo dentro del clúster
+1. **ClusterIP**: Service accesible solo desde dentro del clúster
 2. **NodePort**: Service accesible mediante un puerto específico en todos los nodos
 3. **LoadBalancer**: Service accesible mediante un balanceador de carga externo
 4. **ExternalName**: proporciona un registro CNAME para servicios externos
 
 #### Configuración del CIDR de Service
 
-El CIDR de Service define el rango de direcciones IP del Service:
+El CIDR de Service define el rango de direcciones IP de los Services:
 
 ```bash
 # Set service CIDR in kube-apiserver configuration
 --service-cluster-ip-range=10.96.0.0/12
 ```
 
-### Gestión de CoreDNS
+### Administración de CoreDNS
 
 CoreDNS proporciona servicios DNS para Kubernetes:
 
@@ -535,15 +534,15 @@ spec:
       port: 9090
 ```
 
-En el ejemplo anterior, los Pods con la etiqueta `role=db` solo permiten el tráfico entrante TCP por el puerto 3306 desde Pods con la etiqueta `role=frontend`, y el tráfico saliente TCP por el puerto 9090 hacia Pods con la etiqueta `role=monitoring`.
+En el ejemplo anterior, los Pods con la etiqueta `role=db` solo permiten tráfico TCP entrante por el puerto 3306 desde Pods con la etiqueta `role=frontend` y tráfico TCP saliente por el puerto 9090 hacia Pods con la etiqueta `role=monitoring`.
 
-## Gestión de la autenticación y la autorización {#authentication-and-authorization-management}
+## Administración de la autenticación y la autorización
 
-La gestión de la autenticación y la autorización de Kubernetes es un elemento fundamental de la seguridad del clúster.
+La administración de la autenticación y la autorización de Kubernetes es un elemento central de la seguridad del clúster.
 
-El diagrama siguiente muestra el flujo de autenticación y autorización de Kubernetes:
+El siguiente diagrama muestra el flujo de autenticación y autorización de Kubernetes:
 
-![Diagrama de arquitectura que muestra una solicitud pasando por las fases de autenticación, autorización y control de admisión dentro del servidor de API, junto con los métodos de autenticación y los modos de autorización concretos que admite cada fase.](../.gitbook/assets/en-core-09-cluster-administration-4.png)
+![Diagrama de arquitectura que muestra una solicitud pasando por la autenticación, la autorización y el control de admisión dentro del API server, junto con los métodos concretos de autenticación y los modos de autorización que admite cada etapa.](../.gitbook/assets/en-core-09-cluster-administration-4.png)
 
 [🔍 Ver el diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-core-09-cluster-administration-4.html)
 
@@ -552,14 +551,14 @@ El diagrama siguiente muestra el flujo de autenticación y autorización de Kube
 Kubernetes admite varios métodos de autenticación:
 
 1. **Certificados X.509**: autenticación mediante certificados de cliente
-2. **Tokens de ServiceAccount**: tokens JWT asociados a cuentas de servicio
+2. **Tokens de ServiceAccount**: tokens JWT asociados a las cuentas de servicio
 3. **OpenID Connect (OIDC)**: autenticación mediante proveedores de identidad externos
 4. **Autenticación de tokens mediante webhook**: verificación de tokens mediante servicios externos
 5. **Proxy de autenticación**: procesamiento de solicitudes mediante un proxy de autenticación
 
-#### Gestión de certificados X.509
+#### Administración de certificados X.509
 
-Creación y gestión de certificados X.509:
+Creación y administración de certificados X.509:
 
 ```bash
 # Generate a protected private key and CSR
@@ -604,14 +603,14 @@ Ejemplo de configuración de la autenticación OIDC:
 
 Kubernetes admite varios modos de autorización:
 
-1. **RBAC (Role-Based Access Control)**: control de acceso basado en roles
-2. **ABAC (Attribute-Based Access Control)**: control de acceso basado en atributos
+1. **RBAC (control de acceso basado en roles)**: control de acceso basado en roles
+2. **ABAC (control de acceso basado en atributos)**: control de acceso basado en atributos
 3. **Node**: autorización de nodos
 4. **Webhook**: autorización mediante servicios externos
 
 #### Configuración de RBAC
 
-RBAC es el mecanismo de autorización más común:
+RBAC es el mecanismo de autorización más habitual:
 
 ```yaml
 # Role example
@@ -642,11 +641,11 @@ roleRef:
   apiGroup: rbac.authorization.k8s.io
 ```
 
-En el ejemplo anterior, `user` tiene permiso para ver Pods en el namespace `default`.
+En el ejemplo anterior, `user` tiene permiso para ver los Pods del namespace `default`.
 
 #### ClusterRole y ClusterRoleBinding
 
-Gestiona los permisos para los recursos de todo el clúster:
+Administran los permisos para recursos de todo el clúster:
 
 ```yaml
 # ClusterRole example
@@ -677,9 +676,9 @@ roleRef:
 
 En el ejemplo anterior, `user` tiene permiso para ver todos los nodos del clúster.
 
-### Gestión de ServiceAccount
+### Administración de cuentas de servicio
 
-Las cuentas de servicio (ServiceAccount) permiten que los Pods se comuniquen con el servidor de API:
+Los Pods usan cuentas de servicio para comunicarse con el API server:
 
 ```yaml
 # Create service account
@@ -720,7 +719,7 @@ spec:
 
 ### Contexto de seguridad
 
-El contexto de seguridad define los permisos y el control de acceso de Pods y contenedores:
+El contexto de seguridad define los permisos y los controles de acceso para los Pods y los contenedores:
 
 ```yaml
 apiVersion: v1
@@ -747,57 +746,57 @@ spec:
       readOnlyRootFilesystem: true
 ```
 
-En el ejemplo anterior, el pod se ejecuta con UID 1000 y GID 3000, y el contenedor no puede escalar privilegios, tiene deshabilitadas todas las capacidades de Linux y tiene el sistema de archivos raíz montado en modo de solo lectura.
+En el ejemplo anterior, el Pod se ejecuta con UID 1000 y GID 3000; el contenedor no puede escalar privilegios, descarta todas las capacidades de Linux y tiene montado el sistema de archivos raíz en modo de solo lectura.
 
-## Actualizaciones del clúster {#cluster-upgrades}
+## Actualizaciones del clúster
 
-Las actualizaciones de clústeres de Kubernetes son necesarias para aplicar nuevas funciones, mejoras de rendimiento y parches de seguridad.
+Las actualizaciones de los clústeres de Kubernetes son necesarias para aplicar nuevas funciones, mejoras de rendimiento y parches de seguridad.
 
-El diagrama siguiente muestra el proceso de actualización de un clúster de Kubernetes:
+El siguiente diagrama muestra el proceso de actualización de un clúster de Kubernetes:
 
-![Diagrama de flujo de una actualización de clúster de Kubernetes: planificación y comprobación de compatibilidad de versiones, copia de seguridad de etcd, actualización y prueba funcional del primer nodo del plano de control, actualización del resto de los nodos del plano de control y de trabajo, y validación final del clúster; si la validación detecta un problema, hay una ruta de reversión que restaura la copia de seguridad.](../.gitbook/assets/en-core-09-cluster-administration-5.png)
+![Diagrama de flujo del proceso de actualización de un clúster de Kubernetes: planificación y comprobación de compatibilidad de versiones, copia de seguridad de etcd, actualización del primer nodo del plano de control y prueba de funcionamiento, actualización de los demás nodos del plano de control y de los nodos de trabajo, y validación del clúster hasta completar la actualización. Si la validación detecta un problema, hay una ruta de reversión que restaura la copia de seguridad.](../.gitbook/assets/en-core-09-cluster-administration-5.png)
 
 [🔍 Ver el diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-core-09-cluster-administration-5.html)
 
 ### Planificación de la actualización
 
-Consideraciones para planificar las actualizaciones del clúster:
+Aspectos que se deben tener en cuenta al planificar actualizaciones del clúster:
 
-1. **Compatibilidad de versiones**: comprueba la compatibilidad entre las versiones de Kubernetes
-2. **Ruta de actualización**: comprueba las rutas de actualización compatibles
+1. **Compatibilidad de versiones**: comprueba la compatibilidad entre versiones de Kubernetes
+2. **Ruta de actualización**: comprueba las rutas de actualización admitidas
 3. **Tiempo de inactividad**: planifica el tiempo de inactividad previsto durante la actualización
-4. **Plan de reversión**: prepara un plan de reversión por si surgen problemas
+4. **Plan de reversión**: prepara un plan de reversión para el caso de que surjan problemas
 5. **Impacto en las aplicaciones**: evalúa el impacto de las actualizaciones en las aplicaciones
 
 ### Actualización del plano de control
 
-Actualización del plano de control con kubeadm:
+Actualización del plano de control mediante kubeadm:
 
-Sigue el [procedimiento de actualización de kubeadm específico para cada versión](https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-upgrade/). Habilita el repositorio pkgs.k8s.io de la versión menor de destino y selecciona una versión de paquete publicada concreta; actualiza una versión menor cada vez.
+Sigue el [procedimiento de actualización de kubeadm específico para la versión](https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-upgrade/). Habilita el repositorio `pkgs.k8s.io` de la versión secundaria de destino y selecciona una versión exacta del paquete publicada; actualiza una versión secundaria cada vez.
 
-1. Haz una copia de seguridad de etcd y valida la compatibilidad de las cargas de trabajo y los complementos. En el primer nodo del plano de control, actualiza kubeadm, ejecuta `kubeadm upgrade plan` y, a continuación, `kubeadm upgrade apply <target-version>`.
-2. En los demás nodos del plano de control, actualiza kubeadm y ejecuta `kubeadm upgrade node`.
-3. Vacía cada nodo (drain) antes de actualizar kubelet. Si el vaciado falla, detén el procedimiento y resuelve la causa. Actualiza kubelet/kubectl a versiones compatibles, vuelve a cargar systemd, reinicia kubelet, comprueba que el nodo esté Ready y que las cargas de trabajo estén sanas y, después, habilita de nuevo la asignación de Pods al nodo (uncordon) desde un cliente administrativo.
-4. En cada nodo de trabajo, actualiza kubeadm y ejecuta `kubeadm upgrade node`; después, realiza la secuencia de vaciado, actualización de kubelet, verificación y habilitación de nuevas asignaciones. No ejecutes una actualización genérica de todo el sistema como sustituto del procedimiento de Kubernetes específico para cada versión.
+1. Haz una copia de seguridad de etcd y valida la compatibilidad de las cargas de trabajo y los complementos. En el primer nodo del plano de control, actualiza kubeadm, ejecuta `kubeadm upgrade plan` y, después, `kubeadm upgrade apply <target-version>`.
+2. En los nodos adicionales del plano de control, actualiza kubeadm y ejecuta `kubeadm upgrade node`.
+3. Vacía cada nodo antes de actualizar su kubelet. Si el vaciado falla, detén el procedimiento y resuelve la causa. Actualiza kubelet/kubectl a versiones compatibles, vuelve a cargar systemd, reinicia kubelet, comprueba que el nodo esté Ready y que las cargas de trabajo estén en buen estado y, luego, desmarca el nodo como no programable desde un cliente administrativo.
+4. En cada nodo de trabajo, actualiza kubeadm y ejecuta `kubeadm upgrade node`; después, realiza la secuencia de vaciado, actualización de kubelet, verificación y marcado del nodo como programable. No sustituyas el procedimiento de actualización específico de la versión de Kubernetes por una actualización genérica de todo el sistema.
 
-Ejecuta los comandos en el nodo o cliente administrativo identificado explícitamente; una secuencia de sesiones `ssh` anidadas no es un script de automatización multinodo.
+Ejecuta los comandos en el nodo o cliente administrativo indicado expresamente; una secuencia de sesiones `ssh` anidadas no es un script de automatización para varios nodos.
 
-### Actualización de nodos de trabajo
+### Actualización de los nodos de trabajo
 
-Proceso de actualización de nodos de trabajo:
+Proceso de actualización de los nodos de trabajo:
 
-Sigue el [procedimiento de actualización de kubeadm específico para cada versión](https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-upgrade/). Habilita el repositorio pkgs.k8s.io de la versión menor de destino y selecciona una versión de paquete publicada concreta; actualiza una versión menor cada vez.
+Sigue el [procedimiento de actualización de kubeadm específico para la versión](https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-upgrade/). Habilita el repositorio `pkgs.k8s.io` de la versión secundaria de destino y selecciona una versión exacta del paquete publicada; actualiza una versión secundaria cada vez.
 
-1. Haz una copia de seguridad de etcd y valida la compatibilidad de las cargas de trabajo y los complementos. En el primer nodo del plano de control, actualiza kubeadm, ejecuta `kubeadm upgrade plan` y, a continuación, `kubeadm upgrade apply <target-version>`.
-2. En los demás nodos del plano de control, actualiza kubeadm y ejecuta `kubeadm upgrade node`.
-3. Vacía cada nodo (drain) antes de actualizar kubelet. Si el vaciado falla, detén el procedimiento y resuelve la causa. Actualiza kubelet/kubectl a versiones compatibles, vuelve a cargar systemd, reinicia kubelet, comprueba que el nodo esté Ready y que las cargas de trabajo estén sanas y, después, habilita de nuevo la asignación de Pods al nodo (uncordon) desde un cliente administrativo.
-4. En cada nodo de trabajo, actualiza kubeadm y ejecuta `kubeadm upgrade node`; después, realiza la secuencia de vaciado, actualización de kubelet, verificación y habilitación de nuevas asignaciones. No ejecutes una actualización genérica de todo el sistema como sustituto del procedimiento de Kubernetes específico para cada versión.
+1. Haz una copia de seguridad de etcd y valida la compatibilidad de las cargas de trabajo y los complementos. En el primer nodo del plano de control, actualiza kubeadm, ejecuta `kubeadm upgrade plan` y, después, `kubeadm upgrade apply <target-version>`.
+2. En los nodos adicionales del plano de control, actualiza kubeadm y ejecuta `kubeadm upgrade node`.
+3. Vacía cada nodo antes de actualizar su kubelet. Si el vaciado falla, detén el procedimiento y resuelve la causa. Actualiza kubelet/kubectl a versiones compatibles, vuelve a cargar systemd, reinicia kubelet, comprueba que el nodo esté Ready y que las cargas de trabajo estén en buen estado y, luego, desmarca el nodo como no programable desde un cliente administrativo.
+4. En cada nodo de trabajo, actualiza kubeadm y ejecuta `kubeadm upgrade node`; después, realiza la secuencia de vaciado, actualización de kubelet, verificación y marcado del nodo como programable. No sustituyas el procedimiento de actualización específico de la versión de Kubernetes por una actualización genérica de todo el sistema.
 
-Ejecuta los comandos en el nodo o cliente administrativo identificado explícitamente; una secuencia de sesiones `ssh` anidadas no es un script de automatización multinodo.
+Ejecuta los comandos en el nodo o cliente administrativo indicado expresamente; una secuencia de sesiones `ssh` anidadas no es un script de automatización para varios nodos.
 
 ### Verificación de la actualización
 
-Verifica el estado del clúster después de la actualización:
+Verifica el estado del clúster tras la actualización:
 
 ```bash
 # Check node versions
@@ -814,19 +813,19 @@ kubectl create deployment nginx --image=nginx
 kubectl expose deployment nginx --port=80
 kubectl get svc nginx
 ```
-## Copia de seguridad y recuperación {#backup-and-recovery}
+## Copias de seguridad y recuperación
 
-La copia de seguridad y recuperación de un clúster de Kubernetes es una parte importante de la planificación de recuperación ante desastres.
+Las copias de seguridad y la recuperación de un clúster de Kubernetes son una parte importante de la planificación para la recuperación ante desastres.
 
-El diagrama siguiente muestra el proceso de copia de seguridad y recuperación de un clúster de Kubernetes:
+El siguiente diagrama muestra el proceso de copia de seguridad y recuperación de un clúster de Kubernetes:
 
-![Diagrama de arquitectura que muestra las instantáneas programadas de etcd y las copias de seguridad de recursos en YAML guardándose en el almacenamiento de copias de seguridad, que más adelante se utiliza para restaurar etcd y los recursos durante la recuperación ante desastres.](../.gitbook/assets/en-core-09-cluster-administration-6.png)
+![Diagrama de arquitectura que muestra cómo las instantáneas programadas de etcd y las copias de seguridad de recursos en YAML se guardan en el almacenamiento de copias de seguridad, que posteriormente se utiliza para restaurar etcd y los recursos durante la recuperación ante desastres.](../.gitbook/assets/en-core-09-cluster-administration-6.png)
 
 [🔍 Ver el diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-core-09-cluster-administration-6.html)
 
 ### Copia de seguridad de etcd
 
-etcd almacena toda la información de estado del clúster de Kubernetes, por lo que es importante realizar copias de seguridad periódicas:
+etcd almacena toda la información de estado del clúster de Kubernetes, por lo que es importante hacer copias de seguridad periódicas:
 
 ```bash
 # Create etcd snapshot
@@ -842,9 +841,9 @@ etcdutl snapshot status --write-out=table /backup/etcd-snapshot-2023-01-01-12-00
 
 ### Recuperación de etcd
 
-Restauración desde una instantánea de etcd:
+Restauración a partir de una instantánea de etcd:
 
-Para la recuperación ante desastres de un clúster autogestionado, detén todos los servidores de API y los procesos de etcd afectados mediante el procedimiento operativo específico de la distribución. Detener solo kubelet deja en ejecución los contenedores de los Pod estáticos existentes. Restaura en un directorio nuevo con una versión compatible de etcdutl; conserva los datos originales hasta verificar la recuperación. Este comando ilustra la restauración de un solo miembro; una restauración de alta disponibilidad con varios miembros requiere un procedimiento propio:
+Para la recuperación ante desastres en un entorno autoadministrado, detén todos los API server y los procesos de etcd afectados siguiendo el runbook específico de la distribución. Detener solo kubelet deja en ejecución los contenedores de los Pods estáticos existentes. Restaura en un directorio nuevo con una versión compatible de etcdutl; conserva los datos originales hasta verificar la recuperación. Este comando para un único miembro es un ejemplo, no un procedimiento de restauración de HA para varios miembros:
 
 ```bash
 etcdutl snapshot status "$SNAPSHOT_FILE" --write-out=table
@@ -857,11 +856,11 @@ etcdutl snapshot restore "$SNAPSHOT_FILE" \
   --bump-revision=1000000000 --mark-compacted
 ```
 
-Establece SNAPSHOT_FILE en la instantánea verificada. Para alta disponibilidad, restaura la misma instantánea en cada miembro con un nombre y una URL de comunicación únicos para ese miembro, y con la misma lista completa de miembros. Elige un incremento de revisión que supere los cambios realizados desde la instantánea. Actualiza el manifiesto/servicio de etcd para que apunte a la ruta restaurada, con el propietario y los certificados correctos; verifica el cuórum y el estado y, después, reinicia los servidores de API y los controladores. Consulta la [guía oficial de recuperación](https://etcd.io/docs/v3.6/op-guide/recovery/). Los usuarios de EKS no pueden restaurar directamente etcd del plano de control administrado.
+Establece SNAPSHOT_FILE en la instantánea verificada. Para HA, restaura la misma instantánea en cada miembro, con su nombre/URL de par únicos y la misma lista completa de miembros. Elige un incremento de revisión que supere la cantidad de cambios desde la instantánea. Actualiza el manifiesto/servicio de etcd para que apunte a la ruta restaurada, con los permisos de propiedad y certificados correctos; verifica el cuórum y el estado y, luego, reinicia los API server y los controladores. Consulta la [guía oficial de recuperación](https://etcd.io/docs/v3.6/op-guide/recovery/). Los usuarios de EKS no pueden restaurar directamente el etcd administrado del plano de control.
 
 ### Copia de seguridad de recursos
 
-Estas exportaciones son inventarios protegidos, no un plan completo para restaurar el clúster en otro entorno. Incluyen Secrets, requieren permisos restringidos y cifrado y no incluyen los datos de PV. Usa `umask 077` y comprueba si falla algún comando; restaura las CRD y sus dependencias en el orden adecuado y elimina los metadatos administrados por el servidor cuando corresponda. `kubectl get all` solo devuelve un subconjunto de tipos de recursos.
+Estas exportaciones son inventarios protegidos, no un plan de restauración portátil completo. Incluyen Secrets, requieren permisos restringidos y cifrado, y no incluyen los datos de los PV. Usa `umask 077` y comprueba si falla algún comando; restaura los CRD y sus dependencias en el orden correspondiente y elimina los metadatos gestionados por el servidor cuando proceda. `kubectl get all` solo devuelve un subconjunto de los tipos de recursos.
 
 Haz copias de seguridad de los recursos de Kubernetes como archivos YAML:
 
@@ -885,9 +884,9 @@ done
 
 ### Automatización de copias de seguridad
 
-Solo para el ejemplo de kubeadm autogestionado: sustituye la imagen de herramientas por una imagen verificada que incluya una versión compatible de etcdctl, asegúrate de que la etiqueta y el taint del plano de control y las rutas de certificados coincidan, y crea el PVC de copia de seguridad. El host seleccionado debe exponer etcd en la dirección de bucle local indicada y permitir el montaje del PVC. Esto no se ejecuta en el plano de control administrado de EKS. Verifica la instantánea y cópiala en un almacenamiento externo protegido; un PVC dentro del clúster por sí solo no constituye una recuperación ante desastres.
+Solo es un ejemplo para kubeadm autoadministrado: sustituye la imagen de herramientas por una imagen verificada que incluya una versión compatible de etcdctl, ajusta la etiqueta/taint del plano de control y las rutas de los certificados, y crea el PVC de copias de seguridad. El host seleccionado debe exponer etcd en la dirección de bucle local indicada y permitir el montaje del PVC. Esto no se ejecuta en el plano de control administrado de EKS. Verifica la instantánea y cópiala en un almacenamiento externo protegido; un PVC dentro del clúster por sí solo no constituye una solución de recuperación ante desastres.
 
-Automatiza las tareas de copia de seguridad con CronJob:
+Automatiza las tareas de copia de seguridad con un CronJob:
 
 ```yaml
 apiVersion: batch/v1
@@ -955,13 +954,13 @@ spec:
               claimName: etcd-backup-pvc
 ```
 
-## Supervisión y registro {#monitoring-and-logging}
+## Supervisión y registro
 
-La supervisión y el registro eficaces son elementos fundamentales de la administración de clústeres.
+La supervisión y el registro eficaces son elementos centrales de la administración de clústeres.
 
-El diagrama siguiente muestra la arquitectura de supervisión y registro de un clúster de Kubernetes:
+El siguiente diagrama muestra la arquitectura de supervisión y registro de un clúster de Kubernetes:
 
-![Diagrama de arquitectura que muestra las métricas del servidor de API y de los nodos fluyendo a través de kube-state-metrics y Node Exporter hacia Prometheus, y después hacia Alertmanager y Grafana; los registros de los Pods pasan por Fluentd/Fluent Bit a Elasticsearch con Kibana y a Loki, que también envía datos a Grafana.](../.gitbook/assets/en-core-09-cluster-administration-7.png)
+![Diagrama de arquitectura que muestra cómo las métricas del API server y de los nodos pasan por kube-state-metrics y Node Exporter hasta Prometheus, y luego a Alertmanager y Grafana; los registros de los Pods pasan por Fluentd/Fluent Bit a Elasticsearch con Kibana y a Loki, que también envía datos a Grafana.](../.gitbook/assets/en-core-09-cluster-administration-7.png)
 
 [🔍 Ver el diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-core-09-cluster-administration-7.html)
 
@@ -971,7 +970,7 @@ Herramientas para supervisar clústeres de Kubernetes:
 
 1. **Prometheus**: recopilación y almacenamiento de métricas
 2. **Grafana**: visualización de métricas
-3. **Alertmanager**: gestión de alertas
+3. **Alertmanager**: administración de alertas
 4. **kube-state-metrics**: generación de métricas de objetos de Kubernetes
 5. **metrics-server**: suministro de métricas de uso de recursos
 
@@ -990,19 +989,19 @@ helm install prometheus prometheus-community/kube-prometheus-stack \
   --create-namespace
 ```
 
-#### Métricas clave de supervisión
+#### Métricas clave para la supervisión
 
-Métricas clave para supervisar:
+Métricas clave que conviene supervisar:
 
 1. **Métricas de nodos**: uso de CPU, memoria, disco y red
-2. **Métricas de Pods**: uso de CPU y memoria, número de reinicios
+2. **Métricas de Pods**: uso de CPU y memoria, cantidad de reinicios
 3. **Métricas de contenedores**: uso de CPU, memoria y sistema de archivos
-4. **Métricas del servidor de API**: latencia de solicitudes, número de solicitudes, tasa de errores
-5. **Métricas de etcd**: E/S de disco, cambios de líder, latencia de confirmación
+4. **Métricas del API server**: latencia de solicitudes, cantidad de solicitudes y tasa de errores
+5. **Métricas de etcd**: E/S de disco, cambios de líder y latencia de confirmación
 
 ### Herramientas de registro
 
-Herramientas para el registro de clústeres de Kubernetes:
+Herramientas para registrar datos de clústeres de Kubernetes:
 
 1. **Elasticsearch**: almacenamiento y búsqueda de registros
 2. **Fluentd/Fluent Bit**: recopilación y reenvío de registros
@@ -1014,7 +1013,7 @@ Herramientas para el registro de clústeres de Kubernetes:
 
 Instala la pila EFK mediante Helm:
 
-El repositorio independiente de charts de Helm de Elastic Stack está archivado. Para desplegar una solución mantenida, usa Elastic Cloud on Kubernetes (ECK) y, después, define los recursos de Elasticsearch/Kibana y un recopilador de registros compatible. La instalación del operador por sí sola no crea una pila EFK:
+El repositorio de Helm Chart independiente de Elastic Stack está archivado. Para implementaciones mantenidas, usa Elastic Cloud on Kubernetes (ECK) y, después, define los recursos de Elasticsearch/Kibana y un recopilador de registros compatible. La instalación del operador por sí sola no crea una pila EFK:
 
 ```bash
 helm repo add elastic https://helm.elastic.co
@@ -1023,11 +1022,11 @@ helm upgrade --install elastic-operator elastic/eck-operator \
   --version "${ECK_CHART_VERSION:?Select a supported ECK chart version}"
 ```
 
-Mantén los paneles accesibles mediante ClusterIP y un acceso autenticado; configura el almacenamiento, TLS, las credenciales, el análisis de registros del recopilador y RBAC siguiendo la [guía de ECK](https://www.elastic.co/docs/deploy-manage/deploy/cloud-on-k8s/install-using-helm-chart).
+Protege los dashboards con acceso ClusterIP/autenticado; configura el almacenamiento, TLS, las credenciales, el análisis del recopilador y RBAC siguiendo la [guía de ECK](https://www.elastic.co/docs/deploy-manage/deploy/cloud-on-k8s/install-using-helm-chart).
 
 #### Configuración de la recopilación de registros
 
-Este ejemplo analiza el formato de registro de CRI en lugar de presuponer que se trata de JSON de Docker. La imagen del recopilador debe incluir los complementos de metadatos y salida, montar los registros de los nodos y un almacenamiento con permisos de escritura para el archivo que guarda la posición de lectura, y disponer de RBAC de metadatos con ámbito restringido. Configura TLS/autenticación para el servicio real de Elasticsearch; el nombre de host de ejemplo por sí solo no constituye una integración completa con ECK. Gestiona los registros parciales y de varias líneas según el recopilador elegido.
+Este ejemplo analiza el sobre de registros CRI en lugar de dar por supuesto que se trata de JSON de Docker. La imagen del recopilador debe incluir los complementos de metadatos/salida, montar los registros de los nodos y el almacenamiento escribible para el archivo de posiciones, y disponer de permisos RBAC de metadatos con alcance limitado. Configura TLS/autenticación para el servicio de Elasticsearch real; el host de ejemplo por sí solo no constituye una integración ECK completa. Gestiona los registros parciales o multilínea según el recopilador seleccionado.
 
 Ejemplo de configuración de Fluentd:
 
@@ -1069,13 +1068,13 @@ data:
     </match>
 ```
 
-## Solución de problemas {#troubleshooting}
+## Resolución de problemas
 
-La solución de problemas de clústeres de Kubernetes es una parte importante de la administración de clústeres.
+La resolución de problemas de clústeres de Kubernetes es una parte importante de la administración de clústeres.
 
-### Solución de problemas de Pods
+### Resolución de problemas de Pods
 
-Comandos para solucionar problemas de Pods:
+Comandos para resolver problemas de Pods:
 
 ```bash
 # Check pod status
@@ -1093,9 +1092,9 @@ kubectl logs <pod-name> --previous  # Logs from previous container
 kubectl exec -it <pod-name> -- /bin/sh
 ```
 
-### Solución de problemas de nodos
+### Resolución de problemas de nodos
 
-Comandos para solucionar problemas de nodos:
+Comandos para resolver problemas de nodos:
 
 ```bash
 # Check node status
@@ -1119,9 +1118,9 @@ df -h
 free -m
 ```
 
-### Solución de problemas de red
+### Resolución de problemas de red
 
-Comandos para solucionar problemas de red:
+Comandos para resolver problemas de red:
 
 ```bash
 # Check service status
@@ -1144,9 +1143,9 @@ kubectl get networkpolicy
 kubectl describe networkpolicy <policy-name>
 ```
 
-### Solución de problemas del plano de control
+### Resolución de problemas del plano de control
 
-Comandos para solucionar problemas del plano de control:
+Comandos para resolver problemas del plano de control:
 
 ```bash
 # Check component status
@@ -1165,21 +1164,21 @@ kubectl logs -n kube-system kube-scheduler-<node-name>
 kubectl logs -n kube-system etcd-<node-name>
 ```
 
-## Administración de clústeres de Amazon EKS {#amazon-eks-cluster-administration}
+## Administración de clústeres de Amazon EKS
 
 Amazon EKS es un servicio de Kubernetes administrado que automatiza muchos aspectos de la administración de clústeres.
 
-El diagrama siguiente muestra la arquitectura del clúster de Amazon EKS y sus componentes de gestión:
+El siguiente diagrama muestra la arquitectura del clúster de Amazon EKS y sus componentes de administración:
 
-![Diagrama de arquitectura que muestra a un usuario administrando Amazon EKS mediante la consola, la CLI o la API de AWS; EKS ejecuta un plano de control, grupos de nodos administrados y Fargate; el plano de control utiliza AWS IAM, VPC y CloudWatch; y los complementos son VPC CNI, CoreDNS y kube-proxy.](../.gitbook/assets/en-core-09-cluster-administration-8.png)
+![Diagrama de arquitectura que muestra a un usuario administrando Amazon EKS mediante la consola, la CLI o la API de AWS. EKS ejecuta un plano de control, grupos de nodos administrados y Fargate; el plano de control usa AWS IAM, VPC y CloudWatch, e incluye los complementos VPC CNI, CoreDNS y kube-proxy.](../.gitbook/assets/en-core-09-cluster-administration-8.png)
 
 [🔍 Ver el diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-core-09-cluster-administration-8.html)
 
 ### Configuración del clúster de EKS
 
-Establece el CIDR real del administrador antes de cambiar el acceso al endpoint y comprueba que el acceso privado siga siendo posible. Una actualización de versión debe pasar a la siguiente versión menor compatible, con complementos/nodos compatibles; no uses el ejemplo para volver a una versión anterior ni omitir versiones menores. Consulta periódicamente el estado del ID de actualización devuelto y detén los cambios dependientes si falla.
+Establece el CIDR real del administrador antes de cambiar el acceso a los endpoints y verifica que se pueda seguir accediendo al acceso privado. La versión de destino de una actualización debe ser la siguiente versión secundaria compatible y debe tener complementos/nodos compatibles; no uses el ejemplo para degradar la versión ni para omitir versiones secundarias. Consulta el ID de actualización devuelto hasta que finalice y detén los cambios dependientes si falla.
 
-Gestión de la configuración del clúster de EKS:
+Administración de la configuración del clúster de EKS:
 
 ```bash
 # Check EKS cluster information
@@ -1196,9 +1195,9 @@ aws eks update-cluster-version \
   --kubernetes-version "${TARGET_VERSION:?Select the next EKS-supported minor version}"
 ```
 
-### Gestión de grupos de nodos de EKS
+### Administración de grupos de nodos de EKS
 
-Gestión de grupos de nodos de EKS:
+Administración de grupos de nodos de EKS:
 
 ```bash
 # Check node group information
@@ -1218,11 +1217,11 @@ aws eks update-nodegroup-version \
   --nodegroup-name my-nodegroup
 ```
 
-### Gestión de complementos de EKS
+### Administración de complementos de EKS
 
-Lee la versión actual con `aws eks describe-cluster --name my-cluster --query cluster.version --output text`; úsala para buscar complementos y seleccionar una versión compatible concreta. Revisa la configuración/IAM existente antes de crear o actualizar, y no vuelvas a crear un complemento que ya esté administrado. El ejemplo de eliminación usa `--preserve` para que el CNI siga en ejecución mientras se elimina la gestión de EKS; desinstalar los componentes de red en uso es una operación disruptiva independiente.
+Obtén la versión actual mediante `aws eks describe-cluster --name my-cluster --query cluster.version --output text`; úsala para buscar complementos y selecciona una versión compatible fijada. Revisa la configuración/IAM existente antes de crear o actualizar complementos y no vuelvas a crear un complemento que ya esté administrado. El ejemplo de eliminación usa `--preserve` para dejar el CNI en ejecución mientras se elimina la administración de EKS; desinstalar la red activa es una operación distinta que puede causar interrupciones.
 
-Gestión de complementos de EKS:
+Administración de complementos de EKS:
 
 ```bash
 # Check available add-ons
@@ -1266,7 +1265,7 @@ Proceso de actualización del clúster de EKS:
      --addon-version "${CNI_ADDON_VERSION:?Select a compatible pinned VPC CNI add-on version}"
    ```
 
-3. **Actualización del grupo de nodos**:
+3. **Actualización de grupos de nodos**:
    ```bash
    aws eks update-nodegroup-version \
      --cluster-name my-cluster \
@@ -1275,7 +1274,7 @@ Proceso de actualización del clúster de EKS:
 
 ### Supervisión del clúster de EKS
 
-El registro del plano de control exporta registros de api/audit/authenticator/controllerManager/scheduler. Container Insights requiere el agente/complemento de CloudWatch y permisos de IAM con ámbito restringido para la telemetría; no se habilita mediante update-cluster-logging. El complemento de observabilidad de CloudWatch instala componentes de CloudWatch/Fluent Bit, no Prometheus/Grafana. Consulta la [configuración oficial del complemento](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/install-CloudWatch-Observability-EKS-addon.html).
+El registro del plano de control exporta los registros api/audit/authenticator/controllerManager/scheduler. Container Insights requiere el agente/complemento de CloudWatch y permisos de IAM de telemetría con alcance limitado; no se habilita mediante update-cluster-logging. El complemento de observabilidad de CloudWatch instala componentes de CloudWatch/Fluent Bit, no Prometheus/Grafana. Consulta la [configuración oficial del complemento](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/install-CloudWatch-Observability-EKS-addon.html).
 
 Herramientas de supervisión del clúster de EKS:
 
@@ -1294,25 +1293,25 @@ eksctl utils update-cluster-logging \
   --approve
 ```
 
-## Prácticas recomendadas para la administración de clústeres {#cluster-administration-best-practices}
+## Prácticas recomendadas para la administración de clústeres
 
 Prácticas recomendadas para administrar clústeres de Kubernetes y EKS:
 
-### Prácticas recomendadas para la configuración del clúster
+### Prácticas recomendadas de configuración del clúster
 
 1. **Infraestructura como código (IaC)**: administra la configuración del clúster con Terraform, AWS CDK, eksctl, etc.
 2. **Control de versiones**: almacena la configuración del clúster en sistemas de control de versiones
 3. **Varios entornos**: separa los entornos de desarrollo, preproducción y producción
-4. **Separación de redes**: configura una separación de redes y grupos de seguridad adecuados
+4. **Separación de redes**: configura una separación de red y grupos de seguridad adecuados
 5. **Principio de privilegio mínimo**: concede únicamente los permisos mínimos necesarios
 
-### Prácticas recomendadas de operaciones
+### Prácticas recomendadas para las operaciones
 
-1. **Copias de seguridad periódicas**: realiza copias de seguridad periódicas de etcd y de los recursos importantes
+1. **Copias de seguridad periódicas**: haz copias de seguridad periódicas de etcd y de los recursos importantes
 2. **Supervisión y alertas**: crea sistemas completos de supervisión y alertas
 3. **Registro centralizado**: centraliza y analiza los registros
 4. **Automatización**: automatiza las tareas repetitivas
-5. **Planificación de recuperación ante desastres**: establece y prueba planes claros de recuperación ante desastres
+5. **Planificación de la recuperación ante desastres**: establece y prueba planes claros de recuperación ante desastres
 
 ### Prácticas recomendadas de seguridad
 
@@ -1320,47 +1319,47 @@ Prácticas recomendadas para administrar clústeres de Kubernetes y EKS:
 2. **Políticas de red**: configura políticas de red adecuadas
 3. **Cifrado**: cifra los datos en reposo y en tránsito
 4. **Contexto de seguridad**: configura contextos de seguridad adecuados
-5. **Análisis de imágenes**: analiza las imágenes de contenedor para detectar vulnerabilidades
+5. **Análisis de imágenes**: analiza las imágenes de contenedor en busca de vulnerabilidades
 
-### Prácticas recomendadas para la gestión de recursos
+### Prácticas recomendadas para la administración de recursos
 
 1. **Solicitudes y límites de recursos**: establece solicitudes y límites de recursos adecuados para todos los Pods
-2. **Separación de namespaces**: separa las cargas de trabajo por namespace
+2. **Separación por namespace**: separa las cargas de trabajo por namespace
 3. **Cuotas de recursos**: establece cuotas de recursos por namespace
 4. **HPA y VPA**: configura el escalado automático
-5. **Afinidad de nodos y taints**: optimiza la colocación de las cargas de trabajo
+5. **Afinidad de nodos y taints**: optimiza la ubicación de las cargas de trabajo
 
 ### Prácticas recomendadas específicas de EKS
 
-1. **Grupos de nodos administrados**: usa grupos de nodos administrados siempre que sea posible
+1. **Grupos de nodos administrados**: usa grupos de nodos administrados cuando sea posible
 2. **Fargate**: usa Fargate para cargas de trabajo sin servidor
 3. **Complementos de EKS**: usa los complementos oficiales de EKS
-4. **Roles de IAM para ServiceAccount (IRSA)**: administra los permisos de IAM por Pod
+4. **Roles de IAM para cuentas de servicio (IRSA)**: administra los permisos de IAM por Pod
 5. **Personalización de VPC CNI**: configura VPC CNI según los requisitos de red
 
 ## Conclusión
 
-La administración de clústeres de Kubernetes desempeña un papel importante en el mantenimiento de la estabilidad, la seguridad y el rendimiento del clúster. En este capítulo se trataron distintos aspectos de la administración de clústeres, incluida la gestión de los componentes del clúster, la gestión de recursos, las redes, la gestión de la autenticación y la autorización, las actualizaciones, la copia de seguridad y recuperación, la supervisión y el registro, y la solución de problemas.
+La administración de clústeres de Kubernetes desempeña un papel importante en el mantenimiento de la estabilidad, la seguridad y el rendimiento del clúster. En este capítulo se han tratado varios aspectos de la administración de clústeres, entre ellos, la administración de componentes del clúster, la administración de recursos, las redes, la autenticación y autorización, las actualizaciones, las copias de seguridad y la recuperación, la supervisión y el registro, y la resolución de problemas.
 
-Amazon EKS reduce la complejidad de la gestión del plano de control de Kubernetes y simplifica la administración de clústeres mediante la integración con los servicios de AWS. Sin embargo, sigue siendo importante comprender los conceptos fundamentales de Kubernetes y las prácticas recomendadas para gestionar clústeres de manera eficaz.
+Amazon EKS reduce la complejidad de administrar el plano de control de Kubernetes y simplifica la administración de clústeres mediante su integración con los servicios de AWS. Sin embargo, sigue siendo importante comprender los conceptos fundamentales y las prácticas recomendadas de Kubernetes para administrar clústeres de forma eficaz.
 
-La administración de clústeres es un proceso continuo que debe ajustarse constantemente a los requisitos del clúster y a las características de las cargas de trabajo. Es importante usar herramientas de supervisión para seguir el estado del clúster, minimizar las tareas repetitivas mediante la automatización y seguir las prácticas recomendadas para mantener la estabilidad y la seguridad del clúster.
+La administración de clústeres es un proceso continuo que debe adaptarse de forma constante a los requisitos del clúster y a las características de las cargas de trabajo. Es importante usar herramientas de supervisión para seguir el estado del clúster, minimizar las tareas repetitivas mediante la automatización y seguir las prácticas recomendadas para mantener la estabilidad y la seguridad del clúster.
 
 ## Redes del clúster
 
-Las redes del clúster de Kubernetes gestionan la comunicación entre Pods, el descubrimiento de servicios y el acceso externo.
+Las redes de un clúster de Kubernetes administran la comunicación entre Pods, el descubrimiento de Services y el acceso externo.
 
 ### Arquitectura de red
 
-![Diagrama de arquitectura que muestra las redes del clúster divididas en red de Pods, red de Service, ingress y políticas de red, cada una implementada por un complemento CNI, tipos de Service (ClusterIP, NodePort, LoadBalancer), un controlador de ingress y seguridad de red, respectivamente.](../.gitbook/assets/en-core-09-cluster-administration-9.png)
+![Diagrama de arquitectura que muestra la división de las redes del clúster en red de Pods, red de Services, Ingress y políticas de red. Cada área se implementa mediante un complemento CNI, tipos de Service (ClusterIP, NodePort y LoadBalancer), un controlador de Ingress y seguridad de red, respectivamente.](../.gitbook/assets/en-core-09-cluster-administration-9.png)
 
 [🔍 Ver el diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-core-09-cluster-administration-9.html)
 
-### Gestión de complementos CNI
+### Administración de complementos CNI
 
 Los complementos CNI (Container Network Interface) gestionan las redes de los clústeres de Kubernetes.
 
-Elige un único CNI o una configuración documentada de encadenamiento/migración. Las alternativas Calico, Flannel y Cilium no deben instalarse secuencialmente en el mismo clúster en ejecución. Usa una versión compatible y fijada, y sigue las instrucciones específicas del proveedor; en EKS, sigue el procedimiento del VPC CNI o de la alternativa CNI planificada en el [capítulo de redes](./03-services-networking.md).
+Elige un solo CNI o una configuración documentada de encadenamiento/migración. Las alternativas Calico, Flannel y Cilium no deben instalarse de forma secuencial en el mismo clúster en ejecución. Usa una versión compatible fijada y sigue las instrucciones específicas del proveedor; en EKS, sigue el procedimiento de VPC CNI o de la alternativa CNI prevista que se describe en el [capítulo sobre redes](./03-services-networking.md).
 
 ```bash
 # Inspect the installed networking components before making changes
@@ -1371,15 +1370,15 @@ kubectl get pods -A -l k8s-app=calico-node
 
 ### Comparación de complementos CNI
 
-| Complemento CNI | Modelo de red | Compatibilidad con políticas de red | Rendimiento | Características |
+| Complemento CNI | Modelo de red | Compatibilidad con políticas de red | Rendimiento | Funciones |
 |-----------|---------------|----------------------|-------------|----------|
-| **Calico** | BGP | Sí | Alto | Destaca en políticas de red, basado en enrutamiento |
+| **Calico** | BGP | Sí | Alto | Sólido en políticas de red; basado en enrutamiento |
 | **Flannel** | VXLAN/host-gateway | No | Medio | Configuración sencilla, funciones limitadas |
 | **Cilium** | eBPF | Sí | Muy alto | Políticas L3-L7, alto rendimiento |
-| **Weave Net** | VXLAN | Sí | Medio | Compatibilidad con cifrado, multiclúster |
+| **Weave Net** | VXLAN | Sí | Medio | Compatibilidad con cifrado y varios clústeres |
 | **AWS VPC CNI** | AWS VPC | Sí, con una versión/configuración compatible | Depende de la carga de trabajo | Integración nativa con EKS |
 
-### Solución de problemas de red
+### Resolución de problemas de red
 
 ```bash
 # Test pod network connectivity
@@ -1401,16 +1400,16 @@ kubectl get endpointslices -l kubernetes.io/service-name=<service-name>
 # Check network policies
 kubectl describe networkpolicy -n <namespace>
 ```
-## Gestión de la autenticación y la autorización
+## Administración de la autenticación y la autorización
 
-La gestión de la autenticación y la autorización de Kubernetes es un elemento fundamental de la seguridad del clúster. RBAC (Role-Based Access Control) se usa para gestionar los permisos de usuarios y cuentas de servicio.
+La administración de la autenticación y la autorización de Kubernetes es un elemento central de la seguridad del clúster. RBAC (control de acceso basado en roles) se utiliza para administrar los permisos de los usuarios y las cuentas de servicio.
 
 ### Métodos de autenticación
 
 Kubernetes admite varios métodos de autenticación:
 
 1. **Certificados X.509**: autenticación mediante certificados de cliente
-2. **Tokens de ServiceAccount**: se usan para acceder al servidor de API desde los Pods
+2. **Tokens de ServiceAccount**: se usan para acceder al API server desde los Pods
 3. **OpenID Connect (OIDC)**: integración con proveedores de identidad externos
 4. **Autenticación de tokens mediante webhook**: integración con servicios de autenticación externos
 5. **Proxy de autenticación**: autenticación mediante un proxy
@@ -1477,7 +1476,7 @@ roleRef:
 
 ### Creación de certificados de usuario
 
-Para la autenticación con certificados de cliente en un clúster autogestionado, envía una solicitud de firma de certificado (CSR) y haz que un aprobador autorizado verifique la identidad y los grupos solicitados. No distribuyas la clave privada de la CA del clúster. El acceso de los usuarios de EKS debe gestionarse con IAM y entradas de acceso.
+Para la autenticación mediante certificados de cliente en entornos autoadministrados, envía una CSR y pide a un aprobador autorizado que verifique la identidad y los grupos solicitados. No distribuyas la clave privada de la CA del clúster. El acceso de los usuarios a EKS debe utilizar IAM/access entries.
 
 ```bash
 umask 077
@@ -1503,7 +1502,7 @@ kubectl config set-credentials jane --client-certificate=jane.crt --client-key=j
 kubectl config set-context jane-context --cluster=kubernetes --user=jane
 ```
 
-### Gestión de ServiceAccount
+### Administración de cuentas de servicio
 
 ```bash
 # Create service account
@@ -1529,11 +1528,11 @@ kubectl auth can-i create deployments --as jane --namespace production
 ```
 ## Actualizaciones del clúster
 
-Las actualizaciones de clústeres de Kubernetes son necesarias para aplicar nuevas funciones, parches de seguridad y correcciones de errores. Deben planificarse y ejecutarse cuidadosamente.
+Las actualizaciones de los clústeres de Kubernetes son necesarias para aplicar nuevas funciones, parches de seguridad y correcciones de errores. Deben planificarse y ejecutarse con cuidado.
 
 ### Planificación de la actualización
 
-![Diagrama de árbol que muestra la planificación de la actualización dividida en cuatro tareas: comprobar la compatibilidad de versiones, crear una copia de seguridad, elegir una estrategia de actualización y planificar el tiempo de inactividad; cada tarea conduce a una acción concreta: revisar los cambios de la API, hacer una copia de seguridad de etcd, elegir entre actualización in situ o blue/green y comunicar los cambios a los usuarios.](../.gitbook/assets/en-core-09-cluster-administration-10.png)
+![Diagrama de árbol que muestra la división de la planificación de una actualización en cuatro tareas: comprobar la compatibilidad de versiones, crear una copia de seguridad, elegir una estrategia de actualización y planificar el tiempo de inactividad. Cada tarea conduce a una acción concreta: revisar los cambios de la API, crear una copia de seguridad de etcd, elegir entre una actualización in situ o azul/verde y comunicar la actualización a los usuarios.](../.gitbook/assets/en-core-09-cluster-administration-10.png)
 
 [🔍 Ver el diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-core-09-cluster-administration-10.html)
 
@@ -1542,19 +1541,19 @@ Las actualizaciones de clústeres de Kubernetes son necesarias para aplicar nuev
 | Estrategia | Descripción | Ventajas | Desventajas | Entorno adecuado |
 |----------|-------------|------------|---------------|---------------------|
 | **Actualización in situ** | Actualizar directamente el clúster existente | Uso eficiente de recursos, procedimiento sencillo | Reversión compleja, posible tiempo de inactividad | Entornos de desarrollo y pruebas |
-| **Despliegue blue/green** | Crear un clúster con la nueva versión y cambiar a él | Reversión segura, permite verificar | Duplicación de recursos, coste elevado | Entornos de producción |
-| **Despliegue canary** | Mover solo algunas cargas de trabajo al clúster nuevo | Verificación gradual, riesgo reducido | Gestión compleja, operación en paralelo | Entornos de producción críticos |
+| **Implementación azul/verde** | Crear un clúster con la nueva versión y cambiar al nuevo | Reversión segura, posibilidad de verificación | Duplicación de recursos, aumento de costos | Entornos de producción |
+| **Implementación canary** | Trasladar solo algunas cargas de trabajo al clúster nuevo | Verificación gradual, menor riesgo | Administración compleja, operación de ambos clústeres | Entornos de producción críticos |
 
-### Actualización mediante kubeadm
+### Actualización con kubeadm
 
-Sigue el [procedimiento de actualización de kubeadm específico para cada versión](https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-upgrade/). Habilita el repositorio pkgs.k8s.io de la versión menor de destino y selecciona una versión de paquete publicada concreta; actualiza una versión menor cada vez.
+Sigue el [procedimiento de actualización de kubeadm específico para la versión](https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-upgrade/). Habilita el repositorio `pkgs.k8s.io` de la versión secundaria de destino y selecciona una versión exacta del paquete publicada; actualiza una versión secundaria cada vez.
 
-1. Haz una copia de seguridad de etcd y valida la compatibilidad de las cargas de trabajo y los complementos. En el primer nodo del plano de control, actualiza kubeadm, ejecuta `kubeadm upgrade plan` y, a continuación, `kubeadm upgrade apply <target-version>`.
-2. En los demás nodos del plano de control, actualiza kubeadm y ejecuta `kubeadm upgrade node`.
-3. Vacía cada nodo (drain) antes de actualizar kubelet. Si el vaciado falla, detén el procedimiento y resuelve la causa. Actualiza kubelet/kubectl a versiones compatibles, vuelve a cargar systemd, reinicia kubelet, comprueba que el nodo esté Ready y que las cargas de trabajo estén sanas y, después, habilita de nuevo la asignación de Pods al nodo (uncordon) desde un cliente administrativo.
-4. En cada nodo de trabajo, actualiza kubeadm y ejecuta `kubeadm upgrade node`; después, realiza la secuencia de vaciado, actualización de kubelet, verificación y habilitación de nuevas asignaciones. No ejecutes una actualización genérica de todo el sistema como sustituto del procedimiento de Kubernetes específico para cada versión.
+1. Haz una copia de seguridad de etcd y valida la compatibilidad de las cargas de trabajo y los complementos. En el primer nodo del plano de control, actualiza kubeadm, ejecuta `kubeadm upgrade plan` y, después, `kubeadm upgrade apply <target-version>`.
+2. En los nodos adicionales del plano de control, actualiza kubeadm y ejecuta `kubeadm upgrade node`.
+3. Vacía cada nodo antes de actualizar su kubelet. Si el vaciado falla, detén el procedimiento y resuelve la causa. Actualiza kubelet/kubectl a versiones compatibles, vuelve a cargar systemd, reinicia kubelet, comprueba que el nodo esté Ready y que las cargas de trabajo estén en buen estado y, luego, desmarca el nodo como no programable desde un cliente administrativo.
+4. En cada nodo de trabajo, actualiza kubeadm y ejecuta `kubeadm upgrade node`; después, realiza la secuencia de vaciado, actualización de kubelet, verificación y marcado del nodo como programable. No sustituyas el procedimiento de actualización específico de la versión de Kubernetes por una actualización genérica de todo el sistema.
 
-Ejecuta los comandos en el nodo o cliente administrativo identificado explícitamente; una secuencia de sesiones `ssh` anidadas no es un script de automatización multinodo.
+Ejecuta los comandos en el nodo o cliente administrativo indicado expresamente; una secuencia de sesiones `ssh` anidadas no es un script de automatización para varios nodos.
 
 ### Verificación posterior a la actualización
 
@@ -1571,15 +1570,15 @@ kubectl get --raw='/readyz?verbose'
 # Check workload status
 kubectl get pods -A
 ```
-## Copia de seguridad y recuperación
+## Copias de seguridad y recuperación
 
-La copia de seguridad y recuperación de un clúster de Kubernetes es una parte importante de la planificación de recuperación ante desastres. Los principales objetivos de las copias de seguridad son la base de datos etcd, los datos de los volúmenes persistentes y las definiciones de recursos de Kubernetes.
+Las copias de seguridad y la recuperación de un clúster de Kubernetes son una parte importante de la planificación para la recuperación ante desastres. Los principales objetivos de las copias de seguridad son la base de datos de etcd, los datos de los volúmenes persistentes y las definiciones de recursos de Kubernetes.
 
 ### Copia de seguridad y recuperación de etcd
 
-etcd es un componente fundamental que almacena toda la información de estado del clúster.
+etcd es un componente central que almacena toda la información de estado del clúster.
 
-Para la recuperación ante desastres de un clúster autogestionado, detén todos los servidores de API y los procesos de etcd afectados mediante el procedimiento operativo específico de la distribución. Detener solo kubelet deja en ejecución los contenedores de los Pod estáticos existentes. Restaura en un directorio nuevo con una versión compatible de etcdutl; conserva los datos originales hasta verificar la recuperación. Este comando ilustra la restauración de un solo miembro; una restauración de alta disponibilidad con varios miembros requiere un procedimiento propio:
+Para la recuperación ante desastres en un entorno autoadministrado, detén todos los API server y los procesos de etcd afectados siguiendo el runbook específico de la distribución. Detener solo kubelet deja en ejecución los contenedores de los Pods estáticos existentes. Restaura en un directorio nuevo con una versión compatible de etcdutl; conserva los datos originales hasta verificar la recuperación. Este comando para un único miembro es un ejemplo, no un procedimiento de restauración de HA para varios miembros:
 
 ```bash
 etcdutl snapshot status "$SNAPSHOT_FILE" --write-out=table
@@ -1592,7 +1591,7 @@ etcdutl snapshot restore "$SNAPSHOT_FILE" \
   --bump-revision=1000000000 --mark-compacted
 ```
 
-Establece SNAPSHOT_FILE en la instantánea verificada. Para alta disponibilidad, restaura la misma instantánea en cada miembro con un nombre y una URL de comunicación únicos para ese miembro, y con la misma lista completa de miembros. Elige un incremento de revisión que supere los cambios realizados desde la instantánea. Actualiza el manifiesto/servicio de etcd para que apunte a la ruta restaurada, con el propietario y los certificados correctos; verifica el cuórum y el estado y, después, reinicia los servidores de API y los controladores. Consulta la [guía oficial de recuperación](https://etcd.io/docs/v3.6/op-guide/recovery/). Los usuarios de EKS no pueden restaurar directamente etcd del plano de control administrado.
+Establece SNAPSHOT_FILE en la instantánea verificada. Para HA, restaura la misma instantánea en cada miembro, con su nombre/URL de par únicos y la misma lista completa de miembros. Elige un incremento de revisión que supere la cantidad de cambios desde la instantánea. Actualiza el manifiesto/servicio de etcd para que apunte a la ruta restaurada, con los permisos de propiedad y certificados correctos; verifica el cuórum y el estado y, luego, reinicia los API server y los controladores. Consulta la [guía oficial de recuperación](https://etcd.io/docs/v3.6/op-guide/recovery/). Los usuarios de EKS no pueden restaurar directamente el etcd administrado del plano de control.
 
 ### Copia de seguridad de recursos de Kubernetes
 
@@ -1611,11 +1610,11 @@ for resource in deployments services configmaps secrets; do
 done
 ```
 
-### Copia de seguridad y recuperación con Velero
+### Copias de seguridad y recuperación con Velero
 
-Selecciona versiones compatibles de Velero y del complemento de AWS según la matriz oficial. El ejemplo de IRSA presupone que hay un proveedor OIDC del clúster configurado y un rol con ámbito restringido que confía en el ServiceAccount de velero. Configura el bucket de copia de seguridad, la compatibilidad con instantáneas de volúmenes/copia de archivos, el cifrado y los permisos de restauración antes de la instalación; no todos los PVC se protegen automáticamente.
+Elige versiones compatibles de Velero y del complemento de AWS mediante la matriz oficial. El ejemplo de IRSA presupone que se ha configurado un proveedor OIDC para el clúster y que hay un rol con alcance limitado que confía en el ServiceAccount velero. Antes de la instalación, configura el bucket de copias de seguridad, la compatibilidad con instantáneas de volúmenes/copias de archivos, el cifrado y los permisos de restauración; no todos los PVC quedan protegidos automáticamente.
 
-Velero es una herramienta para hacer copias de seguridad y recuperar recursos de clústeres de Kubernetes y volúmenes persistentes.
+Velero es una herramienta para realizar copias de seguridad y recuperar recursos y volúmenes persistentes de clústeres de Kubernetes.
 
 ```bash
 # Install Velero (using AWS S3 backup storage)
@@ -1645,17 +1644,17 @@ velero restore create --from-backup full-cluster-backup
 
 | Método de copia de seguridad | Objetivo de la copia de seguridad | Ventajas | Desventajas | Tiempo de recuperación |
 |--------------|---------------|------------|---------------|---------------|
-| **Instantánea de etcd** | Estado del clúster | Función integrada, conserva el estado completo | No incluye los datos de volúmenes, proceso manual | Medio |
-| **Copia de seguridad de recursos YAML** | Objetos de Kubernetes | Implementación sencilla, restauración selectiva | No incluye los datos de volúmenes, relaciones complejas | Lento |
-| **Velero** | Recursos y volúmenes | Automatización, ejecución programada, instantáneas de volúmenes | Requiere instalar una herramienta adicional | Rápido |
-| **Instantáneas del proveedor de nube** | Discos/sistemas de archivos compatibles | Puntos de recuperación nativos del backend | No captura todo el clúster de Kubernetes/EKS | Depende de los datos/backend |
+| **Instantánea de etcd** | Estado del clúster | Función integrada, conserva el estado completo | No incluye datos de volúmenes, proceso manual | Medio |
+| **Copia de seguridad de recursos YAML** | Objetos de Kubernetes | Implementación sencilla, restauración selectiva | No incluye datos de volúmenes, relaciones complejas | Lento |
+| **Velero** | Recursos y volúmenes | Automatización, programación, instantáneas de volúmenes | Requiere instalar una herramienta adicional | Rápido |
+| **Instantáneas del proveedor de nube** | Discos/sistemas de archivos compatibles | Puntos de recuperación nativos del backend | No captura todo el clúster de Kubernetes/EKS | Depende de los datos y del backend |
 ## Supervisión y registro
 
-La gestión eficaz de clústeres requiere un sistema completo de supervisión y registro. Esto permite detectar y resolver los problemas cuanto antes.
+Una administración eficaz del clúster requiere un sistema completo de supervisión y registro. Esto permite detectar y resolver los problemas con antelación.
 
 ### Arquitectura de supervisión
 
-![Diagrama de arquitectura que muestra la supervisión de Kubernetes dividida en recopilación de métricas, recopilación de registros, alertas y visualización; las gestionan Prometheus con kube-state-metrics y node-exporter, Fluentd/Fluent Bit enviando registros a Elasticsearch y Kibana, Alertmanager y Grafana, respectivamente.](../.gitbook/assets/en-core-09-cluster-administration-11.png)
+![Diagrama de arquitectura que muestra la división de la supervisión de Kubernetes en recopilación de métricas, recopilación de registros, alertas y visualización. Estas funciones se gestionan, respectivamente, con Prometheus y kube-state-metrics y node-exporter; Fluentd/Fluent Bit, que envía registros a Elasticsearch y Kibana; Alertmanager; y Grafana.](../.gitbook/assets/en-core-09-cluster-administration-11.png)
 
 [🔍 Ver el diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-core-09-cluster-administration-11.html)
 
@@ -1682,7 +1681,7 @@ kubectl port-forward svc/prometheus-grafana 3000:80 -n monitoring
 
 ### Instalación de la pila EFK (Elasticsearch, Fluentd y Kibana)
 
-El repositorio independiente de charts de Helm de Elastic Stack está archivado. Para desplegar una solución mantenida, usa Elastic Cloud on Kubernetes (ECK) y, después, define los recursos de Elasticsearch/Kibana y un recopilador de registros compatible. La instalación del operador por sí sola no crea una pila EFK:
+El repositorio de Helm Chart independiente de Elastic Stack está archivado. Para implementaciones mantenidas, usa Elastic Cloud on Kubernetes (ECK) y, después, define los recursos de Elasticsearch/Kibana y un recopilador de registros compatible. La instalación del operador por sí sola no crea una pila EFK:
 
 ```bash
 helm repo add elastic https://helm.elastic.co
@@ -1691,16 +1690,16 @@ helm upgrade --install elastic-operator elastic/eck-operator \
   --version "${ECK_CHART_VERSION:?Select a supported ECK chart version}"
 ```
 
-Mantén los paneles accesibles mediante ClusterIP y un acceso autenticado; configura el almacenamiento, TLS, las credenciales, el análisis de registros del recopilador y RBAC siguiendo la [guía de ECK](https://www.elastic.co/docs/deploy-manage/deploy/cloud-on-k8s/install-using-helm-chart).
+Protege los dashboards con acceso ClusterIP/autenticado; configura el almacenamiento, TLS, las credenciales, el análisis del recopilador y RBAC siguiendo la [guía de ECK](https://www.elastic.co/docs/deploy-manage/deploy/cloud-on-k8s/install-using-helm-chart).
 
-### Métricas clave de supervisión
+### Métricas clave para la supervisión
 
 | Tipo de métrica | Descripción | Métricas clave | Herramientas de supervisión |
 |-------------|-------------|-------------|-----------------|
 | **Métricas de nodos** | Uso de recursos a nivel de nodo | CPU, memoria, disco, red | node-exporter, Prometheus |
 | **Métricas de Pods** | Uso de recursos de contenedores | CPU, uso de memoria, límites | cAdvisor, Prometheus |
-| **Métricas del clúster** | Estado y recursos del clúster | Número de Pods, estado de nodos/objetos, réplicas deseadas/actuales | kube-state-metrics |
-| **Métricas de aplicaciones** | Métricas personalizadas de aplicaciones | Número de solicitudes, latencia, tasa de errores | Bibliotecas cliente de Prometheus |
+| **Métricas del clúster** | Estado y recursos del clúster | Cantidad de Pods, estado de nodos/objetos, réplicas deseadas/actuales | kube-state-metrics |
+| **Métricas de aplicaciones** | Métricas personalizadas de aplicaciones | Cantidad de solicitudes, latencia, tasa de errores | Bibliotecas cliente de Prometheus |
 
 ### Recopilación y análisis de registros
 
@@ -1723,9 +1722,9 @@ kubectl logs -l app=nginx -n <namespace>
 
 ### Configuración de alertas
 
-Puedes configurar alertas con Prometheus Alertmanager:
+Puedes configurar alertas mediante Prometheus Alertmanager:
 
-Crea un Secret protegido `slack-webhook` con la clave `url` en monitoring y, después, combina estos valores de Helm con los de la instalación existente de kube-prometheus-stack. No incluyas la URL del webhook en el repositorio. El operador no consume automáticamente un ConfigMap independiente.
+Crea un Secret protegido `slack-webhook` con la clave `url` en monitoring y, después, combina estos valores de Helm con los de la versión existente de kube-prometheus-stack. No incluyas la URL del webhook en el repositorio. El operador no utiliza automáticamente un ConfigMap independiente.
 
 ```yaml
 # alertmanager-values.yaml
@@ -1752,14 +1751,14 @@ alertmanager:
         text: '{{ range .Alerts }}{{ .Annotations.description }}{{ end }}'
 ```
 
-Al actualizar, conserva la versión actual del chart y los demás valores; comprueba que Alertmanager se haya recargado y esté operativo antes de confiar en las notificaciones.
-## Solución de problemas
+Al actualizar, conserva la versión actual del chart y los demás valores; verifica la recarga/el estado de Alertmanager antes de depender de las notificaciones.
+## Resolución de problemas
 
-La solución de problemas de clústeres de Kubernetes es una habilidad importante para administradores de sistemas y operadores. Para resolver los problemas de manera eficaz, se requiere un enfoque sistemático.
+La resolución de problemas de clústeres de Kubernetes es una habilidad importante para administradores de sistemas y operadores. Para resolverlos eficazmente, se necesita un enfoque sistemático.
 
-### Metodología para la solución de problemas
+### Metodología para la resolución de problemas
 
-![Diagrama de flujo que muestra la secuencia de seis pasos para solucionar problemas, desde la identificación del problema hasta su documentación; el paso de recopilación de información se divide en comprobaciones de registros, eventos y estado de los recursos.](../.gitbook/assets/en-core-09-cluster-administration-12.png)
+![Diagrama de flujo que muestra una secuencia de seis pasos para resolver problemas, desde la identificación del problema hasta su documentación. El paso de recopilación de información se ramifica en comprobaciones de registros, eventos y estado de los recursos.](../.gitbook/assets/en-core-09-cluster-administration-12.png)
 
 [🔍 Ver el diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-core-09-cluster-administration-12.html)
 
@@ -1768,12 +1767,12 @@ La solución de problemas de clústeres de Kubernetes es una habilidad important
 | Tipo de problema | Síntomas | Comandos de diagnóstico | Soluciones habituales |
 |-------------|----------|---------------------|-----------------|
 | **El Pod no se inicia** | El Pod está en estado Pending o ContainerCreating | `kubectl describe pod <pod-name>` | Comprueba las restricciones de recursos, la disponibilidad de la imagen y los montajes de volúmenes |
-| **Problemas de conexión de Service** | No se puede acceder a los Pods mediante el Service | `kubectl describe svc <service-name>`, `kubectl get endpointslices -l kubernetes.io/service-name=<service-name>` | Comprueba los selectores de etiquetas, el estado de los Pods y las políticas de red |
+| **Problemas de conexión del Service** | No se puede acceder a los Pods a través del Service | `kubectl describe svc <service-name>`, `kubectl get endpointslices -l kubernetes.io/service-name=<service-name>` | Comprueba los selectores de etiquetas, el estado de los Pods y las políticas de red |
 | **Problemas de nodos** | El nodo está en estado NotReady | `kubectl describe node <node-name>`, `kubectl get events` | Comprueba el estado de kubelet, los recursos del sistema y la conectividad de red |
-| **Problemas de DNS** | No se puede conectar por nombre de Service | `kubectl exec -it <pod-name> -- nslookup kubernetes.default` | Comprueba los Pods de CoreDNS, el Service kube-dns y las políticas de red |
-| **Problemas de autenticación/autorización** | Se deniega el acceso al servidor de API | `kubectl auth can-i <verb> <resource>` | Comprueba la configuración de RBAC, la validez del certificado y la cuenta de servicio |
+| **Problemas de DNS** | No se puede conectar mediante el nombre del Service | `kubectl exec -it <pod-name> -- nslookup kubernetes.default` | Comprueba los Pods de CoreDNS, el Service kube-dns y las políticas de red |
+| **Problemas de autenticación/autorización** | Se deniega el acceso al API server | `kubectl auth can-i <verb> <resource>` | Comprueba la configuración de RBAC, la validez de los certificados y la cuenta de servicio |
 
-### Solución de problemas de Pods
+### Resolución de problemas de Pods
 
 ```bash
 # Check pod status
@@ -1793,7 +1792,7 @@ kubectl exec -it <pod-name> -- /bin/sh
 kubectl get events --field-selector involvedObject.name=<pod-name>
 ```
 
-### Solución de problemas de nodos
+### Resolución de problemas de nodos
 
 ```bash
 # Check node status
@@ -1810,7 +1809,7 @@ ssh <node-ip> 'sudo journalctl -u kubelet'
 ssh <node-ip> 'sudo systemctl status kubelet'
 ```
 
-### Solución de problemas de red
+### Resolución de problemas de red
 
 ```bash
 # Check service and endpoints
@@ -1832,11 +1831,11 @@ curl <service-name>:<port>
 ```
 ## Administración de clústeres de Amazon EKS
 
-Amazon EKS (Elastic Kubernetes Service) es un servicio de Kubernetes administrado en AWS en el que AWS administra el plano de control. Las responsabilidades del cliente respecto a los nodos dependen de si se usan grupos de nodos administrados, Auto Mode, Fargate o infraestructura de cómputo autogestionada; la seguridad y la configuración de las cargas de trabajo siguen siendo responsabilidad del cliente.
+Amazon EKS (Elastic Kubernetes Service) es un servicio de Kubernetes administrado en AWS en el que AWS administra el plano de control. Las responsabilidades del cliente respecto a los nodos dependen de si se usan grupos de nodos administrados, Auto Mode, Fargate o capacidad de cómputo autoadministrada; la seguridad y la configuración de las cargas de trabajo siguen siendo responsabilidad del cliente.
 
 ### Arquitectura del clúster de EKS
 
-![Diagrama de arquitectura que muestra un clúster de Amazon EKS dividido en un plano de control administrado por AWS (servidor de API, etcd y scheduler) y un área de responsabilidad del cliente que abarca el plano de datos (grupos de nodos administrados con grupos de EC2 Auto Scaling, nodos autogestionados y Fargate), las redes (VPC CNI y AWS VPC) y la seguridad (autenticación de IAM con roles y políticas de IAM).](../.gitbook/assets/en-core-09-cluster-administration-13.png)
+![Diagrama de arquitectura que muestra un clúster de Amazon EKS dividido entre un plano de control administrado por AWS (API server, etcd y scheduler) y un área de responsabilidad del cliente que incluye el plano de datos (grupos de nodos administrados con grupos de EC2 Auto Scaling, nodos autoadministrados y Fargate), las redes (VPC CNI y AWS VPC) y la seguridad (autenticación IAM con roles y políticas de IAM).](../.gitbook/assets/en-core-09-cluster-administration-13.png)
 
 [🔍 Ver el diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-core-09-cluster-administration-13.html)
 
@@ -1863,7 +1862,7 @@ aws eks create-cluster \
   --resources-vpc-config "subnetIds=${EKS_SUBNET_IDS:?Set two or more appropriate subnets},securityGroupIds=${EKS_SECURITY_GROUP_ID:?Set the intended security group},endpointPrivateAccess=true,endpointPublicAccess=true,publicAccessCidrs=${ADMIN_CIDR:?Set an approved administrator public CIDR}"
 ```
 
-### Gestión de grupos de nodos
+### Administración de grupos de nodos
 
 ```bash
 # Create managed node group
@@ -1909,7 +1908,7 @@ aws eks update-nodegroup-version \
 
 ### Autenticación y autorización del clúster de EKS
 
-El clúster debe usar el modo de autenticación `API` o `API_AND_CONFIG_MAP`. Planifica la migración desde las asignaciones heredadas de aws-auth y conserva el acceso existente de administrador/nodo. Este ejemplo concede a un rol de solo lectura acceso únicamente al namespace predeterminado:
+El clúster debe usar el modo de autenticación `API` o `API_AND_CONFIG_MAP`. Planifica la migración desde las asignaciones heredadas de aws-auth y conserva el acceso existente de administradores/nodos. Este ejemplo concede a un rol de solo lectura acceso únicamente al namespace predeterminado:
 
 ```bash
 aws eks describe-cluster --name my-cluster --query cluster.accessConfig.authenticationMode
@@ -1921,11 +1920,11 @@ aws eks associate-access-policy --cluster-name my-cluster \
   --access-scope type=namespace,namespaces=default
 ```
 
-Consulta la [guía de entradas de acceso de EKS](https://docs.aws.amazon.com/eks/latest/userguide/access-entries.html). Los permisos para administrar entradas de acceso de EKS y los permisos sobre las cargas de trabajo de Kubernetes son independientes.
+Consulta la [guía de access entries de EKS](https://docs.aws.amazon.com/eks/latest/userguide/access-entries.html). Los permisos para administrar access entries de EKS y los permisos de cargas de trabajo de Kubernetes son independientes.
 
 ### Supervisión del clúster de EKS
 
-El registro del plano de control exporta registros de api/audit/authenticator/controllerManager/scheduler. Container Insights requiere el agente/complemento de CloudWatch y permisos de IAM con ámbito restringido para la telemetría; no se habilita mediante update-cluster-logging. El complemento de observabilidad de CloudWatch instala componentes de CloudWatch/Fluent Bit, no Prometheus/Grafana. Consulta la [configuración oficial del complemento](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/install-CloudWatch-Observability-EKS-addon.html).
+El registro del plano de control exporta los registros api/audit/authenticator/controllerManager/scheduler. Container Insights requiere el agente/complemento de CloudWatch y permisos de IAM de telemetría con alcance limitado; no se habilita mediante update-cluster-logging. El complemento de observabilidad de CloudWatch instala componentes de CloudWatch/Fluent Bit, no Prometheus/Grafana. Consulta la [configuración oficial del complemento](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/install-CloudWatch-Observability-EKS-addon.html).
 
 ```bash
 # Enable EKS control-plane logs
@@ -1942,72 +1941,72 @@ aws eks create-addon \
 ```
 ## Prácticas recomendadas para la administración de clústeres
 
-Es importante seguir las prácticas recomendadas para una gestión eficaz de clústeres de Kubernetes y así garantizar la estabilidad, la seguridad y el rendimiento.
+Las prácticas recomendadas para administrar eficazmente clústeres de Kubernetes son importantes para garantizar su estabilidad, seguridad y rendimiento.
 
-### Prácticas recomendadas para la configuración del clúster
+### Prácticas recomendadas para configurar clústeres
 
-1. **Configuración en varias zonas de disponibilidad**: distribuye los nodos entre varias zonas de disponibilidad para lograr alta disponibilidad
+1. **Configuración en varias zonas de disponibilidad**: distribuye los nodos en varias zonas de disponibilidad para obtener alta disponibilidad
 2. **Dimensionamiento adecuado**: selecciona los tipos y la cantidad de nodos adecuados para las cargas de trabajo
 3. **Configuración del escalado automático**: habilita Cluster Autoscaler y Horizontal Pod Autoscaler
-4. **Aplicación de políticas de red**: empieza con una política de denegación predeterminada y permite solo la comunicación necesaria
+4. **Aplicación de políticas de red**: empieza con una política que deniegue todo de forma predeterminada y permite solo la comunicación necesaria
 5. **Establecimiento de cuotas de recursos**: establece límites de recursos por namespace
 
-### Prácticas recomendadas de operaciones
+### Prácticas recomendadas para las operaciones
 
-1. **Uso de configuración declarativa**: define todos los recursos en archivos YAML y guárdalos en un sistema de control de versiones
-2. **Adopción de GitOps**: usa Git como fuente única de verdad y crea pipelines de despliegue automatizados
-3. **Copias de seguridad periódicas**: realiza copias de seguridad periódicas de los datos de etcd y de los volúmenes persistentes
+1. **Usar configuración declarativa**: define todos los recursos en archivos YAML y almacénalos en control de versiones
+2. **Adoptar GitOps**: usa Git como única fuente de verdad y crea canalizaciones de implementación automatizadas
+3. **Copias de seguridad periódicas**: haz copias de seguridad periódicas de los datos de etcd y de los volúmenes persistentes
 4. **Supervisión y alertas**: crea sistemas completos de supervisión y configura alertas para las métricas clave
-5. **Registro centralizado**: recopila todos los registros en un sistema centralizado para facilitar su análisis
+5. **Registro centralizado**: recopila todos los registros en un sistema central para facilitar su análisis
 
 ### Prácticas recomendadas de seguridad
 
-1. **Principio de privilegio mínimo**: concede solo los permisos mínimos necesarios mediante RBAC
-2. **Segmentación de redes**: limita la comunicación entre Pods mediante políticas de red
+1. **Principio de privilegio mínimo**: concede únicamente los permisos mínimos necesarios mediante RBAC
+2. **Segmentación de red**: limita la comunicación entre Pods mediante políticas de red
 3. **Análisis de imágenes**: implementa el análisis de imágenes de contenedor para detectar vulnerabilidades
-4. **Gestión de Secrets**: usa herramientas externas de gestión de Secrets (por ejemplo, AWS Secrets Manager o HashiCorp Vault)
+4. **Administración de Secrets**: usa herramientas externas de administración de Secrets (por ejemplo, AWS Secrets Manager o HashiCorp Vault)
 5. **Auditorías de seguridad periódicas**: audita periódicamente la configuración y los permisos del clúster
 
 ### Prácticas recomendadas para las actualizaciones
 
-1. **Actualizaciones graduales**: actualiza gradualmente en lugar de hacerlo todo de una vez
-2. **Primero, el entorno de pruebas**: verifica las actualizaciones en entornos de prueba antes de producción
-3. **Creación de copias de seguridad**: realiza copias de seguridad completas antes de las actualizaciones
-4. **Plan de reversión**: prepara un plan para volver a las versiones anteriores si surgen problemas
-5. **Establecimiento de ventanas de actualización**: realiza las actualizaciones en periodos de bajo uso
+1. **Actualizaciones graduales**: actualiza gradualmente, en lugar de hacerlo todo de una vez
+2. **Primero, el entorno de pruebas**: verifica las actualizaciones en entornos de pruebas antes de aplicarlas en producción
+3. **Crear copias de seguridad**: realiza copias de seguridad completas antes de las actualizaciones
+4. **Plan de reversión**: prepara un plan para volver a versiones anteriores si surgen problemas
+5. **Establecer ventanas de actualización**: realiza las actualizaciones durante periodos de bajo uso
 
-### Prácticas recomendadas para la optimización de costes
+### Prácticas recomendadas para optimizar costos
 
-1. **Selección de tamaños de nodo adecuados**: selecciona los tipos de nodo óptimos para las cargas de trabajo
-2. **Uso de instancias Spot**: usa instancias Spot para cargas de trabajo no críticas
-3. **Configuración del escalado automático**: configura el aumento y la reducción automáticos de capacidad según la demanda
-4. **Optimización de solicitudes y límites de recursos**: establece solicitudes y límites de recursos según el uso real
-5. **Identificación de recursos inactivos**: identifica y elimina periódicamente los recursos inactivos
+1. **Seleccionar tamaños de nodo adecuados**: elige los tipos de nodo óptimos para las cargas de trabajo
+2. **Utilizar instancias Spot**: usa instancias Spot para cargas de trabajo no críticas
+3. **Configurar el escalado automático**: configura el aumento y la reducción automáticos según la demanda
+4. **Optimizar las solicitudes y los límites de recursos**: establécelos en función del uso real
+5. **Identificar recursos inactivos**: identifica y elimina periódicamente los recursos inactivos
 
-### Prácticas recomendadas para la documentación
+### Prácticas recomendadas de documentación
 
-1. **Documentación de la arquitectura**: documenta la arquitectura del clúster, las redes y la configuración de seguridad
-2. **Documentación de procedimientos operativos**: documenta las tareas operativas habituales, los procedimientos de solución de problemas y los planes de respuesta ante emergencias
-3. **Gestión de cambios**: registra y supervisa todos los cambios en el clúster
-4. **Creación de runbooks**: proporciona guías paso a paso para situaciones habituales
-5. **Intercambio de conocimientos**: organiza periódicamente sesiones de intercambio de conocimientos y formación en el equipo
+1. **Documentar la arquitectura**: documenta la arquitectura del clúster, las redes y la configuración de seguridad
+2. **Documentar los procedimientos operativos**: documenta las tareas operativas habituales, los procedimientos de resolución de problemas y los planes de respuesta ante emergencias
+3. **Administración de cambios**: registra y realiza un seguimiento de todos los cambios en el clúster
+4. **Crear runbooks**: proporciona guías paso a paso para situaciones habituales
+5. **Compartir conocimientos**: organiza periódicamente sesiones de intercambio de conocimientos y formación para el equipo
 ## Conclusión
 
-La administración de clústeres de Kubernetes es una tarea compleja que abarca distintos aspectos. Se requiere un enfoque sistemático desde la configuración del clúster hasta su operación, supervisión, solución de problemas y actualización.
+La administración de clústeres de Kubernetes es una tarea compleja que abarca varios aspectos. Se necesita un enfoque sistemático que cubra desde la configuración del clúster hasta su operación, supervisión, resolución de problemas y actualización.
 
-Para administrar clústeres de manera eficaz, céntrate en las siguientes áreas clave:
+Para administrar clústeres de forma eficaz, céntrate en las siguientes áreas clave:
 
-1. **Gestión de los componentes del clúster**: funcionamiento estable de los componentes del plano de control y de los nodos
-2. **Gestión de recursos**: asignación y uso eficientes de recursos
-3. **Redes**: configuración de red segura y eficiente
-4. **Seguridad**: gestión adecuada de la autenticación y la autorización
-5. **Copia de seguridad y recuperación**: prevención de la pérdida de datos y planificación de la recuperación ante desastres
+1. **Administración de los componentes del clúster**: funcionamiento estable de los componentes del plano de control y de los nodos
+2. **Administración de recursos**: asignación y uso eficientes de los recursos
+3. **Redes**: configuración segura y eficiente de la red
+4. **Seguridad**: administración adecuada de la autenticación y la autorización
+5. **Copias de seguridad y recuperación**: prevención de la pérdida de datos y planificación de la recuperación ante desastres
 6. **Supervisión y registro**: supervisión del estado y el rendimiento del clúster
-7. **Solución de problemas**: enfoque sistemático para resolver problemas
+7. **Resolución de problemas**: enfoque sistemático para resolver problemas
 
-Al utilizar servicios de Kubernetes administrados como Amazon EKS, es importante comprender el modelo de responsabilidad compartida entre el proveedor del servicio y el usuario. AWS administra el plano de control, mientras que la responsabilidad sobre la infraestructura de cómputo varía según el modo; los clientes siguen administrando la configuración y la seguridad de las aplicaciones.
+Al usar servicios de Kubernetes administrados como Amazon EKS, es importante comprender el modelo de responsabilidad compartida entre el proveedor del servicio y el usuario. AWS administra el plano de control, mientras que la responsabilidad de la capacidad de cómputo varía según el modo; los clientes siguen administrando la configuración y la seguridad de las aplicaciones.
 
-Si sigues las prácticas recomendadas y utilizas las herramientas adecuadas, podrás operar un clúster de Kubernetes estable, seguro y eficiente. Es importante aprender y mejorar continuamente para reforzar las capacidades de gestión del clúster.
+Si sigues las prácticas recomendadas y utilizas las herramientas adecuadas, podrás operar un clúster de Kubernetes estable, seguro y eficiente. Es importante seguir aprendiendo y mejorando para fortalecer las capacidades de administración del clúster.
 
 ---
 

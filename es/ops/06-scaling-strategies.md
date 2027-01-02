@@ -1,19 +1,21 @@
 # Estrategias de escalado
 
-> **Validación en producción**: Antes de adoptar Spot, usa [Experimentos de producción de EKS Spot y evaluación de resultados](./17-spot-production-experiments.md) para verificar la reclamación de capacidad, la alternativa de respaldo, la corrección y el costo. Los ejemplos de configuración y los ahorros proyectados no son mediciones.
+> **Validación en producción**: Antes de adoptar Spot, usa [Experimentos de producción con EKS Spot y evaluación de resultados](./17-spot-production-experiments.md) para verificar la recuperación de capacidad, la alternativa de respaldo, la corrección y el costo. Los ejemplos de configuración y los ahorros proyectados no son mediciones.
 
 > **Base de revisión**: Prometheus Adapter 0.12.0 / chart 5.3.0, KEDA 2.21.0, VPA 1.8.0 / chart oficial 0.14.0, Goldilocks 4.16.2 / chart 11.2.0\
-> **Última revisión**: 16 de octubre de 2026. Se comprobaron los charts versionados, las CRD, la API OpenAPI de Kubernetes y el renderizado local. No se realizaron instalaciones en vivo, pruebas de carga, accesos a SQS o bases de datos ni redimensionamientos de Pods.
+> **Última revisión**: 16 de octubre de 2026. Se comprobaron los charts con versión, los CRD, Kubernetes OpenAPI y el renderizado local. No se realizó ninguna instalación activa, prueba de carga, acceso a SQS o a una base de datos, ni cambio de tamaño de un Pod.
 
-< [Anterior: Automatización de GitOps](05-gitops-automation.md) | [Contenido](README.md) | [Siguiente: Alertas operativas](07-observability-alerts.md) >
+< [Anterior: Automatización con GitOps](05-gitops-automation.md) | [Contenido](README.md) | [Siguiente: Alertas operativas](07-observability-alerts.md) >
 
-Separa el HPA con métricas personalizadas, KEDA, VPA y la ubicación en nodos Spot. **Un solo autoscaler debe ser propietario del recuento de réplicas de una carga de trabajo.** El HPA y los ScaledObject de RPS y de Cron que apuntan a `podinfo` son alternativas; no los apliques a la vez.
+Separa HPA con métricas personalizadas, KEDA, VPA y la colocación en Spot. **Un solo autoscaler debe ser responsable del recuento de réplicas de una carga de trabajo.** El HPA, el ScaledObject de RPS y el ScaledObject de Cron que apuntan a `podinfo` son alternativas; no los apliques juntos.
 
-La documentación oficial de implementación de KEDA 2.21 indica un intervalo probado de Kubernetes 1.34–1.36. Comprueba ese intervalo y valida por separado las distribuciones más recientes. Las comprobaciones de objetos nativos de esta guía usaron la API OpenAPI de Kubernetes 1.36.2; no constituyen una prueba de compatibilidad en vivo.
+La documentación oficial de despliegue de KEDA 2.21 indica un intervalo probado de Kubernetes de 1.34–1.36. Comprueba ese intervalo y valida por separado las distribuciones más recientes. Las comprobaciones de objetos nativos de este documento usaron Kubernetes 1.36.2 OpenAPI; no se trata de una prueba de compatibilidad en vivo.
+
+Probado de primera mano en AWS: consulta [Señales de escalado de EKS (CPU frente a solicitudes en curso), límites de conexiones a la base de datos y cuellos de botella de los nodos de búsqueda](https://blog.atomai.click/eks-scaling-signals/) (en coreano).
 
 ## 1. HPA y métricas personalizadas
 
-![Valores de métricas recopilados, respuestas a consultas del adaptador, agregación de API y actualización de la escala del Deployment por el controlador HPA.](../.gitbook/assets/en-ops-06-scaling-strategies-0.png)
+![Valores de métricas recopilados, respuestas de consultas del adapter, agregación de API y actualización de escala del Deployment por parte del controlador HPA.](../.gitbook/assets/en-ops-06-scaling-strategies-0.png)
 
 [Diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-ops-06-scaling-strategies-0.html)
 
@@ -21,15 +23,15 @@ La documentación oficial de implementación de KEDA 2.21 indica un intervalo pr
 |---|---|---|
 | `metrics.k8s.io` | metrics-server | Métricas de recursos de CPU y memoria |
 | `custom.metrics.k8s.io` | Prometheus Adapter | Métricas asociadas a objetos de Kubernetes, como los Pods |
-| `external.metrics.k8s.io` | Servidor de API de métricas de KEDA si se elige KEDA | Métricas de eventos externos |
+| `external.metrics.k8s.io` | Servidor de API de métricas de KEDA cuando se elige KEDA | Métricas de eventos externos |
 
-Prometheus Adapter también puede ofrecer las API de recursos y externas, pero este ejemplo solo habilita métricas personalizadas. Evita que varios componentes sean propietarios de la misma APIService. Instalar únicamente CloudWatch Exporter no crea una API de métricas externas de Kubernetes.
+Prometheus Adapter también puede ofrecer API de recursos y externas, pero este ejemplo solo habilita métricas personalizadas. Evita que varios componentes compitan por la propiedad del mismo APIService. Instalar solo CloudWatch Exporter no crea una API de métricas externas de Kubernetes.
 
 ### Requisitos previos y aplicación de demostración
 
-Prepara metrics-server, Prometheus Operator/Prometheus y cert-manager. Sustituye la dirección del Service de Prometheus en los valores por el endpoint real. Sus selectores `serviceMonitorSelector` y `serviceMonitorNamespaceSelector` deben seleccionar el ServiceMonitor de `scaling-demo`. Comprueba que las series recopiladas tengan las etiquetas de destino `namespace`, `pod` y `service` esperadas.
+Prepara metrics-server, Prometheus Operator/Prometheus y cert-manager. Sustituye la dirección del Service de Prometheus en los valores por el endpoint real. Sus `serviceMonitorSelector` y `serviceMonitorNamespaceSelector` deben seleccionar el ServiceMonitor en `scaling-demo`. Comprueba que las series recopiladas tengan las etiquetas de destino `namespace`, `pod` y `service` esperadas.
 
-Se verificó el digest indicado a continuación para la imagen pública multiplataforma Podinfo 6.15.0. Al adaptar el ejemplo, sustitúyela por una aplicación aprobada que implemente los contratos reales de métricas, sondas y apagado.
+Se verificó el digest siguiente de la imagen pública multiplataforma Podinfo 6.15.0. Al adaptar el ejemplo, sustitúyela por una aplicación aprobada que implemente las métricas, las sondas y los contratos de apagado reales.
 
 ```yaml
 # fixtures/application.yaml
@@ -109,9 +111,9 @@ spec:
       interval: 15s
 ```
 
-`http_requests_total` de Podinfo es un contador de solicitudes HTTP. Puede incluir solicitudes operativas, como las comprobaciones de estado; no supongas que mide únicamente el tráfico de negocio de producción. No agregues una segunda ruta de scraping basada en anotaciones que vuelva a recopilar el mismo destino.
+`http_requests_total` de Podinfo es un contador de solicitudes HTTP. Las solicitudes operativas, como las comprobaciones de estado, pueden contribuir a él; no des por sentado que mide solo el tráfico empresarial de producción. Evita añadir una segunda ruta de recopilación basada en anotaciones que vuelva a recopilar el mismo destino.
 
-### Configuración del adaptador
+### Configuración del adapter
 
 ```yaml
 # fixtures/adapter-values.yaml
@@ -160,9 +162,9 @@ kubectl --context "$TARGET_CONTEXT" get --raw \
   /apis/custom.metrics.k8s.io/v1beta1
 ```
 
-cert-manager administra el certificado y la inyección de la CA en APIService. No deduzcas que el transporte está cifrado únicamente por el nombre de una opción de Helm, como `tls.enable=false`; inspecciona la APIService renderizada, el certificado y la configuración de verificación. Como aquí no hay reglas externas, no se espera una API externa propiedad del adaptador.
+cert-manager administra el certificado y la inyección de la CA del APIService. No deduzcas que el transporte está cifrado solo por el nombre de una opción de Helm, como `tls.enable=false`; inspecciona el APIService renderizado, el certificado y la configuración de verificación. Como aquí no hay reglas externas, no se espera que el adapter sea propietario de una API externa.
 
-`rules.custom` de Helm y la configuración sin procesar del servidor del adaptador tienen estructuras distintas. Crear un ConfigMap arbitrario no hace que un chart existente lo lea. Mantén un único propietario de la configuración.
+`rules.custom` de Helm y la configuración sin procesar del servidor del adapter tienen estructuras distintas. Crear un ConfigMap arbitrario no hace que un chart existente lo lea. Mantén un único responsable de la configuración.
 
 ### HPA con RPS por Pod y CPU
 
@@ -217,29 +219,29 @@ spec:
       selectPolicy: Min
 ```
 
-Varias métricas no constituyen una lista de prioridades ni un simple «respaldo de CPU». HPA calcula recomendaciones y selecciona el **mayor requisito de réplicas**. Una métrica no disponible puede impedir reducir la escala; una métrica válida que solicite aumentarla puede permitir el incremento.
+Varias métricas no forman una lista de prioridades ni un simple «respaldo por CPU». El HPA calcula recomendaciones y selecciona el **mayor número de réplicas requerido**. Una métrica no disponible puede impedir la reducción de escala; una métrica válida que solicite un aumento de escala puede permitirlo.
 
-Si todas las métricas y los Pods de destino están listos, la proporción básica es `ceil(currentReplicas × currentMetric / targetMetric)`. Cuatro Pods con un promedio de 250 RPS y un objetivo de 100 producen un objetivo calculado de diez. Los mínimos y máximos, los Pods no listos, las métricas ausentes, la tolerancia y el comportamiento pueden cambiar la decisión real.
+Si se supone que todos los Pods y las métricas de destino están listos, la proporción básica es `ceil(currentReplicas × currentMetric / targetMetric)`. Cuatro Pods con un promedio de 250 RPS y un objetivo de 100 producen un objetivo calculado de diez. Los valores mínimo y máximo, los Pods no listos, las métricas faltantes, la tolerancia y el comportamiento pueden cambiar la decisión real.
 
 | Configuración | Significado |
 |---|---|
-| Estabilización al aumentar la escala | Considera recomendaciones recientes más bajas para amortiguar aumentos rápidos |
-| Estabilización al reducir la escala | Considera recomendaciones recientes más altas para amortiguar reducciones rápidas |
-| `periodSeconds` | Ventana retrospectiva para el cambio permitido |
+| Estabilización del aumento de escala | Considera recomendaciones recientes más bajas para amortiguar los aumentos rápidos |
+| Estabilización de la reducción de escala | Considera recomendaciones recientes más altas para amortiguar las reducciones rápidas |
+| `periodSeconds` | Ventana retrospectiva del cambio permitido |
 | `selectPolicy: Max` | Política que permite un cambio mayor |
-| `Min` al reducir la escala | Política que permite menos eliminaciones |
+| `Min` para reducir la escala | Política que permite menos eliminaciones |
 
-La estabilización no inicia un período fijo de espera nuevo con cada observación. `periodSeconds` admite valores de 1 a 1.800 y la estabilización, de 0 a 3.600; una política de 300 segundos es válida. Un aumento del 500 % permite **un 500 % adicional**, hasta seis veces el recuento actual.
+La estabilización no es una pausa fija que empieza de nuevo con cada observación. `periodSeconds` admite valores de 1–1.800 y la estabilización, de 0–3.600; una política de 300 segundos es válida. Un aumento del 500 % permite **un 500 % adicional**, hasta seis veces el recuento actual.
 
-Con veinte réplicas actuales, las políticas Percent 10% y Pods 2 de este ejemplo de reducción permiten eliminar como máximo dos Pods cada una. Siguen aplicándose el historial, las recomendaciones y otros límites; esto no garantiza que haya dieciocho Pods listos en un instante determinado.
+Con veinte réplicas actuales, las políticas de reducción de escala de este ejemplo, Percent 10 % y Pods 2, permiten cada una como máximo dos eliminaciones. El historial, las recomendaciones y otros límites siguen aplicándose; esto no garantiza que haya dieciocho Pods listos en un momento determinado.
 
-El valor general `minReplicas: 0` de HPA depende de la versión de Kubernetes, `HPAScaleToZero` y los requisitos previos de las métricas. Este ejemplo usa tres; el escalado de colas externas a cero se muestra por separado con KEDA. Que la API de métricas responda correctamente no elimina las demoras de descarga de imágenes, capacidad de nodos o inicio de la aplicación.
+El valor general `minReplicas: 0` del HPA depende de la versión de Kubernetes, de `HPAScaleToZero` y de los requisitos previos de las métricas. Este ejemplo usa tres; el escalado de colas externas a cero se muestra por separado mediante KEDA. Que las respuestas de la API de métricas sean correctas no elimina los retrasos de descarga de imágenes, capacidad de nodos o inicio de la aplicación.
 
 ### Métricas externas e inspección
 
-La profundidad de cola es una métrica de tipo gauge. Cambiar el nombre de un contador acumulativo `*_total` no lo convierte en el backlog actual. Para una cola global con un objetivo de trabajo por Pod, `AverageValue` suele ser el tipo de objetivo adecuado; no supongas que `Value` se calcula igual.
+La profundidad de una cola es un indicador de valor actual. Cambiar el nombre de un contador acumulativo `*_total` no lo convierte en el volumen actual pendiente. Para una cola global con un objetivo de trabajo por Pod, `AverageValue` suele ser el tipo de objetivo pertinente; no des por sentado que `Value` utiliza el mismo cálculo.
 
-La integración con CloudWatch requiere un scaler directo de KEDA o la ruta completa Exporter → Prometheus → regla externa de Adapter. Alinea los nombres y etiquetas reales del exporter con HPA y evita conflictos de propiedad de APIService. No agregues una dimensión TargetGroup arbitraria a `AWS/ApplicationELB RequestCount`. Consulta los ejemplos de CloudWatch en la [guía de KEDA revisada](../autoscaling/01-keda.md).
+La integración con CloudWatch requiere un escalador directo de KEDA o la ruta completa Exporter → Prometheus → regla externa de Adapter. Alinea los nombres y las etiquetas reales del exporter con el HPA y evita la propiedad conflictiva del APIService. No añadas una dimensión TargetGroup arbitraria a `AWS/ApplicationELB RequestCount`. Consulta los ejemplos de CloudWatch en la [guía de KEDA revisada](../autoscaling/01-keda.md).
 
 ```bash
 kubectl --context "$TARGET_CONTEXT" get --raw \
@@ -248,15 +250,15 @@ kubectl --context "$TARGET_CONTEXT" describe hpa podinfo -n scaling-demo
 kubectl --context "$TARGET_CONTEXT" get deployment,pods -n scaling-demo
 ```
 
-Ejecuta pruebas de carga acotadas en un entorno de pruebas separado, en lugar de usar una imagen BusyBox obsoleta con un bucle sin límite. Alinea la propiedad de GitOps sobre `replicas` del Deployment con la del autoscaler.
+Ejecuta pruebas de carga acotadas en un entorno de pruebas separado, en lugar de usar una imagen obsoleta de BusyBox con un bucle sin límite. Alinea la propiedad de GitOps del campo `replicas` del Deployment con la del autoscaler.
 
 ## 2. Escalado basado en eventos con KEDA
 
-El operador de KEDA administra los ScaledObject/HPA y las transiciones de activación y de escala a cero. HPA participa en el escalado horizontal por encima de cero. ScaledJob crea Jobs por separado; HPA no cambia el campo de réplicas de un Job.
+El operador de KEDA administra ScaledObjects/HPA y las transiciones de activación y de cero. El HPA participa en el escalado horizontal por encima de cero. ScaledJob crea Jobs por separado; el HPA no modifica un campo de réplicas de un Job.
 
 ### Instalación e identidad de AWS
 
-Sigue la [guía de KEDA](../autoscaling/01-keda.md) para conocer la instalación general, la compatibilidad y las redes. El ejemplo de AWS usa explícitamente **IRSA en el operador de KEDA**. Primero prepara el proveedor OIDC del clúster, la confianza exacta para el namespace y la ServiceAccount, y el rol con acceso de lectura a la cola.
+Sigue la [guía de KEDA](../autoscaling/01-keda.md) para consultar la instalación general, la compatibilidad y las redes. El ejemplo de AWS usa explícitamente **IRSA en el operador de KEDA**. Primero prepara el proveedor OIDC del clúster, la relación de confianza exacta del namespace/ServiceAccount y el rol con acceso de lectura a la cola.
 
 ```yaml
 # fixtures/keda-values.yaml
@@ -277,11 +279,11 @@ helm upgrade --install keda kedacore/keda \
   --kube-context "$TARGET_CONTEXT" --values keda-values.yaml
 ```
 
-Sustituye el ARN del rol por el rol aprobado. La opción antigua `provider: aws-eks` no significa EKS Pod Identity. IRSA y Pod Identity son configuraciones distintas; cualquier otro método elegido debe contar con la cadena de credenciales del SDK del operador, la asociación y la confianza correspondientes.
+Sustituye el ARN del rol por el del rol aprobado. La antigua opción `provider: aws-eks` no significa que se use EKS Pod Identity. IRSA y Pod Identity son configuraciones distintas; el método que se elija debe contar con la cadena de credenciales del SDK, la asociación y la relación de confianza correspondientes en el operador.
 
 ### ScaledObject de RPS
 
-Elige esta **alternativa** después de quitar la propiedad conflictiva de HPA o de seguir un procedimiento de migración compatible.
+Elige esta **alternativa** después de eliminar la propiedad conflictiva del HPA o de seguir un procedimiento de migración compatible.
 
 ```yaml
 # fixtures/keda-rps.yaml
@@ -324,15 +326,15 @@ spec:
         value: "70"
 ```
 
-Un umbral `AverageValue` de 100 es un **objetivo de 100 RPS por Pod**, no un umbral incondicional para aumentar la escala según el tráfico total. Por ejemplo, un total de 1.000 RPS implica diez réplicas antes de aplicar otros límites. Los umbrales de activación controlan la activación y son distintos de los objetivos de HPA.
+Un umbral `AverageValue` de 100 es un **objetivo de 100 RPS por Pod**, no un umbral incondicional para aumentar la escala según el tráfico total. Por ejemplo, un total de 1.000 RPS implica diez réplicas antes de aplicar otros límites. Los umbrales de activación controlan la activación y son distintos de los objetivos del HPA.
 
-`ignoreNullValues=false` evita tratar silenciosamente resultados de consulta ausentes como si fueran una carga cero saludable. Devuelve un único valor agregado y gestiona deliberadamente los errores, NaN y el tráfico cero. El fallback responde a fallos repetidos de las métricas compatibles; no recupera todas las interrupciones del proveedor de métricas, HPA o nodos.
+`ignoreNullValues=false` evita tratar silenciosamente los resultados de consultas faltantes como si fueran una carga nula saludable. Devuelve un único valor agregado y gestiona de forma deliberada los errores, NaN y el tráfico nulo. El mecanismo de respaldo gestiona fallos repetidos de las métricas compatibles; no soluciona todos los fallos de proveedores de métricas, HPA o nodos.
 
-El ejemplo HTTP conserva tres Pods. Si se eliminan todos y la única señal de actividad procede de esos Pods, es posible que las nuevas solicitudes HTTP no tengan una ruta de observación y activación. Para escalar a cero se necesita una cola externa u otro mecanismo de activación.
+El ejemplo HTTP mantiene tres Pods. Si se eliminan todos los Pods y la única señal de actividad procede de esos Pods, es posible que el nuevo tráfico HTTP no tenga una ruta de observación o activación. Para escalar a cero se necesita una cola externa u otro mecanismo de activación.
 
 ### Cola de SQS
 
-Prepara el Deployment real `sqs-worker` y sus propios permisos de consumidor de la cola. Las lecturas de atributos de la cola que hace KEDA son distintas de los permisos del worker para recibir, eliminar o cambiar la visibilidad de mensajes.
+Prepara el Deployment real `sqs-worker` y sus propios permisos para consumir la cola. Las lecturas de atributos de cola que hace KEDA son distintas de los permisos del trabajador para recibir, eliminar y cambiar la visibilidad de los mensajes.
 
 ```yaml
 # fixtures/keda-sqs.yaml
@@ -373,13 +375,13 @@ spec:
         awsRegion: ap-northeast-2
 ```
 
-`activationQueueLength: "0"` activa el escalado cuando la cantidad supera cero. Un valor de `"1"` significa **más de uno**, no uno o más. Revisa la gestión de mensajes en vuelo o demorados y los tiempos de espera de visibilidad. El backlog de una DLQ no se incluye automáticamente.
+`activationQueueLength: "0"` activa el escalado cuando el valor supera cero. El valor `"1"` significa **mayor que uno**, no uno o más. Revisa la gestión de mensajes en curso y retrasados, así como los tiempos de espera de visibilidad. El volumen pendiente de la DLQ no se incluye automáticamente.
 
-El intervalo de sondeo determina las comprobaciones de KEDA, no el período de sincronización de HPA ni cuánto tarda en iniciarse un Pod. Escalar de uno a varios Pods es distinto de pasar a cero; `cooldownPeriod` no es una espera universal antes de reducir la escala. Los trabajos prolongados requieren una gestión deliberada de la terminación, los reintentos, la deduplicación y la visibilidad.
+El intervalo de sondeo se refiere a las comprobaciones de KEDA, no al período de sincronización del HPA ni a la duración de inicio de los Pods. Escalar entre uno y muchos es distinto de pasar a cero; `cooldownPeriod` no es una pausa universal para reducir la escala. El trabajo de larga duración requiere una gestión deliberada de la terminación, los reintentos, la deduplicación y la visibilidad.
 
 ### Cola de trabajo de PostgreSQL
 
-Escalar una aplicación porque aumentaron las conexiones a la base de datos puede empeorar la presión sobre ellas. Este ejemplo usa trabajo pendiente que el worker realmente consume.
+Escalar una aplicación porque aumentaron las conexiones a la base de datos puede agravar la presión sobre ellas. Este ejemplo usa trabajo pendiente que el trabajador consume realmente.
 
 ```yaml
 # fixtures/keda-postgresql.yaml
@@ -417,9 +419,9 @@ spec:
         activationTargetQueryValue: "0"
 ```
 
-La clave `connection` del Secret `queue-database` debe contener un DSN válido. Configura la verificación del nombre de host y de la CA con `sslmode=verify-full` y las rutas de CA necesarias en el entorno del operador de KEDA. No guardes credenciales en Git. Concede a KEDA acceso de lectura a la tabla de cola por separado de los permisos de escritura del worker.
+La clave `connection` del Secret `queue-database` debe contener un DSN válido. Configura la verificación del nombre de host y de la CA con `sslmode=verify-full` y las rutas de CA necesarias en el entorno del operador de KEDA. No guardes credenciales en Git. Concede a KEDA acceso de lectura a la tabla de la cola por separado de los permisos de escritura del trabajador.
 
-Devuelve un único valor numérico. Filtrar todos los trabajos pendientes con más de una hora puede ocultar el backlog. El worker sigue necesitando una asignación atómica, deduplicación y gestión del estado de finalización.
+Devuelve un único valor numérico. Filtrar todos los trabajos pendientes que tengan más de una hora puede ocultar el volumen pendiente. El trabajador sigue necesitando asignación atómica, deduplicación y gestión del estado de finalización.
 
 ### Cron y varias métricas
 
@@ -458,9 +460,9 @@ spec:
         ignoreNullValues: "false"
 ```
 
-Se comparan veinte réplicas durante el horario laboral y cuarenta durante la franja del almuerzo con la demanda determinada por métricas. Gana el mayor requisito activo; Cron y Prometheus no tienen prioridades arbitrarias. El mínimo fuera de esas franjas es tres. Al agregar horarios nocturnos o de fin de semana, prueba los límites y las superposiciones en la zona horaria configurada.
+Los requisitos de veinte réplicas durante el horario laboral y de cuarenta durante la franja del almuerzo se comparan con la demanda basada en métricas. Gana el mayor requisito activo; Cron y Prometheus no tienen prioridades arbitrarias. El mínimo fuera de esas franjas es tres. Al añadir horarios que abarquen la noche o los fines de semana, prueba los límites y las superposiciones en la zona horaria configurada.
 
-La versión actual de KEDA admite `advanced.scalingModifiers`. Es incorrecto describir las fórmulas como una función futura o afirmar que solo existe el comportamiento OR. Este ejemplo combina dos **métricas gauge de cola con las mismas unidades**, que consume un mismo worker:
+La versión actual de KEDA admite `advanced.scalingModifiers`. Es incorrecto describir las fórmulas como una función futura o afirmar que solo existe el comportamiento OR. Este ejemplo combina dos **indicadores de cola de la misma unidad** que consume un único trabajador:
 
 ```yaml
 # fixtures/keda-composite.yaml
@@ -498,11 +500,11 @@ spec:
         ignoreNullValues: "false"
 ```
 
-Los nombres de los triggers deben poder usarse en la expresión, y la fórmula debe devolver una métrica numérica. No combines a la ligera triggers de recursos o unidades incompatibles. Para un comportamiento similar a AND, diseña un resultado numérico condicional y prueba el riesgo de inanición, la activación y la gestión de fallos.
+Los nombres de los activadores deben poder usarse en la expresión, y la fórmula debe devolver una métrica numérica. No combines a la ligera activadores de recursos o unidades incompatibles. Para lograr un comportamiento similar a AND, diseña un resultado numérico condicional y prueba la inanición, la activación y la gestión de fallos.
 
 ### ScaledJob
 
-Esta es una plantilla que necesita una imagen de worker real y la ServiceAccount `batch-worker`.
+Esta es una plantilla que requiere una imagen real del trabajador y un ServiceAccount `batch-worker`.
 
 ```yaml
 # fixtures/keda-job.yaml
@@ -549,17 +551,17 @@ spec:
         awsRegion: ap-northeast-2
 ```
 
-Los límites del historial son **recuentos**, no segundos. `queueLength: "1"` no vincula exactamente un mensaje concreto a un Job. El worker debe recibir, procesar y eliminar mensajes, y tolerar reintentos. Las estrategias default, accurate, custom y eager difieren en cómo influyen la cola y los Jobs en ejecución o pendientes en la creación de otros Jobs.
+Los límites del historial son **cantidades**, no segundos. `queueLength: "1"` no vincula exactamente un mensaje concreto a un Job ni garantiza que se procese una sola vez. El trabajador debe recibir, procesar y eliminar los mensajes, y tolerar los reintentos. Las estrategias default, accurate, custom y eager difieren en cómo influye la cola y los Jobs en ejecución o pendientes en la creación.
 
-Un trigger Cron de ScaledJob puede crear Jobs repetidamente mientras su ventana esté activa. Para ejecutar «una vez al día», usa un CronJob de Kubernetes con `schedule`/`timeZone`, concurrencia y políticas de reintento deliberadas. No dejes activada accidentalmente la opción `autoscaling.keda.sh/paused-replicas` en un ejemplo de ajuste.
+Un activador Cron de ScaledJob puede crear Jobs repetidamente mientras la ventana esté activa. Para «una vez al día», usa un CronJob de Kubernetes con programación, `timeZone`, políticas de concurrencia y de reintentos definidas deliberadamente. No dejes habilitado accidentalmente `autoscaling.keda.sh/paused-replicas` en un ejemplo de ajuste.
 
-## 3. VPA y redimensionamiento en el lugar
+## 3. VPA y cambio de tamaño en el lugar
 
-VPA recomienda principalmente **solicitudes de recursos**. Los límites dependen de `controlledValues` y de las proporciones existentes; no calcula universalmente un límite óptimo independiente.
+VPA recomienda principalmente **solicitudes de recursos**. Los límites dependen de `controlledValues` y de las proporciones existentes; no calcula de forma universal un límite óptimo independiente.
 
-### Chart oficial y modo de recomendaciones
+### Chart oficial y modo de recomendación
 
-Usa el chart oficial de VPA 0.14.0 con VPA 1.8.0. No instales una segunda versión de VPA sobre una instalación existente; primero revisa la migración de CRD, RBAC y configuración. Lo siguiente usa cert-manager/cainjector para los certificados del webhook.
+Usa el chart oficial de VPA 0.14.0 con VPA 1.8.0. No instales un segundo VPA encima de una instalación existente; revisa primero la migración de CRD, RBAC y configuración. Lo siguiente utiliza cert-manager/cainjector para los certificados del webhook.
 
 ```yaml
 # fixtures/vpa-values.yaml
@@ -586,7 +588,7 @@ helm upgrade --install vpa \
   --values vpa-values.yaml
 ```
 
-Este chart usa `replicas`; no mezcles la estructura `replicaCount` ni `extraArgs` de otro chart. Habilita la elección de líder para varias réplicas de recommender/updater. Aquí se deshabilita explícitamente omitir el presupuesto de interrupción. Añadir opciones no documentadas para el historial de Prometheus no crea automáticamente una canalización de historial funcional.
+Este chart usa `replicas`; no mezcles en él `replicaCount` ni la estructura de `extraArgs` de otro chart. Habilita la elección de líder para varias réplicas del recommender/updater. Aquí se deshabilita explícitamente la posibilidad de omitir el presupuesto de interrupciones. Añadir opciones no documentadas de historial de Prometheus no establece automáticamente una canalización de historial funcional.
 
 ```yaml
 # fixtures/vpa.yaml
@@ -620,17 +622,17 @@ spec:
 | Modo | Comportamiento de VPA 1.8.0 |
 |---|---|
 | `Off` | Solo recomendaciones |
-| `Initial` | Aplica los cambios al crear el Pod |
-| `Recreate` | Aplica los cambios mediante la expulsión y recreación cuando sea necesario |
-| `InPlaceOrRecreate` | Intenta actualizar en el lugar y, si falla, recurre a la recreación |
-| `InPlace` | Reintenta la actualización en el lugar sin recurrir a la expulsión; requiere una feature gate independiente |
-| `Auto` | Está obsoleto y actualmente equivale a Recreate; elige un modo explícito |
+| `Initial` | Se aplica al crear el Pod |
+| `Recreate` | Se aplica mediante expulsión y recreación cuando es necesario |
+| `InPlaceOrRecreate` | Intenta una actualización en el lugar y, si no es posible, recurre a la recreación |
+| `InPlace` | Reintenta la actualización en el lugar sin recurrir a la expulsión; requiere una puerta de función independiente |
+| `Auto` | Obsoleto y actualmente equivalente a Recreate; elige un modo explícito |
 
-Comprueba Kubernetes 1.33+ y los demás requisitos previos para los modos en el lugar de VPA 1.8.0. La feature gate anterior de VPA `InPlaceOrRecreate` se eliminó en 1.7, pero `InPlace` necesita `--feature-gates=InPlace=true`. `minReplicas` es un requisito de elegibilidad para updater, no una garantía de que haya esa cantidad de Pods disponibles.
+Comprueba que Kubernetes 1.33+ y los demás requisitos previos sean compatibles con los modos de cambio de tamaño en el lugar de VPA 1.8.0. La puerta de VPA anterior `InPlaceOrRecreate` se eliminó en la versión 1.7, pero `InPlace` requiere `--feature-gates=InPlace=true`. `minReplicas` es una condición de elegibilidad del updater, no una garantía de que haya esa cantidad de Pods disponibles.
 
-### Redimensionamiento de Kubernetes
+### Cambio de tamaño en Kubernetes
 
-El redimensionamiento de Pods en el lugar comenzó como alfa en 1.27, pasó a beta en 1.33 y es estable desde 1.35. Esto no significa que todo clúster 1.27+ ofrezca actualizaciones sin interrupciones de forma predeterminada. Comprueba los nodos y el runtime compatibles, la clase QoS y las políticas de redimensionamiento.
+El cambio de tamaño de Pods en el lugar comenzó como alfa en la versión 1.27, pasó a beta en la 1.33 y se estabilizó en la 1.35. Esto no significa que todos los clústeres 1.27+ permitan actualizaciones sin interrupciones de forma predeterminada. Comprueba los nodos y el runtime compatibles, la QoS y las políticas de cambio de tamaño.
 
 ```yaml
 # Container fragment; select the restart behavior required by the application.
@@ -641,7 +643,7 @@ resizePolicy:
     restartPolicy: RestartContainer
 ```
 
-Este parche cambia la solicitud de CPU del Pod de demostración. Confirma el nombre real del Pod antes de usar el subrecurso de redimensionamiento.
+Este parche cambia la solicitud de CPU del Pod de demostración. Confirma el nombre real del Pod antes de usar el subrecurso de cambio de tamaño.
 
 ```json
 {
@@ -666,9 +668,9 @@ kubectl --context "$TARGET_CONTEXT" get pod "$POD_NAME" -n scaling-demo -o json 
   jq '.status.conditions[]? | select(.type | startswith("PodResize"))'
 ```
 
-Inspecciona las razones Deferred/Infeasible en `PodResizePending` y el estado `PodResizeInProgress`. No dependas únicamente del campo obsoleto `.status.resize`. Un Pod puede seguir existiendo mientras una política `RestartContainer` reinicia su contenedor. Los cambios de QoS, los contenedores init/efímeros no compatibles, las políticas de nodo y los sistemas operativos introducen otras limitaciones.
+Inspecciona los motivos Deferred/Infeasible en `PodResizePending` y `PodResizeInProgress`. No dependas solo del campo obsoleto `.status.resize`. Un Pod puede permanecer mientras una política `RestartContainer` reinicia su contenedor. Los cambios de QoS, los contenedores init/efímeros no compatibles, las políticas de los nodos y los sistemas operativos introducen más limitaciones.
 
-El redimensionamiento directo de un Pod no actualiza permanentemente la plantilla del Deployment. Persiste la configuración prevista mediante VPA o Git si quieres que las sustituciones la conserven.
+El cambio de tamaño directo de un Pod no actualiza de forma permanente la plantilla del Deployment. Guarda la configuración deseada mediante VPA o Git si quieres que se conserve al reemplazarlo.
 
 ### Goldilocks y coexistencia con HPA
 
@@ -692,13 +694,13 @@ helm upgrade --install goldilocks fairwinds-stable/goldilocks \
   --kube-context "$TARGET_CONTEXT" --values goldilocks-values.yaml
 ```
 
-Reutiliza la instalación existente de VPA y mantén el dashboard en ClusterIP. Usa una ruta interna autenticada o un reenvío de puertos a localhost para revisarlo. Habilitar Goldilocks en un namespace puede crear VPA; evita conflictos de propiedad con un objetivo VPA existente administrado manualmente.
+Reutiliza la instalación existente de VPA y mantén el dashboard en ClusterIP. Usa una ruta interna autenticada o un reenvío de puerto a localhost para revisarlo. Habilitar Goldilocks en un namespace puede crear VPA; evita que haya conflictos de propiedad con un destino de VPA administrado manualmente.
 
-HPA por utilización de CPU y los cambios de solicitudes de CPU de VPA interactúan a través del denominador de utilización. `Initial` también cambia las solicitudes de los Pods nuevos. Empieza con recomendaciones o usa métricas de carga, como RPS/backlog, para HPA mientras VPA gestiona el dimensionamiento, y verifica su comportamiento conjunto. HPA de CPU con VPA que solo gestiona memoria también puede afectar a los reinicios y la programación.
+Los cambios en las solicitudes de CPU de VPA interactúan con el HPA basado en utilización de CPU a través del denominador de utilización. `Initial` sigue cambiando las solicitudes de los Pods nuevos. Empieza con recomendaciones o usa métricas de carga de trabajo, como RPS o volumen pendiente, para el HPA y deja que VPA gestione el dimensionamiento; después, verifica el comportamiento combinado. Un HPA de CPU junto con un VPA que solo gestione memoria sigue teniendo implicaciones para los reinicios y la programación.
 
 ## 4. Costo de eliminación de Pods
 
-La anotación es una **preferencia de mejor esfuerzo para reducir la escala de ReplicaSet**. No es una prioridad global para interrupciones de nodos, expulsiones, Jobs, StatefulSets ni proporciones de réplicas entre distintos Deployments.
+La anotación es una **preferencia de mejor esfuerzo para reducir la escala de un ReplicaSet**. No es una prioridad global para interrupciones de nodos, expulsiones, Jobs, StatefulSets ni proporciones de réplicas entre distintos Deployments.
 
 ```yaml
 metadata:
@@ -706,9 +708,9 @@ metadata:
     controller.kubernetes.io/pod-deletion-cost: "100"
 ```
 
-El orden actual de ReplicaSet compara primero la asignación, la fase y disponibilidad del Pod; después compara el costo de eliminación. Luego considera la densidad de réplicas en el nodo, el tiempo que lleva listo, los recuentos de reinicios y las fechas de creación. Un costo menor no siempre coloca un Pod por delante de todos los demás candidatos.
+El orden actual del ReplicaSet compara primero la asignación, la fase y la disponibilidad del Pod, y luego el costo de eliminación. Después compara la densidad de réplicas del nodo, el tiempo en estado listo, el recuento de reinicios y los tiempos de creación. Un costo menor no siempre hace que un Pod se adelante a todos los demás candidatos.
 
-Los valores usan el intervalo de enteros con signo de 32 bits y cero es el valor predeterminado. Comprueba quién administra los Pods y su estado actual dentro del **mismo ReplicaSet** antes de cambiar las preferencias:
+Los valores usan el intervalo de enteros con signo de 32 bits y cero como valor predeterminado. Comprueba la propiedad y el estado actual de los Pods del **mismo ReplicaSet** antes de cambiar las preferencias:
 
 ```bash
 kubectl --context "$TARGET_CONTEXT" get pod "$POD_A" "$POD_B" \
@@ -722,13 +724,13 @@ kubectl --context "$TARGET_CONTEXT" annotate pod "$POD_B" -n scaling-demo \
   controller.kubernetes.io/pod-deletion-cost=100 --overwrite
 ```
 
-El mismo costo en la plantilla de todos los Pods no permite distinguirlos. Por lo general, un webhook de admisión CREATE no puede saber en qué nodo se asignará el Pod. `preStop` se ejecuta después de que se elija el Pod para su eliminación, así que llega demasiado tarde para influir en esa elección.
+El mismo costo en todas las plantillas de Pod no permite distinguir esos Pods. Por lo general, un webhook de admisión CREATE no puede conocer el nodo al que se asignará el Pod más adelante. `preStop` se ejecuta después de seleccionar el Pod para su eliminación, demasiado tarde para influir en esa selección.
 
-Un controlador dinámico real necesita gestionar los Pods después de su vinculación, comprobar con precisión la propiedad del controlador y su UID, tener permisos de parcheo limitados, gestionar anotaciones nulas, reconectar watches y tratar los errores de API. Que un Pod esté listo no demuestra que el trabajo haya finalizado, y anotar el progreso de un Job no hace que su terminación siga las reglas de costo de eliminación de ReplicaSet.
+Un controlador dinámico real requiere gestionar los Pods después de su vinculación, comprobar con precisión la propiedad y los UID de los controladores, permisos de parcheo acotados, gestionar anotaciones nulas, reconectar observadores y gestionar errores de API. Que un Pod esté listo no demuestra que el trabajo haya finalizado, y anotar el progreso de un Job no hace que su terminación siga las reglas de costo de eliminación de ReplicaSet.
 
-## 5. Ubicación en Spot y terminación
+## 5. Colocación en Spot y terminación
 
-Lo siguiente supone un clúster de demostración de Auto Mode con un NodeClass `default` existente. Ambos pools ofrecen la misma etiqueta de carga de trabajo, por lo que los dos tipos de capacidad pueden seleccionarse.
+Lo siguiente presupone un clúster de demostración de Auto Mode con una NodeClass `default` existente. Ambos pools ofrecen la misma etiqueta de carga de trabajo, por lo que ambos tipos de capacidad son elegibles.
 
 ```yaml
 # fixtures/nodepools.yaml
@@ -801,11 +803,11 @@ spec:
       - nodes: "10%"
 ```
 
-Un peso mayor es una preferencia de aprovisionamiento. No garantiza que On-Demand se use únicamente después de agotar toda la capacidad Spot, ni un porcentaje fijo de Spot ni capacidad de respaldo reservada con antelación. Los nodos existentes, las restricciones de programación, la disponibilidad por zona y tipo, las cuotas y la capacidad afectan el resultado.
+Un peso mayor es una preferencia de aprovisionamiento. No garantiza que On-Demand solo se use cuando se haya agotado toda la capacidad Spot, un porcentaje fijo de Spot ni capacidad alternativa reservada de antemano. Los nodos existentes, las restricciones de programación, la disponibilidad de zonas de disponibilidad y tipos, las cuotas y la capacidad influyen en el resultado.
 
-Auto Mode/Karpenter usa `karpenter.sh/capacity-type` con `spot`/`on-demand`. Distingue esa etiqueta de `eks.amazonaws.com/capacityType` de los grupos de nodos administrados y de las taints personalizadas. `kubernetes.io/capacity-type` no es la etiqueta de este ejemplo.
+Auto Mode/Karpenter usa `karpenter.sh/capacity-type` con `spot`/`on-demand`. Distínguelo de `eks.amazonaws.com/capacityType` de los grupos de nodos administrados y de las taints personalizadas. `kubernetes.io/capacity-type` no es la etiqueta que usa este ejemplo.
 
-### Parche de ubicación y PDB
+### Parche de colocación y PDB
 
 ```yaml
 # fixtures/placement-patch.yaml
@@ -871,27 +873,27 @@ patches:
   - path: placement-patch.yaml
 ```
 
-Coloca los archivos juntos e inspecciona `kustomize build .`. El parche no es un Deployment independiente. `ScheduleAnyway` es flexible y `DoNotSchedule` sigue dependiendo de los dominios de topología elegibles. Las restricciones de distribución no crean una proporción arbitraria de 80/20 ni nodos de reserva.
+Coloca los archivos juntos y revisa `kustomize build .`. El parche no es un Deployment independiente. `ScheduleAnyway` es una preferencia flexible, y `DoNotSchedule` sigue dependiendo de los dominios de topología elegibles. Las restricciones de distribución no crean una proporción arbitraria de 80/20 ni nodos de reserva.
 
-Los PDB limitan las expulsiones voluntarias compatibles. No impiden que HPA/ReplicaSet reduzca el número de réplicas ni que se pierda realmente un nodo Spot. `minAvailable: 2` no garantiza que siempre haya dos Pods en ejecución.
+Los PDB limitan las expulsiones voluntarias compatibles. No impiden que HPA/ReplicaSet reduzcan el número de réplicas ni que se pierda realmente un nodo Spot. `minAvailable: 2` no garantiza que siempre haya dos Pods en ejecución.
 
 ### Interrupción y apagado ordenado
 
-Evita añadir otro controlador de drenaje sobre la gestión de interrupciones que Auto Mode ya administra. Karpenter autoadministrado requiere configurar una cola de interrupciones/EventBridge y los permisos correspondientes. Usa Node Termination Handler solo si identificas claramente el modo de nodo y cumples todos los requisitos previos.
+Evita añadir otro controlador de drenaje al mecanismo de gestión de interrupciones administrado por Auto Mode. Karpenter autoadministrado requiere configurar y conceder permisos a una cola de interrupciones/EventBridge. Usa Node Termination Handler solo si el modo de nodo está claramente identificado y se cumplen todos los requisitos previos.
 
-No interpretes la notificación Spot como garantía de que a la aplicación le queden 120 segundos. Ten en cuenta las excepciones de hibernación, las demoras de detección, drenaje y terminación, y el plazo real.
+No interpretes una notificación de Spot como garantía de que quedan 120 segundos para la aplicación. Ten en cuenta las excepciones de hibernación, los retrasos de detección, drenaje y terminación, y el plazo real.
 
-`terminationGracePeriodSeconds` pertenece a la **especificación del Pod**, y `preStop` consume ese plazo. Implementa el comportamiento real de SIGTERM/drenaje y verifica las conexiones, los mensajes y el manejo de reintentos después de que el Pod deje de estar listo. Tocar `/tmp/unhealthy` no hace que una sonda HTTP falle automáticamente, y mostrar «close connections» no cierra un pool de conexiones de base de datos.
+`terminationGracePeriodSeconds` pertenece a la **especificación del Pod**, y `preStop` consume ese margen. Implementa el comportamiento real ante SIGTERM y el drenaje, y verifica la gestión de conexiones, mensajes y reintentos después de retirar el Pod del estado listo. Tocar `/tmp/unhealthy` no hace que una sonda HTTP falle automáticamente, y mostrar «cerrar conexiones» no cierra un pool de conexiones a la base de datos.
 
-Las notificaciones externas o llamadas a Pushgateway no deben bloquear indefinidamente la terminación. Las clases de prioridad y el costo de eliminación no impiden la reclamación de capacidad Spot.
+Las notificaciones externas o las llamadas a Pushgateway no deben bloquear la terminación indefinidamente. Las clases de prioridad y el costo de eliminación no impiden la recuperación de capacidad Spot.
 
 ### Costo y capacidad
 
-Un `increase()` de un gauge de solicitudes de CPU no equivale a horas de nodo. Usa el tiempo real de ejecución y los datos de costo correspondientes a la hora, zona de disponibilidad, plataforma y tipo de compra. No trates los precios ausentes como si fueran cero.
+Un `increase()` de una métrica de solicitudes de CPU no equivale a horas de nodo. Usa el tiempo real de ejecución y los datos de costos correspondientes a la hora, la zona de disponibilidad, la plataforma y el tipo de compra. Los precios faltantes no deben tratarse como gratuitos.
 
-Compara el gasto real con una línea base de On-Demand claramente definida para un uso equivalente. Especifica cómo incluyes Savings Plans/RI, EKS/Auto Mode, almacenamiento, redes, reintentos y capacidad inactiva. Ni un «descuento del 70 %» fijo ni un «mix 80/20 ahorra al menos el 50 %» están garantizados.
+Compara el gasto real con una referencia On-Demand claramente definida para un uso equivalente. Especifica cómo se incluyen Savings Plans/RI, EKS/Auto Mode, el almacenamiento, las redes, los reintentos y la capacidad inactiva. No se garantiza ni un «descuento del 70 %» fijo ni que una «combinación 80/20 ahorre al menos un 50 %».
 
-Crear una Capacity Reservation dirigida no hace que un NodePool la consuma automáticamente. Comprueba los selectores compatibles de NodeClass, la coincidencia de zona/tipo, el precio y la capacidad no utilizada. Valida el diseño de respaldo con pruebas de carga y fallos adecuadas para el requisito de disponibilidad.
+Crear una Capacity Reservation dirigida no hace que un NodePool la consuma automáticamente. Comprueba los selectores de NodeClass compatibles, la coincidencia de zonas de disponibilidad y tipos, los precios y la capacidad sin usar. Valida el diseño alternativo mediante pruebas de carga y de fallos adecuadas al requisito de disponibilidad.
 
 ## Referencias
 
@@ -899,8 +901,8 @@ Crear una Capacity Reservation dirigida no hace que un NodePool la consuma autom
 - [ScaledObject de KEDA 2.21](https://keda.sh/docs/2.21/reference/scaledobject-spec/)
 - [ScaledJob de KEDA 2.21](https://keda.sh/docs/2.21/reference/scaledjob-spec/)
 - [Funciones de VPA 1.8.0](https://github.com/kubernetes/autoscaler/blob/vertical-pod-autoscaler-1.8.0/vertical-pod-autoscaler/docs/features.md)
-- [Redimensionamiento de Pods](https://kubernetes.io/docs/tasks/configure-pod-container/resize-container-resources/)
+- [Cambio de tamaño de Pod](https://kubernetes.io/docs/tasks/configure-pod-container/resize-container-resources/)
 - [Costo de eliminación de ReplicaSet](https://kubernetes.io/docs/concepts/workloads/controllers/replicaset/#pod-deletion-cost)
 - [Cuestionario del capítulo](../quizzes/ops/06-scaling-strategies-quiz.md)
 
-< [Anterior: Automatización de GitOps](05-gitops-automation.md) | [Contenido](README.md) | [Siguiente: Alertas operativas](07-observability-alerts.md) >
+< [Anterior: Automatización con GitOps](05-gitops-automation.md) | [Contenido](README.md) | [Siguiente: Alertas operativas](07-observability-alerts.md) >

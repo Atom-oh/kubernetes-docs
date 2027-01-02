@@ -1,35 +1,35 @@
 # Instalación y configuración inicial de Istio
 
-> **Última actualización**: 16 de octubre de 2026 · Versión fijada: Istio 1.31.2
+> **Última actualización**: 19 de diciembre de 2026 · Versión fijada para la instalación: Istio 1.32.2
 
-Al 16 de octubre de 2026, Istio 1.31.2 es la versión de mantenimiento más reciente de la rama 1.31. Incluye las correcciones de seguridad de [ISTIO-SECURITY-2026-007](https://istio.io/latest/news/security/istio-security-2026-007/) y la corrección del mecanismo de reserva a texto sin cifrar de `BackendTLSPolicy` de la versión 1.31.1. Los ejemplos de comandos siguientes se actualizaron desde la versión 1.31.1. Haber renderizado anteriormente un chart no valida todos los valores de la versión 1.31.2; renderice e inspeccione el chart que haya elegido antes de aplicarlo.
+Al 19 de diciembre de 2026, Istio 1.32.2 es la versión estable más reciente. Se publicó el 17 de diciembre de 2026 con las correcciones ISTIO-SECURITY-2026-011, e Istio 1.32.0 alcanzó disponibilidad general el 9 de noviembre de 2026. Los ejemplos de comandos que aparecen a continuación se actualizaron de la versión fijada 1.31.2 a la 1.32.2; se descargaron e inspeccionaron los archivos del chart 1.32.2, pero durante esta revisión no se renderizaron, por lo que debe renderizar e inspeccionar el chart seleccionado antes de aplicarlo.
 
-En este documento se explica cómo instalar y configurar inicialmente Istio en un clúster de Amazon EKS.
+Este documento explica cómo instalar y configurar inicialmente Istio en un clúster de Amazon EKS.
 
-## Tabla de contenidos
+## Índice
 
 1. [Requisitos previos](#prerequisites)
-2. [Elección del método de instalación](#choosing-an-installation-method)
+2. [Elección de un método de instalación](#choosing-an-installation-method)
 3. [Instalación con istioctl](#installation-using-istioctl)
 4. [Instalación con Helm](#installation-using-helm)
 5. [Instalación declarativa con istioctl](#declarative-installation-with-istioctl)
 6. [Perfiles de instalación](#installation-profiles)
 7. [Verificación de la instalación](#installation-verification)
-8. [Implementación de una aplicación de ejemplo](#sample-application-deployment)
+8. [Despliegue de una aplicación de ejemplo](#sample-application-deployment)
 9. [Eliminación de Istio](#istio-removal)
 10. [Solución de problemas](#troubleshooting)
 
-## Requisitos previos {#prerequisites}
+## Requisitos previos
 
 Antes de instalar Istio, deben cumplirse los siguientes requisitos:
 
 ### 1. Clúster de Amazon EKS
 
-- **Versión de Kubernetes**: EKS 1.34–1.37 para este ejemplo de Istio 1.31.2 (revisado el 16 de octubre de 2026). Istio 1.31 es compatible con las versiones 1.32–1.37; EKS 1.31–1.33 están en soporte extendido y EKS 1.34–1.37, en soporte estándar. Consulte tanto la [matriz de Istio](https://istio.io/latest/docs/releases/supported-releases/) como el [ciclo de vida de EKS](https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions.html).
-- **Tipo de nodo**: al menos 2 nodos de trabajo (se recomiendan 3 o más).
-- **Tamaño del nodo**: al menos 2 vCPU y 4 GB de RAM (se recomienda t3.medium o superior).
+- **Versión de Kubernetes**: Elija una versión de clúster que esté dentro del rango admitido tanto por Istio 1.32 (1.33–1.37, según el anuncio de lanzamiento de Istio 1.32.0) como por Amazon EKS. Al 19 de diciembre de 2026, el soporte estándar de EKS abarca las versiones 1.35–1.37 y el soporte extendido, las versiones 1.32–1.34. Consulte tanto la [matriz de Istio](https://istio.io/latest/docs/releases/supported-releases/) como el [ciclo de vida de EKS](https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions.html).
+- **Tipo de nodo**: Mínimo de 2 nodos de trabajo (recomendado: 3 o más)
+- **Tamaño del nodo**: Mínimo de 2 vCPU y 4 GB de RAM (recomendado: t3.medium o superior)
 
-Estos ejemplos están pensados para nodos de trabajo Linux en EC2. Fargate no puede ejecutar los DaemonSets ni la red con privilegios que requieren estas vías de instalación de Istio. EKS Auto Mode tiene un modelo administrado de red y balanceo de carga diferente; valide sus requisitos previos por separado.
+Estos ejemplos están dirigidos a nodos de trabajo Linux EC2. Fargate no puede ejecutar los DaemonSets ni las funciones de red privilegiadas que requieren estas rutas de instalación de Istio. EKS Auto Mode tiene un modelo distinto de redes y balanceo de carga administrados; valide sus requisitos previos por separado.
 
 ### 2. Instalación y configuración de kubectl
 
@@ -43,37 +43,37 @@ kubectl get nodes
 
 ### 3. Herramientas necesarias
 
-- **AWS CLI**: versión 2.x o posterior.
-- **eksctl**: opcional, para administrar clústeres.
-- **Helm**: una versión compatible actualmente de Helm 3 o Helm 4 (mínimo 3.6; consulte la guía oficial de instalación).
+- **AWS CLI**: 2.x o superior
+- **eksctl**: (Opcional) Para administrar clústeres
+- **Helm**: Una versión de Helm 3 o Helm 4 con soporte vigente (mínimo 3.6; consulte la guía oficial de instalación)
 
 ### 4. Recursos del clúster
 
-Valores orientativos de planificación, no mínimos universales; dimensione los recursos según la carga medida:
-- **Plano de control**: 1 vCPU y 1,5 GB de RAM.
-- **Sidecar (por Pod)**: 0,1 vCPU y 128 MB de RAM.
+Solicitudes ilustrativas para la planificación, no mínimos universales; ajuste el tamaño según la carga medida:
+- **Plano de control**: 1 vCPU, 1,5 GB de RAM
+- **Sidecar (por Pod)**: 0,1 vCPU, 128 MB de RAM
 
-## Elección del método de instalación {#choosing-an-installation-method}
+## Elección de un método de instalación
 
-Elija una vía de instalación compatible; no ejecute las instalaciones con istioctl y Helm en el mismo plano de control:
+Elija una ruta de instalación admitida; no ejecute las instalaciones de istioctl y Helm en el mismo plano de control:
 
 | Método | Ventajas | Desventajas | Caso de uso recomendado |
 |------|------|------|---------------|
 | **istioctl** | Sencillo y rápido; incluye funciones de validación | Requiere reconciliación explícita en la automatización | Desarrollo y producción |
-| **Helm** | Adecuado para GitOps y facilita la gestión de versiones | La configuración puede ser compleja | Entornos de producción y pipelines de CI/CD |
+| **Helm** | Compatible con GitOps; facilita la administración de versiones | La configuración puede ser compleja | Entornos de producción y canalizaciones CI/CD |
 
-## Instalación con istioctl {#installation-using-istioctl}
+## Instalación con istioctl
 
-istioctl es la herramienta de línea de comandos oficial de Istio y el método de instalación más sencillo.
+istioctl es la herramienta oficial de línea de comandos de Istio y el método de instalación más sencillo.
 
 ### 1. Instalar istioctl
 
 ```bash
-# Download the current 1.31 patch
-curl -fsSL https://istio.io/downloadIstio | ISTIO_VERSION=1.31.2 sh -
+# Download the latest stable release (1.32.2)
+curl -fsSL https://istio.io/downloadIstio | ISTIO_VERSION=1.32.2 sh -
 
 # Add istioctl to PATH
-cd istio-1.31.2
+cd istio-1.32.2
 export PATH=$PWD/bin:$PATH
 
 # Verify installation
@@ -107,9 +107,9 @@ kubectl get all -n istio-system
 kubectl logs -n istio-system -l app=istiod
 ```
 
-## Instalación con Helm {#installation-using-helm}
+## Instalación con Helm
 
-Los archivos del chart de istiod 1.31.0 y 1.31.2 no incluyen un perfil de plataforma `eks` (`files/profile-platform-eks.yaml`; comprobado el 16 de octubre de 2026). Los ejemplos de chart siguientes ahora fijan la versión 1.31.2, pero esta revisión no renderizó ese chart; inspeccione el chart seleccionado antes de instalarlo. Estos ejemplos omiten `global.platform=eks` en vez de presuponer que existe dicho perfil, y especifican los requisitos previos de EKS y la configuración del balanceador de carga.
+El archivo del chart istiod 1.32.2 no contiene un perfil de plataforma `eks` (`files/profile-platform-eks.yaml`; comprobado el 19 de diciembre de 2026). Los ejemplos de charts que siguen fijan la versión 1.32.2, pero durante esta revisión no se renderizó ese chart; inspeccione el chart seleccionado antes de instalarlo. Estos ejemplos omiten `global.platform=eks` en lugar de presuponer que existe un perfil y usan requisitos previos y ajustes del balanceador de carga específicos de EKS.
 
 Helm es un administrador de paquetes de Kubernetes adecuado para flujos de trabajo de GitOps.
 
@@ -123,7 +123,7 @@ helm repo update
 
 ### 2. Instalar istio-base
 
-istio-base instala los CRD de Istio (Custom Resource Definitions, definiciones de recursos personalizados).
+istio-base instala las CRD de Istio (definiciones de recursos personalizados).
 
 ```bash
 # Create istio-system namespace
@@ -133,7 +133,7 @@ kubectl create namespace istio-system
 helm install istio-base istio/base \
   -n istio-system \
   --set defaultRevision=default \
-  --version 1.31.2
+  --version 1.32.2
 ```
 
 ### 3. Instalar istiod
@@ -144,7 +144,7 @@ istiod es el plano de control de Istio.
 # Install istiod chart
 helm install istiod istio/istiod \
   -n istio-system \
-  --version 1.31.2 \
+  --version 1.32.2 \
   --wait
 ```
 
@@ -159,7 +159,7 @@ helm install istio-ingressgateway istio/gateway \
   -n istio-system \
   --set labels.istio=ingressgateway \
   --set labels.app=istio-ingressgateway \
-  --version 1.31.2 \
+  --version 1.32.2 \
   --wait
 ```
 
@@ -169,7 +169,7 @@ helm install istio-ingressgateway istio/gateway \
 # values.yaml
 global:
   hub: docker.io/istio
-  tag: 1.31.2
+  tag: 1.32.2
 
 autoscaleEnabled: true
 autoscaleMin: 2
@@ -187,14 +187,14 @@ meshConfig:
 # Install using values.yaml file
 helm upgrade --install istiod istio/istiod \
   -n istio-system \
-  --version 1.31.2 \
+  --version 1.32.2 \
   -f values.yaml \
   --wait
 ```
 
-## Instalación declarativa con istioctl {#declarative-installation-with-istioctl}
+## Instalación declarativa con istioctl
 
-El operador integrado en el clúster de upstream quedó obsoleto en la versión 1.23 y se eliminó en la 1.24. `istioctl operator init/remove` y aplicar al clúster un objeto IstioOperator ya no son métodos de instalación vigentes. El [formato de archivo IstioOperator sigue siendo compatible como entrada para istioctl](https://istio.io/latest/blog/2024/in-cluster-operator-deprecation-announcement/).
+El operador upstream dentro del clúster quedó obsoleto en la versión 1.23 y se eliminó en la 1.24. `istioctl operator init/remove` y la aplicación de un objeto IstioOperator al clúster ya no son métodos de instalación vigentes. [El formato de archivo IstioOperator sigue admitiéndose como entrada para istioctl](https://istio.io/latest/blog/2024/in-cluster-operator-deprecation-announcement/).
 
 ```yaml
 # istio-operator.yaml
@@ -227,7 +227,7 @@ istioctl install -f istio-operator.yaml
 kubectl rollout status deployment/istiod -n istio-system
 ```
 
-## Perfiles de instalación {#installation-profiles}
+## Perfiles de instalación
 
 Istio ofrece varios perfiles para distintos casos de uso.
 
@@ -235,26 +235,26 @@ Istio ofrece varios perfiles para distintos casos de uso.
 
 | Perfil | Descripción | Componentes | Uso recomendado |
 |-------|------|----------|----------|
-| **default** | Configuración predeterminada para implementaciones de producción | istiod, ingress gateway | La mayoría de los entornos de producción |
+| **default** | Configuración predeterminada para despliegues de producción | istiod, ingress gateway | La mayoría de los entornos de producción |
 | **demo** | Configuración de demostración; no incluye todas las funciones | istiod, ingress gateway, egress gateway, muestreo de trazas elevado | Desarrollo y demostraciones |
-| **minimal** | Instala únicamente los componentes mínimos | Solo istiod | Entornos con recursos limitados |
-| **remote** | Para un clúster remoto en un entorno multiclúster | - | Configuraciones multiclúster |
-| **empty** | Sin configuración predeterminada | - | Configuraciones totalmente personalizadas |
+| **minimal** | Solo instala los componentes mínimos | Solo istiod | Entornos con recursos limitados |
+| **remote** | Para un clúster remoto en un entorno multiclúster | - | Configuración multiclúster |
+| **empty** | Sin configuración predeterminada | - | Configuración totalmente personalizada |
 | **preview** | Incluye funciones experimentales | Varias funciones experimentales | Entornos de prueba |
-| **ambient** | Malla L4 sin sidecars | istiod, CNI, ztunnel; los waypoints L7 se configuran por separado | Implementaciones Ambient |
+| **ambient** | Malla L4 sin sidecars | istiod, CNI, ztunnel; los waypoints L7 se configuran por separado | Despliegues ambient |
 
 La lista de componentes se aplica a istioctl. Con Helm, cada chart debe instalarse por separado; un perfil no instala otros charts.
 
 ### Consultar los perfiles
 
 ```bash
-helm show values istio/istiod --version 1.31.2
+helm show values istio/istiod --version 1.32.2
 istioctl manifest generate --set profile=default > default.yaml
 istioctl manifest generate --set profile=demo > demo.yaml
 diff -u default.yaml demo.yaml
 ```
 
-### Instalar según el perfil
+### Instalación según el perfil
 
 ```bash
 # Install with demo profile
@@ -264,7 +264,7 @@ istioctl install --set profile=demo -y
 istioctl install --set profile=minimal -y
 ```
 
-### Personalizar los perfiles
+### Personalización de perfiles
 
 ```bash
 # Modify specific settings based on profile
@@ -274,7 +274,7 @@ istioctl install --set profile=default \
   -y
 ```
 
-## Verificación de la instalación {#installation-verification}
+## Verificación de la instalación
 
 ### 1. Comprobar el plano de control
 
@@ -320,13 +320,13 @@ kubectl get mutatingwebhookconfiguration
 kubectl get validatingwebhookconfiguration
 ```
 
-## Implementación de una aplicación de ejemplo {#sample-application-deployment}
+## Despliegue de una aplicación de ejemplo
 
 Istio incluye una aplicación de ejemplo llamada Bookinfo.
 
-Ejecute estos comandos desde el directorio extraído `istio-1.31.2`, con el espacio de nombres predeterminado seleccionado (`kubectl config set-context --current --namespace=default`). Si usa Helm, instale primero el gateway opcional indicado arriba. Los comandos de los paneles que aparecen más adelante requieren complementos de telemetría instalados por separado.
+Ejecute estos comandos desde el directorio extraído `istio-1.32.2` y seleccione el espacio de nombres predeterminado (`kubectl config set-context --current --namespace=default`). Si usa Helm, instale primero el gateway opcional indicado arriba. Para ejecutar los comandos del dashboard que aparecen más adelante, debe instalar por separado los complementos de telemetría.
 
-### 1. Habilitar la inyección automática de sidecars en el espacio de nombres
+### 1. Habilitar la inyección automática de sidecars para el espacio de nombres
 
 ```bash
 # Add label to default namespace
@@ -336,9 +336,9 @@ kubectl label namespace default istio-injection=enabled --overwrite
 kubectl get namespace -L istio-injection
 ```
 
-Después de cambiar las etiquetas de inyección, es necesario volver a crear los Pods existentes. Use un espacio de nombres que no tenga una etiqueta `istio.io/rev` ni una etiqueta Ambient que entre en conflicto.
+Es necesario volver a crear los Pods existentes después de cambiar las etiquetas de inyección. Use un espacio de nombres que no tenga una etiqueta `istio.io/rev` ni una etiqueta ambient en conflicto.
 
-### 2. Implementar la aplicación Bookinfo
+### 2. Desplegar la aplicación Bookinfo
 
 ```bash
 # Deploy Bookinfo application
@@ -359,7 +359,7 @@ kubectl exec "$(kubectl get pod -l app=ratings -o jsonpath='{.items[0].metadata.
   -c ratings -- curl -sS productpage:9080/productpage | grep -o "<title>.*</title>"
 ```
 
-### 4. Configurar Ingress Gateway
+### 4. Configurar el Ingress Gateway
 
 ```bash
 # Create Bookinfo Gateway
@@ -425,9 +425,9 @@ echo "http://$GATEWAY_URL/productpage"
 curl -s "http://$GATEWAY_URL/productpage" | grep -o "<title>.*</title>"
 ```
 
-## Eliminación de Istio {#istio-removal}
+## Eliminación de Istio
 
-Estos comandos de limpieza son para un laboratorio desechable. La purga elimina recursos de malla compartidos; antes de desinstalar una malla activa, elimine las cargas de trabajo que tienen sidecars inyectados o reinícielas sin inyección. La desinstalación con Helm conserva los CRD.
+Estos comandos de limpieza son para un laboratorio desechable. La purga elimina recursos compartidos de la malla; antes de desinstalar una malla activa, elimine las cargas de trabajo con inyección o reinícielas sin inyección. La desinstalación con Helm conserva las CRD.
 
 ### Eliminación con istioctl
 
@@ -462,13 +462,13 @@ helm delete istio-base -n istio-system
 kubectl delete namespace istio-system
 ```
 
-## Solución de problemas {#troubleshooting}
+## Solución de problemas
 
 ### Problemas comunes
 
-#### 1. Falla la inyección automática de sidecars
+#### 1. Error en la inyección automática de sidecars
 
-**Síntoma**: el sidecar de Envoy no se inyecta en el Pod.
+**Síntoma**: No se inyecta el sidecar de Envoy en el Pod
 
 **Solución**:
 ```bash
@@ -484,7 +484,7 @@ kubectl get mutatingwebhookconfiguration
 
 #### 2. El Pod de istiod no se inicia
 
-**Síntoma**: el Pod de istiod queda en estado Pending o CrashLoopBackOff.
+**Síntoma**: El Pod de istiod está en estado Pending o CrashLoopBackOff
 
 **Solución**:
 ```bash
@@ -502,9 +502,9 @@ kubectl top nodes
 kubectl describe nodes
 ```
 
-#### 3. Ingress Gateway no recibe una IP externa
+#### 3. El Ingress Gateway no recibe una IP externa
 
-**Síntoma**: el servicio de tipo LoadBalancer permanece en estado Pending.
+**Síntoma**: El Service de tipo LoadBalancer está en estado Pending
 
 **Solución**:
 ```bash
@@ -556,7 +556,7 @@ istioctl dashboard prometheus
 istioctl dashboard envoy <POD_NAME>.<NAMESPACE>
 ```
 
-### Recopilar registros
+### Recopilación de registros
 
 ```bash
 # Control Plane logs
@@ -572,20 +572,23 @@ kubectl logs <POD_NAME> -c istio-proxy
 istioctl bug-report
 ```
 
-## Próximos pasos
+## Pasos siguientes
 
-La instalación de Istio ha finalizado. Consulte los documentos siguientes para empezar a usar Istio:
+¡La instalación de Istio ha finalizado! Consulte ahora los siguientes documentos para empezar a usar Istio:
 
-1. **[Conceptos básicos](02-basic-concepts.md)**: conozca los conceptos principales y la arquitectura de Istio.
-2. **[Gestión del tráfico](traffic-management/README.md)**: aprenda sobre Gateway, VirtualService y DestinationRule.
-3. **[Seguridad](security/README.md)**: configure mTLS, autenticación y autorización.
+1. **[Conceptos básicos](02-basic-concepts.md)**: Comprenda los conceptos básicos y la arquitectura de Istio
+2. **[Administración del tráfico](traffic-management/README.md)**: Aprenda sobre Gateway, VirtualService y DestinationRule
+3. **[Seguridad](security/README.md)**: Configure mTLS, la autenticación y la autorización
 
 ## Referencias
 
 - [Guía oficial de instalación de Istio](https://istio.io/latest/docs/setup/install/)
-- [Documentación sobre perfiles de Istio](https://istio.io/latest/docs/setup/additional-setup/config-profiles/)
-- [Guía de Istio sobre la plataforma EKS](https://istio.io/latest/docs/setup/platform-setup/amazon-eks/)
+- [Documentación de perfiles de Istio](https://istio.io/latest/docs/setup/additional-setup/config-profiles/)
+- [Guía de Istio para la plataforma EKS](https://istio.io/latest/docs/setup/platform-setup/amazon-eks/)
 - [Guía de solución de problemas de Istio](https://istio.io/latest/docs/ops/diagnostic-tools/)
 
 - [Restricciones de EKS Fargate](https://docs.aws.amazon.com/eks/latest/userguide/fargate.html)
-- [Notas de la versión 1.31 de Istio y migración de artefactos](https://istio.io/latest/news/releases/1.31.x/announcing-1.31/)
+- [Anuncio del lanzamiento de Istio 1.32.0](https://istio.io/latest/news/releases/1.32.x/announcing-1.32/) (consultado el 19-12-2026)
+- [Lanzamiento de la revisión de Istio 1.32.2](https://istio.io/latest/news/releases/1.32.x/announcing-1.32.2/) (consultado el 19-12-2026)
+- [Versiones admitidas de Istio](https://istio.io/latest/docs/releases/supported-releases/) (consultado el 19-12-2026)
+- [Ciclo de vida de las versiones de Kubernetes de Amazon EKS](https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions.html) (consultado el 19-12-2026)

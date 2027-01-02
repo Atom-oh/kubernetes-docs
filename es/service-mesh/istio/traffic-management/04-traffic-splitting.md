@@ -1,26 +1,26 @@
-# Distribución del tráfico
+# División del tráfico
 
-La distribución del tráfico es una de las funciones más potentes de Istio: permite realizar despliegues Canary, pruebas A/B y despliegues Blue/Green sin modificar el código de la aplicación.
+La división del tráfico es una de las funciones más potentes de Istio, ya que permite realizar despliegues canary, pruebas A/B y despliegues Blue/Green sin cambiar el código.
 
-## Contenido
+## Tabla de contenido
 
-1. [Descripción general de la distribución del tráfico](#traffic-splitting-overview)
-2. [Despliegue Canary](#canary-deployment)
+1. [Descripción general de la división del tráfico](#traffic-splitting-overview)
+2. [Despliegue canary](#canary-deployment)
 3. [Despliegue Blue/Green](#bluegreen-deployment)
 4. [Pruebas A/B](#ab-testing)
 5. [Despliegue progresivo](#progressive-rollout)
-6. [Combinación con la duplicación del tráfico](#using-with-traffic-mirroring)
+6. [Uso con duplicación del tráfico](#using-with-traffic-mirroring)
 7. [Ejemplos prácticos](#practical-examples)
-8. [Monitorización y reversión](#monitoring-and-rollback)
-9. [Resolución de problemas](#troubleshooting)
+8. [Supervisión y reversión](#monitoring-and-rollback)
+9. [Solución de problemas](#troubleshooting)
 
-## Descripción general de la distribución del tráfico {#traffic-splitting-overview}
+## Descripción general de la división del tráfico
 
-Los ejemplos se revisaron con Istio 1.31.0 y Argo Rollouts 1.10.1. Son alternativas para un namespace de pruebas desechable. No ejecute varios recursos Rollout con el mismo selector ni permita que scripts manuales o GitOps sobrescriban los pesos y los hashes de los subconjuntos que administra Rollouts. Antes del despliegue, instale los Services, DestinationRules, AnalysisTemplates, gateway y Prometheus a los que hacen referencia los ejemplos. El primer despliegue establece un ReplicaSet estable; los pasos Canary y los análisis se ponen a prueba con una actualización posterior. Los pesos controlan la distribución de solicitudes, no un porcentaje fijo de usuarios.
+Revisado con Istio 1.31.0 y Argo Rollouts 1.10.1; los comandos se actualizaron a la versión 1.11.0 el 19-12-2026 (no se volvieron a ejecutar). Estos son ejemplos alternativos para un espacio de nombres de prueba desechable; no ejecutes varios Rollouts con el mismo selector ni permitas que los scripts manuales o GitOps sobrescriban los pesos y los hashes de subconjunto administrados por Rollouts. Instala los Services, DestinationRules, AnalysisTemplates, el gateway y Prometheus mencionados antes de iniciar el despliegue. El primer despliegue establece un ReplicaSet estable; los pasos y el análisis canary se aplican a una actualización posterior. El peso controla la distribución de las solicitudes, no un porcentaje estable de usuarios.
 
-La distribución del tráfico utiliza el campo `weight` de VirtualService para repartir las solicitudes entre varias versiones del servicio según una proporción.
+La división del tráfico utiliza el campo `weight` de VirtualService para distribuir el tráfico entre varias versiones del servicio según una proporción.
 
-![Un VirtualService distribuye las solicitudes de los usuarios según los pesos configurados: envía el 90 % a la versión 1 y el 10 % a la versión 2.](../../../.gitbook/assets/en-service-mesh-istio-traffic-management-04-traffic-splitting-0.png)
+![Un VirtualService divide las solicitudes entrantes de los usuarios según su peso: envía el 90 por ciento a la versión 1 y el 10 por ciento a la versión 2.](../../../.gitbook/assets/en-service-mesh-istio-traffic-management-04-traffic-splitting-0.png)
 
 [🔍 Ver diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-service-mesh-istio-traffic-management-04-traffic-splitting-0.html)
 
@@ -46,19 +46,19 @@ spec:
       weight: 10  # 10% of traffic
 ```
 
-## Despliegue Canary {#canary-deployment}
+## Despliegue canary
 
-Un despliegue Canary valida una nueva versión exponiéndola primero a un grupo reducido de usuarios. La integración de Argo Rollouts con Istio permite avanzar de forma progresiva y revertir automáticamente según las métricas.
+El despliegue canary es una estrategia que valida de forma segura una versión nueva desplegándola primero solo para un pequeño subconjunto de usuarios. El uso de Argo Rollouts con Istio permite automatizar el despliegue progresivo y la reversión automática basada en métricas.
 
-### Arquitectura de Argo Rollouts con Istio
+### Arquitectura de Argo Rollouts + Istio
 
-![Argo Rollouts administra el VirtualService, el DestinationRule y las versiones de los Pods; AnalysisTemplate consulta las métricas de Prometheus para aprobar o rechazar el despliegue Canary.](../../../.gitbook/assets/en-service-mesh-istio-traffic-management-04-traffic-splitting-1.png)
+![Argo Rollouts administra VirtualService, DestinationRule y las versiones de los Pods, mientras que AnalysisTemplate consulta las métricas de Prometheus para aprobar o rechazar el despliegue canary.](../../../.gitbook/assets/en-service-mesh-istio-traffic-management-04-traffic-splitting-1.png)
 
 [🔍 Ver diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-service-mesh-istio-traffic-management-04-traffic-splitting-1.html)
 
-### Flujo de un despliegue Canary
+### Flujo del despliegue canary
 
-![El despliegue incrementa el tráfico hacia la nueva versión por etapas, del 10 % al 75 %. Si una etapa falla por su tasa de errores, latencia o comprobación de métricas, se revierte al 100 % de la versión estable.](../../../.gitbook/assets/en-service-mesh-istio-traffic-management-04-traffic-splitting-2.png)
+![Un despliegue canary aumenta por etapas el tráfico dirigido a la versión nueva, del 10 al 75 por ciento, y cualquier etapa que no supere las comprobaciones de tasa de errores, latencia o métricas revierte automáticamente el tráfico al 100 por ciento de la versión estable.](../../../.gitbook/assets/en-service-mesh-istio-traffic-management-04-traffic-splitting-2.png)
 
 [🔍 Ver diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-service-mesh-istio-traffic-management-04-traffic-splitting-2.html)
 
@@ -67,10 +67,10 @@ Un despliegue Canary valida una nueva versión exponiéndola primero a un grupo 
 ```bash
 # Install Argo Rollouts
 kubectl create namespace argo-rollouts
-kubectl apply -n argo-rollouts -f https://github.com/argoproj/argo-rollouts/releases/download/v1.10.1/install.yaml
+kubectl apply -n argo-rollouts -f https://github.com/argoproj/argo-rollouts/releases/download/v1.11.0/install.yaml
 
 # Install Argo Rollouts CLI (optional)
-curl -LO https://github.com/argoproj/argo-rollouts/releases/download/v1.10.1/kubectl-argo-rollouts-linux-amd64
+curl -LO https://github.com/argoproj/argo-rollouts/releases/download/v1.11.0/kubectl-argo-rollouts-linux-amd64
 chmod +x kubectl-argo-rollouts-linux-amd64
 sudo mv kubectl-argo-rollouts-linux-amd64 /usr/local/bin/kubectl-argo-rollouts
 
@@ -192,7 +192,7 @@ spec:
 
 ### Paso 3: Crear el Service
 
-Primero, cree el Service de Kubernetes:
+Primero, crea el Service de Kubernetes:
 
 ```yaml
 apiVersion: v1
@@ -208,9 +208,9 @@ spec:
     app: reviews  # Select all Pods from Rollout
 ```
 
-### Paso 4: Definir el VirtualService
+### Paso 4: Definir VirtualService
 
-**Importante**: Argo Rollouts actualiza los pesos de las rutas del VirtualService al que hace referencia. No crea ese VirtualService; debe crearlo previamente.
+**Importante**: Argo Rollouts actualiza los pesos de las rutas de VirtualService a las que se hace referencia. No crea ese VirtualService; créalo primero.
 
 ```yaml
 apiVersion: networking.istio.io/v1
@@ -235,13 +235,13 @@ spec:
 ```
 
 **Puntos clave**:
-- Las rutas que se enumeran explícitamente en el Rollout deben tener valores de `http[].name` que coincidan con las referencias. Puede omitirse la lista de rutas cuando solo existe una.
-- El Rollout actualiza automáticamente solo los valores de `weight` de este VirtualService.
-- Se necesitan dos destinos: stable y canary.
+- Las rutas enumeradas explícitamente en Rollout necesitan valores coincidentes en `http[].name`; se puede omitir la lista de rutas si hay exactamente una ruta
+- Rollout solo actualiza automáticamente los valores de `weight` de este VirtualService
+- Se requieren dos destinos: estable y canary
 
-### Paso 5: Definir el DestinationRule
+### Paso 5: Definir DestinationRule
 
-**Importante**: Argo Rollouts **no crea** el DestinationRule automáticamente. Debe crearlo previamente.
+**Importante**: Argo Rollouts **NO** crea DestinationRule automáticamente. Debe crearse de antemano.
 
 ```yaml
 apiVersion: networking.istio.io/v1
@@ -261,14 +261,14 @@ spec:
 ```
 
 **Puntos clave**:
-- Los nombres de los subconjuntos (`stable`, `canary`) deben coincidir con `stableSubsetName` y `canarySubsetName` del Rollout.
-- El Rollout añade automáticamente la etiqueta `rollouts-pod-template-hash` a los Pods.
-- Los subconjuntos de DestinationRule seleccionan los Pods mediante esta etiqueta.
-- Conserve las etiquetas estables de la aplicación cuando sean necesarias. El Rollout añade y actualiza el hash de la plantilla de Pods en cada subconjunto; espere a que existan esos selectores antes de enviar tráfico.
+- Los nombres de los subconjuntos (`stable`, `canary`) deben coincidir con `stableSubsetName` y `canarySubsetName` de Rollout
+- Rollout añade automáticamente la etiqueta `rollouts-pod-template-hash` a los Pods
+- Los subconjuntos de DestinationRule seleccionan Pods según esta etiqueta
+- Conserva las etiquetas de la aplicación estable si hace falta; Rollout añade y actualiza el hash de la plantilla del Pod en cada subconjunto. Espera a que estén listos esos selectores antes de enviar tráfico.
 
-### Paso 6: Definir el AnalysisTemplate
+### Paso 6: Definir AnalysisTemplate
 
-Antes de utilizar estos criterios de aprobación del Canary, añada la siguiente regla de reetiquetado al **trabajo de recopilación de métricas de Pods de Prometheus que recoge las métricas de Istio de las cargas de trabajo**. Compruebe que las series recopiladas incluyen `rollout_hash` y `reporter="destination"`. Así se identifica el ReplicaSet Canary que recibe `podTemplateHashValue: Latest`; los promedios de todo el servicio podrían ocultar los fallos de un Canary pequeño. Genere tráfico de solicitudes representativo: la ausencia de mediciones o los valores NaN no deben permitir promover una versión.
+Antes de usar estas condiciones de aprobación canary, añade esta regla de reasignación de etiquetas al **trabajo de extracción de métricas de Pods de Prometheus que recopila las métricas de Istio de la carga de trabajo**. Confirma que `rollout_hash` y `reporter="destination"` aparezcan en las series recopiladas. Esto identifica el ReplicaSet canary real que se pasa mediante `podTemplateHashValue: Latest`; los promedios de todo el servicio ocultarían los errores de un canary pequeño. Proporciona tráfico de solicitudes representativo; las mediciones ausentes o NaN no deben promover una versión.
 
 ```yaml
 # Add to the existing pod scrape job's relabel_configs
@@ -354,9 +354,9 @@ spec:
           )
 ```
 
-### Ejecución y monitorización del despliegue
+### Ejecución y supervisión del despliegue
 
-#### Desplegar una nueva versión
+#### Desplegar una versión nueva
 
 ```bash
 # Start Canary deployment with image update
@@ -370,7 +370,7 @@ kubectl argo rollouts get rollout reviews --watch
 kubectl argo rollouts dashboard
 ```
 
-#### Aprobación y rechazo manuales
+#### Aprobar o rechazar manualmente
 
 ```bash
 # Manual approval to proceed to next step
@@ -383,7 +383,7 @@ kubectl argo rollouts abort reviews
 kubectl argo rollouts undo reviews
 ```
 
-#### Monitorizar el progreso del despliegue
+#### Supervisar el progreso del despliegue
 
 ```bash
 # Check Rollout status
@@ -399,9 +399,9 @@ kubectl get virtualservice reviews-vsvc -o yaml
 kubectl get pods -l app=reviews --show-labels
 ```
 
-### Configuración avanzada: avance automático basado en métricas
+### Configuración avanzada: progresión automática basada en métricas
 
-Integre esta estrategia en el Rollout completo anterior y conserve su selector y su plantilla. Los demás ejemplos abreviados de Rollout que aparecen a continuación también son fragmentos que se integran en un recurso completo, no manifiestos independientes.
+Combina esta estrategia con el Rollout completo anterior; conserva su selector y plantilla. Los demás ejemplos abreviados de Rollout que aparecen a continuación también son extensiones, no manifiestos independientes.
 
 ```yaml
 apiVersion: argoproj.io/v1alpha1
@@ -486,11 +486,11 @@ spec:
               podTemplateHashValue: Latest
 ```
 
-### Consideraciones principales
+### Aspectos clave
 
-#### 1. Crear previamente el VirtualService y el DestinationRule
+#### 1. VirtualService y DestinationRule deben crearse de antemano
 
-Argo Rollouts no crea estos recursos. Deben existir antes de desplegar el Rollout:
+Argo Rollouts no crea estos recursos. Deben crearse antes de desplegar Rollout:
 
 ```bash
 # Order is important
@@ -501,7 +501,7 @@ kubectl apply -f analysis-templates.yaml
 kubectl apply -f rollout.yaml
 ```
 
-#### 2. Etiquetas administradas por el Rollout
+#### 2. Etiquetas administradas por Rollout
 
 Argo Rollouts añade y administra automáticamente las siguientes etiquetas:
 
@@ -510,11 +510,11 @@ Argo Rollouts añade y administra automáticamente las siguientes etiquetas:
 rollouts-pod-template-hash: <hash>  # For ReplicaSet identification
 ```
 
-Estas etiquetas se utilizan para seleccionar los subconjuntos en DestinationRule.
+Estas etiquetas se utilizan para seleccionar subconjuntos en DestinationRule.
 
-#### 3. Nombres de las rutas HTTP
+#### 3. Se requiere el nombre de la ruta HTTP
 
-Solo las rutas seleccionadas explícitamente necesitan el nombre al que se hace referencia. Las rutas basadas en encabezados que el Rollout no administra no necesitan nombre; este ejemplo selecciona `primary`:
+Solo las rutas seleccionadas explícitamente necesitan el nombre indicado. No hace falta dar nombre a las rutas de encabezado que no se administran; este ejemplo selecciona `primary`:
 
 ```yaml
 # Wrong example
@@ -535,7 +535,7 @@ http:
 
 #### 4. Habilitar la inyección de Istio
 
-Debe inyectarse un sidecar de Istio en los Pods del Rollout:
+Se debe inyectar un sidecar de Istio en los Pods de Rollout:
 
 ```bash
 # Method 1: Namespace level
@@ -550,13 +550,13 @@ template:
       sidecar.istio.io/inject: "true"
 ```
 
-### Combinación con condiciones de coincidencia de VirtualService
+### Uso con condiciones de coincidencia de VirtualService
 
-Si los encabezados de probador, región o nivel de usuario controlan el acceso a funciones privilegiadas, deben proceder de una capa de confianza. Una reversión de los pesos no modifica las rutas no administradas que seleccionan siempre `canary`: estas pueden seguir apuntando a un Canary al que se ha reducido el número de réplicas. Elimínelas o ajústelas al abortar el despliegue o limpiar los recursos.
+Una capa de confianza debe proporcionar los encabezados de tester, región y nivel si estos controlan el acceso privilegiado. Las rutas no administradas que siempre seleccionan `canary` no cambian cuando se revierten los pesos y pueden seguir dirigiendo tráfico a un canary reducido; elimínalas o ajústalas como parte de la cancelación y la limpieza.
 
-Argo Rollouts puede combinarse con condiciones de coincidencia de VirtualService para enviar al Canary solo el tráfico que cumple determinados criterios.
+Argo Rollouts se puede usar con las condiciones de coincidencia de VirtualService. Esto permite dirigir al canary solo el tráfico que cumple condiciones específicas.
 
-#### Ejemplo 1: Canary basado en encabezados para probadores internos
+#### Ejemplo 1: canary basado en encabezados (para testers internos)
 
 ```yaml
 apiVersion: networking.istio.io/v1
@@ -591,7 +591,6 @@ spec:
 ```
 
 **Escenario de uso**:
-
 ```bash
 # Internal testers always access Canary version
 curl -H "x-canary-tester: true" http://reviews:9080/
@@ -600,7 +599,7 @@ curl -H "x-canary-tester: true" http://reviews:9080/
 curl http://reviews:9080/
 ```
 
-#### Ejemplo 2: Despliegue por etapas según la región
+#### Ejemplo 2: despliegue por etapas basado en la región
 
 ```yaml
 apiVersion: networking.istio.io/v1
@@ -645,8 +644,7 @@ spec:
         subset: stable
 ```
 
-**Configuración del Rollout**:
-
+**Configuración de Rollout**:
 ```yaml
 apiVersion: argoproj.io/v1alpha1
 kind: Rollout
@@ -673,7 +671,7 @@ spec:
       - pause: {duration: 2m}
 ```
 
-#### Ejemplo 3: Despliegue según el nivel del usuario
+#### Ejemplo 3: despliegue basado en el nivel de usuario
 
 ```yaml
 apiVersion: networking.istio.io/v1
@@ -718,7 +716,7 @@ spec:
         subset: stable
 ```
 
-#### Ejemplo 4: Despliegue según la versión de la aplicación móvil
+#### Ejemplo 4: despliegue basado en la versión de la aplicación móvil
 
 ```yaml
 apiVersion: networking.istio.io/v1
@@ -753,9 +751,9 @@ spec:
         subset: stable
 ```
 
-### Ejemplo de despliegue completo
+### Ejemplo completo de despliegue
 
-El siguiente manifiesto reúne los recursos de referencia para una instalación nueva de laboratorio. En un despliegue existente, aplique los cambios en el orden adecuado y compruebe su propagación: esta aplicación del manifiesto no es atómica.
+Un manifiesto de referencia combinado para una instalación nueva de laboratorio. Los despliegues existentes requieren cambios ordenados y comprobaciones de propagación; esta operación de apply no es atómica:
 
 ```yaml
 ---
@@ -852,11 +850,11 @@ spec:
       - pause: {duration: 1m}
 ```
 
-### Consideraciones sobre las condiciones de coincidencia
+### Consideraciones para el uso de condiciones de coincidencia
 
 #### 1. El orden de las rutas importa
 
-Las rutas HTTP de VirtualService se **evalúan en orden**. Coloque las rutas con condiciones de coincidencia antes de las rutas administradas por el Rollout:
+Las rutas HTTP de VirtualService se **evalúan en orden**. Las rutas con condiciones de coincidencia deben colocarse antes de las rutas administradas por Rollout:
 
 ```yaml
 # Correct example
@@ -885,9 +883,9 @@ http:
   route: [...]
 ```
 
-#### 2. El Rollout solo administra las rutas indicadas
+#### 2. Rollout solo administra las rutas especificadas
 
-El Rollout solo modifica los pesos de las rutas enumeradas en el campo `routes`:
+Rollout solo modifica los pesos de las rutas especificadas en el campo `routes`:
 
 ```yaml
 strategy:
@@ -901,9 +899,9 @@ strategy:
           # Other routes with match are not modified
 ```
 
-#### 3. Administrar varias rutas simultáneamente
+#### 3. Administración simultánea de varias rutas
 
-Si es necesario, puede administrar varias rutas al mismo tiempo:
+Si hace falta, se pueden administrar varias rutas simultáneamente:
 
 ```yaml
 apiVersion: networking.istio.io/v1
@@ -957,9 +955,9 @@ spec:
       - pause: {duration: 2m}
 ```
 
-### Resolución de problemas {#troubleshooting}
+### Solución de problemas
 
-#### Rollout bloqueado en el estado Progressing
+#### Rollout bloqueado en estado de progreso
 
 ```bash
 # Check Rollout status
@@ -980,7 +978,7 @@ kubectl get virtualservice reviews-vsvc -o yaml | grep "name:"
 kubectl get pods -l app=reviews -o jsonpath='{.items[*].spec.containers[*].name}'
 ```
 
-#### El tráfico no llega al Canary
+#### El tráfico no se dirige al canary
 
 ```bash
 # Check VirtualService weight
@@ -996,7 +994,7 @@ kubectl get pods -l app=reviews --show-labels
 istioctl proxy-config routes <pod-name>
 ```
 
-#### Revertir el Rollout
+#### Revertir Rollout
 
 ```bash
 # Rollback to previous revision
@@ -1055,25 +1053,25 @@ spec:
 
 ## Despliegue Blue/Green
 
-Un despliegue Blue/Green mantiene dos entornos de producción idénticos y cambia el destino del tráfico. La integración de Argo Rollouts con Istio permite controlar el cambio y revertir automáticamente.
+El despliegue Blue/Green mantiene dos entornos de producción idénticos y cambia el tráfico de forma inmediata. El uso de Argo Rollouts con Istio permite realizar el cambio de forma segura y revertirlo automáticamente.
 
-Los cambios de selector de Service se propagan de forma asíncrona y las conexiones existentes pueden seguir utilizando el ReplicaSet anterior. Una pausa manual no equivale a una aprobación fallida. Si falla el análisis previo a la promoción, producción conserva la versión anterior; si falla el análisis posterior, el tráfico puede volver a ella mientras se mantenga el ReplicaSet anterior.
+Los cambios en los selectores de Service se propagan de forma asíncrona, y las conexiones existentes pueden continuar usando el ReplicaSet anterior. Una pausa manual no es un rechazo de la aprobación. Si falla la fase previa a la promoción, la versión anterior permanece en producción; el análisis posterior a la promoción puede revertir el cambio mientras se conserva el ReplicaSet anterior.
 
 ### Arquitectura Blue/Green de Argo Rollouts
 
-![Argo Rollouts administra los Services Active y Preview: envía todo el tráfico de producción a los Pods Blue y el tráfico de prueba a los Pods Green. Los análisis PrePromotion y PostPromotion verifican cada entorno.](../../../.gitbook/assets/en-service-mesh-istio-traffic-management-04-traffic-splitting-3.png)
+![Argo Rollouts administra los Services Active y Preview, envía el 100 % del tráfico de producción a los Pods Blue y solo el tráfico de prueba a los Pods Green, y verifica ambos lados mediante análisis PrePromotion y PostPromotion.](../../../.gitbook/assets/en-service-mesh-istio-traffic-management-04-traffic-splitting-3.png)
 
 [🔍 Ver diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-service-mesh-istio-traffic-management-04-traffic-splitting-3.html)
 
-### Flujo de un despliegue Blue/Green
+### Flujo del despliegue Blue/Green
 
-![El despliegue crea la versión Green, la prueba mediante el Service Preview y solicita aprobación antes de cambiar el tráfico de producción. El flujo contempla la reversión a Blue si fallan las comprobaciones previas, la aprobación o la verificación posterior.](../../../.gitbook/assets/en-service-mesh-istio-traffic-management-04-traffic-splitting-4.png)
+![Un despliegue Blue/Green despliega la versión Green, la prueba previamente en el Service Preview, requiere aprobación antes de cambiar el tráfico de producción y revierte automáticamente a Blue si falla cualquier paso de prueba previa, aprobación o verificación posterior.](../../../.gitbook/assets/en-service-mesh-istio-traffic-management-04-traffic-splitting-4.png)
 
 [🔍 Ver diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-service-mesh-istio-traffic-management-04-traffic-splitting-4.html)
 
-### Paso 1: Definir los Services
+### Paso 1: Definir Services
 
-El despliegue Blue/Green necesita dos Services:
+El despliegue Blue/Green requiere dos Services:
 
 ```yaml
 ---
@@ -1105,7 +1103,7 @@ spec:
     # Rollout automatically updates selector
 ```
 
-### Paso 2: Definir el Gateway y el VirtualService de Istio
+### Paso 2: Gateway de Istio y VirtualService
 
 ```yaml
 ---
@@ -1228,11 +1226,11 @@ spec:
         requiredDuringSchedulingIgnoredDuringExecution: {}
 ```
 
-### Paso 4: Definir el AnalysisTemplate
+### Paso 4: Definir AnalysisTemplate
 
-#### Pruebas previas de funcionamiento
+#### Prueba previa (pruebas de humo)
 
-El proveedor Job considera satisfactoria la prueba cuando el Job termina con código de salida 0; no interpreta un código HTTP impreso como `result`. Estas pruebas utilizan los endpoints `/health` y `/reviews/0` de Bookinfo. La anotación explícita de sidecar nativo permite terminar el Job y conservar mTLS en la malla, pero requiere que las versiones de Kubernetes e Istio admitan ese comportamiento. Compruébelo con la versión de EKS elegida.
+El proveedor Job considera que la ejecución se completa correctamente cuando el Job termina con el código de salida 0; no analiza como `result` un estado HTTP impreso. Estas pruebas utilizan los endpoints `/health` y `/reviews/0` de Bookinfo. La anotación explícita de sidecar nativo permite que el Job finalice mientras se conserva mTLS de la malla; requiere compatibilidad con el comportamiento de sidecar nativo de Kubernetes/Istio. Pruébalo en la versión de EKS seleccionada.
 
 ```yaml
 apiVersion: argoproj.io/v1alpha1
@@ -1299,7 +1297,7 @@ spec:
           backoffLimit: 1
 ```
 
-#### Pruebas de verificación posteriores
+#### Pruebas de verificación posterior
 
 ```yaml
 apiVersion: argoproj.io/v1alpha1
@@ -1357,9 +1355,9 @@ spec:
           )
 ```
 
-### Ejecución y gestión del despliegue
+### Ejecución y administración del despliegue
 
-#### Desplegar una nueva versión
+#### Desplegar una versión nueva
 
 ```bash
 # Start Blue/Green deployment with image update
@@ -1373,7 +1371,7 @@ kubectl argo rollouts get rollout reviews --watch
 curl http://reviews-preview.example.com/
 ```
 
-#### Aprobación manual de la promoción
+#### Aprobación manual (promoción)
 
 ```bash
 # Manually approve after pre-tests succeed
@@ -1399,7 +1397,7 @@ kubectl get pods -l app=reviews --show-labels
 kubectl get analysisrun
 ```
 
-#### Revertir el despliegue
+#### Reversión
 
 ```bash
 # Immediate rollback (switch to Blue)
@@ -1416,9 +1414,9 @@ kubectl argo rollouts undo reviews --to-revision=3
 
 ## Pruebas A/B
 
-Las pruebas A/B ejecutan dos versiones simultáneamente y agrupan a los usuarios según criterios específicos para medir la eficacia de cada versión.
+Las pruebas A/B ejecutan dos versiones simultáneamente y clasifican a los usuarios según criterios específicos para medir la eficacia.
 
-![Los usuarios se reparten por igual entre las versiones A y B. Las métricas de interacción de ambas alimentan un análisis común, que decide qué versión conservar o adoptar.](../../../.gitbook/assets/en-service-mesh-istio-traffic-management-04-traffic-splitting-5.png)
+![Los usuarios se dividen equitativamente entre la versión A y la versión B, sus métricas de interacción alimentan un análisis compartido y se decide qué versión gana para conservarla o adoptarla.](../../../.gitbook/assets/en-service-mesh-istio-traffic-management-04-traffic-splitting-5.png)
 
 [🔍 Ver diagrama interactivo](https://www.atomai.click/kubernetes-docs/archmaps/en-service-mesh-istio-traffic-management-04-traffic-splitting-5.html)
 
@@ -1511,7 +1509,7 @@ spec:
         subset: version-a
 ```
 
-### Pruebas A/B según la ubicación geográfica
+### Pruebas A/B geográficas
 
 ```yaml
 apiVersion: networking.istio.io/v1
@@ -1544,13 +1542,13 @@ spec:
         subset: version-a
 ```
 
-## Despliegue progresivo {#progressive-rollout}
+## Despliegue progresivo
 
-El despliegue progresivo aumenta la proporción de tráfico de forma automática a lo largo del tiempo. La estrategia Canary de Argo Rollouts permite automatizar ese avance.
+El despliegue progresivo aumenta automáticamente con el tiempo la proporción de tráfico. El uso de la estrategia Canary de Argo Rollouts permite automatizar el despliegue progresivo.
 
-### Avance manual del despliegue progresivo
+### Despliegue progresivo manual
 
-Para avanzar manualmente, configure pausas explícitas y pase a la siguiente etapa solo después de revisar el AnalysisRun y el tráfico real. Un temporizador combinado con una búsqueda de contadores sin procesar no constituye un criterio de aprobación basado en la tasa de errores. En este ejemplo administrado por el controlador, utilice:
+Para operar manualmente, configura pausas explícitas y avanza una etapa solo después de revisar AnalysisRun y el tráfico real. Un temporizador junto con una búsqueda simple de un contador sin procesar no es una condición de aprobación basada en la tasa de errores. En este ejemplo administrado por el controlador, usa:
 
 ```bash
 kubectl argo rollouts get rollout reviews
@@ -1560,9 +1558,9 @@ kubectl argo rollouts promote reviews
 kubectl argo rollouts abort reviews
 ```
 
-## Combinación con la duplicación del tráfico {#using-with-traffic-mirroring}
+## Uso con duplicación del tráfico
 
-Combinar la distribución del tráfico con su duplicación permite validar los despliegues con mayor seguridad.
+Combinar la división del tráfico con la duplicación permite realizar despliegues más seguros.
 
 ```yaml
 apiVersion: networking.istio.io/v1
@@ -1591,9 +1589,9 @@ spec:
       value: 100
 ```
 
-## Ejemplos prácticos {#practical-examples}
+## Ejemplos prácticos
 
-### Ejemplo 1: Despliegue según el segmento de usuarios
+### Ejemplo 1: despliegue basado en segmentos de usuarios
 
 ```yaml
 apiVersion: networking.istio.io/v1
@@ -1651,7 +1649,7 @@ spec:
       weight: 10
 ```
 
-### Ejemplo 2: Despliegue según la hora
+### Ejemplo 2: despliegue basado en la hora
 
 ```yaml
 apiVersion: networking.istio.io/v1
@@ -1696,7 +1694,7 @@ spec:
         subset: v1
 ```
 
-### Ejemplo 3: Canary en una cadena de microservicios
+### Ejemplo 3: canary en una cadena de microservicios
 
 ```yaml
 # Frontend Canary
@@ -1744,7 +1742,7 @@ spec:
         subset: v1
 ```
 
-## Monitorización y reversión {#monitoring-and-rollback}
+## Supervisión y reversión
 
 ### Consultas de Prometheus
 
@@ -1768,7 +1766,7 @@ scalar(sum(rate(istio_requests_total{reporter="destination",destination_service=
 
 ### Reversión automática
 
-Utilice los AnalysisTemplates anteriores como criterios de aprobación del despliegue. Los totales de los contadores de Prometheus no son tasas; una consulta vacía o fallida tampoco demuestra que el servicio funcione correctamente. Compruebe las mediciones del ReplicaSet más reciente, el tráfico mínimo y la fase del AnalysisRun. Deje que Argo Rollouts administre los cambios de enrutamiento: no aplique un VirtualService que compita con él ni suponga que `abort` restaura la imagen deseada. `undo` revierte la plantilla deseada; `abort` detiene un despliegue activo y dirige el tráfico según el estado estable de la estrategia. Después de completar una promoción, valide el procedimiento de reversión o nuevo despliegue que corresponda.
+Usa los AnalysisTemplates anteriores como condición de aprobación del despliegue. Los totales de los contadores de Prometheus no son tasas, y una consulta vacía o fallida no demuestra que el sistema esté en buen estado. Comprueba las mediciones del ReplicaSet más reciente, el tráfico mínimo y la fase de AnalysisRun. Deja que Argo Rollouts administre los cambios de enrutamiento; no apliques un VirtualService que compita con él ni des por hecho que `abort` cambia la imagen deseada. `undo` revierte la plantilla deseada, mientras que `abort` detiene un despliegue activo y dirige el tráfico de acuerdo con el estado estable de la estrategia. Tras completar la promoción, valida la ruta adecuada para deshacer o volver a desplegar.
 
 ```bash
 kubectl get analysisruns
@@ -1776,9 +1774,9 @@ kubectl describe analysisrun <analysis-run>
 kubectl argo rollouts get rollout reviews
 ```
 
-## Resolución de problemas
+## Solución de problemas
 
-### La distribución del tráfico no funciona
+### La división del tráfico no funciona
 
 ```bash
 # 1. Check DestinationRule
@@ -1795,7 +1793,7 @@ istioctl proxy-config routes <pod-name> -n <namespace> -o json
 istioctl proxy-config routes <pod-name> -n <namespace> -o json
 ```
 
-### Los pesos no producen el comportamiento esperado
+### El peso no se comporta como se espera
 
 ```bash
 # Check Envoy cluster weights
@@ -1810,7 +1808,7 @@ kubectl get pods -n <namespace> -l version=v2
 
 ## Prácticas recomendadas
 
-### 1. Desplegar por etapas
+### 1. Despliegue por etapas
 
 ```yaml
 # Good example: Gradual increase
@@ -1844,15 +1842,15 @@ EOF
 kubectl apply -f rollback-v1.yaml
 ```
 
-### 3. Monitorizar el despliegue
+### 3. La supervisión es esencial
 
-- **Monitorización de las señales principales**: latencia, tráfico, errores y saturación.
-- **Decisiones basadas en SLO**: revertir automáticamente si no se cumple el SLO objetivo.
-- **Alertas en tiempo real**: configurar notificaciones mediante Slack, PagerDuty u otros sistemas.
+- Supervisión de las **señales de oro**: latencia, tráfico, errores y saturación
+- **Decisiones basadas en SLO**: reversión automática si no se cumple el SLO objetivo
+- **Alertas en tiempo real**: configura notificaciones mediante Slack, PagerDuty, etc.
 
-### 4. Automatizar las pruebas
+### 4. Automatización de pruebas
 
-Utilice AnalysisTemplate de Argo Rollouts para automatizar las pruebas y la verificación:
+Usa AnalysisTemplate de Argo Rollouts para implementar pruebas y verificaciones automatizadas:
 
 ```yaml
 # AnalysisTemplate for automated testing and verification
@@ -1913,7 +1911,7 @@ spec:
               podTemplateHashValue: Latest
 ```
 
-### 5. Documentar el despliegue
+### 5. Documentación
 
 ```yaml
 # Annotation excerpt to merge into an existing VirtualService
@@ -1929,27 +1927,27 @@ metadata:
 
 ## Referencias
 
-### Referencias de Istio
-- [Distribución del tráfico con Istio](https://istio.io/latest/docs/tasks/traffic-management/traffic-shifting/)
-- [Despliegues Canary](https://istio.io/latest/blog/2017/0.1-canary/)
+### Relacionadas con Istio
+- [Desvío del tráfico de Istio](https://istio.io/latest/docs/tasks/traffic-management/traffic-shifting/)
+- [Despliegues canary](https://istio.io/latest/blog/2017/0.1-canary/)
 
-### Referencias de Argo Rollouts
+### Relacionadas con Argo Rollouts
 - [Documentación oficial de Argo Rollouts](https://argo-rollouts.readthedocs.io/)
 - [Guía de integración con Istio](https://argo-rollouts.readthedocs.io/en/stable/features/traffic-management/istio/)
 - [Argo Rollouts en GitHub](https://github.com/argoproj/argo-rollouts)
 - [Ejemplos de Argo Rollouts](https://github.com/argoproj/argo-rollouts/tree/master/examples)
 
 ### Entrega progresiva
-- [Qué es la entrega progresiva](https://www.weave.works/blog/what-is-progressive-delivery-all-about)
-- [Conceptos de entrega progresiva de Argo Rollouts](https://github.com/argoproj/argo-rollouts/blob/v1.10.1/docs/concepts.md)
+- [Entrega progresiva](https://www.weave.works/blog/what-is-progressive-delivery-all-about)
+- [Conceptos de entrega progresiva de Argo Rollouts](https://github.com/argoproj/argo-rollouts/blob/v1.11.0/docs/concepts.md)
 
-- [Referencia primaria 1](https://raw.githubusercontent.com/argoproj/argo-rollouts/v1.10.1/docs/features/traffic-management/istio.md)
-- [Referencia primaria 2](https://raw.githubusercontent.com/argoproj/argo-rollouts/v1.10.1/docs/analysis/prometheus.md)
-- [Referencia primaria 3](https://raw.githubusercontent.com/argoproj/argo-rollouts/v1.10.1/docs/analysis/job.md)
-- [Referencia primaria 4](https://raw.githubusercontent.com/argoproj/argo-rollouts/v1.10.1/docs/features/analysis.md)
-- [Referencia primaria 5](https://raw.githubusercontent.com/argoproj/argo-rollouts/v1.10.1/docs/features/bluegreen.md)
-- [Referencia primaria 6](https://raw.githubusercontent.com/istio/istio/1.31.0/samples/bookinfo/platform/kube/bookinfo.yaml)
-- [Referencia primaria 7](https://raw.githubusercontent.com/istio/istio/1.31.0/samples/curl/curl.yaml)
-- [Referencia primaria 8](https://istio.io/latest/docs/reference/config/annotations/)
-- [Referencia primaria 9](https://istio.io/latest/docs/reference/config/networking/virtual-service/)
-- [Referencia primaria 10](https://prometheus.io/docs/prometheus/latest/configuration/configuration/)
+- [Referencia principal 1](https://raw.githubusercontent.com/argoproj/argo-rollouts/v1.11.0/docs/features/traffic-management/istio.md)
+- [Referencia principal 2](https://raw.githubusercontent.com/argoproj/argo-rollouts/v1.11.0/docs/analysis/prometheus.md)
+- [Referencia principal 3](https://raw.githubusercontent.com/argoproj/argo-rollouts/v1.11.0/docs/analysis/job.md)
+- [Referencia principal 4](https://raw.githubusercontent.com/argoproj/argo-rollouts/v1.11.0/docs/features/analysis.md)
+- [Referencia principal 5](https://raw.githubusercontent.com/argoproj/argo-rollouts/v1.11.0/docs/features/bluegreen.md)
+- [Referencia principal 6](https://raw.githubusercontent.com/istio/istio/1.31.0/samples/bookinfo/platform/kube/bookinfo.yaml)
+- [Referencia principal 7](https://raw.githubusercontent.com/istio/istio/1.31.0/samples/curl/curl.yaml)
+- [Referencia principal 8](https://istio.io/latest/docs/reference/config/annotations/)
+- [Referencia principal 9](https://istio.io/latest/docs/reference/config/networking/virtual-service/)
+- [Referencia principal 10](https://prometheus.io/docs/prometheus/latest/configuration/configuration/)

@@ -1,11 +1,11 @@
-# Feature Flags と OpenFeature
+# フィーチャーフラグと OpenFeature
 
-> **検証基準**: flagd 0.16.3、OpenFeature Operator 0.9.3。SDK のバージョンは各例に記載
-> **最終更新日**: 2026年9月11日
+> **レビュー基準**: flagd 0.16.3、OpenFeature Operator 0.9.4、Flagger 1.45.0。SDK のバージョンは各例で固定しています。
+> **最終更新日**: 2026年12月19日
 
-Feature Flag を使うと、コードのデプロイと実行時の機能公開を切り離せます。このガイドでは、OpenFeature、flagd、Kubernetes Operator の設定、SDK 統合、GitOps ワークフローを扱います。変更の反映には同期処理と利用側の状態が関係するため、即時のロールバックが保証されるわけではありません。
+フィーチャーフラグを使うと、コードのデプロイと実行時の機能公開を切り離せます。このガイドでは、OpenFeature、flagd、Kubernetes Operator の設定、SDK の統合、GitOps ワークフローについて説明します。変更の反映は同期やコンシューマーの状態に依存するため、瞬時のロールバックが保証されるわけではありません。
 
-検証範囲: 4つのSDK例はローカルファイルモードでコンパイルして実行しました。flagdのHTTP評価とPrometheusメトリクスは、分離されたテストネットワークで確認しました。Helm、Kustomize、スキーマ、スクリプトも検証しています。実際のEKSデプロイ、アプリケーションイメージ、すべてのRPC/TLS経路、本番負荷を検証したものではありません。デプロイ先URL、イメージ、ポリシーは実環境に合わせてください。
+検証範囲: 4つの SDK の例は、ローカルファイルモードでコンパイル／実行しました。ネイティブの flagd HTTP 評価と Prometheus メトリクスは、隔離されたテストネットワークで確認しました。Helm、Kustomize、スキーマ、スクリプトも確認しています。実際の EKS デプロイ、アプリケーションイメージ、すべての RPC/TLS 経路、本番環境の負荷を検証したものではありません。デプロイ URL、イメージ、ポリシーは実環境に合わせて調整してください。
 
 ---
 
@@ -15,32 +15,32 @@ Feature Flag を使うと、コードのデプロイと実行時の機能公開�
 - [OpenFeature アーキテクチャ](#openfeature-architecture)
 - [Kubernetes 上の flagd](#flagd-on-kubernetes)
 - [OpenFeature Operator](#openfeature-operator)
-- [アプリケーション統合](#application-integration)
-- [Canary リリースと Feature Flag の組み合わせ](#canary-release-and-feature-flag-combination)
-- [GitOps 統合](#gitops-integration)
+- [アプリケーションへの統合](#application-integration)
+- [カナリアリリースとフィーチャーフラグの組み合わせ](#canary-release-and-feature-flag-combination)
+- [GitOps との統合](#gitops-integration)
 - [オブザーバビリティ](#observability)
-- [本番環境のベストプラクティス](#production-best-practices)
+- [本番環境でのベストプラクティス](#production-best-practices)
 - [参考資料](#references)
 
 ---
 
-## 概要と学習目標 {#overview-and-learning-objectives}
+## 概要と学習目標
 
 ### 学習目標
 
-このセクションを終えると、次のことができるようになります。
+このセクションを読み終えると、次のことができるようになります。
 
-- プログレッシブデリバリーと継続的デプロイにおけるFeature Flagの役割を説明する
-- Feature Flagプラットフォームを比較し、環境に適したツールを選ぶ
-- OpenFeature Operatorを使ってKubernetesにflagdをデプロイする
-- Go、Java、Python、Node.jsアプリケーションにOpenFeature SDKを統合する
-- Feature FlagとCanaryリリースを組み合わせ、高度なロールアウト戦略を実施する
-- GitOpsワークフローでFeature Flagの設定をコードとして管理する
-- PrometheusとGrafanaでFlag評価を監視する
+- プログレッシブデリバリーと継続的デプロイにおけるフィーチャーフラグの役割を説明する
+- フィーチャーフラグのプラットフォームを比較し、環境に適したツールを選ぶ
+- OpenFeature Operator を使って Kubernetes に flagd をデプロイする
+- Go、Java、Python、Node.js アプリケーションに OpenFeature SDK を統合する
+- フィーチャーフラグとカナリアリリースを組み合わせて、高度なロールアウト戦略を実現する
+- GitOps ワークフローを通じて、フィーチャーフラグの設定をコードとして管理する
+- Prometheus と Grafana でフラグ評価を監視する
 
-### Feature Flag とは
+### フィーチャーフラグとは
 
-Feature Flag（Feature Toggle、Feature Switchとも呼ばれます）は、新しいコードをデプロイせずに、実行時に機能を有効または無効にする仕組みです。基本的な考え方は、Flagの値を確認する条件分岐でコードパスを囲み、その値を外部から制御することです。
+フィーチャーフラグ（フィーチャートグルまたはフィーチャースイッチとも呼ばれます）は、新しいコードをデプロイせずに、実行時に機能を有効または無効にできる仕組みです。基本的な考え方はシンプルです。コードパスをフラグ値の判定条件で囲み、その値を外部から制御します。
 
 ```
 if featureEnabled("new-checkout"):
@@ -49,85 +49,85 @@ else:
     renderLegacyCheckout()
 ```
 
-Feature Flagは、ソフトウェアの提供において次のような目的に使われます。
+フィーチャーフラグは、ソフトウェアデリバリーにおいて、次のような異なる目的に使われます。
 
-| 分類 | 目的 | 有効期間 | 例 |
-|----------|---------|----------|---------|
-| **リリースFlag** | デプロイとリリースを分離する | 数日から数週間 | 開発中の未完成機能をFlagの背後に隠す |
-| **実験Flag** | A/Bテストとデータに基づく意思決定 | 数週間から数か月 | 料金ページのバリアントBをユーザーの10%に表示する |
-| **運用Flag** | 運用制御とサーキットブレーカー | 恒久的 | 重要度の低い下流依存先を停止するキルスイッチ |
-| **権限Flag** | エンタイトルメントとアクセス制御 | 恒久的 | 有料顧客だけにプレミアム機能を有効化する |
+| カテゴリ | 目的 | 期間 | 例 |
+|----------|------|------|----|
+| **リリースフラグ** | デプロイとリリースを切り離す | 数日から数週間 | 開発中の未完成機能をフラグの背後に隠す |
+| **実験フラグ** | A/B テストとデータに基づく意思決定 | 数週間から数か月 | 料金ページのバリアント B をユーザーの10%に表示する |
+| **運用フラグ** | 運用制御とサーキットブレーカー | 恒久的 | 重要度の低い下流依存先を停止するキルスイッチ |
+| **権限フラグ** | 利用資格とアクセス制御 | 恒久的 | 有料顧客だけにプレミアム機能を有効にする |
 
-機能の公開制御は、認証や認可の代わりにはなりません。無効化したコードもイメージ内に残る可能性があります。Flagは秘密情報ストアでもアクセス制御境界でもありません。
+機能の公開制御は、認証や認可の代わりにはなりません。無効化したコードもイメージ内に含まれている場合があります。フラグはシークレットストアでも、アクセス制御の境界でもありません。
 
-### プログレッシブデリバリーにおける Feature Flag
+### プログレッシブデリバリーにおけるフィーチャーフラグ
 
-プログレッシブデリバリーは、誰がいつ新機能を使えるかをきめ細かく制御することで、継続的デリバリーを拡張します。Feature Flagはこのモデルを支える重要な要素です。
+プログレッシブデリバリーは、どのユーザーに、いつ新機能を見せるかをきめ細かく制御することで、継続的デリバリーを拡張します。フィーチャーフラグは、このモデルを構成する重要な要素です。
 
-![ワークロードのロールアウトと実行時の機能公開は、それぞれ独立した制御です。](../.gitbook/assets/en-gitops-05-feature-flags-0.png)
+![ワークロードのロールアウトと実行時の機能公開は、別々に制御されます。](../.gitbook/assets/en-gitops-05-feature-flags-0.png)
 
 [🔍 インタラクティブ図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-gitops-05-feature-flags-0.html)
 
-コードはローリングアップデートなどのワークロードデプロイ戦略に従います。Feature Flagは、それとは別にアプリケーションのどの動作を選ぶかを制御します。リクエストがどのPodバージョンに届くかを制御するCanaryデプロイなどのトラフィック分割方式とは異なります。両方の手法は補完的に使えます。詳しくは[Canary リリースと Feature Flag の組み合わせ](#canary-release-and-feature-flag-combination)を参照してください。
+コードは引き続き、ローリングアップデートなどのワークロードデプロイ戦略に従います。フィーチャーフラグは、アプリケーションでどの動作を選択するかを別途制御します。これは、リクエストがどのバージョンの Pod に到達するかを制御するトラフィック分割方式（カナリアデプロイなど）とは根本的に異なります。この2つの手法は相互補完的であり、[カナリアリリースとフィーチャーフラグの組み合わせ](#canary-release-and-feature-flag-combination)のセクションで説明します。
 
-### Feature Flag ツールの比較
+### フィーチャーフラグツールの比較
 
-管理機能、実行時評価、言語ごとのProvider対応を合わせて評価してください。Providerがあるからといって、各言語で同じフック、イベント、ターゲティングの意味論が利用できるとは限りません。価格や契約機能はベンダーの最新ドキュメントで確認してください。この比較は統合方式と運用責任に焦点を当てています。
+管理機能、実行時評価、言語ごとのプロバイダーサポートをあわせて評価してください。プロバイダーが利用できるからといって、言語間でフック、イベント、ターゲティングのセマンティクスが同一とは限りません。料金や契約に関する機能は、各ベンダーの最新ドキュメントを確認してください。この比較では、統合と運用上の責任範囲に焦点を当てています。
 
-| ツール | 役割 | 統合・運用上の確認事項 |
-|------|------|------------------------------------|
-| flagd | 自己管理型の評価エンジンとルール同期 | ソース、RPC/プロセス内モード、Operator、可用性、オブザーバビリティを設定する |
-| [LaunchDarkly](https://launchdarkly.com/docs/sdk/openfeature) | マネージドFeature Flagサービス | 各言語のProvider、コンテキスト/イベントの対応付け、基盤SDKの機能を確認する |
-| [Flagsmith](https://docs.flagsmith.com/integrating-with-flagsmith/openfeature) | マネージドまたはセルフホスト型のFlagプラットフォーム | サーバー/ウェブProviderの違いと言語対応範囲を確認する |
-| [Harness FME](https://github.com/harness/developer-hub/tree/main/docs/feature-management-experimentation) | Feature管理と実験 | 既存のSplit構成からの移行、Provider、実験データ連携を確認する |
-| [Unleash](https://github.com/Unleash/unleash-openfeature-node-provider) | Unleash SDKを基盤とするProviderエコシステム | コンテキスト変換、スティッキネス、任意機能を確認する。Node Providerはtracking APIを実装していない |
+| ツール | 役割 | 統合と運用上の確認事項 |
+|------|------|-------------------------|
+| flagd | 自己管理型の評価とルール同期 | ソース、RPC／プロセス内モード、Operator、可用性、オブザーバビリティを設定する |
+| [LaunchDarkly](https://launchdarkly.com/docs/sdk/openfeature) | マネージド型フィーチャーフラグサービス | 各言語のプロバイダー、コンテキスト／イベントのマッピング、基盤 SDK の機能を確認する |
+| [Flagsmith](https://docs.flagsmith.com/integrating-with-flagsmith/openfeature) | マネージド型またはセルフホスト型フラグプラットフォーム | サーバー／Web プロバイダーの違いと言語の対応範囲を確認する |
+| [Harness FME](https://github.com/harness/developer-hub/tree/main/docs/feature-management-experimentation) | フィーチャー管理と実験 | 既存の Split 構成からの移行、プロバイダー、実験データの統合を確認する |
+| [Unleash](https://github.com/Unleash/unleash-openfeature-node-provider) | Unleash SDK を基盤とするプロバイダーエコシステム | コンテキスト変換、スティッキネス、オプション機能を確認する。Node プロバイダーは tracking API を実装していない |
 
-このガイドではflagdの経路を直接検証しています。商用アカウントへの接続や、すべてのProvider間の機能同等性はテストしていません。
+このガイドでは、flagd の経路を直接検証しています。商用アカウントへの接続や、すべてのプロバイダー間での機能の同等性はテストしていません。
 
 ### OpenFeature 標準
 
-OpenFeatureは、Feature Flag評価のためのベンダー中立でコミュニティ主導のAPIを提供するCNCFのインキュベーティングプロジェクトです。どのバックエンドProviderにも対応する標準インターフェースを定義し、ベンダーロックインを軽減します。
+OpenFeature は、フィーチャーフラグ評価のためのベンダー中立でコミュニティ主導の API を提供する、CNCF のインキュベーティングプロジェクトです。あらゆるバックエンドプロバイダーで使える標準インターフェースを定義し、ベンダーロックインの問題を解決します。
 
-OpenFeatureの主な利点:
+OpenFeature の主な利点:
 
-- **ベンダー中立のAPI**: Providerの設定やルールを移行しながら、評価呼び出しの変更を抑える
-- **一貫した評価モデル**: Boolean、string、number、objectのFlag型と統一された評価API
-- **Hook**: ログ、メトリクス、検証、トレース用のライフサイクルHook
-- **評価コンテキスト**: 各評価に渡す構造化コンテキスト（ユーザー属性、環境情報など）
-- **マルチ言語対応**: Go、Java、Python、Node.js、.NET、PHPなどの公式SDK
+- **ベンダー中立の API**: プロバイダー設定とルールの移行時に、評価呼び出しの変更を減らせる
+- **一貫した評価モデル**: Boolean、文字列、数値、オブジェクトのフラグ型に、統一された評価 API を提供する
+- **フック**: ロギング、メトリクス、検証、トレースのためのライフサイクルフック
+- **評価コンテキスト**: 構造化コンテキスト（ユーザー属性、環境情報）をすべての評価に渡す
+- **マルチ言語対応**: Go、Java、Python、Node.js、.NET、PHP などの公式 SDK
 
 ---
 
-## OpenFeature アーキテクチャ {#openfeature-architecture}
+## OpenFeature アーキテクチャ
 
 ### SDK の構造
 
-OpenFeature SDKは、評価APIとFlag管理バックエンドを分離するレイヤー構造を採用しています。
+OpenFeature SDK は、評価 API とフラグ管理バックエンドを分離する階層型アーキテクチャに従います。
 
-![RPC評価におけるアプリケーション、SDK、Provider、バックエンドの接続関係。キーとルールの移行は別途必要です。](../.gitbook/assets/en-gitops-05-feature-flags-1.png)
+![RPC 評価はアプリケーション、SDK、プロバイダー、バックエンドを接続します。キーとルールは別途移行が必要です。](../.gitbook/assets/en-gitops-05-feature-flags-1.png)
 
 [🔍 インタラクティブ図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-gitops-05-feature-flags-1.html)
 
-### 主な構成要素
+### コアコンポーネント
 
-**評価API**: アプリケーションコードが使う主要なインターフェースです。型付き評価メソッド（`getBooleanValue`、`getStringValue`、`getNumberValue`、`getObjectValue`）と、評価のスコープを設定する`Client`抽象化を提供します。
+**評価 API**: アプリケーションコードが利用する主要インターフェースです。型付き評価メソッド（`getBooleanValue`、`getStringValue`、`getNumberValue`、`getObjectValue`）と、評価のスコープを設定する `Client` 抽象化を提供します。
 
-**Provider**: OpenFeature SDKを特定のFlag管理バックエンドに接続する具体的な実装です。ドメインごとに同時に有効なProviderは1つで、SDKはFlagの解決をProviderに委ねます。
+**プロバイダー**: OpenFeature SDK を特定のフラグ管理バックエンドに接続する、具体的な実装です（プロバイダー）。一度に有効になるプロバイダーは1つだけ（ドメインごと）であり、SDK はすべてのフラグ解決をそのプロバイダーに委譲します。
 
-**評価コンテキスト**: Flag評価に必要なキーと値の属性セットです。一般的な属性は`targetingKey`（ユーザーID）、`email`、`region`、`environment`、カスタムプロパティです。コンテキストは評価処理全体に渡されます。
+**評価コンテキスト**: フラグ評価にコンテキストを提供する、キーと値の属性セットです。よく使われる属性には、`targetingKey`（ユーザー ID）、`email`、`region`、`environment`、カスタムプロパティがあります。コンテキストは評価パイプライン全体を通じて渡されます。
 
-**Hook**: Flag評価の次の4段階でライフサイクルに介入します。
+**フック**: フックは、次の4つの段階でフラグ評価のライフサイクルに介入します。
 
 | 段階 | タイミング | 主な用途 |
-|-------|--------|-----------------|
-| `before` | 評価前 | コンテキストの拡充、入力検証 |
-| `after` | 評価成功後 | メトリクス記録、判断のログ出力 |
-| `error` | 評価失敗時 | エラー報告、フォールバック処理 |
-| `finally` | 常に実行（try/finallyと同様） | クリーンアップ、スパン完了 |
+|------|------------|----------|
+| `before` | 評価前 | コンテキストの拡張、入力の検証 |
+| `after` | 評価成功後 | メトリクスの記録、判断のログ出力 |
+| `error` | 評価失敗時 | エラー報告、フォールバックロジック |
+| `finally` | 常に実行（try/finally と同様） | クリーンアップ、スパンの完了 |
 
-### Provider モデル
+### プロバイダーモデル
 
-Provider抽象化はバックエンドとの結合を減らします。次は模式的なインターフェースであり、特定言語の実装契約ではありません。初期化、イベント、コンテキスト変更への対応はSDKによって異なります。
+プロバイダー抽象化によって、バックエンドとの結合を減らせます。以下は概念図のインターフェースであり、特定の言語での実装契約ではありません。初期化、イベント、コンテキスト変更のサポートは SDK によって異なります。
 
 ```
 Provider Interface:
@@ -139,48 +139,48 @@ Provider Interface:
   - shutdown() -> void
 ```
 
-Providerを切り替えると、対応する範囲で評価APIを維持できます。一方で、Flagキー、バリアント、ターゲティング、認証情報、コンテキストの意味、運用動作の移行とテストは引き続き必要です。各Providerのコンストラクターを確認し、クライアントを再利用する前に準備完了を待ってください。完全な[Go SDK](#go-sdk)の例を参照してください。図はProvider選択の一例であり、flagdの利用を開発環境に限定するものではありません。
+サポートされている場合、プロバイダーを切り替えても評価 API は維持されますが、フラグキー、バリアント、ターゲティング、認証情報、コンテキストのセマンティクス、運用動作については、引き続き移行とテストが必要です。各プロバイダーのコンストラクターを確認し、クライアントを再利用する前に準備完了を待ってください。以下の[Go SDK](#go-sdk)の完全な例を参照してください。この図はプロバイダー選択の一例であり、flagd を開発環境に限定するルールではありません。
 
-![Providerの選択と初期化の例。登録だけで設定や運用動作が移行されるわけではありません。](../.gitbook/assets/en-gitops-05-feature-flags-2.png)
+![プロバイダーの選択と初期化の例。登録だけでは設定や運用動作は移行されません。](../.gitbook/assets/en-gitops-05-feature-flags-2.png)
 
 [🔍 インタラクティブ図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-gitops-05-feature-flags-2.html)
 
 ### 評価フロー
 
-成功時はBefore、Providerによる解決、After、Finallyの順に実行されます。Before、Provider解決、Afterのいずれかでエラーになると、Finallyの前にError経路を通ります。現在のGoインターフェースでは、Finallyに評価の詳細が渡されます。
+成功経路では、Before、プロバイダーによる解決、After、Finally の順に実行されます。Before、プロバイダーによる解決、After でエラーが発生すると、最終処理の前に Error 経路に進みます。現在の Go インターフェースでは、Finally に評価の詳細が渡されます。
 
-![Before、Provider、After、Error、Finallyを通る成功経路とエラー経路。](../.gitbook/assets/en-gitops-05-feature-flags-11.png)
+![Before、プロバイダー、After、Error、Finally フックを通る成功経路とエラー経路。](../.gitbook/assets/en-gitops-05-feature-flags-11.png)
 
 [🔍 インタラクティブ図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-gitops-05-feature-flags-11.html)
 
 ---
 
-## Kubernetes 上の flagd {#flagd-on-kubernetes}
+## Kubernetes 上の flagd
 
 ### flagd とは
 
-flagdは軽量なオープンソースのFeature Flagデーモンで、OpenFeature準拠のFlag評価エンジンの参照実装です。クラウドネイティブ環境向けに設計され、Kubernetes上で動作します。
+flagd は、軽量なオープンソースのフィーチャーフラグデーモンであり、OpenFeature に準拠したフラグ評価エンジンのリファレンス実装です。クラウドネイティブ環境向けに設計されており、Kubernetes 上でネイティブに動作します。
 
 主な特徴:
 
-- **軽量**: Goサービス。CPUとメモリの必要量はFlag数、ソース、トラフィック、有効なテレメトリに左右される
-- **Kubernetesネイティブ**: FeatureFlag CRD、ConfigMap、ファイルからFlag設定を読み込む
-- **gRPCとHTTP**: 評価サービスはポート8013を使用する。別のOFREP HTTPエンドポイントは8016、管理/メトリクスは既定で8014、定義同期は8015を使う
-- **リアルタイム同期**: 設定済みソースから定義を同期する。更新は非同期なので、利用側が最新状態か確認する必要がある
-- **割合による評価**: 一貫性ハッシュを使った割合ベースのロールアウトを標準でサポートする
-- **ターゲティングルール**: 複雑なオーディエンスの分類にJSON Logicを使う
+- **軽量**: Go のサービスであり、CPU とメモリの必要量はフラグ数、ソース、トラフィック、有効化されたテレメトリによって変わる
+- **Kubernetes ネイティブ**: FeatureFlag CRD、ConfigMap、またはファイルからフラグ設定を読み込む
+- **gRPC と HTTP**: 評価サービスはポート 8013 を使用します。独立した OFREP HTTP エンドポイントは 8016 を使用します。管理／メトリクスは 8014、定義の同期はデフォルトで 8015 を使用します
+- **リアルタイム同期**: 設定されたソースから定義を同期する。更新は非同期であり、コンシューマーの最新性を確認する必要がある
+- **割合ベースの評価**: 一貫性のあるハッシュを使った割合ベースのロールアウトを標準でサポートする
+- **ターゲティングルール**: 複雑なオーディエンスのセグメント化に対応する JSON Logic ベースのターゲティング
 
 ### flagd のアーキテクチャ
 
-![ソース同期とアプリケーションのRPC呼び出しは、サイドカー配置と共有flagd配置で別の経路を通ります。](../.gitbook/assets/en-gitops-05-feature-flags-3.png)
+![ソースの同期はアプリケーションからの RPC 呼び出しとは別の処理です。サイドカー構成と共有 flagd 構成を示します。](../.gitbook/assets/en-gitops-05-feature-flags-3.png)
 
 [🔍 インタラクティブ図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-gitops-05-feature-flags-3.html)
 
-### Helm によるインストール {#helm-installation}
+### Helm によるインストール
 
-公式リポジトリでは`open-feature-operator`チャートが公開されています。独立した`openfeature/flagd`チャートがあると想定しないでください。Operatorをインストールした後、Podへのサイドカー注入または`Flagd`リソースの設定によって評価サービスを作成します。最初に[cert-manager](../security/10-cert-manager.md)を用意し、Webhook証明書を準備してください。
+公式リポジトリでは `open-feature-operator` Chart が公開されています。別個の `openfeature/flagd` Chart が存在すると想定しないでください。Operator のインストール後、Pod へのインジェクションまたは `Flagd` リソースを設定して評価サービスを作成します。まず、Webhook 証明書用に [cert-manager](../security/10-cert-manager.md) を準備してください。
 
-`openfeature-values.yaml`として保存します。Operator `v0.9.3`の既定値はflagd `v0.16.2`ですが、この例ではサイドカーと共有デプロイの両方のイメージに`v0.16.3`を指定しています。リソース値はラボ開始時の目安であり、本番環境の実測に基づくサイジングではありません。
+`openfeature-values.yaml` を保存します。Operator `v0.9.4` のデフォルトは flagd `v0.16.2` です。この例では、サイドカーと共有 Deployment のイメージを両方 `v0.16.3` に固定します。リソース値はラボでの出発点であり、本番環境での測定に基づくサイジングではありません。
 
 ```yaml
 sidecarConfiguration:
@@ -204,18 +204,18 @@ flagdConfiguration:
 helm repo add openfeature https://open-feature.github.io/open-feature-operator/
 helm repo update
 helm upgrade --install open-feature-operator openfeature/open-feature-operator \
-  --version v0.9.3 \
+  --version v0.9.4 \
   --namespace open-feature-operator-system --create-namespace \
   -f openfeature-values.yaml --wait --timeout 5m
 ```
 
-`sidecarConfiguration`と`flagdConfiguration`は異なる配置を設定します。以前の`sidecarConfig`、`flagdProxyConfig`、`controllerManager.manager.env`の例は、このチャートの設定パスに対応していません。Webhookの既定の`failurePolicy: Ignore`では、Webhookが使えないとPodにサイドカーが付かないことがあります。対象ワークロードと障害時の影響を評価してから`Fail`を選び、アプリケーションのProvider初期化とフォールバック動作を定義してください。
+`sidecarConfiguration` と `flagdConfiguration` は、それぞれ異なる配置を設定します。以前の `sidecarConfig`、`flagdProxyConfig`、`controllerManager.manager.env` を使った例は、この Chart の設定パスに対応していません。Webhook のデフォルトは `failurePolicy: Ignore` であるため、Webhook が利用できない場合、Pod にサイドカーが追加されないことがあります。`Fail` を選ぶ前に、影響を受けるワークロードの範囲と障害の影響を評価し、アプリケーションのプロバイダー初期化とフォールバックの動作を定義してください。
 
 ### FeatureFlag CRD
 
-OpenFeature Operatorは、Feature FlagをKubernetesリソースとして宣言できる`FeatureFlag`カスタムリソース定義を導入します。KubernetesネイティブにFlag設定を管理する主要な方法です。
+OpenFeature Operator では、フィーチャーフラグを Kubernetes リソースとして宣言できる `FeatureFlag` Custom Resource Definition が導入されます。これは、Kubernetes ネイティブな方法でフラグ設定を管理するための主要な仕組みです。
 
-主要なFlag型とターゲティングルールを示す`FeatureFlag` CRの例を次に示します。
+以下は、主要なフラグ型とターゲティングルールをすべて示す、完全な `FeatureFlag` CR の例です。
 
 ```yaml
 apiVersion: v1
@@ -299,32 +299,32 @@ spec:
           - default
 ```
 
-### サイドカー注入とスタンドアロンデプロイ
+### サイドカーインジェクションと単独 Deployment の比較
 
-flagdをKubernetesで実行する方法は2つあります。レイテンシ要件、運用モデル、リソース予算に応じて選択します。
+flagd は Kubernetes 上で2つのモードで実行できます。選択は、レイテンシ要件、運用モデル、リソース予算によって決まります。
 
-**サイドカーモード**（OpenFeature Operatorによる注入）:
+**サイドカーモード**（OpenFeature Operator によってインジェクション）:
 
-![アプリケーションはflagdサイドカーを呼び出し、サイドカーは投影されたConfigMapファイルソースを読み取ります。](../.gitbook/assets/en-gitops-05-feature-flags-4.png)
+![アプリケーションは flagd サイドカーを呼び出し、サイドカーは投影された ConfigMap のファイルソースを読み込みます。](../.gitbook/assets/en-gitops-05-feature-flags-4.png)
 
 [🔍 インタラクティブ図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-gitops-05-feature-flags-4.html)
 
-**スタンドアロンモード**（集中配置）:
+**単独モード**（集中管理型 Deployment）:
 
-![アプリケーションは共有Serviceを使用し、Operator管理のFlagdデプロイは投影ファイルを読み取ります。](../.gitbook/assets/en-gitops-05-feature-flags-5.png)
+![アプリケーションは共有 Service を使い、Operator が管理する Flagd Deployment は投影されたファイルを読み込みます。](../.gitbook/assets/en-gitops-05-feature-flags-5.png)
 
 [🔍 インタラクティブ図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-gitops-05-feature-flags-5.html)
 
-| 観点 | サイドカー | スタンドアロン |
-|--------|---------|------------|
-| **RPC経路** | localhostへの呼び出し | 共有Serviceへの呼び出し。実際のレイテンシを測定する |
-| **リソース使用量** | Podごとにflagdを1つ配置 | Pod間で共有する |
-| **障害範囲** | デーモンの障害はPod単位。共有設定は多数のPodに影響する可能性がある | 共有サービスの障害は複数の利用側に影響する可能性がある |
-| **スケーリング** | アプリケーションPodとともに拡張 | 独立して拡張 |
-| **設定** | OperatorによるPod受付とソース参照 | Operator管理のFlagd CR、または別途管理するデプロイ |
-| **トレードオフ** | Podごとの実行・運用負荷 | 共有容量とサービス依存が生じる |
+| 項目 | サイドカー | 単独 |
+|------|------------|------|
+| **RPC 経路** | localhost への呼び出し | 共有 Service への呼び出し。実際のレイテンシを測定する |
+| **リソース使用量** | Pod ごとに flagd が1つ | 複数の Pod で共有 |
+| **障害範囲** | ローカルデーモンの障害は Pod ごと。共有設定は多数の Pod に影響する場合がある | 共有サービスの障害は複数のコンシューマーに影響する場合がある |
+| **スケーリング** | アプリケーション Pod に合わせてスケール | 独立してスケール |
+| **設定** | Operator による Pod admission とソース参照 | Operator 管理の Flagd CR、または別途管理する Deployment |
+| **トレードオフ** | Pod ごとの実行時・運用オーバーヘッド | 共有キャパシティと Service への依存 |
 
-この共有`Flagd`を適用する前に、後述のFeatureFlagとFeatureFlagSourceを作成してください。OperatorがDeploymentとClusterIP Serviceを管理します。ファイルソースでは、flagd PodにAPIトークンをマウントする必要はありません。Service名は`flagd.flag-demo.svc.cluster.local`、RPCポートは8013です。
+この共有 `Flagd` を適用する前に、以下で説明する FeatureFlag と FeatureFlagSource を作成してください。Operator が Deployment と ClusterIP Service を管理します。ファイルソースでは、flagd Pod に API トークンをマウントする必要はありません。Service は `flagd.flag-demo.svc.cluster.local` で、RPC はポート 8013 を使用します。
 
 ```yaml
 apiVersion: v1
@@ -350,24 +350,24 @@ spec:
 
 ## OpenFeature Operator
 
-OpenFeature Operatorはflagdインスタンスのライフサイクルを管理し、Feature Flag設定を同期するKubernetes Operatorです。本番Kubernetes環境でflagdを実行するための推奨方式です。
+OpenFeature Operator は、flagd インスタンスのライフサイクルを管理し、フィーチャーフラグ設定を同期する Kubernetes Operator です。本番環境の Kubernetes で flagd を実行する際に推奨される方法です。
 
 ### インストール
 
-[Helmによるインストール](#helm-installation)に記載したOperatorのバージョン固定とイメージ上書きを使います。Operatorをインストールしても、すべてのアプリケーション用の共有flagd Serviceが自動でデプロイされるわけではありません。
+[Helm によるインストール](#helm-installation)に記載されている、バージョンを固定した Operator のインストールとイメージの上書き設定を使ってください。Operator をインストールしても、すべてのアプリケーション用に共有 flagd Service が自動でデプロイされるわけではありません。
 
 ### Operator が導入する CRD
 
-OperatorはFeature Flagを管理するため、次のCRDを導入します。
+Operator では、フィーチャーフラグを管理するために複数の CRD が導入されます。
 
 | CRD | 目的 |
-|-----|---------|
-| `FeatureFlag` | Flagキー、バリアント、ターゲティングルールなどの定義をインラインで宣言する |
-| `FeatureFlagSource` | ワークロード用のFlag設定ソース（CRD、ファイル、HTTP）を指定する |
+|-----|------|
+| `FeatureFlag` | フィーチャーフラグ定義をインラインで宣言する（フラグキー、バリアント、ターゲティングルール） |
+| `FeatureFlagSource` | ワークロード用のフラグ設定ソース（CRD、ファイル、HTTP）を指定する |
 
 ### FeatureFlagSource CRD
 
-`FeatureFlagSource`は、注入または共有flagdインスタンスが使うソースと設定を指定します。この例では`file`ソースから`flag-demo/product-flags`を参照します。OperatorがConfigMapボリュームを提供するため、flagdコンテナがKubernetesを直接監視する必要はありません。先にFeatureFlagを作成してください。
+`FeatureFlagSource` は、インジェクションされた、または共有された flagd インスタンスのソースと設定を指定します。この基準構成では、`file` ソースで `flag-demo/product-flags` を参照します。Operator が ConfigMap ボリュームを提供するため、flagd コンテナが Kubernetes を直接監視する必要はありません。最初にその FeatureFlag を作成してください。
 
 ```yaml
 apiVersion: core.openfeature.dev/v1beta1
@@ -386,21 +386,21 @@ spec:
   probesEnabled: true
 ```
 
-| ソース | `source`の形式 | 前提条件 |
-|--------|---------------|--------------|
-| `file` | `namespace/FeatureFlag-name` | Operatorが提供するConfigMapボリューム |
-| `kubernetes` | `namespace/FeatureFlag-name` | flagd用のKubernetes API権限と認証情報 |
-| `flagd-proxy` | Operatorが文書化しているproxyソース設定 | Proxyサービスとアクセス境界 |
-| `http` | 実在するHTTPS JSONエンドポイント | 接続性、認証、サーバーの信頼性 |
-| `grpc` | 実在する`host:port` | Syncサーバー、TLS、必要な認証 |
+| ソース | `source` の形式 | 前提条件 |
+|--------|-----------------|----------|
+| `file` | `namespace/FeatureFlag-name` | Operator が提供する ConfigMap ボリューム |
+| `kubernetes` | `namespace/FeatureFlag-name` | flagd 用の Kubernetes API 権限と認証情報 |
+| `flagd-proxy` | Operator のドキュメントに記載されたプロキシソース設定 | プロキシサービスとアクセス境界 |
+| `http` | 実在する HTTPS JSON エンドポイント | 接続性、認証、サーバーの信頼性 |
+| `grpc` | 実在する `host:port` | 同期サーバー、TLS、必要な認証 |
 
-設定するソースはすべて実在する必要があります。ここで示す値はFeatureFlagSource用であり、flagd CLIの自動検出URIではありません。CLIのKubernetes自動検出には`core.openfeature.dev/flag-demo/product-flags`を指定できます。認証トークンをCRに書き込まないでください。`evaluator: json`は評価エンジンを選択する設定であり、キャッシュやすべてのFlag評価ログを有効にする設定ではありません。
+設定したすべてのソースが実際に存在する必要があります。これらは FeatureFlagSource の値であり、flagd CLI の自動検出 URI ではありません。CLI は Kubernetes の自動検出に `core.openfeature.dev/flag-demo/product-flags` を受け付けます。認証トークンを CR にコミットしないでください。`evaluator: json` は評価エンジンを選択する設定であり、キャッシュやすべてのフラグ評価のログを有効にするものではありません。
 
-別のFeatureFlag CRを追加する場合は、FeatureFlagSourceから参照するか、定義を既存の`product-flags`マップに統合します。CRを作成しただけでは、すべてのflagdインスタンスやSDKがその内容を使うようにはなりません。
+別の FeatureFlag CR を追加する場合は、それを FeatureFlagSource で参照するか、その定義を既存の `product-flags` マップに統合してください。CR を作成しただけでは、すべての flagd インスタンスや SDK がその CR を使うようにはなりません。
 
-### Pod の自動注入
+### Pod への自動インジェクション
 
-DeploymentのPodテンプレートに両方のannotationを設定します。Namespaceラベルだけでは注入されません。次の統合テンプレートを使うには、SDKを使用してポート8080でHTTPを提供する実際のアプリケーションイメージが必要です。ファイルソースではサイドカーにKubernetes APIトークンは不要です。
+Deployment の Pod テンプレートに両方のアノテーションを設定してください。Namespace ラベルだけではインジェクションは有効になりません。以下の統合テンプレートでは、SDK を使い、ポート 8080 で HTTP を提供する実際のアプリケーションイメージが必要です。ファイルソースでは、サイドカーに Kubernetes API トークンは不要です。
 
 ```yaml
 apiVersion: v1
@@ -447,27 +447,27 @@ spec:
               value: "8013"
 ```
 
-Admission後のPodを調べ、注入が成功したこと、イメージ、引数、ボリュームが意図したFeatureFlagSourceに合っていることを確認します。Webhookのfailure policyがIgnoreの場合、Podが起動しているだけでは注入成功の証拠になりません。
+admission 後の Pod を調べて、インジェクションが成功したことと、イメージ、引数、ボリュームが意図した FeatureFlagSource に一致していることを確認してください。Webhook の障害ポリシーが Ignore の場合、Pod が起動しているだけではインジェクションの成功を証明できません。
 
 ### ConfigMap と CRD の同期
 
-この例のファイルソースでは、OperatorがConfigMapボリュームを通してFeatureFlag定義を提供します。Kubernetes直接参照やProxyソースは異なる経路を使います。次の図はファイルソースの経路を示します。
+ここで使うファイルソースでは、Operator が ConfigMap ボリュームを通じて FeatureFlag 定義を提供します。Kubernetes 直接参照ソースとプロキシソースは別の経路をたどります。次の図はファイルソースの経路を示しています。
 
-![ファイルソースのConfigMap管理とPod Admissionの経路。Namespaceラベルだけではサイドカーは注入されません。](../.gitbook/assets/en-gitops-05-feature-flags-6.png)
+![ファイルソースの ConfigMap 管理と Pod admission の経路。Namespace ラベルだけではインジェクションは有効になりません。](../.gitbook/assets/en-gitops-05-feature-flags-6.png)
 
 [🔍 インタラクティブ図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-gitops-05-feature-flags-6.html)
 
-ファイルソースの定義変更はPodを再起動せずに利用できますが、ConfigMapの投影とファイルの読み取りは非同期です。イメージまたはソース設定を変更するときは、デプロイ済みPodの設定と必要なロールアウトを別々に確認してください。初期のReadinessは、すべての利用側が最新の定義を取得した証明にはなりません。
+ファイルソースの定義変更は Pod を再起動せずに反映できますが、ConfigMap の投影とファイルの読み込みは非同期です。イメージまたはソース設定を変更する場合は、デプロイ済み Pod の設定を確認し、必要なロールアウトも別途実施してください。初期 Ready 状態であっても、すべてのコンシューマーが最新の定義を取得した証拠にはなりません。
 
 ---
 
-## アプリケーション統合 {#application-integration}
+## アプリケーションへの統合
 
 ### Go SDK
 
-この例ではGo 1.25以降、OpenFeature Go SDK `v1.18.0`、flagd Provider `v0.6.0`を使います。`NewProvider`はProviderとエラーの両方を返します。`WithFileResolver`と`WithOfflineFilePath`を使ってローカルファイル解決を選択します。古い`WithResolverType`や`flagd.GRPC`を使う例は、このProvider APIに対応していません。
+この例では Go 1.25 以降、OpenFeature Go SDK `v1.18.0`、flagd Provider `v0.6.0` を使用します。`NewProvider` はプロバイダーとエラーの両方を返します。`WithFileResolver` と `WithOfflineFilePath` を使ってローカルファイル解決を選択してください。`WithResolverType` や `flagd.GRPC` を使う以前の例は、このプロバイダー API に対応していません。
 
-`spec.flagSpec`内のJSONオブジェクトだけを`flags.json`として保存してください。Kubernetesリソース全体を保存しないでください。ファイルには、下の例で読み取る4つのFlagキーが必要です。既存リソースから書き出す場合は、実際のNamespaceを選んでください。
+`spec.flagSpec` 内の JSON オブジェクトを `flags.json` として保存します。Kubernetes リソース全体を保存しないでください。以下で読み込む4つのフラグキーが含まれている必要があります。既存リソースを書き出す場合は、実際の Namespace を指定してください。
 
 ```bash
 kubectl get featureflag product-flags -n flag-demo -o json | jq '.spec.flagSpec' > flags.json
@@ -481,7 +481,7 @@ go get github.com/open-feature/go-sdk-contrib/providers/flagd@v0.6.0
 go run . flags.json
 ```
 
-ファイルモードはローカルの検証経路であり、Kubernetesやflagdサーバーには接続しません。本番環境では、`tier`などの属性を認証済みのサーバー状態から取得してください。信頼できないリクエストヘッダーをエンタイトルメントや認可の判断に使ってはいけません。
+ファイルモードはローカル検証用の経路であり、Kubernetes や flagd サーバーには接続しません。本番環境では、`tier` などの属性を認証済みのサーバー状態から取得してください。信頼できないリクエストヘッダーによって利用資格や認可を決定しないでください。
 
 ```go
 package main
@@ -545,7 +545,7 @@ func main() {
 }
 ```
 
-flagdサイドカーでRPCを使う場合は、次のコンストラクターだけを置き換えます。ProviderのReadiness、評価エラー処理、終了処理は維持してください。共有`Flagd`デプロイではlocalhostではなくServiceのDNS名を使い、ネットワークとTLSの設定をそのデプロイに合わせます。
+サイドカーの flagd で RPC を使うには、コンストラクターだけを次のように置き換えてください。プロバイダーの準備完了確認、評価エラー処理、終了処理は維持します。共有 `Flagd` Deployment の場合は、ループバックではなく Service の DNS 名を使い、その Deployment のネットワークと TLS 設定に合わせてください。
 
 ```go
 provider, err := flagd.NewProvider(
@@ -556,9 +556,9 @@ provider, err := flagd.NewProvider(
 
 ### Java SDK
 
-この例ではJDK 21、Maven 3.9、OpenFeature Java SDK `1.22.1`、flagd Provider `0.14.1`を使用します。Resolverの選択には`FlagdOptions.ResolverType`ではなく`Config.Resolver`を使います。`MutableContext.add`にはstring、integer、booleanなど、対応する型のオーバーロードがあります。
+この例では JDK 21、Maven 3.9、OpenFeature Java SDK `1.22.1`、flagd Provider `0.14.1` を使います。リゾルバーは `FlagdOptions.ResolverType` ではなく、`Config.Resolver` で選択してください。`MutableContext.add` には、文字列、整数、Boolean、その他のサポートされるコンテキスト値用のオーバーロードがあります。
 
-新しいプロジェクトにこの`pom.xml`を保存します。
+新しいプロジェクトにこの `pom.xml` を保存します。
 
 ```xml
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
@@ -573,7 +573,7 @@ provider, err := flagd.NewProvider(
 </project>
 ```
 
-次を`src/main/java/FlagDemo.java`として保存し、同じ`flags.json`をプロジェクトルートに配置します。ファイルモードではサーバーに接続せずにFlagを評価します。
+次のコードを `src/main/java/FlagDemo.java` として保存し、同じ `flags.json` をプロジェクトのルートに置きます。ファイルモードでは、サーバーに接続せずにフラグを評価します。
 
 ```java
 import dev.openfeature.contrib.providers.flagd.Config;
@@ -623,11 +623,11 @@ mvn compile org.apache.maven.plugins:maven-dependency-plugin:3.8.1:build-classpa
 java -cp "target/classes:$(cat classpath.txt)" FlagDemo flags.json
 ```
 
-RPCを使う場合は`Config.Resolver.RPC`を選び、`host`、`port`、`deadline`を設定して`offlineFlagSourcePath`を削除します。準備完了したサーバーに対して`setProviderAndWait`を使い、アプリケーション終了時に`shutdown`を呼び出してください。この単独例はロギング実装を追加していないため、SLF4JがNOPロガーの警告を出すことがあります。実サービスでは、既存のSLF4Jロギング設定を使ってください。
+RPC を使うには、`Config.Resolver.RPC` を選び、`host`、`port`、`deadline` を設定して、`offlineFlagSourcePath` を削除します。準備完了したサーバーに対して `setProviderAndWait` を使い、アプリケーション終了時に `shutdown` を呼び出してください。この単独の例ではロギング実装を追加していないため、SLF4J から NOP ロガーに関する警告が出る場合があります。実際のサービスでは、アプリケーションで既に使っている SLF4J ロギング設定を使用してください。
 
 ### Python SDK
 
-この完全なローカルファイル例ではPython 3.10以降、`openfeature-sdk==0.10.0`、`openfeature-provider-flagd==0.5.2`を使用します。同じ`flags.json`を再利用してください。公開コンストラクタの引数名は`resolver_type`で、`ResolverType.FILE`などのenum値を使います。`ResolverType.GRPC`や文字列の`"rpc"`は、この設定APIには対応していません。
+この完全なローカルファイルの例では、Python 3.10 以降、`openfeature-sdk==0.10.0`、`openfeature-provider-flagd==0.5.2` を使います。同じ `flags.json` を再利用してください。公開コンストラクターパラメーターは `resolver_type` で、`ResolverType.FILE` などの列挙値を指定します。`ResolverType.GRPC` や単なる `"rpc"` 文字列は、この設定 API に対応していません。
 
 ```bash
 python -m venv python-flag-demo/.venv
@@ -672,12 +672,12 @@ finally:
     api.shutdown()
 ```
 
-RPCを使う場合は、代わりに`FlagdProvider(host="127.0.0.1", port=8013,
-resolver_type=ResolverType.RPC, deadline_ms=500)`を指定します。オフラインファイルの指定を削除し、準備完了したflagdサーバーを使って初期化してください。`set_provider_and_wait`と`shutdown`を維持します。フォールバックと成功した評価を区別するには、上記のように詳細結果の`error_code`を確認します。
+RPC では、代わりに `FlagdProvider(host="127.0.0.1", port=8013,
+resolver_type=ResolverType.RPC, deadline_ms=500)` を使います。オフラインファイルのオプションを削除し、準備完了した flagd サーバーに対して初期化してください。`set_provider_and_wait` と `shutdown` は維持します。フォールバックと評価成功を区別する必要がある場合は、上記のように詳細結果の `error_code` を確認してください。
 
 ### Node.js SDK
 
-このTypeScript例ではNode.js 22、`@openfeature/server-sdk@1.23.0`、`@openfeature/flagd-provider@0.16.1`を使用します。`resolverType`で指定できるのは`rpc`または`in-process`で、`grpc`ではありません。このSDKでは、in-process resolverに`offlineFlagSourcePath`を追加すると、ネットワーク同期ではなくローカルファイルが使われます。
+この TypeScript の例では、Node.js 22、`@openfeature/server-sdk@1.23.0`、`@openfeature/flagd-provider@0.16.1` を使います。`resolverType` が受け付ける値は `rpc` または `in-process` であり、`grpc` ではありません。この SDK では、in-process リゾルバーに `offlineFlagSourcePath` を追加すると、ネットワーク同期の代わりにローカルファイルが使われます。
 
 ```bash
 mkdir node-flag-demo
@@ -722,13 +722,13 @@ try {
 }
 ```
 
-RPCでは`resolverType: 'rpc'`、サーバーの`host`、`port: 8013`を設定し、`offlineFlagSourcePath`を削除します。リクエストを受け付ける前に`setProviderAndWait`を待ち、アプリケーション終了時に`clearProviders`を待ってください。リクエストごとにProviderを作成しないでください。このローカルファイルのテストでは実際のRPC接続は検証していません。
+RPC を使うには、`resolverType: 'rpc'` とサーバーの `host`、`port: 8013` を設定し、`offlineFlagSourcePath` を削除します。リクエストの受付を始める前に `setProviderAndWait` を待機し、アプリケーション終了時には `clearProviders` を待機してください。リクエストごとにプロバイダーを生成しないでください。このローカルファイルテストでは、実際の RPC 接続は検証されません。
 
 ### ターゲティングルールの詳細
 
-`targeting`は最終的に`variants`に存在する**バリアント名**を返す必要があります。`fractional`が返すのもバリアント名であり、ユーザー一覧ではありません。したがって、その結果にユーザーキーが`in`で含まれるかを検査しないでください。基準例のように、内部ユーザー条件とロールアウトを組み合わせます: `if: [internal condition, on, fractional rule]`。
+`targeting` は最終的に、`variants` に含まれる**バリアント名**を返す必要があります。`fractional` が返すのはバリアント名であり、ユーザーリストではありません。その結果にユーザーキーが `in` かどうかを判定しないでください。基準構成のように、内部ユーザーのルールとロールアウトを組み合わせます。つまり、`if: [内部条件, on, fractional ルール]` とします。
 
-追加のCRをソースで参照するか、その定義を基準の`flags`マップに統合します。信頼できる属性を使い、`app_version`はSemVerとして正規化してください。
+この追加の CR はソース内で参照するか、定義を基準の `flags` マップに統合してください。信頼できる属性を使い、`app_version` を SemVer として正規化してください。
 
 ```yaml
 apiVersion: core.openfeature.dev/v1beta1
@@ -784,41 +784,41 @@ spec:
           - 'off'
 ```
 
-fractionalの整数weightは相対値です。この例ではハッシュ空間を20/80に分割しますが、実ユーザーやリクエストの正確に20%が選ばれる保証はありません。既定のbucketキーはFlagキーと`targetingKey`を組み合わせます。安定した空でないキーを使い、すべての匿名訪問者に同じキーを割り当てないでください。同じルールとキーで評価を繰り返すと割り当ては安定しますが、weight、キー、評価器を変えると割り当てが変化することがあります。
+分数の整数ウェイトは相対値です。この例ではハッシュ空間を 20/80 に分けており、実際のユーザーやリクエストのちょうど20%になることを保証するものではありません。デフォルトのバケットキーは、フラグキーと `targetingKey` を組み合わせたものです。安定した空でないキーを使い、匿名の訪問者全員に同じキーを割り当てないでください。同じルールとキーで評価を繰り返せば割り当ては安定しますが、ウェイト、キー、評価器の実装が変わると割り当ても変わる可能性があります。
 
-ターゲティング結果がない場合のFlagの`defaultVariant`と、SDK呼び出し元の既定値は別物です。テストしたGo flagd Providerでは`DISABLED`は呼び出し側の既定値をエラーなしで返し、reasonとして`DISABLED`を報告します。Flagを無効にしても、必ずfalseになるわけではありません。キルスイッチでは`ENABLED`のまま明示的なoffバリアントを選ぶ設計にし、値、エラー、reason、利用側への伝播を検証してください。
+ターゲティングで結果が得られない場合に使われるフラグの `defaultVariant` は、SDK 呼び出し側のデフォルトとは異なります。テスト済みの Go flagd Provider では、`DISABLED` はエラーを返さずに呼び出し側のデフォルトを返し、reason として `DISABLED` を報告します。フラグを無効にしても、必ずしも false になるとは限りません。`ENABLED` のまま明示的な off バリアントを選択するキルスイッチを設計し、値、エラー、reason、コンシューマーへの反映を確認してください。
 
 ---
 
-## Canary リリースと Feature Flag の組み合わせ {#canary-release-and-feature-flag-combination}
+## カナリアリリースとフィーチャーフラグの組み合わせ
 
-この手順は、正常に初期化されたv1のprimaryがあることを前提とします。初回のCanary初期化と、その後のワークロードリビジョンの分析を区別してください。初期状態が実際にOFFであることを、ターゲティングも含めて評価して確認します。既定値がoffというだけでは不十分です。
+この手順では、正常で初期化済みの v1 primary を前提としています。初回の Canary 初期化と、後続のワークロードリビジョンの分析を区別してください。ターゲティングも含め、実際の評価で初期状態が OFF であることを確認してください。デフォルトが off であるだけでは不十分です。
 
-Feature FlagとCanaryリリースは互いを補完します。Canaryはインフラ層でトラフィック（どのPodバージョンがリクエストを処理するか）を制御し、Feature Flagはアプリケーション層で動作（どのコードパスを実行するか）を制御します。両方を組み合わせることで、リリースをより安全に制御できます。
+フィーチャーフラグとカナリアリリースは、相互補完的な戦略です。カナリアリリースはインフラストラクチャレベルでトラフィックを制御し（リクエストをどの Pod バージョンが処理するか）、フィーチャーフラグはアプリケーションレベルで動作を制御します（どのコードパスを実行するか）。両者を組み合わせることで、リリースの安全性を最大限に高められます。
 
-### アーキテクチャ: Flagger + Feature Flag
+### アーキテクチャ: Flagger + フィーチャーフラグ
 
-![ワークロードの昇格と復旧は、Feature Flagの公開・復元判断とは別の処理です。](../.gitbook/assets/en-gitops-05-feature-flags-7.png)
+![ワークロードの昇格と復旧は、フィーチャーフラグの公開や復元の判断とは別です。](../.gitbook/assets/en-gitops-05-feature-flags-7.png)
 
 [🔍 インタラクティブ図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-gitops-05-feature-flags-7.html)
 
-これはFlagger 1.45用のIstio統合テンプレートです。[Flagger](./04-flagger.md)を参照してください。Controllerが`flag-demo`を監視し、Deployment、Istio、Prometheusのメトリクスがすでに存在している必要があります。アプリケーションイメージにはSDK統合も必要です。`threshold: 5`は分析中に許容する失敗チェックの累積上限であり、成功回数の必要数ではありません。値は例示的なポリシーなので、実際のSLOに合わせて調整します。
+これは [Flagger](./04-flagger.md) 1.45 向けの Istio 統合テンプレートです。コントローラーは `flag-demo` を監視している必要があり、Deployment、Istio、Prometheus メトリクスがすでに存在していなければなりません。アプリケーションイメージは実際に SDK と統合されている必要があります。`threshold: 5` は分析における累積失敗チェックの上限であり、成功が必須となる回数ではありません。これらの数値は説明用のポリシーであり、実際の SLO に合わせて調整してください。
 
-アプリケーションが信頼できる`release_id`を提供すると、新しい動作を使える対象を絞れます。PodがCanaryであることと、アプリケーションのrelease IDを混同しないでください。ワークロードの昇格でFeature Flagが自動的に100%公開されるわけではありません。Flagの拡大と復元には、別の承認、Git変更、または実装済みの自動化が必要です。
+アプリケーションから提供する信頼できる `release_id` を使うと、新しい動作の適用対象を限定できます。Pod のカナリアとしての役割と、アプリケーションのリリース ID を混同しないでください。ワークロードの昇格によって、フィーチャーフラグが自動的に100%に開放されるわけではありません。フラグの拡大と復元には、別途の承認、Git 変更、または実装済みの自動化が必要です。
 
-### Flagger + Feature Flag のワークフロー
+### Flagger + フィーチャーフラグのワークフロー
 
-このワークフローでは、トラフィック管理にFlaggerを使い、Canary Pod内のきめ細かい制御にFeature Flagを使います。
+次のワークフローでは、トラフィック管理に Flagger を使い、カナリア Pod 内でのきめ細かな制御にフィーチャーフラグを使います。
 
-**フェーズ1 -- Flagをoffにしてデプロイ**: 新機能をFlag（既定値: off）の背後に置いたv2をデプロイします。Flaggerがv2へ少量のトラフィックをルーティングし始めます。
+**フェーズ 1 -- フラグをオフにしてデプロイ**: 新機能をフラグの背後に置いたまま v2 をリリースします（デフォルト: off）。Flagger はトラフィックの少量を v2 に振り向け始めます。
 
-**フェーズ2 -- 限定コホートを有効化**: `tier: internal`や対象のrelease IDなど、信頼できる属性を使います。実際に利用するリビジョンと機能の公開状態を確認してから対象を拡大します。
+**フェーズ 2 -- 限定したコホートを有効化**: `tier: internal` などの信頼できる属性と、対象のリリース ID を使います。拡大する前に、実際のコンシューマーリビジョンと公開範囲を確認してください。
 
-**フェーズ3 -- コホートの拡大**: 承認されたFlagのweightを別途変更し、ワークロード分析とともにアプリケーションの結果を監視します。
+**フェーズ 3 -- コホートの拡大**: 承認されたフラグウェイトを別途変更し、ワークロード分析とあわせてアプリケーションの結果を監視します。
 
-**フェーズ4 -- 昇格の判断を分離**: 分析が成功すればFlaggerはワークロードを昇格できます。機能を100%に公開するには、別の設定変更が必要です。
+**フェーズ 4 -- 昇格の判断を分離**: Flagger は分析後にワークロードを昇格できます。機能を100%に開放するには、独自の検証を伴う別の設定変更が必要です。
 
-Flagger Canaryリソースの例:
+Flagger Canary リソースの例:
 
 ```yaml
 apiVersion: flagger.app/v1beta1
@@ -851,11 +851,11 @@ spec:
       interval: 1m
 ```
 
-Webhook統合には、実在するreceiver、認証、retry処理、リビジョン確認が必要です。`rollback` hookの成功はロールバックを要求したことを示し、ロールバック後の通知ではありません。`post-rollout`は成功時にも失敗時にも実行されるため、結果を確認してください。メタデータの文字列はリテラルであり、Go template式ではありません。この例は外部のFlag Controllerサービスをインストールしません。
+Webhook 統合には、実在する受信先、認証、再試行処理、リビジョン確認が必要です。成功した `rollback` フックはロールバックを要求するものであり、ロールバック後の通知ではありません。`post-rollout` は成功時にも失敗時にも実行される可能性があるため、結果を調べてください。メタデータの文字列はリテラルであり、Go テンプレート式ではありません。この例では外部のフラグコントローラーサービスをインストールしません。
 
-### Feature Flag による A/B テスト
+### フィーチャーフラグによる A/B テスト
 
-安定したターゲティングキーと変更されないルールを使うと、バリアントの割り当てが安定します。このCRをソースに追加するか、既存のFlagマップに統合します。weightの34/33/33はユーザー数を正確に保証するquotaではありません。
+安定したターゲティングキーと変更されていないルールを使うと、バリアントの割り当ては安定します。この CR をソースに追加するか、既存のフラグマップに統合してください。34/33/33 のウェイトは、ユーザー数を正確に保証する割り当てではありません。
 
 ```yaml
 apiVersion: core.openfeature.dev/v1beta1
@@ -883,11 +883,11 @@ spec:
             - 33
 ```
 
-評価結果の値、バリアント、エラーを調べるには、string評価の詳細を使います。選ばれた体験を実際に提供した時点でexposureを記録してください。評価が行われたことだけでは、exposureやconversionの証明にはなりません。conversionイベント、サンプルサイズ、実験期間、成果指標は別に定義します。bucketの安定性は、旧版/新版アプリケーションや古いルールセットをまたいで同じ体験になることを保証しません。
+文字列評価の詳細を使って、値、バリアント、エラーを調べてください。選択された体験が実際に提供された時点で公開を記録してください。評価されたというだけでは、ユーザーに公開されたことやコンバージョンが発生したことの証明にはなりません。コンバージョンイベント、サンプル数、実験期間、結果のメトリクスは別途定義してください。バケット分けが安定していても、旧版／新版のアプリケーションや古いルールセット間で同じ体験になるとは限りません。
 
-### Dark Launch パターン
+### ダークローンチパターン
 
-Dark Launchでは新機能を本番環境にデプロイしつつ、社内ユーザーまたはShadow Pipelineにだけ公開します。Feature Flagを使うと、この方式を実装しやすくなります。
+ダークローンチでは、新機能を本番環境にデプロイしつつ、内部ユーザーまたはシャドーパイプラインだけに公開します。フィーチャーフラグを使えば、簡単に実現できます。
 
 ```yaml
 apiVersion: core.openfeature.dev/v1beta1
@@ -916,9 +916,9 @@ spec:
             - "off"
 ```
 
-Shadow実行で業務処理を二重に実行してはいけません。特に同一注文に対して2つの決済事業者を呼び出さないでください。読み取り専用の計算結果を比較するか、課金、業務レコードの書き込み、通知を行えない分離環境でサニタイズ済み入力を再生します。呼び出し側には既存実装の結果を返します。
+シャドー実行によって、業務処理を2回実行してはなりません。特に、同じ注文に対して2つの決済処理サービスを呼び出してはいけません。読み取り専用の計算結果を比較するか、決済、業務レコードの書き込み、通知送信ができない隔離環境で、サニタイズ済みの入力を再生してください。呼び出し元には、引き続き既存の実装の結果を返します。
 
-次は統合例の断片です。`calculateLegacyQuote`、`calculateCandidateQuote`、`compareQuotes`はアプリケーション側の関数です。どちらの計算関数も副作用がなく、コンテキストのキャンセルに従う必要があります。この同期例では候補側のtimeout分だけリクエストが遅れることがあります。非同期にする場合は、上限付きキューと専用timeoutを用意してください。
+以下は統合コードの一部です。`calculateLegacyQuote`、`calculateCandidateQuote`、`compareQuotes` はアプリケーションの関数です。両方の計算関数は副作用がなく、コンテキストのキャンセルに対応している必要があります。この同期例では候補側のタイムアウト分だけリクエストが遅れる可能性があります。非同期実装では、上限のあるキューと独自のタイムアウトが必要です。
 
 ```go
 func quoteOrder(ctx context.Context, order Order,
@@ -943,9 +943,9 @@ func quoteOrder(ctx context.Context, order Order,
 }
 ```
 
-### メトリクスに基づく自動ロールアウト
+### メトリクスベースの自動ロールアウト
 
-次のテンプレートを使うには、[オブザーバビリティ](#observability)に示したアプリケーション計測とPodMonitorが必要です。`app`ラベルはprimaryを除外し、対象Deploymentを識別できなければなりません。Prometheus URLは実際のServiceアドレスに置き換えてください。共有flagdサーバーのメトリクスでは、特定Canaryの評価エラーを確実に識別できません。
+以下のテンプレートを使うには、[オブザーバビリティ](#observability)に記載されているアプリケーションの計装と PodMonitor が必要です。`app` ラベルは対象の Deployment を識別し、primary を除外する必要があります。Prometheus URL は実際の Service アドレスに置き換えてください。共有 flagd サーバーのメトリクスでは、特定のカナリアにおける評価失敗を確実に識別できません。
 
 ```yaml
 apiVersion: flagger.app/v1beta1
@@ -976,7 +976,7 @@ spec:
     target }}",flag_key="new-checkout"}[{{ interval }}]))
 ```
 
-系列の存在を確認してから、次の項目をCanary既存の`spec.analysis.metrics`リストに追加します。例示的なポリシーは、1分間にSDK評価が少なくとも100回あり、エラー率が1%以下であることを求めます。distinct user数を数えるものでも、業務上の正しさを証明するものでもありません。DISABLEDや既定値の結果は別途監視してください。
+時系列データの存在を確認してから、これらの項目を Canary の既存の `spec.analysis.metrics` リストに追加します。ここで示すポリシー例は、1分間に少なくとも100回の SDK 評価があり、エラーが最大1%であることを条件とします。これは個別のユーザー数を数えるものでも、業務上の正しさを証明するものでもありません。DISABLED／デフォルトの結果は別途監視する必要があります。
 
 ```yaml
 - name: app-flag-error-rate
@@ -993,15 +993,15 @@ spec:
   interval: 1m
 ```
 
-Flagger分析の成功で許可されるのはワークロードの昇格だけです。Feature Flagの変更は別に判断します。観測値の欠落やNaNを成功として扱ってはいけません。
+Flagger の分析が成功しても、許可されるのはワークロードの昇格だけです。フィーチャーフラグの変更は別の判断として扱います。観測値がない場合や NaN を成功とみなしてはなりません。
 
 ---
 
-## GitOps 統合 {#gitops-integration}
+## GitOps との統合
 
-### コードとしての Feature Flag
+### コードとしてのフィーチャーフラグ
 
-上で検証したリソースを使います。`product-flags.yaml`にはNamespaceとFeatureFlag、`feature-source.yaml`にはファイルモードのFeatureFlagSource、`flagd.yaml`には共有ServiceのServiceAccountとFlagdを記述します。先にOperatorとcert-managerをインストールします。リポジトリURLを置き換え、必要な認証を設定してください。
+ここまでで検証したリソースを使います。`product-flags.yaml` には Namespace と FeatureFlag、`feature-source.yaml` にはファイルモードの FeatureFlagSource、`flagd.yaml` には共有サービスの ServiceAccount と Flagd を含めます。先に Operator と cert-manager をインストールしてください。リポジトリ URL を置き換え、必要に応じてリポジトリ認証を設定してください。
 
 ```text
 gitops-config/
@@ -1029,7 +1029,7 @@ resources:
 
 ### Kustomize による環境固有の上書き
 
-ここで示すのはKustomization内の**patch**であり、直接適用できる不完全なFeatureFlagではありません。開発環境のすべてのユーザーを有効化するには、default variantをonにすると同時に、既存のターゲティングルールも削除します。変更後の既定値よりターゲティングが優先されることがあります。他の3つのFlagはそのまま残します。
+これらは **Kustomization 内のパッチ**であり、直接適用する未完成の FeatureFlag ではありません。開発環境のすべてのユーザーを有効にするには、デフォルトバリアントを on にするだけでなく、既存のターゲティングルールも削除してください。デフォルトを変更しても、ターゲティングが優先される場合があります。他の3つのフラグはそのまま残ります。
 
 `overlays/dev/feature-flags/kustomization.yaml`:
 
@@ -1081,7 +1081,7 @@ patches:
             - 95
 ```
 
-Kustomize 5.8.1で両方の設定をrenderし、デプロイ前に出力全体を確認します。
+Kustomize 5.8.3 で両方の設定をレンダリングし、デプロイ前に出力全体を確認してください。
 
 ```bash
 kustomize build overlays/dev/feature-flags
@@ -1090,7 +1090,7 @@ kustomize build overlays/production/feature-flags
 
 ### ArgoCD による FeatureFlag CR のデプロイ
 
-既存の`platform` AppProjectでは、この経路で使う実際のリポジトリ、`flag-demo`の宛先、Namespace、ServiceAccount、OpenFeatureリソース種別を許可する必要があります。同期が成功しても、Operatorが作成したDeploymentやすべてのSDKが最新Flag定義を使っているとは限りません。
+既存の `platform` AppProject では、実際のリポジトリ、`flag-demo` の宛先、この構成で使う Namespace、ServiceAccount、OpenFeature リソースの種類が許可されている必要があります。同期が成功しても、Operator が作成した Deployment やすべての SDK が最新のフラグ定義を取得した証明にはなりません。
 
 ```yaml
 apiVersion: argoproj.io/v1alpha1
@@ -1121,7 +1121,7 @@ spec:
 
 ### Flux による FeatureFlag CR のデプロイ
 
-既存のOperatorインストールが前提なので、存在しないKustomizationを`dependsOn`に指定しません。FluxでOperatorも管理している場合は、実際に存在する依存名を使います。health checkで確認するのは、Operatorが作成した`flagd` Deploymentの初期Readinessです。Flagの鮮度を継続的に確認するものではありません。
+ここでは Operator がすでにインストールされているため、`dependsOn` で存在しない Kustomization を参照しません。Flux で Operator も管理している場合は、実際の依存先名を使ってください。ヘルスチェックで確認できるのは、Operator が作成した `flagd` Deployment の初期 Ready 状態です。フラグが継続して最新であることを証明するものではありません。
 
 ```yaml
 apiVersion: source.toolkit.fluxcd.io/v1
@@ -1155,13 +1155,13 @@ spec:
     namespace: flag-demo
 ```
 
-### PR ベースの Flag 変更ワークフロー
+### PR ベースのフラグ変更ワークフロー
 
-![PR、render/スキーマ/ポリシーチェック、レビュー、reconcile、利用側の確認。通知は別途設定します。](../.gitbook/assets/en-gitops-05-feature-flags-8.png)
+![PR、レンダリング／スキーマ／ポリシーのチェック、レビュー、reconciliation、コンシューマー確認の流れ。通知は別途設定します。](../.gitbook/assets/en-gitops-05-feature-flags-8.png)
 
 [🔍 インタラクティブ図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-gitops-05-feature-flags-8.html)
 
-次の`.github/workflows/feature-flags.yml`は、render済み定義を検証します。ツールとスキーマのバージョンを固定し、checksumも検証します。クラスタアクセス、Secrets、PRコメントを書き込む権限は使用しません。CODEOWNERSと必須レビューは、リポジトリ保護設定で別途構成してください。
+次の `.github/workflows/feature-flags.yml` は、レンダリング済みの定義を検証します。ツールとスキーマのバージョンを固定し、チェックサムを検証します。クラスターへのアクセス、シークレット、PR コメントを書き込む権限は使いません。CODEOWNERS と必須レビューは、リポジトリ保護を通じて別途設定してください。
 
 ```yaml
 name: Validate Feature Flags
@@ -1184,8 +1184,8 @@ jobs:
         python-version: '3.12'
     - name: Install pinned tools and schemas
       run: |
-        curl -fsSL https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2Fv5.8.1/kustomize_v5.8.1_linux_amd64.tar.gz -o kustomize.tgz
-        echo '029a7f0f4e1932c52a0476cf02a0fd855c0bb85694b82c338fc648dcb53a819d  kustomize.tgz' | sha256sum --check
+        curl -fsSL https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2Fv5.8.3/kustomize_v5.8.3_linux_amd64.tar.gz -o kustomize.tgz
+        echo 'cb9e31198d3f63b44848bd0afc4c8efc56e6cfef9c93a4a39a211940e6decd61  kustomize.tgz' | sha256sum --check
         tar -xzf kustomize.tgz kustomize
         mkdir -p .flag-schemas rendered
         curl -fsSL https://raw.githubusercontent.com/open-feature/flagd-schemas/58d732724359b272001ee6a5b8b7a96c549397e4/json/flags.json -o .flag-schemas/flags.json
@@ -1201,7 +1201,7 @@ jobs:
         python validate-flags.py rendered .flag-schemas
 ```
 
-この完全な`validate-flags.py`をリポジトリのルートに保存してください。重複YAMLキー、default variantの欠落、不正な定義、検査対象リソースが空であることを検出します。kebab-caseはこの例のチームポリシーであり、OpenFeature全体の要件ではありません。Kubernetes Admission/CEL、参照整合性の確認、業務意図のテストを置き換えるものではありません。代表的なコンテキストでSDK評価を追加し、デプロイ後に利用側を確認してください。
+この完全な `validate-flags.py` をリポジトリのルートに保存してください。重複した YAML キー、デフォルトバリアントの欠落、不正な定義、チェック対象リソースの空集合を検出します。kebab-case はこの例のチームポリシーであり、OpenFeature 全体の要件ではありません。このスクリプトは Kubernetes admission／CEL、参照チェック、業務上の意図のテストに代わるものではありません。代表的なコンテキストでの SDK 評価を追加し、デプロイ後にコンシューマーを確認してください。
 
 ```python
 import json
@@ -1270,24 +1270,23 @@ if checked == 0:
     raise ValueError("no rendered FeatureFlag resources were checked")
 print(f"validated {checked} rendered FeatureFlag resources")
 ```
-
 ---
 
-## オブザーバビリティ {#observability}
+## オブザーバビリティ
 
-### Flag 評価メトリクス（Prometheus）
+### フラグ評価メトリクス（Prometheus）
 
-次の名前は、flagd 0.16.3の既定Prometheus exporter（ポート8014、`/metrics`）に合成リクエストを送って確認しました。OTLPとPrometheusではメトリクス名が異なるため、混同しないでください。
+これらの名前は、flagd 0.16.3 のデフォルト Prometheus exporter（ポート 8014、`/metrics`）に合成リクエストを送って確認しました。OTLP の名前と Prometheus の名前を混同しないでください。
 
-| メトリクス | 意味と制約 |
-|--------|-------------------|
-| `feature_flag_flagd_impression_total` | 成功したFlag/variant評価数。すべてのエラー数を求める分母ではない |
-| `feature_flag_flagd_result_reason_total` | エラーを含む評価reason。エラー系列では`feature_flag_key`が省略されることがある |
-| `http_server_request_duration_seconds` | HTTP処理のヒストグラム。すべてのSDK/転送方式のエンドツーエンドレイテンシではない |
+| メトリクス | 意味と制限 |
+|--------|------------|
+| `feature_flag_flagd_impression_total` | 成功したフラグ／バリアント評価。すべてのエラーの分母ではない |
+| `feature_flag_flagd_result_reason_total` | エラーを含む評価 reason。エラーサンプルには `feature_flag_key` が含まれない場合がある |
+| `http_server_request_duration_seconds` | HTTP 処理のヒストグラム。すべての SDK／転送方式におけるエンドツーエンドのレイテンシではない |
 
-この調査では、存在しないFlagに対してHTTP 404が返りましたが、HTTP時間のstatusラベルは200を記録しました。このバージョンではそのラベルをFlag評価成功の判断に使わないでください。成功時のvariant情報とエラーreasonは、異なるcounterに記録されることがあります。
+調査時に、存在しないフラグへのリクエストは HTTP 404 を返しましたが、HTTP 時間のステータスラベルには 200 が記録されました。このバージョンでは、フラグ評価の成否判定にそのラベルを使わないでください。成功したバリアント情報とエラー reason は、別々のカウンターに現れる場合があります。
 
-共有Flagd Serviceは`app: flagd`を使い、Serviceポート名は`metrics`です。Prometheus Operatorが稼働していて、そのrelease-labelとNamespaceのselectorがこのServiceMonitorを含む必要があります。
+共有 Flagd Service は `app: flagd` を使用し、ポート名 `metrics` の Service ポートを持ちます。Prometheus Operator がすでに存在し、そのリリースラベル／Namespace セレクターにこの ServiceMonitor が含まれている必要があります。
 
 ```yaml
 apiVersion: monitoring.coreos.com/v1
@@ -1310,11 +1309,11 @@ spec:
     interval: 15s
 ```
 
-サイドカーのPodMonitorではAdmission後のPodを確認し、名前付きポート`management`を参照してください。文字列`"8014"`は数値ポートではなくポート名として解釈されることがあります。プロセス内SDKの評価は、リモートflagdサーバーの評価counterを自動では増やしません。
+サイドカーの PodMonitor では、admission 後の Pod を調べ、名前が `management` のポートを指定してください。文字列 `"8014"` は数値ポートではなくポート名として解釈される場合があります。プロセス内 SDK の評価では、リモートの flagd サーバーの評価カウンターは自動的に増加しません。
 
 ### アプリケーション評価メトリクス
 
-このコードはGo SDK 1.18.0および`github.com/prometheus/client_golang@v1.24.1`で検証しました。このwrapperを通して呼び出し、アプリケーションのHTTPサーバーからregistryを公開します。SDKをインストールしたりcounterを宣言しただけで、評価が自動計測されるわけではありません。ユーザーIDやFlag値をラベルにせず、アプリケーションが使うFlagキーの種類を制限してください。
+このコードは Go SDK 1.18.0 と `github.com/prometheus/client_golang@v1.24.1` で検証しました。このラッパーを通じて呼び出し、そのレジストリをアプリケーションの HTTP サーバーから公開してください。SDK をインストールしたりカウンターを宣言したりするだけでは、評価が自動的に計装されるわけではありません。ユーザー ID やフラグ値をラベルに使わず、アプリケーションが使用するフラグキーの集合を制御してください。
 
 ```go
 package main
@@ -1360,7 +1359,7 @@ func (m *FlagMetrics) Boolean(ctx context.Context, client *openfeature.Client,
 }
 ```
 
-この断片をアプリケーションの初期化処理と評価処理に組み込みます。`promhttp`は同じPrometheus client moduleに含まれています。HTTPサーバーのライフサイクルはアプリケーション側で管理します。
+次のコード片をアプリケーションの初期化処理と評価処理に組み込んでください。`promhttp` は同じ Prometheus クライアントモジュールに含まれています。HTTP サーバーの既存のライフサイクルは、アプリケーションが管理します。
 
 ```go
 registry := prometheus.NewRegistry()
@@ -1369,9 +1368,9 @@ http.Handle("/metrics", promhttp.HandlerFor(registry, promhttp.HandlerOpts{}))
 value, err := flagMetrics.Boolean(ctx, client, "new-checkout", false, evaluation)
 ```
 
-成功、ERROR、DISABLEDを分けて記録します。DISABLEDではエラーなしでSDK呼び出し元の既定値が返ることがあります。ヒストグラムが測るのはSDK呼び出しの所要時間であり、ユーザーリクエスト全体の時間ではありません。
+成功、ERROR、DISABLED を分けて追跡してください。DISABLED は、エラーなしで SDK 呼び出し側のデフォルトを使う場合があります。ヒストグラムが測定するのは SDK 呼び出しの所要時間であり、ユーザーリクエスト全体の所要時間ではありません。
 
-このPodMonitorは、アプリケーションが名前付き`http`ポートでメトリクスを公開することを前提としています。Podの`app`ラベルをコピーし、Flaggerの対象とprimaryを区別します。クエリを使う前に、Prometheus系列に`namespace`と`app`ラベルがあることを確認してください。
+この PodMonitor は、アプリケーションがポート名 `http` でメトリクスを公開することを前提としています。Pod の `app` ラベルをコピーして、Flagger の対象と primary を区別します。クエリを使う前に、実際の Prometheus 時系列に `namespace` と `app` のラベルがあることを確認してください。
 
 ```yaml
 apiVersion: monitoring.coreos.com/v1
@@ -1402,7 +1401,7 @@ spec:
 
 ### Grafana ダッシュボード
 
-次のクエリを使ってパネルを構築し、時間範囲、単位、データソースを設定します。共有flagdサーバーのエラー率は、特定Canaryアプリケーションのエラー率ではありません。Grafanaで確認したダッシュボードをprovisioning用にexportします。APIリクエストの`{"dashboard": ...}`エンベロープをダッシュボードファイルそのものとして使わないでください。
+以下のクエリを使ってパネルを作成し、時間範囲、単位、データソースを設定してください。共有 flagd サーバーのエラー率は、特定のカナリアアプリケーションのエラー率を示すものではありません。プロビジョニングに使うには、Grafana で検証したダッシュボードをエクスポートしてください。API リクエストの `{"dashboard": ...}` エンベロープを、ダッシュボードファイルそのものとして使わないでください。
 
 サーバー全体の評価エラー率（%）:
 
@@ -1413,7 +1412,7 @@ spec:
 ) / sum(rate(feature_flag_flagd_result_reason_total{namespace="flag-demo"}[5m]))
 ```
 
-成功した評価のvariant比率（%）。exposure/conversionとは別の指標です。
+成功した評価におけるバリアントの割合（%）。公開率／コンバージョン率とは異なります。
 
 ```promql
 100 * sum by (feature_flag_result_variant) (
@@ -1421,7 +1420,7 @@ spec:
 ) / scalar(sum(rate(feature_flag_flagd_impression_total{namespace="flag-demo",feature_flag_key="new-checkout"}[5m])))
 ```
 
-アプリケーション対象のFlagエラー率（%）:
+アプリケーション対象のフラグエラー率（%）:
 
 ```promql
 100 * (
@@ -1430,7 +1429,7 @@ spec:
 ) / sum(rate(app_feature_flag_evaluations_total{namespace="flag-demo",app="order-service",flag_key="new-checkout"}[5m]))
 ```
 
-アプリケーションSDK評価のP99（秒）:
+アプリケーション SDK 評価の P99（秒）:
 
 ```promql
 histogram_quantile(0.99, sum by (le) (
@@ -1438,39 +1437,39 @@ histogram_quantile(0.99, sum by (le) (
 ))
 ```
 
-観測値がない場合や評価数が0の場合は、結果が出ないかNaNになることがあります。これを健全なエラー率0%として扱わないでください。デプロイ判断には、十分なサンプル数、実際のexposure、業務上の成果も必要です。
+観測値の欠落や評価回数のゼロによって、結果が得られなかったり NaN になったりする場合があります。それを健全なエラー率0%として扱わないでください。デプロイの判断には、十分なサンプル数、実際の公開状況、業務上の結果も必要です。
 
 ### 変更履歴の追跡
 
-Gitのauthor、Kubernetes APIのactor、ArgoCD/Fluxのreconcilerは異なる場合があります。Git履歴、デプロイ済みリビジョン、API監査ログを関連付けてください。文書化されていない`FlagConfigurationUpdated`イベントが常に出力されると想定しないでください。
+Git の作成者、Kubernetes API の実行者、ArgoCD／Flux の reconciler は、異なる ID の場合があります。Git の履歴、デプロイ済みのリビジョン、API 監査ログを関連付けてください。仕様に記載のない `FlagConfigurationUpdated` イベントが必ず発行されると想定しないでください。
 
 ```bash
 kubectl get events -n flag-demo --sort-by='.metadata.creationTimestamp'
 ```
 
-Kubernetes Eventは短期間の運用シグナルであり、永続的な監査証跡ではありません。`/readyz`もすべてのソースが一度同期した後は200のままで、以降の鮮度を証明しません。メタデータのrevision、実際のSDK応答、ソース/Providerの状態をそれぞれ確認してください。
+Kubernetes Events は短期間の運用シグナルであり、永続的な監査証跡ではありません。`/readyz` はすべてのソースが一度同期した後も 200 を返しますが、その後も最新であることを証明するものではありません。メタデータのリビジョン、実際の SDK レスポンス、ソース／プロバイダーの状態を別々に確認してください。
 
 ### 監査ログ
 
-自己管理のKubernetes監査ポリシーファイルはAPIサーバーの設定であり、通常のリソースとしてapplyするものではありません。EKSでは、サポートされているコントロールプレーン監査ログを使用します。保持期間とアクセス権はチームポリシーで決めてください。`evaluator: json`や`logFormat: json`を指定しても、すべての評価が監査記録に残るとは限りません。
+自己管理型の Kubernetes 監査ポリシーファイルは API サーバーを設定するものであり、通常の適用対象リソースではありません。EKS では、サポートされているコントロールプレーン監査ログを使ってください。保持期間とアクセス権はチームポリシーで決めてください。`evaluator: json` または `logFormat: json` によって、すべての評価の監査記録が保証されるわけではありません。
 
-[ArgoCD通知](./argocd/08-notifications.md)に記載した検証済みのService、Trigger、テンプレートを使ってください。既存の通知ConfigMapを、別の簡略例で上書きしないでください。
+[ArgoCD の通知](./argocd/08-notifications.md)に記載された、検証済みのサービス、トリガー、テンプレートを使ってください。既存の notifications ConfigMap を、別の簡略版の例で上書きしないでください。
 
 ---
 
-## 本番環境のベストプラクティス {#production-best-practices}
+## 本番環境でのベストプラクティス
 
-### Flag のライフサイクル管理
+### フラグのライフサイクル管理
 
-リリース/実験Flagには所有者とレビュー日を設定し、長期運用スイッチと区別します。分岐や定義を削除する前に、すべてのアプリケーションバージョン、ほかの利用側、ロールバック期間を確認します。コードがキーに依存している間は定義を削除しないでください。
+リリース／実験フラグには所有者とレビュー日を設定し、長期にわたって使う運用スイッチとは区別してください。ブランチと定義を削除する前に、すべてのアプリケーションバージョン、他のコンシューマー、ロールバック期間を確認してください。コードがそのキーに依存している間は、定義を削除しないでください。
 
-![一時的なリリースFlagは、利用側とロールバックを確認してから、最終的に選択した動作を残して廃止します。](../.gitbook/assets/en-gitops-05-feature-flags-9.png)
+![一時的なリリースフラグは、コンシューマーとロールバックを確認した後に廃止し、選択した最終動作は維持します。](../.gitbook/assets/en-gitops-05-feature-flags-9.png)
 
 [🔍 インタラクティブ図を表示](https://www.atomai.click/kubernetes-docs/archmaps/en-gitops-05-feature-flags-9.html)
 
 ### 技術的負債の防止
 
-これは既存FeatureFlagに追加する**メタデータ断片**です。1つのCRに複数Flagが含まれる場合、annotationはリソース全体に適用されます。レビュー日はチームポリシーであり、その日にOperatorがFlagを自動削除または無効化するわけではありません。
+これは既存の FeatureFlag に追加する**メタデータの断片**です。1つの CR に複数のフラグが含まれる場合、これらのアノテーションはリソース全体に適用されます。レビュー日はチームポリシーであり、その日になっても Operator がフラグを自動的に削除または無効化することはありません。
 
 ```yaml
 metadata:
@@ -1479,7 +1478,7 @@ metadata:
     example.com/review-on: "2026-12-31"
 ```
 
-この読み取り専用CronJobは、UTCで今日までにレビュー期限を迎えるリソースと無効な日付を報告します。自分のNamespace内のFeatureFlagだけを一覧取得し、paginationに従います。ServiceAccount tokenでAPIリクエストを認証します。Flagは変更も削除もせず、Job成功もレビュー完了の証明にはなりません。ログの確認やアラート設定は別途必要です。
+この読み取り専用 CronJob は、UTC で今日までにレビュー期限を迎えるリソースと、無効な日付を報告します。自身の Namespace 内の FeatureFlag だけを一覧表示し、ページネーションにも対応します。ServiceAccount トークンで API リクエストを認証します。フラグを変更または削除することはなく、Job が成功してもレビューが完了した証拠にはなりません。ログのレビュー／アラート設定は別途必要です。
 
 ```yaml
 apiVersion: v1
@@ -1626,7 +1625,7 @@ spec:
 
 ### 緊急キルスイッチ
 
-明示的なBoolean値を選ぶスイッチを設計してください。この例はターゲティングを使わずに`ENABLED`のまま、`defaultVariant`をon/offで切り替えます。`DISABLED`ではSDK呼び出し側の既定値が返ることがあるため、falseを保証する方法ではありません。
+明示的な Boolean 値を選択するスイッチを設計してください。この例では `ENABLED` のまま、ターゲティングを設定せずに `defaultVariant` を on/off の間で変更します。`DISABLED` は SDK 呼び出し側のデフォルトを返す場合があるため、false を保証する方法ではありません。
 
 ```yaml
 apiVersion: core.openfeature.dev/v1beta1
@@ -1657,9 +1656,9 @@ spec:
         defaultVariant: 'on'
 ```
 
-追加のCRをFeatureFlagSourceから参照するか、そのFlagを既存マップに統合します。手動変更の前に、そのリソースのGitOps所有権とself-healingを調整し、対応するGit更新も準備してください。無関係なアプリケーションをグローバルにsuspendしないでください。
+この追加の CR は FeatureFlagSource で参照するか、既存のマップにフラグを統合してください。手動で変更する前に、そのリソースに対する GitOps の所有権／自己修復の設定を調整し、対応する Git 更新を準備してください。無関係なアプリケーションを一括で停止しないでください。
 
-このBash/jqスクリプトは、不正な操作、ターゲティング付きFlag、不正なBoolean variantを拒否します。同一JSON Patch内のresourceVersion検査で、並行変更による上書きを防ぎます。競合した場合は状態を再取得し、意図した変更か確認してください。
+この Bash/jq スクリプトは、無効なアクション、ターゲティングされたフラグ、不正な Boolean バリアントを拒否します。同じ JSON Patch 内の resourceVersion テストによって、同時変更の上書きを防ぎます。競合が発生したら状態を再取得し、意図した変更であることを確認してください。
 
 ```bash
 #!/usr/bin/env bash
@@ -1684,67 +1683,66 @@ kubectl patch featureflag kill-switches -n flag-demo --type=json -p "$FLAG_PATCH
 echo 'Configuration updated; verify GitOps reconciliation and actual consumer behavior.'
 ```
 
-Kubernetesの応答が成功すれば、設定更新が行われたことは確認できます。同期やcacheは遅れることがあり、古いルールを保持するProviderもあるため、利用側の動作とrevisionも確認してください。Flag変更とワークロードのロールバックは、自動的に単一トランザクションにはなりません。
+Kubernetes からの成功応答で確認できるのは、設定の更新です。同期やキャッシュの反映が遅れることや、一部のプロバイダーが古いルールを保持することがあるため、コンシューマーの動作とリビジョンも確認してください。フラグ変更とワークロードのロールバックが、自動的に1つのトランザクションになるわけではありません。
 
-### 段階的なロールアウト戦略
+### 段階的ロールアウト戦略
 
-SLOとサンプルサイズに基づき、対象、観測期間、昇格基準を決めます。次の順序は例示であり、時間や割合の普遍的要件ではありません。
+SLO とサンプル数を基に、対象オーディエンス、観測期間、昇格基準を選んでください。以下は例示的な手順であり、普遍的な期間や割合の要件ではありません。
 
 | 段階 | 主な確認事項 |
-|-------|-------------|
-| 内部対象 | 動作、互換性、SDKのReadiness/既定値ポリシー |
-| 限定コホート | エラー、レイテンシ、実際のexposureとconversion |
-| 拡大 | 十分なサンプル数、容量、業務上の成果 |
-| 全対象 | Flag/ワークロードの伝播とロールバック計画 |
-| クリーンアップ | コード/定義を削除する前に残存利用側とロールバック期間を確認 |
+|------|--------------|
+| 内部オーディエンス | 動作、互換性、SDK の準備状態／デフォルトポリシー |
+| 限定コホート | エラー、レイテンシ、実際の公開状況とコンバージョン |
+| 拡大 | 十分なサンプル数、キャパシティ、業務上の結果 |
+| 全体公開 | フラグ／ワークロードの実際の反映とロールバック計画 |
+| クリーンアップ | コード／定義を削除する前の残存コンシューマーとロールバック期間 |
 
-検証済みのKustomize/Git経路からweightを変更します。ハッシュによる割り当ては正確なトラフィック割合ではなく、評価数はユニークユーザー数ではありません。
+検証済みの Kustomize／Git の経路を通じてウェイトを変更してください。ハッシュによる割り当ては正確なトラフィック割合ではなく、評価回数もユニークユーザー数ではありません。
 
-### パフォーマンスへの影響を最小化する
+### パフォーマンス影響の最小化
 
-- 実環境でRPC/プロセス内のレイテンシ、CPU、メモリ、同期遅延を測定してください。メモリ20MBやレイテンシ5msを普遍的に保証できるわけではありません。
-- Providerの文書化されたcache/無効化の動作を使ってください。コンテキストが変わらないリクエスト内では結果を再利用します。FlagとユーザーIDだけをキーにした長期cacheでは、ほかの属性、ルール更新、Provider変更、fallback値を取りこぼす可能性があります。
-- プロセス内評価ではローカルルールを使います。接続が切れた場合に古いルールを保持するか、エラー/既定値を返すかはProviderの状態と設定によります。切替状態の鮮度を検証してください。
-- deadlineとアプリケーションの既定値ポリシーを設定します。エラーだけでなく、DISABLED/DEFAULTなどのreasonも監視してください。初期Readinessはルールの鮮度を示しません。
-- 一括評価とネットワーク最適化は、製品/Providerごとの機能です。すべてのOpenFeature SDKに共通するAPIではありません。
-
+- 実環境で RPC／プロセス内のレイテンシ、CPU、メモリ、同期の遅延を測定してください。メモリ 20MB やレイテンシ 5ms を普遍的に保証するものはありません。
+- ドキュメントに記載されたプロバイダーのキャッシュ／無効化の動作に従ってください。コンテキストが変わらないリクエスト内では結果を再利用してください。フラグとユーザー ID だけをキーにした長期キャッシュでは、他の属性、ルール更新、プロバイダー変更、フォールバック値を見落とす可能性があります。
+- プロセス内評価ではローカルルールを使います。接続が切れたときに古いルールを保持するか、エラー／デフォルトを返すかは、プロバイダーの状態や設定によって異なります。スイッチに最新のルールが反映されていることを確認してください。
+- デッドラインとアプリケーションのデフォルトポリシーを設定してください。エラーだけでなく、DISABLED／DEFAULT などの reason も監視してください。初期 Ready 状態は、ルールが最新である証拠にはなりません。
+- 一括評価やネットワークの最適化は、製品／プロバイダーの機能であり、すべての OpenFeature SDK に共通してサポートされる単一の API ではありません。
 ---
 
-## 参考資料 {#references}
+## 参考資料
 
 ### 公式ドキュメント
 
-- [flagd定義とターゲティング](https://flagd.dev/reference/flag-definitions/)
-- [flagdの監視と初期Readiness](https://flagd.dev/reference/monitoring/)
-- [Operator 0.9.3の設定とCRD](https://github.com/open-feature/open-feature-operator/tree/v0.9.3/docs)
+- [flagd の定義とターゲティング](https://flagd.dev/reference/flag-definitions/)
+- [flagd の監視と初期 Ready 状態](https://flagd.dev/reference/monitoring/)
+- [Operator 0.9.4 の設定と CRD](https://github.com/open-feature/open-feature-operator/tree/v0.9.4/docs)
 
-- [OpenFeature仕様](https://openfeature.dev/specification/)
-- [OpenFeature SDKドキュメント](https://openfeature.dev/docs/reference/intro/)
-- [flagdドキュメント](https://flagd.dev/)
+- [OpenFeature 仕様](https://openfeature.dev/specification/)
+- [OpenFeature SDK ドキュメント](https://openfeature.dev/docs/reference/intro/)
+- [flagd ドキュメント](https://flagd.dev/)
 - [OpenFeature Operator](https://github.com/open-feature/open-feature-operator)
-- [CNCF OpenFeatureプロジェクト](https://www.cncf.io/projects/openfeature/)
+- [CNCF OpenFeature プロジェクト](https://www.cncf.io/projects/openfeature/)
 
-### Provider のドキュメント
+### プロバイダーのドキュメント
 
 - [flagd Provider（Go）](https://github.com/open-feature/go-sdk-contrib/tree/main/providers/flagd)
 - [flagd Provider（Java）](https://github.com/open-feature/java-sdk-contrib/tree/main/providers/flagd)
 - [flagd Provider（Python）](https://github.com/open-feature/python-sdk-contrib/tree/main/providers/openfeature-provider-flagd)
 - [flagd Provider（Node.js）](https://github.com/open-feature/js-sdk-contrib/tree/main/libs/providers/flagd)
-- [LaunchDarkly OpenFeature Provider](https://launchdarkly.com/docs/sdk/openfeature)
-- [Flagsmith OpenFeature Provider](https://docs.flagsmith.com/integrating-with-flagsmith/openfeature)
+- [LaunchDarkly OpenFeature Providers](https://launchdarkly.com/docs/sdk/openfeature)
+- [Flagsmith OpenFeature Providers](https://docs.flagsmith.com/integrating-with-flagsmith/openfeature)
 
 ### 関連する内部ドキュメント
 
-- [GitOpsの概要](./README.md) -- GitOpsの原則とツール選定
-- [ArgoCD](./argocd/README.md) -- ArgoCDのインストール、Application、同期戦略
-- [FluxCD](./02-fluxcd.md) -- FluxCD Controllerとイメージ自動化
-- [ArgoCDトラフィック管理](./argocd/05-traffic-management.md) -- Argo Rolloutsとプログレッシブデリバリー
-- [Istioトラフィック分割](../service-mesh/istio/traffic-management/04-traffic-splitting.md) -- Service Meshのトラフィック管理
+- [GitOps の概要](./README.md) -- GitOps の原則とツールの選択
+- [ArgoCD](./argocd/README.md) -- ArgoCD のインストール、アプリケーション、同期戦略
+- [FluxCD](./02-fluxcd.md) -- FluxCD コントローラーとイメージ自動化
+- [ArgoCD のトラフィック管理](./argocd/05-traffic-management.md) -- Argo Rollouts とプログレッシブデリバリー
+- [Istio のトラフィック分割](../service-mesh/istio/traffic-management/04-traffic-splitting.md) -- Service Mesh のトラフィック管理
 - [Prometheus](../observability/metrics/01-prometheus.md) -- メトリクス収集とアラート
-- [Grafana](../observability/grafana/README.md) -- ダッシュボード作成と可視化
+- [Grafana](../observability/grafana/README.md) -- ダッシュボードの作成と可視化
 
 ### コミュニティリソース
 
 - [OpenFeature GitHub Organization](https://github.com/open-feature)
-- [OpenFeatureエコシステム](https://openfeature.dev/ecosystem/) -- Provider、Hook、統合の一覧
-- [Feature Flagのベストプラクティス（Martin Fowler）](https://martinfowler.com/articles/feature-toggles.html)
+- [OpenFeature エコシステム](https://openfeature.dev/ecosystem/) -- プロバイダー、フック、統合の全リスト
+- [フィーチャーフラグのベストプラクティス（Martin Fowler）](https://martinfowler.com/articles/feature-toggles.html)

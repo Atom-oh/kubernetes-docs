@@ -1,46 +1,46 @@
 # Gateway API 测验
 
-基于 v1.6 API 基线以及指南中针对具体实现的前置条件。每个代码示例都是一个独立场景。
+基于 v1.7 API 基线以及指南中针对具体实现的前提条件。每个代码示例都是一个独立场景。
 
 ## 1. 以下哪项不是 Gateway API 的设计目标？
 
-- A. 更明确地划分基础设施、运维人员和应用各自负责的资源
-- B. 为多种流量协议定义 API 类型
-- C. 使用标准字段，并明确各功能的支持级别
+- A. 更明确地划分基础设施/运维方/应用方的资源所有权
+- B. 为多种流量协议提供 API 类型
+- C. 提供具有明确定义的功能支持级别的标准字段
 - D. 将所有网络功能合并到一个对象中
 
 <details>
 <summary>显示答案</summary>
 
-D. GatewayClass、Gateway 和 Route 资源将职责分开。控制器仍需实现相应的 API 版本、配置档案和功能；RBAC 与准入控制负责执行权限边界。标准字段提升可移植性，但并不意味着可以省去实现特定的扩展。
+D. GatewayClass、Gateway 和 Route 资源分别承担不同职责。控制器仍需实现相关的 API 版本、配置方案和功能，而 RBAC/准入控制负责执行所有权规则。标准字段提高了可移植性，但不会消除针对具体实现的扩展。
 
 </details>
 
-## 2. 在按角色分工的模型中，通常由谁管理 GatewayClass？
+## 2. 在按角色划分的模型中，通常由谁管理 GatewayClass？
 
-- A. 每位应用开发人员各自管理
-- B. 只有后端 Service 的所有者
-- C. 基础设施提供方或平台/网络团队
-- D. 未经身份验证的应用客户端
+- A. 每位应用开发者各自管理
+- B. 只有后端 Service 的所有者管理
+- C. 基础设施提供方或平台/网络团队管理
+- D. 未经身份验证的应用客户端管理
 
 <details>
 <summary>显示答案</summary>
 
-C. GatewayClass 用于选择已安装的控制器以及该实现支持的专用参数。平台运维人员管理 Gateway 和路由附加策略；开发人员管理 Route；被引用命名空间的所有者管理该命名空间中的 ReferenceGrant。这些是运维角色的划分，不会自动成为 Kubernetes 权限。
+C. GatewayClass 用于选择已安装的控制器以及其支持的、针对具体实现的参数。平台运维人员管理 Gateway 和附加策略；开发者管理 Route。被引用命名空间的所有者管理其 ReferenceGrant。这些是运维角色，不会自动转化为 Kubernetes 权限。
 
 </details>
 
 ## 3. TLS 终止与透传有什么区别？
 
-- A. Terminate 会原样传递加密字节
-- B. Terminate 在网关处结束下游 TLS；Passthrough 则由后端结束 TLS
-- C. 两者都要求使用可互换模式的 HTTPS 监听器
-- D. 终止 TLS 一定会使网关到后端的流量变成明文
+- A. 终止会原样传递加密字节
+- B. 终止会在网关处结束下游 TLS；透传则由后端终止 TLS
+- C. 两者都要求使用可互换模式的 HTTPS listener
+- D. 终止总会强制后端使用明文
 
 <details>
 <summary>显示答案</summary>
 
-B. HTTPS 终止与 TLS 透传需要不同的监听器配置。终止 TLS 后是否加密网关到后端的连接，是另一个独立决策；可使用受支持的 BackendTLSPolicy 或实现专用配置。
+B. HTTPS 终止和 TLS 透传使用不同的 listener 配置。终止后是否对后端加密是另一项决策，可通过受支持的 BackendTLSPolicy 或实现配置来完成。
 
 ```yaml
 apiVersion: gateway.networking.k8s.io/v1
@@ -65,21 +65,21 @@ spec:
       mode: Passthrough
 ```
 
-被引用的 TLS Secret 以及相应的 Route 和后端都必须存在。不能只把 HTTPS 监听器的 mode 改成 Passthrough 来启用 TLS 透传。
+被引用的 TLS Secret 以及适当的 Route/后端都必须存在。不能仅通过更改模式，就在 HTTPS listener 上启用透传。
 
 </details>
 
-## 4. HTTPRoute 如何表达按权重拆分后端流量？
+## 4. HTTPRoute 如何表示加权后端流量分配？
 
 - A. 使用 trafficSplit 字段
 - B. 在多个 backendRefs 上设置 weight
-- C. 使用必需的 canary 注解
-- D. 创建其他 API 提供的 TrafficSplit CRD
+- C. 必须使用 canary 注解
+- D. 使用另一个 API 提供的 TrafficSplit CRD
 
 <details>
 <summary>显示答案</summary>
 
-B. 在指南所用的 Gateway/Namespace 配置以及后端 Service 已存在的前提下：
+B. 配合指南中的 Gateway/Namespace 设置以及已有的后端 Service：
 
 ```yaml
 apiVersion: gateway.networking.k8s.io/v1
@@ -104,21 +104,21 @@ spec:
       weight: 10
 ```
 
-weight 表示相对流量分配，无需加总为 100；小样本中的实际比例也不一定精确匹配权重。它控制发往此 Gateway 后端的流量，不会把客户端从旧 Ingress 前端切换到新的 Gateway 前端。
+权重表示相对流量分配比例，总和不必为 100。少量样本的实际分配不必完全吻合。权重用于在此 Gateway 后选择后端；它们不会在旧 Ingress 前端和新 Gateway 前端之间切换客户端流量。
 
 </details>
 
-## 5. 跨命名空间引用后端时，应在哪里创建 ReferenceGrant？
+## 5. 跨命名空间后端的 ReferenceGrant 应创建在哪里？
 
-- A. 始终在 Route 所在的命名空间
-- B. 在被引用后端所在的命名空间，由其所有者创建
-- C. 只能在 kube-system 中
-- D. 在客户端工作站上
+- A. 始终创建在 Route 所在的命名空间
+- B. 创建在被引用后端所在的命名空间，由该后端的所有者创建
+- C. 只能创建在 kube-system 中
+- D. 创建在客户端的工作站上
 
 <details>
 <summary>显示答案</summary>
 
-B. 由接收引用的一方授予权限。例如：
+B. 由接收方授权引用。例如：
 
 ```yaml
 apiVersion: gateway.networking.k8s.io/v1beta1
@@ -159,11 +159,11 @@ spec:
       port: 80
 ```
 
-backend-services 命名空间中必须存在 shared-api Service。`to.name` 将授权范围限制为该 Service。Route 附加到 Gateway 使用的是 parentRefs 和 allowedRoutes，不需要为这种附加关系创建 ReferenceGrant。ReferenceGrant 不负责验证应用用户身份。
+backend-services 中必须存在 shared-api Service。to.name 将授权范围限制为该 Service。Route→Gateway 的附加则使用 parentRefs 和 allowedRoutes；该附加无需 ReferenceGrant。授权不会对应用用户进行身份验证。
 
 </details>
 
-## 6. 哪项资源不属于 Gateway API v1.6 Standard 资源集合？
+## 6. 以下哪项资源不属于 Gateway API v1.7 Standard bundle？
 
 - A. GatewayClass
 - B. GRPCRoute
@@ -173,11 +173,11 @@ backend-services 命名空间中必须存在 shared-api Service。`to.name` 将�
 <details>
 <summary>显示答案</summary>
 
-D. VirtualService 是 Istio API。v1.6 Standard 资源集合包括 HTTPRoute、GRPCRoute、TCPRoute、TLSRoute 和 UDPRoute 等资源。旧版答案中“TCPRoute 属于 Experimental”的说法已不再正确。Channel 与 API 版本是不同概念：ReferenceGrant v1beta1 仍与 v1 一起在 Standard 中提供；Experimental 资源集合中的字段也可能出现在 v1 资源上。
+D. VirtualService 是 Istio API。v1.7 Standard bundle 包含 HTTPRoute、GRPCRoute、TCPRoute、TLSRoute 和 UDPRoute 等资源。认为 TCPRoute 属于 Experimental 的旧答案已不再正确。Channel 和 API 版本并不相同：ReferenceGrant v1beta1 仍与 v1 一同在 Standard 中提供，而 Experimental bundle 中的 v1 资源也可能包含实验性字段。
 
 </details>
 
-## 7. 哪种过滤器会改写发往上游的请求，而不向客户端返回重定向？
+## 7. 哪个过滤器会重写上游请求，而不会向客户端返回重定向？
 
 - A. RequestHeaderModifier
 - B. ResponseHeaderModifier
@@ -187,7 +187,7 @@ D. VirtualService 是 Istio API。v1.6 Standard 资源集合包括 HTTPRoute、G
 <details>
 <summary>显示答案</summary>
 
-C. URLRewrite 会更改上游请求的路径或 Host；后端目标仍由 backendRefs 选择。RequestRedirect 则会向客户端返回 3xx 响应。
+C. URLRewrite 会更改上游路径/Host；目标由 backendRefs 选择。RequestRedirect 则会向客户端返回 3xx 响应。
 
 ```yaml
 apiVersion: gateway.networking.k8s.io/v1
@@ -219,49 +219,49 @@ spec:
       port: 80
 ```
 
-此处 `/old-api/users` 会变成 `/new-api/users`。ReplaceFullPath 则会替换整个路径。迁移旧版重写规则时，必须区分这两种行为。
+这里，/old-api/users 会变成 /new-api/users。ReplaceFullPath 则会替换整个路径。在转换旧版重写规则时，这两种行为并不相同。
 
 </details>
 
-## 8. 哪个组件不会协调 Gateway API 资源？
+## 8. 以下哪个组件不会协调 Gateway API 资源？
 
-- A. Istio Gateway 控制器
-- B. Cilium Gateway 控制器
+- A. Istio 的 Gateway 控制器
+- B. Cilium 的 Gateway 控制器
 - C. kube-proxy
 - D. Envoy Gateway
 
 <details>
 <summary>显示答案</summary>
 
-C. kube-proxy 负责 Service 转发，也可能参与后端网络路径，但它不会协调 GatewayClass、Gateway 或 Route 资源。仅安装 Gateway API CRD 并不会安装以上任何一个控制器。
+C. kube-proxy 负责 Service 转发，也可能参与后端网络路径，但它不会协调 GatewayClass/Gateway/Route 资源。仅安装 Gateway API CRD 并不会安装上述任何控制器。
 
 </details>
 
-## 9. 旧 Ingress 配置中的 HTTP 路径重写，在 Gateway API 中应使用什么配置？
+## 9. 哪种 Gateway API 构造可表示从旧版 Ingress 配置迁移而来的 HTTP 路径重写？
 
 - A. Gateway 对象名称
 - B. HTTPRoute 的 URLRewrite 过滤器
-- C. 来自任意命名空间的 ReferenceGrant
-- D. 仅使用命名空间标签
+- C. 任意命名空间中的 ReferenceGrant
+- D. 仅使用 Namespace 标签
 
 <details>
 <summary>显示答案</summary>
 
-B. 选择 ReplaceFullPath 还是 ReplacePrefixMatch 前，应先确认旧重写规则的实际语义。指南中的固定 `rewrite-target: /` 会替换完整路径，而不是保留后缀。其他 Ingress 注解可能对应 Gateway 设置或控制器策略 CRD，也可能没有受支持的等效项。HTTP 到 HTTPS 的重定向必须绑定到 HTTP 监听器。
+B. 选择 ReplaceFullPath 或 ReplacePrefixMatch 之前，请先确认旧重写规则的语义。指南中的固定 rewrite-target: / 要求替换整个路径，而不是保留后缀。其他 Ingress 注解可能映射到 Gateway 设置或控制器策略 CRD，也有一些没有受支持的等效配置。HTTP 到 HTTPS 的重定向必须绑定到 HTTP listener。
 
 </details>
 
-## 10. 如何限制哪些命名空间中的 Route 可以附加到 Gateway？
+## 10. Gateway 如何限制哪些命名空间可以附加 Route？
 
-- A. `from: All` 将附加范围限制在一个命名空间
-- B. `from: Same` 允许同一命名空间中的 Route
-- C. `from: Selector` 根据 Namespace 标签选择
+- A. from: All 会将附加限制在一个命名空间内
+- B. from: Same 允许同一命名空间附加
+- C. from: Selector 根据 Namespace 标签进行选择
 - D. B 和 C 都有效，但适用范围不同
 
 <details>
 <summary>显示答案</summary>
 
-D. `from` 应选择其中一个值。使用标签选择器的示例：
+D. from 只能选择一个值。使用 selector 时：
 
 ```yaml
 apiVersion: gateway.networking.k8s.io/v1
@@ -287,11 +287,11 @@ spec:
             gateway-access: 'true'
 ```
 
-标签属于 Namespace，而非 Route 或 Pod。应控制哪些主体可以更改 Namespace 标签。allowedRoutes 限制的是 Route 附加范围；它既不会授权跨命名空间访问后端，也不会授权应用请求。
+标签属于 Namespace，而不是 Route 或 Pod。应控制谁有权更改 Namespace 标签。allowedRoutes 限制的是附加行为；它不会授予跨命名空间后端访问权限，也不会授权应用请求。
 
 </details>
 
-## 11. GRPCRoute 中哪种匹配条件可以选择某个 Service 的特定 method？
+## 11. 哪种 GRPCRoute 匹配规则可选择服务中的特定方法？
 
 - A. path.service 和 path.method
 - B. method.service 和 method.method
@@ -301,7 +301,7 @@ spec:
 <details>
 <summary>显示答案</summary>
 
-B. 对于指南中的 gRPC 监听器：
+B. 对于指南中的 gRPC listener：
 
 ```yaml
 apiVersion: gateway.networking.k8s.io/v1
@@ -326,21 +326,35 @@ spec:
       port: 50051
 ```
 
-默认采用 Exact 匹配时，method 名称区分大小写。后端必须提供预期的 gRPC 传输协议，并配置适当的 TLS；仅凭端口号无法确认这些条件。只指定 service 的 method 匹配会涵盖该 Service 下的所有 method。
+默认的 Exact 匹配模式区分大小写。后端必须提供预期的 gRPC 传输，并具备适当的 TLS 配置；仅凭端口号无法证明这一点。仅指定服务的 method 匹配会涵盖该服务的所有方法。
 
 </details>
 
-## 12. 以下哪项对 Gateway API 与 Ingress 的比较不正确？
+## 12. 以下哪项关于 Ingress 的比较不正确？
 
-- A. Gateway API 更明确地分离监听器和 Route 的所有权
-- B. Gateway API 为 TCP、UDP 和 gRPC 定义了专用路由类型
-- C. Standard 路由字段有实现支持要求
-- D. Gateway API 的资源类型比 Ingress 更少
+- A. Gateway API 更明确地分离 listener 和 Route 的所有权
+- B. Gateway API 定义了专用的 TCP/UDP/gRPC 路由类型
+- C. 标准路由字段有实现支持要求
+- D. Gateway API 的资源类型少于 Ingress
 
 <details>
 <summary>显示答案</summary>
 
-D. Gateway API 引入了多种资源类型。Ingress 也有 IngressClass，并且可以使用 RBAC 和准入控制；说它没有任何授权或所有权控制并不准确。Gateway API 更明确地表达了若干职责划分和跨命名空间授权流程。应检查控制器及其版本支持情况，而不要假设每个 API 字段在所有实现中的行为都相同。
+D. Gateway API 引入了多种资源类型。Ingress 也有 IngressClass，并且可以使用 RBAC/准入控制；声称 Ingress 完全没有授权或所有权控制并不准确。Gateway API 更明确地规定了多项职责和跨命名空间握手。不要假设所有 API 字段在任何地方的行为都完全相同，应检查控制器/版本的支持情况。
+
+</details>
+
+## 13. 使用 Gateway API v1.7 Standard CRD 时，在 HTTPRoute 规则中设置 `retry.attempts: 0` 表示什么？
+
+- A. API 服务器会拒绝该值，因为最小值是 1
+- B. 禁用该规则的重试
+- C. 网关会持续重试，直到 `timeouts.request` 超时，然后返回错误
+- D. 只有安装 Experimental bundle 后才会接受该字段
+
+<details>
+<summary>显示答案</summary>
+
+B. 从 v1.7.0 起，HTTPRoute 的 `retry` 属于 Standard channel，支持级别为 Extended。`attempts` 的默认值为 1，其最小值从 1 下调至 0，并且显式设置为 0 必须禁用重试。旧的 Experimental v1.6 字段最小值为 1。CRD 接受该字段并不能证明控制器实现了它：请检查控制器的符合性报告，确认其将 `HTTPRouteRetryCodes` 或 `HTTPRouteRetryConnectionError` 列为受支持功能。
 
 </details>
 
