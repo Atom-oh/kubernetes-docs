@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { localeCodes, publishedLocales, supportedLocales } from './site-scope.mjs'
+import { localeCodes, publishedLocales, supportedLocales, translatedLocales } from './site-scope.mjs'
 
 export const siteHostname = 'https://docs.atomai.click/kubernetes-docs/'
 
@@ -297,7 +297,7 @@ function titleCase(segment) {
 
 // Breadcrumb trail from the rendered path, e.g. "ko/eks/03-eks-networking-part1.md"
 // → site root, "eks", page. Directory names are the only label source available.
-export function breadcrumbTrail(relativePath, pageTitle) {
+export function breadcrumbTrail(relativePath, pageTitle, { fileExists = defaultFileExists } = {}) {
   const [locale, ...rest] = relativePath.split('/')
   if (!publishedLocales.includes(locale) || rest.length === 0) return []
 
@@ -311,6 +311,13 @@ export function breadcrumbTrail(relativePath, pageTitle) {
   let walked = `${locale}`
   for (const directory of directories) {
     walked += `/${directory}`
+    // A directory has a URL only when it has a README (rendered as its index), or, for a
+    // translation, when English has one (the build writes a redirect stub for it).
+    const hasIndex =
+      fileExists(`${walked}/README.md`) ||
+      (translatedLocales.includes(locale) &&
+        fileExists(`en${walked.slice(locale.length)}/README.md`))
+    if (!hasIndex) continue
     crumbs.push({ name: titleCase(directory), url: `${siteHostname}${walked}/` })
   }
   if (pageTitle) {

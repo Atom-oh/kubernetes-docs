@@ -1,9 +1,10 @@
 import DefaultTheme from 'vitepress/theme'
 import mediumZoom from 'medium-zoom'
 import { defineAsyncComponent, h, nextTick, onMounted, onUnmounted, watch } from 'vue'
-import { useRoute, useRouter } from 'vitepress'
+import { useData, useRoute, useRouter } from 'vitepress'
 import { initQuizProgress } from './quiz-progress.mjs'
 import { createDocViewTracker } from './analytics.mjs'
+import { stripBaseFromRelativePath } from './not-found-path.mjs'
 import AskDocs from './components/AskDocs.vue'
 import './custom.css'
 
@@ -15,8 +16,8 @@ declare global {
 
 const LANG_SWITCH_LINK_SELECTOR = '.VPNavBarTranslations a, .VPNavScreenTranslations a'
 
-// VitePress's SPA router corrupts route.data.relativePath (drops the
-// `/kubernetes-docs/` base) when a client-side navigation's page-chunk lookup
+// VitePress's SPA router corrupts route.data.relativePath (keeps the
+// `/kubernetes-docs/` base in it) when a client-side navigation's page-chunk lookup
 // fails — e.g. a stale hashmap after a redeploy. The language switcher then
 // rebuilds its next link from that corrupted path, and each click compounds
 // another `kubernetes-docs/<locale>/` layer into the URL. A `target`
@@ -36,6 +37,19 @@ export default {
   setup() {
     const route = useRoute()
     const router = useRouter()
+    const { site } = useData()
+
+    // The 404 route keeps the site base in relativePath, which the language menu then slices
+    // into /<locale>/ernetes-docs/... links. Correct it before the menu reads it.
+    watch(
+      () => route.data,
+      (data) => {
+        if (data.isNotFound) {
+          data.relativePath = stripBaseFromRelativePath(data.relativePath, site.value.base)
+        }
+      },
+      { immediate: true }
+    )
     let cleanupQuizProgress = () => {}
     let trackDocView = (_location: string, _title: string) => {}
     let originalAfterRouteChange: typeof router.onAfterRouteChange
