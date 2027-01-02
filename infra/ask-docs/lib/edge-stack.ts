@@ -120,6 +120,20 @@ function handler(event) {
   if (uri === '/' || uri === '/${SITE_PREFIX}') {
     return { statusCode: 301, statusDescription: 'Moved Permanently', headers: { location: { value: '/${SITE_PREFIX}/' } } };
   }
+  // Site paths without the /${SITE_PREFIX} prefix (/ko/..., /en/...): search engines collect them
+  // from the sidebar data inlined in every page. Send them to the real page, query string kept.
+  if (['ko', 'en', 'cn', 'jp', 'es'].indexOf(uri.split('/')[1]) !== -1) {
+    var query = [];
+    for (var key in request.querystring) {
+      var param = request.querystring[key];
+      var values = param.multiValue || [param];
+      for (var i = 0; i < values.length; i++) {
+        query.push(values[i].value === '' ? key : key + '=' + values[i].value);
+      }
+    }
+    var target = '/${SITE_PREFIX}' + uri + (query.length ? '?' + query.join('&') : '');
+    return { statusCode: 301, statusDescription: 'Moved Permanently', headers: { location: { value: target } } };
+  }
   if (uri.endsWith('/')) {
     request.uri = uri + 'index.html';
   } else if (uri.split('/').pop().indexOf('.') === -1) {

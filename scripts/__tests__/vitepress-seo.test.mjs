@@ -287,19 +287,42 @@ test('socialHeadTags omit description tags when there is no description', () => 
 })
 
 test('breadcrumbTrail does not repeat a section index directory as its own page', () => {
+  const all = { fileExists: () => true }
   assert.deepEqual(
-    breadcrumbTrail('ko/observability/logging/index.md', '로깅').map((c) => c.name),
+    breadcrumbTrail('ko/observability/logging/index.md', '로깅', all).map((c) => c.name),
     ['Cloud Native Operations', 'Observability', '로깅']
   )
   assert.deepEqual(
-    breadcrumbTrail('ko/eks/03-eks-networking-part1.md', 'EKS 네트워킹').map((c) => c.name),
+    breadcrumbTrail('ko/eks/03-eks-networking-part1.md', 'EKS 네트워킹', all).map((c) => c.name),
     ['Cloud Native Operations', 'EKS', 'EKS 네트워킹']
   )
   assert.deepEqual(breadcrumbTrail('ko/index.md', '홈'), [])
 })
 
+test('breadcrumbTrail links only directories that have an index page', () => {
+  const urls = (path, files) =>
+    breadcrumbTrail(path, 'Page', { fileExists: (p) => files.includes(p) }).map((c) =>
+      c.url.replace('https://docs.atomai.click/kubernetes-docs/', '')
+    )
+
+  assert.deepEqual(
+    urls('ko/service-mesh/istio/advanced/01-x.md', ['ko/service-mesh/istio/README.md']),
+    ['ko/', 'ko/service-mesh/istio/', 'ko/service-mesh/istio/advanced/01-x']
+  )
+  // A translation without the README still has the URL when English has one (redirect stub).
+  assert.deepEqual(urls('jp/ops/01-x.md', ['en/ops/README.md']), ['jp/', 'jp/ops/', 'jp/ops/01-x'])
+  assert.deepEqual(urls('ko/ops/01-x.md', ['en/ops/README.md']), ['ko/', 'ko/ops/01-x'])
+  // The real tree: ko/eks has no README, ko/observability does.
+  const real = (path) => breadcrumbTrail(path, 'Page').map((c) => c.name)
+  assert.deepEqual(real('ko/eks/03-eks-networking-part1.md'), ['Cloud Native Operations', 'Page'])
+  assert.deepEqual(real('ko/observability/index.md'), ['Cloud Native Operations', 'Page'])
+  assert.ok(real('ko/observability/logging/01-x.md').includes('Observability'))
+})
+
 test('structuredData emits TechArticle plus BreadcrumbList with ordered positions', () => {
-  const crumbs = breadcrumbTrail('en/eks/03-eks-networking-part1.md', 'EKS Networking')
+  const crumbs = breadcrumbTrail('en/eks/03-eks-networking-part1.md', 'EKS Networking', {
+    fileExists: () => true
+  })
   const parsed = JSON.parse(
     structuredData({
       title: 'EKS Networking',
